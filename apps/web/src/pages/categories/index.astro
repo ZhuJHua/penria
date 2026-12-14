@@ -1,0 +1,29 @@
+---
+import Directory from "@/components/public/Directory.astro";
+import Stream from "@/components/public/Stream.astro";
+import { t } from "@/i18n";
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { getPageData } from "@/server/page";
+import { getRuntime } from "@/server/runtime";
+import { getPublicTaxonomy } from "@/server/taxonomy";
+
+const runtime = await getRuntime();
+const [page, taxonomy, posts] = await Promise.all([
+  getPageData(Astro.request),
+  getPublicTaxonomy(),
+  runtime.posts.listAllPublicSummaries(),
+]);
+const { locale } = page;
+const title = t(locale, "taxonomyTitle");
+---
+
+<PublicLayout page={page} title={title}>
+  <div class="stream">
+    <header class="page-head"><h1 class="page-title">{title}</h1></header>
+    {(taxonomy.categoryTree.length > 0 || taxonomy.tags.length > 0) && (
+      <Directory locale={locale} {...taxonomy} />
+    )}
+    <h2 class="section-title">{t(locale, "allArticles")}</h2>
+    <Stream posts={posts} locale={locale} />
+  </div>
+</PublicLayout>

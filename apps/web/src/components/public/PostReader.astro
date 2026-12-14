@@ -1,0 +1,130 @@
+---
+import Breadcrumbs from "@/components/public/Breadcrumbs.astro";
+import Contents from "@/components/public/Contents.astro";
+import Icon from "@/components/public/Icon.astro";
+import Metadata from "@/components/public/Metadata.astro";
+import ArticleEngagement from "@/components/reader/article-engagement";
+import { detectTextLang, engagementMessages, t, tf } from "@/i18n";
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import type { PageData } from "@/lib/site";
+import type { getArticle } from "@/server/article";
+
+interface Props {
+  data: Extract<Awaited<ReturnType<typeof getArticle>>, { kind: "readable" }>;
+  page: PageData;
+}
+const { data, page } = Astro.props;
+const { locale } = page;
+
+const { post, article, preview, trail, allowTurnstile } = data;
+const { prev, next } = post.neighbors;
+const hasToc = post.toc.length > 0;
+const title = post.title || t(locale, "untitled");
+const tocTitle = t(locale, "tocTitle");
+---
+
+<PublicLayout
+  page={page}
+  title={title}
+  article
+  proseHtml={post.contentHtml}
+  noIndex={data.noIndex}
+  description={post.excerpt}
+  cover={post.cover?.url}
+  allowTurnstile={allowTurnstile}
+>
+  <div class="reader-progress" aria-hidden="true"><span></span></div>
+  <div class:list={["reader-grid prose-column", { "reader-with-toc": hasToc }]}>
+    <article class="reader-center">
+      {preview && (
+        <div class="od-cluster meta">
+          {t(locale, preview === "draft" ? "draftPreview" : "adminStatusPublished")}
+          <a class="quiet" href={`/admin/posts/${encodeURIComponent(post.id)}`}>
+            {t(locale, "backToEditor")}
+          </a>
+        </div>
+      )}
+      <header class="article-header">
+        {trail.length > 0 && <Breadcrumbs locale={locale} items={trail} />}
+        <h1 class="article-title" lang={detectTextLang(title, locale)}>{title}</h1>
+        <Metadata linkableTags={data.linkableTags} post={post} locale={locale} />
+        {article && (
+          <div class="article-stats meta">
+            <span>{tf(locale, "viewsCount", { count: article.post.viewCount })}</span>
+            <span data-like-count>
+              {tf(locale, "likesCount", { count: article.post.likeCount })}
+            </span>
+            <span data-comment-count>
+              {tf(locale, "commentsCount", { count: article.post.commentCount })}
+            </span>
+          </div>
+        )}
+      </header>
+      {post.cover && (
+        <figure class="article-cover">
+          <img
+            src={post.cover.url}
+            alt={title}
+            width={post.cover.width ?? undefined}
+            height={post.cover.height ?? undefined}
+            decoding="async"
+          />
+        </figure>
+      )}
+      {hasToc && (
+        <details class="toc-inline">
+          <summary>
+            {tocTitle}
+            <Icon name="down" class="toc-chevron" />
+          </summary>
+          <Contents items={post.toc} locale={locale} />
+        </details>
+      )}
+      <div
+        class="penria-prose"
+        data-article
+        data-permalink={t(locale, "permalink")}
+        data-copy-code-label={t(locale, "copyCode")}
+        data-post-id={article?.post.id}
+        lang={detectTextLang(title + post.excerpt, locale)}
+        set:html={post.contentHtml}
+      />
+      {(prev || next) && (
+        <nav class="adjacent" aria-label={t(locale, "adjacentNav")}>
+          {[prev, next].map((item, index) => (
+            <div>
+              {item && (
+                <a href={`/posts/${encodeURIComponent(item.slug)}`}>
+                  <span class="meta">
+                    {t(locale, index === 0 ? "adjacentPrev" : "adjacentNext")}
+                  </span>
+                  {item.title || t(locale, "untitled")}
+                </a>
+              )}
+            </div>
+          ))}
+        </nav>
+      )}
+      {article && (
+        <ArticleEngagement
+          client:visible
+          messages={engagementMessages(locale)}
+          targetId={post.id}
+          targetKind="post"
+          allowComments={article.post.allowComments}
+          initialComments={article.comments}
+          policy={page.site.comments}
+          initialLikes={article.post.likeCount}
+          initialCount={article.post.commentCount}
+        />
+      )}
+    </article>
+    {hasToc && (
+      <nav class="toc-rail" aria-label={tocTitle}>
+        <p>{tocTitle}</p>
+        <Contents items={post.toc} locale={locale} />
+      </nav>
+    )}
+  </div>
+  <script src="../../scripts/public-article.ts"></script>
+</PublicLayout>

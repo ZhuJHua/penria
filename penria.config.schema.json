@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "default": "0.0.0.0",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "default": 3000,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "baseUrl": {
+          "default": "http://localhost:3000",
+          "type": "string",
+          "format": "uri"
+        },
+        "trustProxy": {
+          "default": false,
+          "type": "boolean"
+        },
+        "clientIpHeader": {
+          "default": "x-forwarded-for",
+          "type": "string",
+          "enum": ["x-forwarded-for", "cf-connecting-ip", "x-real-ip"]
+        }
+      },
+      "required": ["host", "port", "baseUrl", "trustProxy", "clientIpHeader"],
+      "additionalProperties": false
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "default": "sqlite",
+          "type": "string",
+          "enum": ["sqlite", "postgres"]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "migrationUrl": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sslMode": {
+          "type": "string",
+          "enum": ["disable", "prefer", "require", "verify-ca", "verify-full"]
+        }
+      },
+      "required": ["driver"],
+      "additionalProperties": false
+    },
+    "cache": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "default": "memory",
+          "type": "string",
+          "enum": ["memory", "redis"]
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": ["driver"],
+      "additionalProperties": false
+    },
+    "search": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "default": "minisearch",
+          "type": "string",
+          "enum": ["minisearch", "meilisearch"]
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "apiKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "indexName": {
+          "default": "penria_posts",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["driver", "indexName"],
+      "additionalProperties": false
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "driver": {
+          "default": "local",
+          "type": "string",
+          "enum": ["local", "s3"]
+        },
+        "maxUploadSizeMb": {
+          "default": 25,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "maxImagePixels": {
+          "default": 40000000,
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "s3": {
+          "type": "object",
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "format": "uri"
+            },
+            "region": {
+              "default": "auto",
+              "type": "string",
+              "minLength": 1
+            },
+            "bucket": {
+              "type": "string",
+              "minLength": 1
+            },
+            "accessKeyId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "secretAccessKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "publicBaseUrl": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "required": ["endpoint", "region", "bucket", "accessKeyId", "secretAccessKey"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["driver", "maxUploadSizeMb", "maxImagePixels"],
+      "additionalProperties": false
+    },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "secret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "turnstile": {
+          "type": "object",
+          "properties": {
+            "siteKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "secretKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": ["siteKey", "secretKey"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "site": {
+      "type": "object",
+      "properties": {
+        "locked": {
+          "default": false,
+          "type": "boolean"
+        },
+        "title": {
+          "default": "Penria",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "defaultLocale": {
+          "default": "zh-CN",
+          "type": "string",
+          "enum": ["zh-CN", "en"]
+        },
+        "head": {
+          "type": "object",
+          "properties": {
+            "favicon": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\/(?!\\/)[^\\\\\\s]*$"
+                }
+              ]
+            },
+            "meta": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "keywords": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "verification": {
+              "type": "object",
+              "properties": {
+                "google": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "bing": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "baidu": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["locked", "title", "description", "defaultLocale", "head"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["server", "database", "cache", "search", "storage", "auth", "site"],
+  "additionalProperties": false
+}

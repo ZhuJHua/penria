@@ -1,0 +1,94 @@
+---
+import Directory from "@/components/public/Directory.astro";
+import Icon from "@/components/public/Icon.astro";
+import Stream from "@/components/public/Stream.astro";
+import { t, tf } from "@/i18n";
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { getPageData } from "@/server/page";
+import { getFrontPageData, getPublicSiteStats } from "@/server/posts";
+import { getPublicTaxonomy } from "@/server/taxonomy";
+
+const raw = Number(Astro.url.searchParams.get("page"));
+const [page, front, taxonomy, stats] = await Promise.all([
+  getPageData(Astro.request),
+  getFrontPageData(Number.isSafeInteger(raw) && raw > 1 ? raw : 1),
+  getPublicTaxonomy(),
+  getPublicSiteStats(),
+]);
+const { site, locale } = page;
+const siteInfo = { ...stats, startedAt: site.startedAt };
+const { lead, briefs, recent, pagination } = front;
+const { page: current, totalPages } = pagination;
+const posts = current === 1 ? [...(lead ? [lead] : []), ...briefs, ...recent] : recent;
+const hitokoto = site.captionMode === "hitokoto";
+const lines = site.captionLines
+  .split(/\r?\n/)
+  .map((line) => line.trim())
+  .filter(Boolean);
+const random = site.captionMode === "random" && lines.length > 1;
+const quote = hitokoto
+  ? site.captionFallback.trim() || lines[0]
+  : lines[random ? Math.floor(Math.random() * lines.length) : 0] || site.captionFallback.trim();
+---
+
+<PublicLayout page={page} allowHitokoto={hitokoto} pageNumber={current}>
+  <div class="home-layout home-width">
+    <section class="home-feed">
+      <h1 class="sr-only">{tf(locale, "homeHeading", { site: site.title })}</h1>
+      {site.description.trim() && <p class="site-tagline meta">{site.description}</p>}
+      <Stream posts={posts} locale={locale} showPins={current === 1} />
+      {totalPages > 1 && (
+        <nav class="pagination" aria-label={t(locale, "navArticles")}>
+          <span>
+            {current > 1 && (
+              <a class="quiet" rel="prev" href={current === 2 ? "/" : `/?page=${current - 1}`}>
+                {t(locale, "paginationPrev")}
+              </a>
+            )}
+          </span>
+          <span class="meta">
+            {tf(locale, "paginationPage", { page: current, total: totalPages })}
+          </span>
+          <span>
+            {current < totalPages && (
+              <a class="quiet" rel="next" href={`/?page=${current + 1}`}>
+                {t(locale, "paginationNext")}
+              </a>
+            )}
+          </span>
+        </nav>
+      )}
+    </section>
+    <aside class="home-index" aria-label={t(locale, "bookmarkIndex")}>
+      {(quote || hitokoto) && (
+        <div
+          class="epigraph"
+          hidden={!quote}
+          data-lines={random ? JSON.stringify(lines) : undefined}
+          data-hitokoto={hitokoto ? site.captionCategory : undefined}
+        >
+          <blockquote>
+            <span class="quote-line">{quote}</span>
+            <span class="epigraph-source"></span>
+          </blockquote>
+          {(random || hitokoto) && (
+            <button
+              type="button"
+              class="quiet icon-button"
+              aria-label={t(locale, "epigraphRefresh")}
+            >
+              <Icon name="refresh" />
+            </button>
+          )}
+        </div>
+      )}
+      <details class="home-bookmarks-mobile">
+        <summary>{t(locale, "browseBookmarks")}<Icon class="toc-chevron" name="down" /></summary>
+        <Directory locale={locale} {...taxonomy} stats={siteInfo} compact />
+      </details>
+      <div class="home-index-desktop">
+        <Directory locale={locale} {...taxonomy} stats={siteInfo} compact />
+      </div>
+    </aside>
+  </div>
+</PublicLayout>

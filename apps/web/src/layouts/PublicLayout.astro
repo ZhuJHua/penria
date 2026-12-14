@@ -1,0 +1,164 @@
+---
+import type { ComponentProps } from "astro/types";
+import Icon from "@/components/public/Icon.astro";
+import { t, tf } from "@/i18n";
+import BaseLayout from "./BaseLayout.astro";
+import "@/styles/public.css";
+import "@/styles/prose.css";
+
+type Props = ComponentProps<typeof BaseLayout>;
+const { site, locale } = Astro.props.page;
+const nav = Astro.props.page.navigation ?? { admin: false, moments: false, pages: [] };
+if (nav.admin) Astro.response.headers.set("Cache-Control", "private, no-store");
+const navLinks = [
+  ["/", "navArticles"],
+  ...(nav.moments ? ([["/moments", "navMoments"]] as const) : []),
+  ["/archives", "navArchive"],
+  ["/categories", "navCategories"],
+] as const;
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const active = path.startsWith("/posts/")
+  ? "/"
+  : /^\/(tags|categories)\//.test(path)
+    ? "/categories"
+    : path;
+const themes = { system: "themeSystem", light: "themeLight", dark: "themeDark" } as const;
+const labels = Object.fromEntries(
+  Object.entries(themes).map(([name, key]) => [
+    name,
+    tf(locale, "themeSwitchAria", { current: t(locale, key) }),
+  ]),
+);
+const language = locale === "en" ? "zh-CN" : "en";
+const compactLangLabel = language === "en" ? "EN" : "中文";
+---
+
+<BaseLayout {...Astro.props}>
+  <a href="#main" class="skip-link">{t(locale, "skipToContent")}</a>
+  <header class="site-header shell" id="site-header">
+    <div class="header-bar home-width">
+      <a class="brand" href="/"><span class="wordmark">{site.title}</span></a>
+      <nav class="site-nav" aria-label={t(locale, "siteNavigation")}>
+        {navLinks.map(([href, key]) => (
+          <a class="nav-link" href={href} aria-current={active === href ? "page" : undefined}>
+            {t(locale, key)}
+          </a>
+        ))}
+        {nav.pages.map(({ slug, title }) => (
+          <a
+            class="nav-link"
+            href={`/${slug}`}
+            aria-current={active === `/${slug}` ? "page" : undefined}
+          >
+            {title}
+          </a>
+        ))}
+        <a class="nav-link" href="/about" aria-current={active === "/about" ? "page" : undefined}>
+          {t(locale, "navAbout")}
+        </a>
+      </nav>
+      <div class="utilities">
+        <button
+          type="button"
+          class="quiet icon-button utility-search"
+          data-open-search
+          aria-label={t(locale, "searchArticles")}
+          title={`${t(locale, "searchArticles")} (Ctrl K)`}
+          aria-haspopup="dialog"
+        >
+          <Icon name="search" />
+        </button>
+        <button
+          type="button"
+          class="quiet icon-button utility-mobile-prefs"
+          aria-label={t(locale, "preferencesMenuLabel")}
+          aria-expanded="false"
+          aria-controls="preferences"
+        >
+          <Icon name="settings" />
+        </button>
+        <div id="preferences" class="utility-desktop-prefs">
+          <button
+            type="button"
+            class="quiet icon-button"
+            data-themes={JSON.stringify(labels)}
+            aria-label={t(locale, "themeChange")}
+          >
+            <Icon name="light" class="theme-glyph theme-light" />
+            <Icon name="dark" class="theme-glyph theme-dark" />
+            <Icon name="system" class="theme-glyph theme-system" />
+          </button>
+          <button
+            type="button"
+            class="quiet utility-lang"
+            data-locale={language}
+            lang={language}
+            aria-label={t(language, language === "en" ? "localeEn" : "localeZh")}
+          >
+            {compactLangLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main
+    data-copied={t(locale, "copied")}
+    data-copy-failed={t(locale, "copyFailed")}
+    class="app-main shell"
+    id="main"
+    tabindex="-1"
+  >
+    <slot />
+  </main>
+  <footer class="site-footer shell">
+    <div class="footer-line home-width">
+      <p class="meta">{site.title} / {new Date().getFullYear()}</p>
+      <div class="footer-extra meta">
+        {site.footerHtml && <span class="footer-custom" set:html={site.footerHtml} />}
+        <a class="quiet" href="/rss">{t(locale, "navRss")}</a>
+      </div>
+    </div>
+  </footer>
+  <dialog
+    class="dialog search-dialog"
+    aria-labelledby="search-title"
+    data-loading={t(locale, "searchSearching")}
+    data-error={t(locale, "searchError")}
+    data-empty={t(locale, "searchEmpty")}
+  >
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2 id="search-title">{t(locale, "searchTitle")}</h2>
+        <form method="dialog">
+          <button type="submit" class="quiet icon-button" aria-label={t(locale, "close")}>
+            <Icon name="close" />
+          </button>
+        </form>
+      </div>
+      <input
+        type="search"
+        class="input"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="results"
+        aria-expanded="false"
+        aria-label={t(locale, "searchLabel")}
+        placeholder={t(locale, "searchLabel")}
+        autocomplete="off"
+      >
+      <p role="status" class="meta"></p>
+      <button type="button" class="button" data-retry hidden>{t(locale, "retry")}</button>
+      <div
+        id="results"
+        role="listbox"
+        aria-label={t(locale, "searchResultsLabel")}
+        class="search-list"
+      ></div>
+      <div class="search-keyboard meta">
+        <span>↑ ↓ {t(locale, "searchKeySelect")}</span><span>↵ {t(locale, "searchKeyOpen")}</span
+        ><span>Esc {t(locale, "searchKeyClose")}</span>
+      </div>
+    </div>
+  </dialog>
+  <script src="../scripts/public-chrome.ts"></script>
+</BaseLayout>

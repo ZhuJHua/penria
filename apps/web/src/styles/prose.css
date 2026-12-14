@@ -1,0 +1,432 @@
+@import "./layers.css";
+
+@layer views {
+  .prose-column,
+  .penria-prose {
+    --measure: var(--prose-measure-zh);
+    --prose-size: var(--prose-size-zh);
+    --prose-lh: var(--prose-lh-zh);
+    font: var(--reading-weight-regular) var(--prose-size) / var(--prose-lh) var(--serif);
+  }
+
+  .prose-column[lang="en"],
+  .penria-prose[lang="en"] {
+    --measure: var(--prose-measure-en);
+    --prose-size: var(--prose-size-en);
+    --prose-lh: var(--prose-lh-en);
+  }
+
+  .prose-column {
+    max-inline-size: var(--measure);
+    min-inline-size: 0;
+    margin-inline: auto;
+  }
+
+  .penria-prose {
+    inline-size: 100%;
+    max-inline-size: var(--measure);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    letter-spacing: 0;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .penria-prose > * {
+    margin-block: 0;
+  }
+
+  .penria-prose > * + * {
+    margin-block-start: var(--prose-para-gap);
+  }
+
+  .penria-prose h2 {
+    font-size: 1.42em;
+    font-weight: var(--reading-weight-semibold);
+    line-height: 1.38;
+    margin-block-start: var(--prose-h2-top);
+  }
+
+  .penria-prose h3 {
+    font-size: 1.12em;
+    font-weight: var(--reading-weight-semibold);
+    line-height: 1.5;
+    margin-block-start: 32px;
+  }
+
+  .penria-prose h4 {
+    font-size: 1em;
+    font-weight: var(--reading-weight-semibold);
+    line-height: 1.5;
+    margin-block-start: 24px;
+  }
+
+  .penria-prose h2:first-child,
+  .penria-prose h3:first-child,
+  .penria-prose h4:first-child {
+    margin-block-start: 0;
+  }
+
+  .penria-prose .heading-anchor {
+    margin-inline-start: 0.45em;
+    color: var(--metadata);
+    font: var(--interface-weight-regular) 0.72em / 1 var(--sans);
+    text-decoration: none;
+    opacity: 0;
+    transition:
+      opacity var(--ink-fast) var(--ink-ease),
+      color var(--ink-fast) var(--ink-ease);
+  }
+
+  .penria-prose .heading-anchor:is(:hover, :focus-visible) {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .penria-prose .heading-anchor:focus-visible,
+  .penria-prose :is(h2, h3, h4):hover .heading-anchor {
+    opacity: 1;
+  }
+
+  .penria-prose strong,
+  .penria-prose b {
+    font-weight: var(--reading-weight-bold);
+  }
+
+  .penria-prose em {
+    font-style: italic;
+  }
+
+  .penria-prose mark {
+    background: var(--amber3);
+    color: var(--ink);
+    padding: 0 2px;
+  }
+
+  .penria-prose a:not(.heading-anchor) {
+    text-decoration: underline;
+    text-decoration-color: var(--hairline);
+    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+    transition: text-decoration-color var(--ink-fast) var(--ink-ease);
+  }
+
+  @media (hover: hover) {
+    .penria-prose a:not(.heading-anchor):hover {
+      text-decoration-color: var(--ink);
+    }
+  }
+
+  .penria-prose ul {
+    list-style: disc;
+    padding-inline-start: var(--prose-list-indent);
+  }
+
+  .penria-prose ol {
+    list-style: decimal;
+    padding-inline-start: var(--prose-list-indent);
+  }
+
+  .penria-prose li + li {
+    margin-block-start: 4px;
+  }
+
+  .penria-prose li > :is(ul, ol) {
+    margin-block-start: 4px;
+  }
+
+  .penria-prose blockquote {
+    border-inline-start: 1px solid var(--secondary);
+    padding-inline-start: 16px;
+    color: var(--secondary);
+    font-weight: var(--reading-weight-light);
+  }
+
+  .penria-prose blockquote p + p,
+  .penria-prose aside[data-callout] p + p {
+    margin-block-start: var(--prose-para-gap);
+  }
+
+  .penria-prose aside[data-callout] {
+    background: var(--feedback-bg, var(--blue3));
+    border-inline-start: 2px solid var(--feedback-accent, var(--blue9));
+    padding: 14px 16px;
+    transition:
+      background-color var(--ink-theme) ease-out,
+      border-color var(--ink-theme) ease-out;
+  }
+
+  .penria-prose aside[data-callout] > header {
+    color: var(--feedback-text, var(--ink));
+    font: var(--interface-weight-semibold) 14px / 1.5 var(--sans);
+    margin-block-end: 6px;
+    display: flex;
+    align-items: center;
+  }
+
+  .penria-prose figure[data-code-block] {
+    display: grid;
+    margin: 0;
+    background: var(--inset);
+    min-inline-size: 0;
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    overflow: hidden;
+    transition:
+      background-color var(--ink-theme) ease-out,
+      border-color var(--ink-theme) ease-out;
+  }
+
+  .penria-prose figure[data-code-block] > figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 12px 4px 16px;
+    border-block-end: 1px solid var(--hairline);
+    font: var(--interface-weight-regular) 13px / 1.5 var(--sans);
+    color: var(--metadata);
+    transition: border-color var(--ink-theme) ease-out;
+  }
+
+  .penria-prose figure[data-code-block] .code-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .penria-prose figure[data-code-block] .caps {
+    text-transform: uppercase;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .penria-prose figure[data-code-block] button[data-copy-code] {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-block-size: 30px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--secondary);
+    font: var(--interface-weight-medium) 13px / 1.5 var(--sans);
+    cursor: pointer;
+    transition: color var(--ink-fast) var(--ink-ease);
+  }
+
+  @media (hover: hover) {
+    .penria-prose figure[data-code-block] button[data-copy-code]:hover {
+      color: var(--ink);
+    }
+  }
+
+  @media (max-width: 700px) {
+    .penria-prose figure[data-code-block] button[data-copy-code] {
+      min-block-size: 36px;
+      padding: 0 8px;
+    }
+  }
+
+  .penria-prose > pre,
+  .penria-prose figure[data-code-block] pre {
+    margin: 0;
+    padding: 14px 16px;
+    font: var(--weight-regular) 14px / 1.65 var(--mono);
+    color: var(--ink);
+    background: var(--inset);
+    overflow-x: auto;
+    white-space: pre;
+    tab-size: 2;
+    transition:
+      background-color var(--ink-theme) ease-out,
+      color var(--ink-theme) ease-out;
+  }
+
+  .penria-prose pre code {
+    font: inherit;
+    background: transparent;
+    padding: 0;
+  }
+
+  .penria-prose :not(pre) > code {
+    background: var(--inset);
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-size: 0.8em;
+  }
+
+  .penria-prose pre .line.highlighted {
+    display: inline-block;
+    min-inline-size: 100%;
+    background: color-mix(in srgb, var(--sand6) 45%, transparent);
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+
+  .penria-prose .table-wrap,
+  .penria-prose .article-table {
+    overflow-x: auto;
+    max-inline-size: 100%;
+  }
+
+  .penria-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88em;
+    line-height: 1.55;
+  }
+
+  .penria-prose :is(th, td) {
+    border-block-end: 1px solid var(--hairline);
+    padding: 8px 10px;
+    vertical-align: top;
+    text-align: start;
+  }
+
+  .penria-prose th {
+    font-weight: var(--reading-weight-bold);
+  }
+
+  .penria-prose th:first-child,
+  .penria-prose td:first-child {
+    padding-inline-start: 0;
+  }
+
+  .penria-prose ul[data-type="taskList"] {
+    list-style: none;
+    padding-inline-start: 0;
+  }
+
+  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > input[type="checkbox"] {
+    margin-block-start: 0.45em;
+    inline-size: 1em;
+    block-size: 1em;
+    flex: none;
+    accent-color: var(--ink);
+  }
+
+  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > div {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > div > p {
+    margin: 0;
+  }
+
+  .penria-prose figure.article-figure,
+  .penria-prose figure:not([data-code-block]) {
+    margin: 0;
+  }
+
+  .penria-prose figure.article-figure img,
+  .penria-prose figure:not([data-code-block]) img,
+  .penria-prose figure video {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: 2px;
+  }
+
+  .penria-prose figure.article-figure figcaption,
+  .penria-prose figure:not([data-code-block]) > figcaption {
+    margin-block-start: 8px;
+    color: var(--metadata);
+    font: var(--interface-weight-regular) 13px / 1.5 var(--sans);
+  }
+
+  .penria-prose figure[data-media="audio"] audio {
+    inline-size: 100%;
+  }
+
+  .penria-prose a[data-media="attachment"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    font: var(--interface-weight-medium) 14px / 1.5 var(--sans);
+    text-decoration: none;
+  }
+
+  .penria-prose hr {
+    border: 0;
+    border-block-start: 1px solid var(--hairline);
+    margin-block: 32px;
+  }
+
+  .penria-prose hr[data-variant="dashed"] {
+    border-block-start-style: dashed;
+  }
+
+  .penria-prose div[role="separator"][data-variant="text"] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-block: 32px;
+    color: var(--metadata);
+    font: var(--interface-weight-regular) 13px / 1.5 var(--sans);
+  }
+
+  .penria-prose div[role="separator"][data-variant="text"]::before,
+  .penria-prose div[role="separator"][data-variant="text"]::after {
+    content: "";
+    flex: 1 1 0;
+    border-block-start: 1px solid var(--hairline);
+  }
+
+  .penria-prose span[data-diary-link="unpublished"] {
+    font: var(--interface-weight-regular) 14px / 1.5 var(--sans);
+    color: var(--metadata);
+  }
+}
+
+.penria-prose .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 4px;
+  max-inline-size: 100%;
+}
+.penria-prose .diagram {
+  min-inline-size: 0;
+  overflow-x: auto;
+  padding: 16px;
+  background: var(--paper);
+}
+.penria-prose .diagram svg {
+  display: block;
+  margin-inline: auto;
+  max-inline-size: none;
+  height: auto;
+}
+.penria-prose figure[data-code-block] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.penria-prose figure[data-code-block] > figcaption {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.penria-prose figure[data-code-block] > [hidden] {
+  display: none;
+}
+:is(.moment, .desk-moment) .penria-prose {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+:is(.moment, .desk-moment) .penria-prose img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  margin-block: 12px;
+  border-radius: 3px;
+}

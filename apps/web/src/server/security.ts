@@ -1,0 +1,92 @@
+import { isPenriaBearer } from "@penria/core";
+import { isSafeAdminRedirect } from "@/lib/site";
+import { hsts, securityHeaders } from "../../transport";
+import { getAdmin } from "./access";
+import { getHost, getServerConfig } from "./runtime";
+import { checkSetupWriteRequest } from "./setup-guard";
+
+const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function forbidden() {
+  return new Response("Forbidden", { status: 403 });
+}
+
+export async function checkSameOriginWriteCsrf(request: Request): Promise<Response | null> {
+  if (safeMethods.has(request.method)) return null;
+  const { headers } = request;
+  const site = headers.get("sec-fetch-site");
+  if (site !== null) return site === "same-origin" ? null : forbidden();
+
+  const expected = new URL((await getServerConfig()).server.baseUrl).origin;
+  const origin = headers.get("origin");
+  if (origin !== null) return origin === expected ? null : forbidden();
+
+  const referer = headers.get("referer");
+  return referer && URL.parse(referer)?.origin === expected ? null : forbidden();
+}
+
+export async function checkAdminWriteCsrf(request: Request) {
+  const { headers } = request;
+  if (!headers.has("cookie") && isPenriaBearer(headers.get("authorization"))) return null;
+  return checkSameOriginWriteCsrf(request);
+}
+
+export async function checkSetupWriteCsrf(request: Request) {
+  return checkSetupWriteRequest(request, await getHost());
+}
+
+function pagePath(pathname: string) {
+  return (
+    pathname
+      .replace(/\/+$/, "")
+      .replace(/\/index\.html$/, "")
+      .replace(/\.html$/, "") || "/"
+  );
+}
+
+const adminPath = /^\/admin(?:\/|$)/;
+const publicPath = /^\/(?:posts|categories|tags|archives|about|rss)(?:\/|$)/;
+
+export async function pageRedirect(
+  request: Request,
+  url: URL,
+  pathname: string,
+  setupRequired: boolean,
+) {
+  const path = pagePath(pathname);
+  const admin = adminPath.test(path);
+  if (setupRequired) {
+    return admin ||
+      path === "/" ||
+      publicPath.test(path) ||
+      (path !== "/setup" && /^\/[a-z0-9-]+$/i.test(path))
+      ? "/setup"
+      : null;
+  }
+  if (path === "/setup") return "/admin";
+  if (!admin) return null;
+
+  const user = await getAdmin(request.headers);
+  if (path === "/admin/login") {
+    return user ? (isSafeAdminRedirect(url.searchParams.get("redirect")) ?? "/admin") : null;
+  }
+  if (user) return null;
+  const target = isSafeAdminRedirect(url.pathname + url.search) ?? "/admin";
+  return `/admin/login?redirect=${encodeURIComponent(target)}`;
+}
+
+export function secureResponse(response: Response, pathname: string, https: boolean) {
+  const { headers } = response;
+  for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value);
+  if (https) headers.set("Strict-Transport-Security", hsts);
+  if (headers.get("content-type")?.includes("text/html")) {
+    if (!headers.has("Content-Security-Policy")) {
+      headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    }
+    const path = pagePath(pathname);
+    if (adminPath.test(path) || path === "/setup" || response.status === 404) {
+      headers.set("Cache-Control", "private, no-store");
+    }
+  }
+  return response;
+}

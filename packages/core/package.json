@@ -1,0 +1,40 @@
+{
+  "name": "@penria/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate --config ./drizzle.sqlite.config.ts",
+    "db:generate:sqlite": "drizzle-kit generate --config ./drizzle.sqlite.config.ts",
+    "db:generate:postgres": "drizzle-kit generate --config ./drizzle.postgres.config.ts"
+  },
+  "dependencies": {
+    "@better-auth/api-key": "catalog:",
+    "@better-auth/drizzle-adapter": "catalog:",
+    "@better-auth/passkey": "catalog:",
+    "@penria/editor": "workspace:*",
+    "@penria/schema": "workspace:*",
+    "better-auth": "catalog:",
+    "cn-font-split": "catalog:",
+    "drizzle-orm": "catalog:",
+    "minisearch": "catalog:",
+    "pg": "catalog:",
+    "redis": "catalog:",
+    "sharp": "catalog:",
+    "ulid": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "drizzle-kit": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

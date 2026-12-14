@@ -1,0 +1,12 @@
+---
+import Island from "@/components/admin/taxonomy";
+import { t } from "@/i18n";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import { getPageData } from "@/server/page";
+
+const page = await getPageData(Astro.request);
+---
+
+<AdminLayout page={page} title={t(page.locale, "navTaxonomy")}>
+  <Island client:only="react" page={page} />
+</AdminLayout>

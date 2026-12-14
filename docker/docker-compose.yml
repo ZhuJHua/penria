@@ -1,0 +1,20 @@
+services:
+  penria:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      # Named volume inherits /data ownership (node:node, UID 1000) automatically.
+      # For a host bind mount (e.g. ./penria-data:/data), pre-create it owned by UID 1000.
+      - penria-data:/data
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    # Zero-config startup boots in Setup-Only Mode (SQLite, Memory cache, MiniSearch) and
+    # lets you optionally connect external PostgreSQL, Redis / Valkey, and Meilisearch via /setup
+    # or PENRIA_DATABASE_* / PENRIA_CACHE_* / PENRIA_SEARCH_* environment variables.
+
+volumes:
+  penria-data:

@@ -1,0 +1,208 @@
+:root {
+  color-scheme: light;
+
+  --sand3: #f1f0ef;
+  --sand6: #dad9d6;
+  --sand9: #8d8d86;
+  --sand10: #82827c;
+  --sand11: #63635e;
+  --sand12: #21201c;
+
+  --blue3: #e6f4fe;
+  --blue6: #acd8fc;
+  --blue7: #8ec8f6;
+  --blue9: #0090ff;
+  --blue11: #0d74ce;
+  --blue12: #113264;
+
+  --jade3: #e6f7ed;
+  --jade6: #acdec8;
+  --jade7: #8bceb6;
+  --jade9: #29a383;
+  --jade11: #208368;
+  --jade12: #1d3b31;
+
+  --amber3: #fff7c2;
+  --amber6: #f3d673;
+  --amber7: #e9c162;
+  --amber9: #ffc53d;
+  --amber11: #ab6400;
+  --amber12: #4f3422;
+
+  --red3: #feebec;
+  --red6: #fdbdbe;
+  --red7: #f4a9aa;
+  --red9: #e5484d;
+  --red11: #ce2c31;
+
+  --paper: #faf9f6;
+  --inset: var(--sand3);
+  --ink: var(--sand12);
+  --secondary: var(--sand11);
+  --metadata: var(--sand11);
+  --hairline: var(--sand6);
+
+  /* On step-3 light fills, a touch of step 12 keeps contrast above 4.5:1. */
+  --feedback-radix-11-mix: 88%;
+
+  --default-serif: "Source Serif 4", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --default-sans:
+    "Source Sans 3", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    system-ui, sans-serif;
+  --serif: var(--custom-reading, var(--default-serif));
+  --sans: var(--custom-interface, var(--default-sans));
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --weight-light: 300;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --reading-weight-light: var(--weight-light);
+  --reading-weight-regular: var(--weight-regular);
+  --reading-weight-medium: var(--weight-medium);
+  --reading-weight-semibold: var(--weight-semibold);
+  --reading-weight-bold: var(--weight-bold);
+
+  --interface-weight-light: var(--weight-light);
+  --interface-weight-regular: var(--weight-regular);
+  --interface-weight-medium: var(--weight-medium);
+  --interface-weight-semibold: var(--weight-semibold);
+  --interface-weight-bold: var(--weight-bold);
+
+  --stream: 660px;
+  --home-measure: 992px;
+  --bookmark-rail: 248px;
+  --reading-rail: 212px;
+  --gutter: 32px;
+  --top-gap: 56px;
+  --header-height: 96px;
+
+  --prose-measure-zh: var(--stream);
+  --prose-measure-en: var(--stream);
+  --prose-size-zh: 18px;
+  --prose-size-en: 18px;
+  --prose-lh-zh: 1.9;
+  --prose-lh-en: 1.9;
+  --prose-para-gap: 22px;
+  --prose-h2-top: 48px;
+  --prose-list-indent: 1.5em;
+
+  --shiki-foreground: var(--ink);
+  --shiki-background: var(--inset);
+  --shiki-token-comment: var(--metadata);
+  --shiki-token-keyword: var(--ink);
+  --shiki-token-string: var(--secondary);
+  --shiki-token-constant: var(--secondary);
+  --shiki-token-function: var(--ink);
+  --shiki-token-parameter: var(--secondary);
+  --shiki-token-string-expression: var(--secondary);
+  --shiki-token-punctuation: var(--metadata);
+  --shiki-token-link: var(--ink);
+
+  --ink-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ink-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ink-fast: 160ms;
+  --ink-theme: 180ms;
+  --ink-page: 180ms;
+  --ink-slide: 180ms;
+}
+
+:root[data-theme="dark"],
+:root.dark {
+  color-scheme: dark;
+  --sand3: #222221;
+  --sand6: #3b3a37;
+  --sand9: #6f6d66;
+  --sand10: #7c7b74;
+  --sand11: #b5b3ad;
+  --sand12: #eeeeec;
+
+  --blue3: #0d2847;
+  --blue6: #104d87;
+  --blue7: #205d9e;
+  --blue9: #0090ff;
+  --blue11: #70b8ff;
+  --blue12: #c2e6ff;
+
+  --jade3: #0f2e22;
+  --jade6: #1b5745;
+  --jade7: #246854;
+  --jade9: #29a383;
+  --jade11: #1fd8a4;
+  --jade12: #adf0d4;
+
+  --amber3: #302008;
+  --amber6: #5c3d05;
+  --amber7: #714f19;
+  --amber9: #ffc53d;
+  --amber11: #ffca16;
+  --amber12: #ffe7b3;
+
+  --red3: #3b1219;
+  --red6: #72232d;
+  --red7: #8c333a;
+  --red9: #e5484d;
+  --red11: #ff9592;
+
+  --paper: #161614;
+  --inset: var(--sand3);
+  --ink: var(--sand12);
+  --secondary: var(--sand11);
+  --metadata: var(--sand11);
+  --hairline: var(--sand6);
+  --feedback-radix-11-mix: 100%;
+}
+
+[data-tone="info"],
+.penria-prose [data-callout="info" i],
+.penria-prose [data-callout="note" i] {
+  --feedback-bg: var(--blue3);
+  --feedback-line: var(--blue6);
+  --feedback-edge: var(--blue7);
+  --feedback-text: color-mix(in srgb, var(--blue11) var(--feedback-radix-11-mix), var(--blue12));
+  --feedback-accent: var(--blue9);
+}
+
+[data-tone="success"],
+.penria-prose [data-callout="tip" i],
+.penria-prose [data-callout="success" i] {
+  --feedback-bg: var(--jade3);
+  --feedback-line: var(--jade6);
+  --feedback-edge: var(--jade7);
+  --feedback-text: color-mix(in srgb, var(--jade11) var(--feedback-radix-11-mix), var(--jade12));
+  --feedback-accent: var(--jade9);
+}
+
+[data-tone="warning"],
+.penria-prose [data-callout="warning" i],
+.penria-prose [data-callout="caution" i] {
+  --feedback-bg: var(--amber3);
+  --feedback-line: var(--amber6);
+  --feedback-edge: var(--amber7);
+  --feedback-text: color-mix(in srgb, var(--amber11) var(--feedback-radix-11-mix), var(--amber12));
+  --feedback-accent: var(--amber9);
+}
+
+[data-tone="error"],
+.field-error,
+.penria-prose [data-callout="danger" i],
+.penria-prose [data-callout="error" i] {
+  --feedback-bg: var(--red3);
+  --feedback-line: var(--red6);
+  --feedback-edge: var(--red7);
+  --feedback-text: var(--red11);
+  --feedback-accent: var(--red9);
+}
+
+@media (max-width: 700px) {
+  :root {
+    --gutter: 24px;
+    --top-gap: 36px;
+    --prose-size-zh: 17px;
+    --prose-size-en: 17px;
+    --prose-lh-zh: 1.85;
+    --prose-lh-en: 1.85;
+  }
+}

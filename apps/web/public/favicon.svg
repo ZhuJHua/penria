@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Penria</title>
+  <rect width="32" height="32" rx="5" fill="#21201c" />
+  <path
+    fill="#faf9f6"
+    fill-rule="evenodd"
+    d="M8 6h9c10 0 10 13 0 13h-3v6h3v1H8v-1h2V7H8zm6 1.6v9.8h2c6.5 0 6.5-9.8 0-9.8z"
+  />
+</svg>

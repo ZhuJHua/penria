@@ -1,0 +1,244 @@
+@import "./layers.css";
+@import "./prose.css";
+
+@layer views {
+  .dialog.drawer {
+    margin: 0 0 0 auto;
+    block-size: 100%;
+    max-block-size: 100%;
+    inline-size: min(440px, 100%);
+    border-radius: 0;
+  }
+
+  .dialog.drawer .dialog-inner {
+    padding-inline-end: max(24px, env(safe-area-inset-right));
+    padding-block-end: calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .cover-drop {
+    padding: 10px 12px;
+    border: 1px dashed var(--secondary);
+  }
+
+  .cover-drop[data-over] {
+    background: var(--inset);
+  }
+
+  .cover-preview:empty {
+    display: none;
+  }
+
+  .cover-preview img {
+    display: block;
+    width: auto;
+    max-inline-size: 100%;
+    max-block-size: 140px;
+    object-fit: contain;
+    margin-block: 6px;
+  }
+
+  .editorbar {
+    padding-block-end: 12px;
+    border-block-end: 1px solid var(--hairline);
+    margin-block-end: 32px;
+  }
+
+  .editor-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    margin-block-end: 8px;
+  }
+
+  .editor-actions {
+    --od-gap: 6px;
+  }
+
+  .editor-tools {
+    --od-gap: 4px;
+  }
+
+  .editor-tools .button {
+    border-color: transparent;
+    min-inline-size: 34px;
+  }
+
+  .editor-tools .button[aria-pressed="true"] {
+    background: var(--inset);
+    border-color: var(--hairline);
+    color: var(--ink);
+  }
+
+  .editor-title {
+    display: block;
+    inline-size: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    resize: none;
+    overflow-y: hidden;
+    color: var(--ink);
+  }
+
+  .editor-body {
+    min-block-size: 45vh;
+  }
+
+  .editor-area .input-hint {
+    margin-block-end: 12px;
+  }
+
+  .ProseMirror {
+    outline: none;
+    min-block-size: 45vh;
+  }
+
+  .ProseMirror p.is-empty::before {
+    content: attr(data-placeholder);
+    color: var(--metadata);
+    float: inline-start;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .ProseMirror .ProseMirror-selectednode {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+  }
+
+  .ProseMirror .editor-code {
+    background: var(--inset);
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .ProseMirror .editor-code-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 10px 4px 14px;
+    border-block-end: 1px solid var(--hairline);
+    color: var(--metadata);
+    font: var(--interface-weight-regular) 13px / 1.5 var(--sans);
+  }
+
+  .ProseMirror .code-language {
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 2px 8px;
+    font: var(--weight-regular) 12px / 1.5 var(--mono);
+  }
+
+  .ProseMirror .code-language:focus {
+    border-color: var(--secondary);
+  }
+
+  .ProseMirror .editor-code pre {
+    margin: 0;
+    padding: 14px 16px;
+    font: var(--weight-regular) 14px / 1.65 var(--mono);
+    background: var(--inset);
+    color: var(--ink);
+    overflow-x: auto;
+    tab-size: 2;
+  }
+
+  .ProseMirror table .selectedCell {
+    background: var(--inset);
+  }
+
+  .editor-popover {
+    position: fixed;
+    z-index: 16;
+    max-inline-size: calc(100vw - 24px);
+    background: var(--paper);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    padding: 4px;
+    box-shadow: 0 6px 20px rgb(25 25 23 / 10%);
+  }
+
+  .slash-menu {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 220px;
+    max-block-size: 280px;
+    overflow-y: auto;
+  }
+
+  .slash-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 2px;
+    text-align: start;
+    color: var(--ink);
+    font: var(--interface-weight-regular) 14px / 1.45 var(--sans);
+  }
+
+  .slash-item[aria-selected="true"],
+  .slash-item:hover {
+    background: var(--inset);
+  }
+
+  .editor-publish-panel {
+    display: grid;
+    gap: 16px;
+  }
+
+  .editor-publish-summary {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    background: var(--inset);
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+  }
+
+  .editor-publish-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--hairline);
+  }
+
+  @media (max-width: 700px) {
+    .editorbar {
+      margin-block-end: 24px;
+      padding-block-end: 8px;
+    }
+
+    .editor-tools {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-block: 2px;
+    }
+
+    .editor-tools::-webkit-scrollbar {
+      display: none;
+    }
+
+    .editor-tools .button {
+      flex: none;
+      min-inline-size: 42px;
+      min-block-size: 42px;
+    }
+
+    .dialog.drawer .dialog-inner {
+      padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+    }
+  }
+}

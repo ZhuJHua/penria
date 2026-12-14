@@ -1,0 +1,19 @@
+---
+import Island from "@/components/admin/setup";
+import { t } from "@/i18n";
+import AuthLayout from "@/layouts/AuthLayout.astro";
+import { getPageData } from "@/server/page";
+import "@/styles/setup.css";
+import { getHost } from "@/server/runtime";
+import { detectRequestOrigin } from "@/server/setup-guard";
+
+const host = await getHost();
+const initialState = host.getSetupState(
+  detectRequestOrigin(Astro.locals.boundedRequest!, host.getConfig().server),
+);
+const page = await getPageData(Astro.request);
+---
+
+<AuthLayout page={page} title={t(page.locale, "setupHeading")}>
+  <Island client:only="react" page={page} initialState={initialState} />
+</AuthLayout>

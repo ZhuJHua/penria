@@ -1,0 +1,13 @@
+---
+import Island from "@/components/editor/page-editor-workspace";
+import { t } from "@/i18n";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import { getPageData } from "@/server/page";
+import "@/styles/editor.css";
+
+const page = await getPageData(Astro.request);
+---
+
+<AdminLayout page={page} title={t(page.locale, "newPage")}>
+  <Island client:only="react" page={page} />
+</AdminLayout>

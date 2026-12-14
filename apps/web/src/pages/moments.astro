@@ -1,0 +1,97 @@
+---
+import { momentQuerySchema } from "@penria/schema";
+import Icon from "@/components/public/Icon.astro";
+import { formatIsoDate, t } from "@/i18n";
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { getPageData } from "@/server/page";
+import { getRuntime } from "@/server/runtime";
+
+const runtime = await getRuntime();
+const page = await getPageData(Astro.request);
+const { locale } = page;
+const isAdmin = !!page.navigation?.admin;
+if (isAdmin) Astro.response.headers.set("Cache-Control", "private, no-store");
+const params = Astro.url.searchParams;
+const parsed = momentQuerySchema.safeParse({
+  tag: params.get("tag") || undefined,
+  page: params.get("page") || 1,
+});
+const { tag, page: current } = parsed.success ? parsed.data : { tag: undefined, page: 1 };
+const query = { tag, page: current };
+const [items, tags] = await Promise.all([
+  runtime.moments.listPublic(query, { isAdmin }),
+  runtime.moments.listDistinctPublicTags(),
+]);
+const next =
+  items.length === 20 &&
+  (await runtime.moments.listPublic({ ...query, page: current + 1 }, { isAdmin })).length > 0;
+function href(page: number, filter?: string) {
+  const query = new URLSearchParams();
+  if (filter) query.set("tag", filter);
+  if (page > 1) query.set("page", String(page));
+  return `/moments${query.size ? `?${query}` : ""}`;
+}
+const title = t(locale, "navMoments");
+---
+
+<PublicLayout page={page} title={title} pageNumber={current}>
+  <div class="stream moments">
+    <header class="page-head">
+      <h1 class="page-title">{title}</h1>
+      {(tag || tags.length > 0) && (
+        <nav class="moment-tags meta" aria-label={t(locale, "editorMetaTags")}>
+          {tag ? (
+            <a class="od-cluster" href="/moments" aria-label={t(locale, "clearTag")}>
+              #{tag}
+              <Icon name="close" />
+            </a>
+          ) : (
+            tags.map((name) => <a href={href(1, name)}>#{name}</a>)
+          )}
+        </nav>
+      )}
+    </header>
+    {!items.length && <p class="empty">{t(locale, "momentsEmpty")}</p>}
+    {items.map((note) => (
+      <article class="moment">
+        <header class="meta od-cluster">
+          <time datetime={note.createdAt}>{formatIsoDate(note.createdAt)}</time>
+          {note.pinned && <span class="entry-note">{t(locale, "pinnedNote")}</span>}
+          {note.visibility === "private" && (
+            <span class="od-cluster">
+              <Icon name="lock" />
+              {t(locale, "visibilityPrivate")}
+            </span>
+          )}
+        </header>
+        <div class="penria-prose" set:html={note.contentHtml} />
+        {note.tags.length > 0 && (
+          <footer class="moment-tags meta">
+            {note.tags.map((name) => (
+              <a href={href(1, name)}>#{name}</a>
+            ))}
+          </footer>
+        )}
+      </article>
+    ))}
+    {(current > 1 || next) && (
+      <nav class="pagination" aria-label={title}>
+        <span>
+          {current > 1 && (
+            <a rel="prev" href={href(current - 1, tag)}>
+              {t(locale, "paginationPrev")}
+            </a>
+          )}
+        </span>
+        <span class="meta">{current}</span>
+        <span>
+          {next && (
+            <a rel="next" href={href(current + 1, tag)}>
+              {t(locale, "paginationNext")}
+            </a>
+          )}
+        </span>
+      </nav>
+    )}
+  </div>
+</PublicLayout>

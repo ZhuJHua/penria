@@ -1,0 +1,247 @@
+import { z } from "zod";
+
+const http = z.httpUrl();
+const serviceHttp = z.url({ protocol: /^https?$/ });
+const key = z.string().min(1);
+export const siteHeadSchema = z.strictObject({
+  favicon: z.union([http, z.string().regex(/^\/(?!\/)[^\\\s]*$/)]).optional(),
+  meta: z
+    .strictObject({
+      description: z.string().optional(),
+      keywords: z.string().optional(),
+      author: z.string().optional(),
+    })
+    .optional(),
+  verification: z
+    .strictObject({ google: key.optional(), bing: key.optional(), baidu: key.optional() })
+    .optional(),
+});
+const head = siteHeadSchema;
+
+export const clientIpHeaderSchema = z.enum(["x-forwarded-for", "cf-connecting-ip", "x-real-ip"]);
+export type ClientIpHeader = z.infer<typeof clientIpHeaderSchema>;
+
+export const sslModeSchema = z.enum(["disable", "prefer", "require", "verify-ca", "verify-full"]);
+export type SslMode = z.infer<typeof sslModeSchema>;
+
+export const penriaConfigSchema = z.strictObject({
+  server: z
+    .strictObject({
+      host: key.default("0.0.0.0"),
+      port: z.int().min(1).max(65535).default(3000),
+      baseUrl: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
+      trustProxy: z.boolean().default(false),
+      clientIpHeader: clientIpHeaderSchema.default("x-forwarded-for"),
+    })
+    .prefault({}),
+  database: z
+    .strictObject({
+      driver: z.enum(["sqlite", "postgres"]).default("sqlite"),
+      url: key.optional(),
+      migrationUrl: key.optional(),
+      sslMode: sslModeSchema.optional(),
+    })
+    .prefault({}),
+  cache: z
+    .strictObject({
+      driver: z.enum(["memory", "redis"]).default("memory"),
+      url: z.url().optional(),
+    })
+    .prefault({}),
+  search: z
+    .strictObject({
+      driver: z.enum(["minisearch", "meilisearch"]).default("minisearch"),
+      url: serviceHttp.optional(),
+      apiKey: key.optional(),
+      indexName: key.default("penria_posts"),
+    })
+    .prefault({}),
+  storage: z
+    .strictObject({
+      driver: z.enum(["local", "s3"]).default("local"),
+      maxUploadSizeMb: z.int().positive().default(25),
+      maxImagePixels: z.int().positive().default(40_000_000),
+      s3: z
+        .strictObject({
+          endpoint: serviceHttp,
+          region: key.default("auto"),
+          bucket: key,
+          accessKeyId: key,
+          secretAccessKey: key,
+          publicBaseUrl: http.optional(),
+        })
+        .optional(),
+    })
+    .prefault({}),
+  auth: z
+    .strictObject({
+      secret: key.optional(),
+      turnstile: z.strictObject({ siteKey: key, secretKey: key }).optional(),
+    })
+    .prefault({}),
+  site: z
+    .strictObject({
+      locked: z.boolean().default(false),
+      title: key.default("Penria"),
+      description: z.string().default(""),
+      defaultLocale: z.enum(["zh-CN", "en"]).default("zh-CN"),
+      head: head.prefault({}),
+    })
+    .prefault({}),
+});
+export type PenriaConfig = z.infer<typeof penriaConfigSchema>;
+export const defaultPenriaConfig = penriaConfigSchema.parse({});
+export const generateConfigJsonSchema = () => z.toJSONSchema(penriaConfigSchema);
+
+export const commentModerationPolicySchema = z.enum(["first-time", "all", "none"]);
+export type CommentModerationPolicy = z.infer<typeof commentModerationPolicySchema>;
+
+export const commentSettingsBaseSchema = z.strictObject({
+  moderation: commentModerationPolicySchema,
+  requireEmail: z.boolean(),
+  gravatarEnabled: z.boolean(),
+  blockedWords: z.array(z.string().trim().min(1).max(100)).max(500),
+  blockedIpHashes: z.array(z.string().min(1).max(128)).max(1000),
+  maxLinks: z.int().min(0).max(50),
+});
+
+export const commentSettingsSchema = z.strictObject({
+  moderation: commentModerationPolicySchema.default("first-time"),
+  requireEmail: z.boolean().default(false),
+  gravatarEnabled: z.boolean().default(false),
+  blockedWords: z.array(z.string().trim().min(1).max(100)).max(500).default([]),
+  blockedIpHashes: z.array(z.string().min(1).max(128)).max(1000).default([]),
+  maxLinks: z.int().min(0).max(50).default(2),
+});
+export type CommentSettings = z.infer<typeof commentSettingsSchema>;
+
+export const slugStrategySchema = z.enum(["short-id", "sequence"]);
+export type SlugStrategy = z.infer<typeof slugStrategySchema>;
+
+export const captionCategorySchema = z.enum([
+  "",
+  "a",
+  "b",
+  "c",
+  "d",
+  "e",
+  "f",
+  "g",
+  "h",
+  "i",
+  "j",
+  "k",
+  "l",
+]);
+
+const clearableFavicon = z
+  .union([http, z.string().regex(/^\/(?!\/)[^\\\s]*$/), z.literal(""), z.null()])
+  .optional();
+const clearableKey = z.union([key, z.literal(""), z.null()]).optional();
+const clearableText = z.string().nullable().optional();
+
+export const updateSiteHeadSchema = z.strictObject({
+  favicon: clearableFavicon,
+  meta: z
+    .strictObject({
+      description: clearableText,
+      keywords: clearableText,
+      author: clearableText,
+    })
+    .nullable()
+    .optional(),
+  verification: z
+    .strictObject({
+      google: clearableKey,
+      bing: clearableKey,
+      baidu: clearableKey,
+    })
+    .nullable()
+    .optional(),
+});
+
+export const fontSlotSchema = z.enum(["reading", "ui"]);
+export type FontSlot = z.infer<typeof fontSlotSchema>;
+
+export const fontWeightMapSchema = z.strictObject({
+  light: z.int().min(1).max(1000),
+  regular: z.int().min(1).max(1000),
+  medium: z.int().min(1).max(1000),
+  semibold: z.int().min(1).max(1000),
+  bold: z.int().min(1).max(1000),
+});
+export type FontWeightMap = z.infer<typeof fontWeightMapSchema>;
+
+export const fontNamedInstanceSchema = z.strictObject({
+  name: z.string(),
+  weight: z.int().min(1).max(1000),
+});
+export type FontNamedInstance = z.infer<typeof fontNamedInstanceSchema>;
+
+export const customFontSlotConfigSchema = z.strictObject({
+  bundleId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+  cssUrl: z.string().regex(/^\/api\/fonts\/[A-Za-z0-9_-]{8,64}\/result\.css$/),
+  fontFamily: z.string().min(1).max(120),
+  originalName: z.string().min(1).max(200),
+  familyName: z.string().max(200).default(""),
+  format: z.enum(["ttf", "otf", "woff2"]),
+  isVariable: z.boolean(),
+  weightRange: z.tuple([z.int().min(1).max(1000), z.int().min(1).max(1000)]).nullable(),
+  defaultWeight: z.int().min(1).max(1000).nullable(),
+  defaultWeights: fontWeightMapSchema.nullable(),
+  weights: fontWeightMapSchema.nullable(),
+  instances: z.array(fontNamedInstanceSchema).max(64).default([]),
+  chunkCount: z.int().positive(),
+  totalBytes: z.int().positive(),
+  avgChunkBytes: z.int().positive(),
+  uploadedAt: z.iso.datetime({ offset: true }),
+});
+export type CustomFontSlotConfig = z.infer<typeof customFontSlotConfigSchema>;
+
+export const customFontsSettingsSchema = z.strictObject({
+  reading: customFontSlotConfigSchema.nullable().default(null),
+  ui: customFontSlotConfigSchema.nullable().default(null),
+});
+export type CustomFontsSettings = z.infer<typeof customFontsSettingsSchema>;
+
+export const siteSettingsSchema = z.strictObject({
+  locked: z.boolean().default(false),
+  title: z.string().trim().min(1).default("Penria"),
+  description: z.string().default(""),
+  defaultLocale: z.enum(["zh-CN", "en"]).default("zh-CN"),
+  defaultTheme: z.enum(["system", "light", "dark"]).default("system"),
+  slugStrategy: slugStrategySchema.default("short-id"),
+  captionMode: z.enum(["fixed", "random", "hitokoto"]).default("fixed"),
+  captionLines: z.string().max(6000).default(""),
+  captionCategory: captionCategorySchema.default("i"),
+  captionFallback: z.string().max(200).default(""),
+  author: z.string().max(100).default(""),
+  startedAt: z.union([z.literal(""), z.iso.date()]).default(""),
+  about: z.string().max(5000).default(""),
+  footerHtml: z.string().max(4000).default(""),
+  rssFullText: z.boolean().default(false),
+  head: siteHeadSchema.prefault({}),
+  comments: commentSettingsSchema.prefault({}),
+  fonts: customFontsSettingsSchema.prefault({}),
+});
+export type SiteSettings = z.infer<typeof siteSettingsSchema>;
+
+export const updateSiteSettingsSchema = z.strictObject({
+  title: z.string().trim().min(1).max(80).optional(),
+  description: z.string().max(300).optional(),
+  defaultLocale: z.enum(["zh-CN", "en"]).optional(),
+  defaultTheme: z.enum(["system", "light", "dark"]).optional(),
+  slugStrategy: slugStrategySchema.optional(),
+  captionMode: z.enum(["fixed", "random", "hitokoto"]).optional(),
+  captionLines: z.string().max(6000).optional(),
+  captionCategory: captionCategorySchema.optional(),
+  captionFallback: z.string().max(200).optional(),
+  author: z.string().max(100).optional(),
+  startedAt: z.union([z.literal(""), z.iso.date()]).optional(),
+  about: z.string().max(5000).optional(),
+  footerHtml: z.string().max(4000).optional(),
+  rssFullText: z.boolean().optional(),
+  head: updateSiteHeadSchema.optional(),
+  comments: commentSettingsBaseSchema.partial().optional(),
+});
+export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsSchema>;

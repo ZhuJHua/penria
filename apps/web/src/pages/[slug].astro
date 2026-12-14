@@ -1,0 +1,87 @@
+---
+import { pageSlugSchema } from "@penria/schema";
+import Contents from "@/components/public/Contents.astro";
+import Icon from "@/components/public/Icon.astro";
+import ArticleEngagement from "@/components/reader/article-engagement";
+import { detectTextLang, engagementMessages, t } from "@/i18n";
+import PublicLayout from "@/layouts/PublicLayout.astro";
+import { getAdmin } from "@/server/access";
+import { getPageData } from "@/server/page";
+import { getRuntime } from "@/server/runtime";
+
+const slug = Astro.params.slug!;
+if (!pageSlugSchema.safeParse(slug).success) return Astro.rewrite("/404");
+const runtime = await getRuntime();
+const preview =
+  Astro.url.searchParams.get("preview") === "draft" && !!(await getAdmin(Astro.request.headers));
+const doc = preview
+  ? await runtime.repositories.pages.getBySlug(slug)
+  : await runtime.pages.getPublicBySlug(slug);
+if (!doc) return Astro.rewrite("/404");
+if (preview) Astro.response.headers.set("Cache-Control", "private, no-store");
+const page = await getPageData(Astro.request);
+const { locale } = page;
+const { title, contentHtml, tocJson: toc } = doc;
+const comments =
+  doc.allowComments && !preview
+    ? await runtime.comments.listPublic({ kind: "page", id: doc.id })
+    : null;
+const tocTitle = t(locale, "tocTitle");
+---
+
+<PublicLayout
+  page={page}
+  title={title}
+  proseHtml={contentHtml}
+  noIndex={preview}
+  allowTurnstile={!!comments && !!runtime.config.auth.turnstile?.siteKey}
+>
+  <div class="reader-progress" aria-hidden="true"><span></span></div>
+  <div class:list={["reader-grid prose-column", { "reader-with-toc": toc.length > 0 }]}>
+    <article class="reader-center">
+      {preview && (
+        <a class="quiet meta" href={`/admin/pages/${doc.id}`}>
+          {t(locale, "backToEditor")}
+        </a>
+      )}
+      <header class="article-header"><h1 class="article-title">{title}</h1></header>
+      {toc.length > 0 && (
+        <details class="toc-inline">
+          <summary>
+            {tocTitle}
+            <Icon name="down" class="toc-chevron" />
+          </summary>
+          <Contents items={toc} locale={locale} />
+        </details>
+      )}
+      <div
+        class="penria-prose"
+        data-article
+        data-permalink={t(locale, "permalink")}
+        data-copy-code-label={t(locale, "copyCode")}
+        lang={detectTextLang(title, locale)}
+        set:html={contentHtml}
+      />
+      {comments && (
+        <ArticleEngagement
+          client:visible
+          targetKind="page"
+          targetId={doc.id}
+          messages={engagementMessages(locale)}
+          allowComments
+          initialComments={comments}
+          policy={page.site.comments}
+          initialLikes={0}
+          initialCount={comments.length}
+        />
+      )}
+    </article>
+    {toc.length > 0 && (
+      <nav class="toc-rail" aria-label={tocTitle}>
+        <p>{tocTitle}</p>
+        <Contents items={toc} locale={locale} />
+      </nav>
+    )}
+  </div>
+  <script src="../scripts/public-article.ts"></script>
+</PublicLayout>

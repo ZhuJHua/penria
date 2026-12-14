@@ -1,0 +1,20 @@
+---
+import type { CategorySummary } from "@/components/reader/types";
+import { type Locale, t } from "@/i18n";
+
+interface Props {
+  locale: Locale;
+  items: CategorySummary[];
+}
+const { locale, items } = Astro.props;
+---
+
+<nav class="breadcrumbs meta" aria-label={t(locale, "breadcrumbLabel")}>
+  <a href="/categories">{t(locale, "navCategories")}</a>
+  {items.map((item) => (
+    <>
+      <span aria-hidden="true">/</span>
+      <a href={`/categories/${encodeURIComponent(item.slug)}`}>{item.name}</a>
+    </>
+  ))}
+</nav>

@@ -1,0 +1,25 @@
+{
+  "name": "penria",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "check": "biome check --write .",
+    "schema:generate": "node --input-type=module -e \"import { generateConfigJsonSchema } from './packages/schema/src/config.ts'; console.log(JSON.stringify(generateConfigJsonSchema(), null, 2))\" > penria.config.schema.json && biome format --write penria.config.schema.json"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & tool outputs
+dist/
+.astro/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Runtime & local data
+data/
+penria-data/
+.env
+.env.*
+!.env.example
+
+# Local-only scripts & overrides
+scripts/local/
+*.local.*
+*.local
+
+# OS & editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.log
+coverage/

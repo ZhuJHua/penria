@@ -1,0 +1,13 @@
+---
+import Island from "@/components/admin/login";
+import { t } from "@/i18n";
+import AuthLayout from "@/layouts/AuthLayout.astro";
+import { getPageData } from "@/server/page";
+import "@/styles/auth.css";
+
+const page = await getPageData(Astro.request);
+---
+
+<AuthLayout page={page} title={t(page.locale, "authSignIn")}>
+  <Island client:only="react" page={page} />
+</AuthLayout>

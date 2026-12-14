@@ -1,0 +1,59 @@
+import type { CommentTarget } from "@penria/core";
+import { unlockPostSchema } from "@penria/schema";
+import { getAdmin, getClientIp, jsonError, noStoreJson, parseJsonBody, readCookie } from "./access";
+import { getRuntime } from "./runtime";
+
+const cookieName = (id: string) => `penria_unlock_${id}`;
+export const unlockToken = (request: Request, id: string) =>
+  readCookie(request.headers, cookieName(id)) ?? undefined;
+
+export async function readerAccess(request: Request, target: CommentTarget) {
+  const runtime = await getRuntime();
+  const admin = await getAdmin(request.headers);
+  const viewer = {
+    isAdmin: !!admin,
+    unlockToken: target.kind === "post" ? unlockToken(request, target.id) : undefined,
+  };
+  if (target.kind === "page") {
+    const page = await runtime.repositories.pages.getById(target.id);
+    if (page?.status !== "published") return jsonError("not_found", 404);
+    return { viewer, admin, allowComments: page.allowComments, likeCount: 0, restricted: !!admin };
+  }
+  await runtime.posts.reconcileScheduledIfDue();
+  const post = await runtime.repositories.posts.findById(target.id);
+  const access = runtime.postAccess.resolveAccess(post, viewer);
+  if (!post || access.kind === "missing") return jsonError("post_not_found", 404);
+  if (access.kind === "locked") return jsonError("password_required", 403);
+  return {
+    viewer,
+    admin,
+    allowComments: post.allowComments,
+    likeCount: post.likeCount,
+    restricted: !!admin || post.visibility !== "public" || !!post.passwordHash,
+  };
+}
+
+export async function handleUnlock(request: Request, id: string) {
+  const runtime = await getRuntime();
+  const body = await parseJsonBody(request, unlockPostSchema);
+  if (!body.ok) return body.response;
+  const post = await runtime.repositories.posts.findById(id);
+  if (!post || runtime.postAccess.resolveAccess(post).kind !== "locked")
+    return jsonError("post_not_found", 404);
+  const limit = await runtime.cache
+    .slidingWindowRateLimit(`unlock:${post.id}:${getClientIp(request)}`, 5, 60000)
+    .catch(() => null);
+  if (!limit?.allowed)
+    return jsonError("rate_limited", 429, undefined, undefined, {
+      "Retry-After": String(Math.max(1, limit?.retryAfterSeconds ?? 60)),
+    });
+  const result = await runtime.postAccess.unlock(post.id, body.data.password);
+  if (!result) return jsonError("invalid_password", 403);
+  const secure =
+    request.url.startsWith("https://") || runtime.config.server.baseUrl.startsWith("https://")
+      ? "; Secure"
+      : "";
+  return noStoreJson({ ok: true }, 200, {
+    "Set-Cookie": `${cookieName(post.id)}=${result.token}; Path=/; Max-Age=${Math.floor((result.expiresAt - Date.now()) / 1000)}; HttpOnly; SameSite=Lax${secure}`,
+  });
+}
