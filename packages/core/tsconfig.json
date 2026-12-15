@@ -1,7 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node"]
-  },
-  "include": ["src", "drizzle.sqlite.config.ts", "drizzle.postgres.config.ts"]
-}

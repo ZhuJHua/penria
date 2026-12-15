@@ -1,0 +1,172 @@
+/* Public & shared stylesheet — must never import admin, editor, or setup CSS. */
+@import "./layers.css";
+
+@import "tailwindcss" source(none);
+@import "./tokens.css";
+@import "./od-layout.css";
+@import "./foundations.css";
+
+@source "../../layouts";
+@source "../../pages";
+@source "../../components";
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-paper: var(--paper);
+  --color-inset: var(--inset);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-metadata: var(--metadata);
+  --color-hairline: var(--hairline);
+
+  --font-serif: var(--serif);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    overflow-x: clip;
+    scroll-padding-block-start: calc(var(--header-height) + 16px);
+    transition:
+      background-color var(--ink-theme) ease-out,
+      color var(--ink-theme) ease-out;
+  }
+
+  html:has(.toc-inline) {
+    scroll-padding-block-start: calc(var(--header-height) + var(--toc-bar-height, 0px) + 16px);
+  }
+
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    font: var(--interface-weight-regular) 15px / 1.6 var(--sans);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  ::selection {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  ::placeholder {
+    color: var(--metadata);
+    opacity: 1;
+  }
+
+  img {
+    max-inline-size: 100%;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    color: inherit;
+    font: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  select,
+  summary,
+  a[href],
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: pointer;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--ink);
+  }
+
+  button {
+    background: transparent;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  summary::marker {
+    color: var(--metadata);
+  }
+
+  h1,
+  h2,
+  h3,
+  p,
+  blockquote {
+    margin: 0;
+  }
+
+  hr {
+    border: 0;
+    border-block-start: 1px solid var(--hairline);
+    margin: 0;
+  }
+
+  code,
+  pre,
+  kbd,
+  .slug {
+    font-family: var(--mono);
+  }
+
+  svg {
+    vertical-align: middle;
+  }
+
+  :lang(zh-CN) {
+    quotes: "“" "”" "‘" "’";
+  }
+
+  /* Tab clears data-pointer-focus before the next control receives focus. */
+  :focus-visible {
+    outline: 2px solid var(--secondary);
+    outline-offset: 2px;
+  }
+
+  :where(input, select, textarea):focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  :root[data-pointer-focus] :focus-visible,
+  :root[data-pointer-focus] :is(input, select, textarea):focus {
+    outline: none;
+  }
+
+  [tabindex="-1"]:focus,
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+}

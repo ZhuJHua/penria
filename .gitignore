@@ -4,8 +4,11 @@ node_modules/
 
 # Build & tool outputs
 dist/
-.astro/
-.turbo/
+.nuxt/
+.nitro/
+.output/
+.cache/
+.data/
 .vite/
 *.tsbuildinfo
 

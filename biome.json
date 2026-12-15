@@ -8,7 +8,9 @@
   "files": {
     "includes": [
       "**",
-      "!**/.astro",
+      "!**/.nuxt",
+      "!**/.nitro",
+      "!**/.output",
       "!**/drizzle",
       "!**/dist",
       "!pnpm-workspace.yaml",
@@ -52,6 +54,19 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["**/*.vue"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double",
