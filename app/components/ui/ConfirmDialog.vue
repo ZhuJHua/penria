@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { t } from "#shared/i18n";
+import { useAdminLocale } from "~/composables/useAdminLocale";
+import Button from "./Button.vue";
+import Dialog, { type FocusReturnTarget } from "./Dialog.vue";
+import FeedbackNote from "./FeedbackNote.vue";
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    title: string;
+    message: string;
+    destructive?: boolean;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    busy?: boolean;
+    dismissible?: boolean;
+    returnFocusTo?: FocusReturnTarget;
+  }>(),
+  {
+    destructive: false,
+    busy: false,
+  },
+);
+
+const emit = defineEmits<{
+  close: [];
+  confirm: [];
+}>();
+
+const { locale } = useAdminLocale();
+const canDismiss = computed(() => props.dismissible ?? !props.busy);
+</script>
+
+<template>
+  <Dialog
+    :open="props.open"
+    :title="props.title"
+    :dismissible="canDismiss"
+    :return-focus-to="props.returnFocusTo"
+    initial-focus-selector="[data-confirm-cancel]"
+    @close="emit('close')"
+  >
+    <div class="form-stack">
+      <FeedbackNote :tone="props.destructive ? 'error' : 'info'">{{ props.message }}</FeedbackNote>
+      <div class="od-cluster">
+        <Button data-confirm-cancel="" :disabled="props.busy" @click="emit('close')">
+          {{ props.cancelLabel ?? t(locale, "cancel") }}
+        </Button>
+        <Button
+          variant="primary"
+          :tone="props.destructive ? 'error' : undefined"
+          :disabled="props.busy"
+          @click="emit('confirm')"
+        >
+          {{ props.confirmLabel ?? t(locale, "confirm") }}
+        </Button>
+      </div>
+    </div>
+  </Dialog>
+</template>

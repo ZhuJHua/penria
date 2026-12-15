@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import "~/assets/css/desk.css";
+import { computed } from "vue";
+import AdminShell from "~/components/admin/AdminShell.vue";
+import { ToastViewport } from "~/components/ui";
+import { useSyncDocumentPreferences } from "~/composables/useAdminLocale";
+import { useAdminSession, useAdminShellBootstrap } from "~/composables/useAdminSession";
+
+const route = useRoute();
+const isEditorRoute = computed(() => /^\/admin\/(posts|pages)\/[^/]+\/?$/.test(route.path));
+
+await useAdminShellBootstrap({ editorPreview: isEditorRoute });
+useSyncDocumentPreferences();
+
+const { signOut } = useAdminSession();
+</script>
+
+<template>
+  <AdminShell :uncontained="isEditorRoute" @sign-out="signOut">
+    <slot />
+  </AdminShell>
+  <ToastViewport />
+</template>

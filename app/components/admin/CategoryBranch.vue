@@ -1,0 +1,125 @@
+<script setup lang="ts">
+import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "lucide-vue-next";
+import { t, tf } from "#shared/i18n";
+import { ActionMenu, Button, Icon } from "~/components/ui";
+import { useAdminLocale } from "~/composables/useAdminLocale";
+import type { CategoryTreeNode } from "~/utils/admin-api";
+
+const props = withDefaults(
+  defineProps<{
+    nodes: readonly CategoryTreeNode[];
+    collapsedIds: ReadonlySet<string>;
+    flatCategoryIds: readonly string[];
+    busy: boolean;
+    isRoot?: boolean;
+  }>(),
+  {
+    isRoot: false,
+  },
+);
+
+const emit = defineEmits<{
+  toggle: [id: string];
+  edit: [node: CategoryTreeNode];
+  addSub: [parentId: string];
+  delete: [payload: { cat: CategoryTreeNode; nextFocusId: string | null }];
+}>();
+
+const { locale } = useAdminLocale();
+
+function nextFocusFor(id: string) {
+  const flatIdx = props.flatCategoryIds.indexOf(id);
+  return props.flatCategoryIds[flatIdx + 1] ?? props.flatCategoryIds[flatIdx - 1] ?? null;
+}
+
+function branchCountText(node: CategoryTreeNode) {
+  const total = node.totalPostCount ?? node.postCount ?? 0;
+  const direct = node.directPostCount ?? total;
+  return node.children.length > 0
+    ? tf(locale.value, "adminCategoryBranchCounts", { direct, total })
+    : tf(locale.value, "articleCount", { count: total });
+}
+</script>
+
+<template>
+  <ul
+    v-if="props.nodes.length > 0"
+    :class="props.isRoot ? 'tree tree-admin desk-panel' : undefined"
+  >
+    <li v-for="node in props.nodes" :key="node.id" :data-category-row="node.id">
+      <div class="desk-row">
+        <div class="od-field">
+          <div class="od-cluster">
+            <Button
+              v-if="node.children.length > 0"
+              variant="icon"
+              :aria-expanded="!props.collapsedIds.has(node.id)"
+              :aria-label="
+                t(
+                  locale,
+                  props.collapsedIds.has(node.id) ? 'adminExpandCategory' : 'adminCollapseCategory',
+                )
+              "
+              @click="emit('toggle', node.id)"
+            >
+              <Icon
+                :icon="props.collapsedIds.has(node.id) ? ChevronRight : ChevronDown"
+                :size="15"
+              />
+            </Button>
+            <span class="admin-note-title">{{ node.name }}</span>
+          </div>
+          <div class="tree-branch-meta">
+            <span class="slug">/{{ node.slug }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ branchCountText(node) }}</span>
+          </div>
+          <span v-if="node.description" class="meta">{{ node.description }}</span>
+        </div>
+
+        <div class="desk-row-actions">
+          <Button variant="quiet" :disabled="props.busy" @click="emit('edit', node)">
+            <Icon :icon="Pencil" :size="14" />
+            {{ t(locale, "edit") }}
+          </Button>
+          <ActionMenu
+            :label="t(locale, 'moreActions')"
+            :disabled="props.busy"
+            :items="[
+              ...(node.depth < 3
+                ? [
+                    {
+                      id: 'add-sub',
+                      label: t(locale, 'adminAddSubcategory'),
+                      icon: FolderPlus,
+                      onSelect: () => emit('addSub', node.id),
+                    },
+                  ]
+                : []),
+              { id: 'sep-del', type: 'separator', hidden: node.depth >= 3 },
+              {
+                id: 'delete',
+                label: t(locale, 'delete'),
+                icon: Trash2,
+                tone: 'error',
+                onSelect: () => emit('delete', { cat: node, nextFocusId: nextFocusFor(node.id) }),
+              },
+            ]"
+          />
+        </div>
+      </div>
+
+      <CategoryBranch
+        v-if="node.children.length > 0 && !props.collapsedIds.has(node.id)"
+        :nodes="node.children"
+        :collapsed-ids="props.collapsedIds"
+        :flat-category-ids="props.flatCategoryIds"
+        :busy="props.busy"
+        @toggle="emit('toggle', $event)"
+        @edit="emit('edit', $event)"
+        @add-sub="emit('addSub', $event)"
+        @delete="emit('delete', $event)"
+      />
+    </li>
+  </ul>
+</template>
