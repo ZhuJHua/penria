@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import type { Editor } from "@tiptap/core";
+import { EditorContent, useEditor } from "@tiptap/vue-3";
+import { onBeforeUnmount, watch } from "vue";
+import {
+  createPenriaEditorExtensions,
+  EMPTY_PENRIA_DOC,
+  normalizePenriaDoc,
+  type RichMediaAsset,
+  type RichNodeLabels,
+} from "#shared/editor/tiptap";
+import type { TiptapDoc } from "#shared/schema";
+
+const props = withDefaults(
+  defineProps<{
+    content?: TiptapDoc;
+    editable?: boolean;
+    placeholder?: string;
+    ariaLabel?: string;
+    codeBlockLabel?: string;
+    codeLanguageLabel?: string;
+    plainTextLabel?: string;
+    richNodeLabels?: Partial<RichNodeLabels>;
+    className?: string;
+    onKeyDown?: (event: KeyboardEvent, editor: Editor) => boolean;
+    onPickMediaAsset?: (
+      kind: "audio" | "video" | "image",
+      onSelect: (asset: RichMediaAsset) => void,
+    ) => void;
+  }>(),
+  {
+    content: undefined,
+    editable: true,
+    placeholder: undefined,
+    ariaLabel: "Article body",
+    codeBlockLabel: undefined,
+    codeLanguageLabel: undefined,
+    plainTextLabel: undefined,
+    richNodeLabels: undefined,
+    className: undefined,
+    onKeyDown: undefined,
+    onPickMediaAsset: undefined,
+  },
+);
+
+const emit = defineEmits<{
+  change: [doc: TiptapDoc];
+  ready: [editor: Editor | null];
+  selectionChange: [editor: Editor];
+  focusChange: [focused: boolean, editor: Editor];
+  mediaFiles: [files: File[], editor: Editor, position?: number];
+  imageFiles: [files: File[], editor: Editor, position?: number];
+}>();
+
+function extractMediaFiles(transfer: DataTransfer | null | undefined): File[] {
+  if (!transfer?.files?.length) return [];
+  return [...transfer.files].filter(
+    (file) =>
+      file.type.startsWith("image/") ||
+      file.type.startsWith("audio/") ||
+      file.type.startsWith("video/"),
+  );
+}
+
+const initialContent: TiptapDoc = props.content
+  ? normalizePenriaDoc(props.content)
+  : structuredClone(EMPTY_PENRIA_DOC);
+
+const extensions = createPenriaEditorExtensions({
+  placeholder: props.placeholder,
+  codeBlockLabel: props.codeBlockLabel,
+  codeLanguageLabel: props.codeLanguageLabel,
+  plainTextLabel: props.plainTextLabel,
+  richNodeLabels: props.richNodeLabels,
+  onPickMediaAsset: (kind, onSelect) => {
+    props.onPickMediaAsset?.(kind, onSelect);
+  },
+});
+
+const editor = useEditor({
+  extensions,
+  content: initialContent,
+  editable: props.editable,
+  editorProps: {
+    attributes: {
+      class: "prose penria-prose",
+      role: "textbox",
+      "aria-multiline": "true",
+      "aria-label": props.ariaLabel,
+    },
+    handleKeyDown: (_view, event) => {
+      const instance = editor.value;
+      if (!instance || !props.onKeyDown) return false;
+      return props.onKeyDown(event, instance);
+    },
+    handlePaste: (_view, event) => {
+      const instance = editor.value;
+      const media = extractMediaFiles(event.clipboardData);
+      if (!instance || media.length === 0) return false;
+      event.preventDefault();
+      emit("mediaFiles", media, instance, instance.state.selection.from);
+      const images = media.filter((file) => file.type.startsWith("image/"));
+      if (images.length > 0) {
+        emit("imageFiles", images, instance, instance.state.selection.from);
+      }
+      return true;
+    },
+    handleDrop: (view, event, _slice, moved) => {
+      if (moved) return false;
+      const instance = editor.value;
+      const media = extractMediaFiles(event.dataTransfer);
+      if (!instance || media.length === 0) return false;
+      const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+      event.preventDefault();
+      emit("mediaFiles", media, instance, coords?.pos);
+      const images = media.filter((file) => file.type.startsWith("image/"));
+      if (images.length > 0) {
+        emit("imageFiles", images, instance, coords?.pos);
+      }
+      return true;
+    },
+  },
+  onUpdate: ({ editor: current }) => {
+    const normalized = normalizePenriaDoc(current.getJSON());
+    emit("change", normalized);
+    emit("selectionChange", current);
+  },
+  onSelectionUpdate: ({ editor: current }) => {
+    emit("selectionChange", current);
+  },
+  onFocus: ({ editor: current }) => {
+    emit("focusChange", true, current);
+  },
+  onBlur: ({ editor: current }) => {
+    emit("focusChange", false, current);
+  },
+});
+
+watch(
+  () => props.editable,
+  (nextEditable) => {
+    if (editor.value && editor.value.isEditable !== nextEditable) {
+      editor.value.setEditable(nextEditable, false);
+    }
+  },
+);
+
+watch(
+  editor,
+  (instance) => {
+    emit("ready", instance ?? null);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  emit("ready", null);
+  editor.value?.destroy();
+});
+</script>
+
+<template>
+  <EditorContent v-if="editor" :editor="editor" :class="className" />
+</template>

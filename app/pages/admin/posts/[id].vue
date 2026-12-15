@@ -1,0 +1,131 @@
+<script setup lang="ts">
+import { RefreshCw } from "lucide-vue-next";
+import { computed, onMounted, ref, watch } from "vue";
+import { t } from "#shared/i18n";
+import EditorSessionNotice from "~/components/editor/EditorSessionNotice.vue";
+import { useEditorLocale } from "~/components/editor/editor-helpers";
+import PostEditorWorkspace from "~/components/editor/PostEditorWorkspace.vue";
+import {
+  AdminApiError,
+  type AdminPostDetail,
+  adminApi,
+  type CategoryRecord,
+  type CategoryTreeNode,
+  type TagRecord,
+} from "~/utils/admin-api";
+
+definePageMeta({
+  layout: "admin",
+});
+
+const route = useRoute();
+const locale = useEditorLocale();
+
+const postId = computed(() => String(route.params.id ?? ""));
+const initialPreview = computed(() => {
+  const raw = route.query.preview;
+  return raw === "draft" || raw === "published";
+});
+
+useHead(() => ({
+  title: t(locale.value, "editorPageTitle"),
+}));
+
+type LoadState =
+  | { status: "loading" }
+  | { status: "unauthorized" }
+  | { status: "not_found" }
+  | { status: "error" }
+  | {
+      status: "ready";
+      post: AdminPostDetail;
+      categories: CategoryRecord[];
+      categoryTree: CategoryTreeNode[];
+      tags: TagRecord[];
+    };
+
+const state = ref<LoadState>({ status: "loading" });
+let loadToken = 0;
+
+async function loadPost() {
+  const id = postId.value;
+  if (!id) {
+    state.value = { status: "not_found" };
+    return;
+  }
+  const token = ++loadToken;
+  state.value = { status: "loading" };
+  try {
+    const [postRes, taxRes] = await Promise.all([adminApi.getPost(id), adminApi.getTaxonomy()]);
+    if (token !== loadToken) return;
+    state.value = {
+      status: "ready",
+      post: postRes.post,
+      categories: taxRes.categories,
+      categoryTree: taxRes.categoryTree,
+      tags: taxRes.tags,
+    };
+  } catch (error) {
+    if (token !== loadToken) return;
+    if (error instanceof AdminApiError && error.status === 401) {
+      state.value = { status: "unauthorized" };
+    } else if (error instanceof AdminApiError && error.status === 404) {
+      state.value = { status: "not_found" };
+    } else {
+      state.value = { status: "error" };
+    }
+  }
+}
+
+onMounted(() => {
+  void loadPost();
+});
+
+watch(postId, () => {
+  if (import.meta.client) {
+    void loadPost();
+  }
+});
+</script>
+
+<template>
+  <div v-if="state.status === 'loading'" class="desk">
+    <p class="empty">{{ t(locale, "loading") }}</p>
+  </div>
+
+  <div v-else-if="state.status === 'unauthorized'" class="desk">
+    <EditorSessionNotice :locale="locale" />
+  </div>
+
+  <div v-else-if="state.status === 'error'" class="desk form-stack">
+    <p class="feedback-note" data-tone="error" role="alert">{{ t(locale, "loadFailed") }}</p>
+    <div class="od-cluster">
+      <button type="button" class="button" @click="void loadPost()">
+        <RefreshCw :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        {{ t(locale, "retry") }}
+      </button>
+      <a class="button" href="/admin">
+        {{ t(locale, "navArticles") }}
+      </a>
+    </div>
+  </div>
+
+  <div v-else-if="state.status === 'not_found'" class="desk form-stack">
+    <h1 class="page-title">{{ t(locale, "draftNotFound") }}</h1>
+    <div>
+      <a class="button" href="/admin">
+        {{ t(locale, "navArticles") }}
+      </a>
+    </div>
+  </div>
+
+  <PostEditorWorkspace
+    v-else
+    :key="state.post.id"
+    :initial-post="state.post"
+    :categories="state.categories"
+    :category-tree="state.categoryTree"
+    :tags="state.tags"
+    :initial-preview="initialPreview"
+  />
+</template>
