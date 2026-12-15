@@ -1,7 +1,7 @@
 import type {
+  OpenSetupState,
   SetupCompleteResponse,
   SetupProbeStatus,
-  SetupStateResponse,
   SetupTestConnectionResponse,
   SslMode,
 } from "@penria/schema";
@@ -65,11 +65,11 @@ interface SiteFieldErrors {
 
 const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function SetupWizard({ initialState }: { initialState: SetupStateResponse }) {
+export function SetupWizard({ initialState }: { initialState: OpenSetupState }) {
   const { locale, setLocale, toast } = useSite();
 
   const [step, setStep] = useState<SetupStep>(1);
-  const [setupClosed, setSetupClosed] = useState(!initialState.setupRequired);
+  const [setupClosed, setSetupClosed] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
   const [verifiedToken, setVerifiedToken] = useState("");
   const [showToken, setShowToken] = useState(false);

@@ -516,8 +516,8 @@ test("rich content blocks validate, normalize, track media refs, and render clea
   ]);
 
   const { html, rendererVersion } = await renderDocument(richDoc);
-  expect(rendererVersion).toBe("v4");
-  expect(RENDERER_VERSION).toBe("v4");
+  expect(rendererVersion).toBe("v5");
+  expect(RENDERER_VERSION).toBe("v5");
   for (const fragment of [
     'class="audio-card"',
     "data-audio-player",
@@ -650,4 +650,21 @@ test("Penria Markdown directive dialect round-trips nested containers and preser
   const parsed = markdownToPenriaDoc(md);
   expect(validateTiptapDoc(parsed).success).toBe(true);
   expect(docToMarkdown(parsed, { dialect: "penria" })).toBe(md);
+
+  // Backslash & unclosed backtick inputs stay linear-time (no ReDoS / O(N^2))
+  const start = performance.now();
+  const nasty = [
+    `\`\`\`ts title="${"\\".repeat(200)}`,
+    "```",
+    `![${"\\".repeat(200)}](https://example.com/a.png`,
+    "`".repeat(2000),
+  ].join("\n\n");
+  const parsedNasty = markdownToPenriaDoc(nasty);
+  expect(validateTiptapDoc(parsedNasty).success).toBe(true);
+  expect(performance.now() - start).toBeLessThan(200);
+});
+
+test("malformed nested tabs and columns consume each container once", () => {
+  const input = `${":::tabs\n:::columns\n".repeat(30)}orphan\n${":::\n".repeat(60)}after`;
+  expect(markdownToPenriaDoc(input).content.at(-1)?.content?.[0]?.text).toBe("after");
 });

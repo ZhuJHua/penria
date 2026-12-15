@@ -15,10 +15,13 @@ import {
   fontSlotSchema,
   generateConfigJsonSchema,
   mediaCheckRequestSchema,
+  meilisearchUrlSchema,
   pageSlugSchema,
   penriaConfigSchema,
   postgresConnectionInputSchema,
+  postgresHostSchema,
   postVisibilitySchema,
+  publicSearchQuerySchema,
   publishPostSchema,
   RESERVED_PAGE_SLUGS,
   setupCompleteSchema,
@@ -298,7 +301,7 @@ test("validates PostgreSQL config fields and Setup API contracts", () => {
       },
       envDrivers: {},
       existingAuthSecretPresent: true,
-    }).existingAuthSecretPresent,
+    }).setupRequired,
   ).toBe(true);
   expect(
     setupCompleteSchema.parse({
@@ -419,4 +422,42 @@ test("page slugs, moments, and moment patches are validated at the boundary", ()
   expect(updateMomentSchema.parse({ contentMd: "edit" })).toEqual({ contentMd: "edit" });
   for (const expectedUpdatedAt of ["today", 123, null])
     expect(updateMomentSchema.safeParse({ expectedUpdatedAt }).success).toBe(false);
+});
+
+test("closed setup is minimal and public queries and connection URLs are bounded", () => {
+  expect(setupStateResponseSchema.parse({ setupRequired: false })).toEqual({
+    setupRequired: false,
+  });
+  expect(
+    setupStateResponseSchema.safeParse({ setupRequired: false, tokenHintPath: "secret" }).success,
+  ).toBe(false);
+  expect(publicSearchQuerySchema.parse({ q: "  hello ", limit: "50" })).toEqual({
+    q: "hello",
+    limit: 50,
+  });
+  for (const query of [{ q: "a".repeat(201) }, { limit: 0 }, { limit: 51 }, { limit: 1.5 }])
+    expect(publicSearchQuerySchema.safeParse(query).success).toBe(false);
+  for (const url of [
+    "https://user@host",
+    "http://host?",
+    "http://host#",
+    "ftp://host",
+    "http://@host",
+  ])
+    expect(meilisearchUrlSchema.safeParse(url).success).toBe(false);
+});
+
+test("structured PostgreSQL hosts exclude URL components", () => {
+  for (const host of ["postgres", "db.example", "::1", "[::1]"])
+    expect(postgresHostSchema.safeParse(host).success).toBe(true);
+  for (const host of [
+    "db:123",
+    "user@db",
+    "db/path",
+    "db#fragment",
+    "[::1]:5555",
+    "db?query",
+    "db%2fpath",
+  ])
+    expect(postgresHostSchema.safeParse(host).success).toBe(false);
 });

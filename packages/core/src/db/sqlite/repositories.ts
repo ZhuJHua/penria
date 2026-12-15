@@ -12,6 +12,7 @@ import {
   gte,
   inArray,
   isNull,
+  like,
   lte,
   min,
   ne,
@@ -80,10 +81,12 @@ import {
   postReferences,
   posts,
   postTags,
+  sessions,
   siteSettings,
   tags,
   twoFactors,
   users,
+  verifications,
 } from "./schema";
 
 type SqliteExecutor = PenriaDatabase | Parameters<Parameters<PenriaDatabase["transaction"]>[0]>[0];
@@ -549,7 +552,13 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
 
   return {
     moments: {
-      list: async ({ tag, page = 1, pageSize = 20, includePrivate = false } = {}) =>
+      list: async ({
+        tag,
+        page = 1,
+        pageSize = 20,
+        lookahead = false,
+        includePrivate = false,
+      } = {}) =>
         db
           .select()
           .from(moments)
@@ -562,7 +571,7 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
             ),
           )
           .orderBy(desc(moments.pinned), desc(moments.createdAt), desc(moments.id))
-          .limit(pageSize)
+          .limit(pageSize + (lookahead ? 1 : 0))
           .offset((page - 1) * pageSize)
           .all(),
       hasPublicMoments: async () =>
@@ -2216,6 +2225,15 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
               .where(eq(users.twoFactorEnabled, true))
               .run().changes,
           );
+          tx.delete(sessions).run();
+          tx.delete(verifications)
+            .where(
+              or(
+                like(verifications.identifier, "2fa-%"),
+                like(verifications.identifier, "trust-device-%"),
+              ),
+            )
+            .run();
           return Math.max(deleted, updated);
         }, "immediate"),
     },

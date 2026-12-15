@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { RENDERER_VERSION, renderDocument } from "@penria/editor/renderer";
 import { extractDiaryLinkIds, extractLeadHeading, plainText } from "@penria/editor/schema";
 import {
@@ -595,23 +595,21 @@ export class PostService {
   }> {
     const now = new Date();
     await this.reconcileScheduledIfDue(now);
-    const trimmed = query.trim();
-    if (!trimmed) return { query: "", results: [] };
-    const safeLimit = Math.max(1, Math.min(50, limit));
+    if (!query) return { query: "", results: [] };
     // Over-fetch slightly so unpublished/locked IDs filtered below don't truncate results.
-    const rankedIds = await this.search.search(trimmed, Math.min(100, safeLimit * 2));
-    if (!rankedIds.length) return { query: trimmed, results: [] };
+    const rankedIds = await this.search.search(query, Math.min(100, limit * 2));
+    if (!rankedIds.length) return { query, results: [] };
     const liveRows = await this.repositories.posts.findPublishedSummariesByIds(rankedIds, now);
     const liveById = new Map(liveRows.map((row) => [row.id, row]));
     const ordered = rankedIds
       .map((id) => liveById.get(id))
       .filter((row): row is PostSearchSummary => Boolean(row))
-      .slice(0, safeLimit);
-    if (!ordered.length) return { query: trimmed, results: [] };
+      .slice(0, limit);
+    if (!ordered.length) return { query, results: [] };
     const summaries = await this.enrichPublicSummaries(ordered);
-    const terms = trimmed.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const terms = [...new Set(query.toLocaleLowerCase().split(/\s+/).filter(Boolean))].slice(0, 16);
     return {
-      query: trimmed,
+      query,
       results: summaries.map((summary, i) => ({
         ...summary,
         snippet: buildSnippet(ordered[i]!.excerpt, ordered[i]!.contentText, terms),
@@ -791,7 +789,6 @@ export class PostService {
     scopeKey: string,
     requestHash: string,
     now: Date,
-    legacyPayload?: Omit<CreatePostInput, "visibility" | "accessPassword">,
   ): Promise<{
     post: AdminPostDetail;
     initialVersion: number;
@@ -813,12 +810,7 @@ export class PostService {
       existingPost && existingPost.status !== "deleted"
         ? await this.toAdminDetail(existingPost)
         : null;
-    if (
-      existingKey.requestHash !== requestHash &&
-      (!legacyPayload ||
-        existingKey.requestHash !==
-          createHash("sha256").update(JSON.stringify(legacyPayload)).digest("hex"))
-    ) {
+    if (existingKey.requestHash !== requestHash) {
       throw new PostError(
         "idempotency_mismatch",
         409,
@@ -863,14 +855,7 @@ export class PostService {
     const requestHash = scopeKey ? this.access.requestHash({ ...input, accessPassword }) : null;
 
     if (scopeKey && requestHash) {
-      // Before visibility and passwords, public creates used an unkeyed digest.
-      const { visibility, ...legacyPayload } = input;
-      const preExisting = await this.lookupIdempotentCreate(
-        scopeKey,
-        requestHash,
-        new Date(),
-        visibility === "public" && accessPassword === undefined ? legacyPayload : undefined,
-      );
+      const preExisting = await this.lookupIdempotentCreate(scopeKey, requestHash, new Date());
       if (preExisting) return { ...preExisting, replayed: true };
     }
 

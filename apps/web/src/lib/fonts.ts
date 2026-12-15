@@ -28,7 +28,10 @@ const SLOT_META: Readonly<
 };
 
 function escapeCssFamily(family: string): string {
-  return family.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+  return family
+    .replace(/[\r\n\f\0]/g, "")
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"', '\\"');
 }
 
 export function getActiveFontWeights(

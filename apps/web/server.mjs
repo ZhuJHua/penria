@@ -1,7 +1,7 @@
 import { createReadStream, existsSync } from "node:fs";
-import { realpath, stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { createServer } from "node:http";
-import { extname, resolve, sep } from "node:path";
+import { extname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { handler } from "./dist/server/entry.mjs";
@@ -17,7 +17,6 @@ if (!process.env.PENRIA_MIGRATIONS_ROOT && !process.env.PENRIA_MIGRATIONS_DIR) {
   }
 }
 
-const client = await realpath(new URL("./dist/client/", import.meta.url));
 const types = {
   ".avif": "image/avif",
   ".css": "text/css; charset=utf-8",
@@ -43,37 +42,32 @@ const types = {
   ".xml": "application/xml",
 };
 
+export async function indexAssets(directory, prefix = "", assets = new Map()) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (!prefix && /^(?:api|admin|setup)(?:\.html)?$/i.test(entry.name)) continue;
+    const file = join(directory, entry.name);
+    const path = `${prefix}/${encodeURIComponent(entry.name)}`;
+    if (entry.isDirectory()) await indexAssets(file, path, assets);
+    if (entry.isFile())
+      assets.set(path, {
+        file,
+        size: (await stat(file)).size,
+        type: types[extname(file).toLowerCase()] ?? "application/octet-stream",
+      });
+  }
+  return assets;
+}
+
+const assets = await indexAssets(fileURLToPath(new URL("./dist/client/", import.meta.url)));
+
 async function serveStatic(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") return false;
-  let path;
-  try {
-    path = decodeURIComponent(req.url.split("?")[0]);
-  } catch {
-    return false;
-  }
-  if (
-    !path.startsWith("/") ||
-    path.endsWith("/") ||
-    /^\/(?:api|admin|setup)(?:\/|\.html$|$)/.test(path)
-  )
-    return false;
-  if (path.includes("\\") || path.includes("\0") || path.split("/").includes("..")) return false;
-  let file = resolve(client, `.${path}`);
-  if (!file.startsWith(client + sep)) return false;
-  let info;
-  try {
-    file = await realpath(file);
-    if (!file.startsWith(client + sep)) return false;
-    info = await stat(file);
-  } catch (error) {
-    if (error.code === "ENOENT" || error.code === "ENOTDIR") return false;
-    throw error;
-  }
-  if (!info.isFile()) return false;
-
-  const type = types[extname(file).toLowerCase()] ?? "application/octet-stream";
+  const path = req.url.split("?")[0];
+  const entry = assets.get(path);
+  if (!entry) return false;
+  const { file, type } = entry;
   res.setHeader("Content-Type", type);
-  res.setHeader("Content-Length", info.size);
+  res.setHeader("Content-Length", entry.size);
   res.setHeader(
     "Cache-Control",
     path.startsWith("/_astro/")
@@ -88,7 +82,7 @@ async function serveStatic(req, res) {
 }
 
 const inFlight = new Set();
-const server = createServer(async (req, res) => {
+export const server = createServer(async (req, res) => {
   const completed = new Promise((resolve) => {
     res.once("finish", resolve);
     res.once("close", resolve);
@@ -108,7 +102,7 @@ const server = createServer(async (req, res) => {
     if (res.destroyed) return;
     console.error(error);
     if (res.headersSent) res.destroy();
-    else res.writeHead(500).end();
+    else res.writeHead(500, { "Cache-Control": "private, no-store" }).end();
   }
 });
 
@@ -121,17 +115,19 @@ async function shutdown() {
   await globalThis.penria?.shutdown();
 }
 
-for (const signal of ["SIGTERM", "SIGINT"]) {
-  process.on(signal, () => {
-    shutdown().catch((error) => {
-      console.error("Penria shutdown failed", error);
-      process.exitCode = 1;
+if (import.meta.main) {
+  for (const signal of ["SIGTERM", "SIGINT"]) {
+    process.on(signal, () => {
+      shutdown().catch((error) => {
+        console.error("Penria shutdown failed", error);
+        process.exitCode = 1;
+      });
     });
-  });
-}
+  }
 
-server.on("error", (error) => {
-  console.error("Penria HTTP server failed", error);
-  process.exitCode = 1;
-});
-server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? "0.0.0.0");
+  server.on("error", (error) => {
+    console.error("Penria HTTP server failed", error);
+    process.exitCode = 1;
+  });
+  server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? "0.0.0.0");
+}

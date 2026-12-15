@@ -1,4 +1,4 @@
-import { MemoryCacheProvider, type PenriaHost, SetupError } from "@penria/core";
+import { createRateLimiter, type PenriaHost, SetupError } from "@penria/core";
 import {
   setupCompleteSchema,
   setupTestConnectionSchema,
@@ -8,29 +8,7 @@ import { getClientIp, jsonError, noStoreJson, parseJsonBody } from "./access";
 import { getHost } from "./runtime";
 import { detectRequestOrigin } from "./setup-guard";
 
-const setupRateLimitCache = new MemoryCacheProvider(2048);
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-
-async function checkSetupRateLimit(
-  bucket: string,
-  clientIp: string,
-  limit: number,
-  windowMs = RATE_WINDOW_MS,
-): Promise<{ allowed: true } | { allowed: false; retryAfter: number }> {
-  const key = `setup:${bucket}:${clientIp || "unknown"}`;
-  const now = Date.now();
-  const windowStart = now - windowMs;
-  const timestamps = ((await setupRateLimitCache.get<number[]>(key)) ?? []).filter(
-    (ts) => ts > windowStart,
-  );
-  if (timestamps.length >= limit) {
-    const retryAfter = Math.max(1, Math.ceil((timestamps[0]! + windowMs - now) / 1000));
-    return { allowed: false, retryAfter };
-  }
-  timestamps.push(now);
-  await setupRateLimitCache.set(key, timestamps, windowMs);
-  return { allowed: true };
-}
+const rateLimit = createRateLimiter();
 
 function mapSetupError(error: unknown): Response {
   if (error instanceof SetupError) {
@@ -51,6 +29,9 @@ function mapSetupError(error: unknown): Response {
 
 export async function handleGetSetupState(request: Request): Promise<Response> {
   const host = await getHost();
+  if (!host.isSetupRequired()) {
+    return noStoreJson({ setupRequired: false });
+  }
   const detectedBaseUrl = detectRequestOrigin(request, host.getConfig().server);
   return noStoreJson(host.getSetupState(detectedBaseUrl));
 }
@@ -69,17 +50,25 @@ async function runSetupAction<T>(
   if (!host.isSetupRequired()) {
     return jsonError("setup_closed", 409, "Setup is already completed");
   }
-  const limit = await checkSetupRateLimit(config.bucket, getClientIp(request), config.limit);
+  const limit = await rateLimit(
+    config.bucket,
+    getClientIp(request) || "unknown",
+    config.limit,
+    10 * 60_000,
+  );
   if (!limit.allowed) {
     return jsonError(
       "rate_limited",
       429,
       config.rateLimitMessage,
-      { retryAfter: limit.retryAfter, retryAfterSeconds: limit.retryAfter },
-      { "Retry-After": String(limit.retryAfter) },
+      { retryAfter: limit.retryAfterSeconds, retryAfterSeconds: limit.retryAfterSeconds },
+      { "Retry-After": String(limit.retryAfterSeconds) },
     );
   }
-  const body = await parseJsonBody(request, config.schema);
+  const body = await parseJsonBody(request, config.schema, {
+    validationCode: ([field]) =>
+      field === "config" || field === "infrastructure" ? "invalid_config" : "validation_error",
+  });
   if (!body.ok) return body.response;
   try {
     return await run(host, body.data);

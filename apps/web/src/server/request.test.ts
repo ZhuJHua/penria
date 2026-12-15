@@ -3,6 +3,7 @@ import { penriaConfigSchema } from "@penria/schema";
 import type { APIContext } from "astro";
 import { describe, expect, it, vi } from "vitest";
 import { adminApi } from "@/components/admin/api";
+import { unlockMessage } from "@/components/public/unlock-message";
 import { onRequest } from "@/middleware";
 import { POST as unlock } from "@/pages/api/posts/[id]/unlock";
 import {
@@ -22,6 +23,7 @@ import {
   pageRedirect,
   secureResponse,
 } from "./security";
+import { handleCompleteSetup, handleTestSetupConnection } from "./setup";
 import { detectRequestOrigin } from "./setup-guard";
 
 const baseUrl = "https://blog.example.org";
@@ -34,6 +36,18 @@ const unlockPassword = vi.fn();
 const findById = vi.fn();
 const canReadMedia = vi.fn();
 const storageGet = vi.fn();
+const storageOpenStream = vi.fn((buf: Buffer) => new Response(new Uint8Array(buf)).body);
+const openRead = vi.fn(
+  async (_key: string, select: (size: number) => { start: number; end: number } | null) => {
+    const buf: Buffer | undefined = await storageGet();
+    if (!buf) return null;
+    const range = select(buf.length);
+    return {
+      size: buf.length,
+      body: range ? storageOpenStream(buf.subarray(range.start, range.end + 1)) : null,
+    };
+  },
+);
 const verifyApiKey = vi.fn();
 const listPublic = vi.fn(async () => []);
 const published = {
@@ -55,9 +69,16 @@ vi.mock("./runtime", async (importOriginal) => ({
   getRuntime: async () => ({
     config,
     posts: { withdraw, reconcileScheduledIfDue: async () => false },
-    cache: { slidingWindowRateLimit: limiter },
-    postAccess: { resolveAccess, unlock: unlockPassword, canReadMedia },
-    storage: { get: storageGet },
+    rateLimit: limiter,
+    postAccess: {
+      resolveAccess,
+      unlock: async (_id: string, _password: string, charge: () => Promise<void>) => {
+        await charge();
+        return unlockPassword();
+      },
+      canReadMedia,
+    },
+    storage: { get: storageGet, openRead },
     comments: { listPublic },
     repositories: {
       posts: { findById },
@@ -70,8 +91,9 @@ vi.mock("./runtime", async (importOriginal) => ({
       media: {
         findById: async (id: string) => ({
           status: "ready",
-          visibility: id === "public-media" ? "public" : "private",
-          mimeType: "image/png",
+          visibility: id === "public-media" || id === "html-media" ? "public" : "private",
+          mimeType: id === "html-media" ? "text/html" : "image/png",
+          originalName: id === "html-media" ? "note.html" : "photo.png",
           sha256: "sha",
           storageKey: "img",
         }),
@@ -126,6 +148,16 @@ describe("transport trust", () => {
       resolveTrustedClientIp(headers, remote, { ...server, clientIpHeader: "cf-connecting-ip" }),
     ).toBe("203.0.113.1");
     expect(resolveTrustedClientIp(new Headers(), remote, server)).toBe(remote);
+    expect(
+      resolveTrustedClientIp(
+        new Headers({ "x-forwarded-for": "not-an-ip, ::ffff:203.0.113.9" }),
+        remote,
+        server,
+      ),
+    ).toBe("203.0.113.9");
+    expect(
+      resolveTrustedClientIp(new Headers({ "x-forwarded-for": "not-an-ip" }), remote, server),
+    ).toBe(remote);
   });
 
   it("uses the direct host for the initial setup page", async () => {
@@ -247,7 +279,11 @@ describe("route-aware body limits", () => {
   it("returns 413 when an upload exceeds the limit even if the handler catches parse errors", async () => {
     for (const caught of [true, false]) {
       const url = new URL("/api/admin/media", baseUrl);
-      const request = new Request(url, { method: "POST", body: new Uint8Array(5 * MIB + 1) });
+      const request = new Request(url, {
+        method: "POST",
+        headers: { origin: baseUrl },
+        body: new Uint8Array(5 * MIB + 1),
+      });
       const context = {
         url,
         request,
@@ -373,6 +409,32 @@ describe("CSRF", () => {
     );
   });
 
+  it("rejects malformed Redis URLs before probing or completing setup", async () => {
+    const cache = { driver: "redis", url: "redis://cache:bad" };
+    expect(penriaConfigSchema.safeParse({ cache }).success).toBe(false);
+    const missingToken = await handleTestSetupConnection(
+      new Request(baseUrl, { method: "POST", body: JSON.stringify({ service: "cache" }) }),
+    );
+    expect(await missingToken.json()).toMatchObject({ error: "validation_error" });
+    const request = (body: object) =>
+      new Request(baseUrl, { method: "POST", body: JSON.stringify({ token: "token", ...body }) });
+    for (const response of [
+      await handleTestSetupConnection(request({ service: "cache", config: cache })),
+      await handleCompleteSetup(
+        request({
+          infrastructure: {
+            database: { driver: "sqlite" },
+            cache,
+            search: { driver: "minisearch" },
+          },
+        }),
+      ),
+    ]) {
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({ error: "invalid_config" });
+    }
+  });
+
   it("keeps safe methods open and prioritizes closed setup over origin checks", async () => {
     for (const method of ["GET", "HEAD", "OPTIONS"]) {
       for (const check of [checkSetupWriteCsrf, checkAdminWriteCsrf, checkSameOriginWriteCsrf]) {
@@ -440,6 +502,44 @@ describe("responses", () => {
     expect(await redirect("/admin/posts", true)).toBeNull();
   });
 
+  it.each([
+    ["/api/new-route", 403],
+    ["/api/auth/session", 200],
+    ["/api/admin/new", 403],
+    ["/api/setup/new", 409],
+  ] as const)("guards writes to %s before dispatch", async (path, status) => {
+    setupRequired.mockReturnValueOnce(false).mockReturnValueOnce(false);
+    const url = new URL(path, baseUrl);
+    const response = await onRequest(
+      {
+        request: new Request(url, { method: "PATCH" }),
+        url,
+        originPathname: path,
+        locals: {},
+      } as APIContext,
+      async () => new Response(),
+    );
+    expect(response?.status).toBe(status);
+    expect(response?.headers.get("cache-control")).toBe("private, no-store");
+    setupRequired.mockReset();
+  });
+  it("defaults API and error responses to private and honors explicit public policy", () => {
+    for (const [path, status] of [
+      ["/api/new", 200],
+      ["/broken", 500],
+    ] as const) {
+      expect(
+        secureResponse(new Response(null, { status }), path, false).headers.get("cache-control"),
+      ).toBe("private, no-store");
+      expect(
+        secureResponse(
+          new Response(null, { status, headers: { "Cache-Control": "public" } }),
+          path,
+          false,
+        ).headers.get("cache-control"),
+      ).toBe("public");
+    }
+  });
   it("secures private HTML, non-HTML admin redirects, public HTML, and preserves sandbox CSP", () => {
     const html = new Response("", { headers: { "content-type": "text/html" } });
     const { headers } = secureResponse(html, "/admin", true);
@@ -473,8 +573,27 @@ describe("responses", () => {
       headers: { "content-type": "text/html", "content-security-policy": "sandbox" },
     });
     secureResponse(media, "/api/media/a", false);
-    expect(media.headers.get("content-security-policy")).toBe("sandbox");
+    expect(media.headers.get("content-security-policy")).toBe("sandbox, frame-ancestors 'none'");
     expect(media.headers.has("strict-transport-security")).toBe(false);
+
+    const astroHtml = new Response("", {
+      headers: { "content-type": "text/html", "content-security-policy": "default-src 'self'" },
+    });
+    expect(
+      secureResponse(astroHtml, "/posts/hello", true).headers.get("content-security-policy"),
+    ).toBe("default-src 'self', frame-ancestors 'none'");
+
+    const authApi = new Response("{}", { headers: { "content-type": "application/json" } });
+    expect(
+      secureResponse(authApi, "/api/auth/list-sessions", true).headers.get("cache-control"),
+    ).toBe("private, no-store");
+
+    const withCookie = new Response("{}", {
+      headers: { "cache-control": "public, max-age=60", "set-cookie": "s=1; HttpOnly" },
+    });
+    expect(
+      secureResponse(withCookie, "/api/posts/1/comments", true).headers.get("cache-control"),
+    ).toBe("private, no-store");
   });
 
   it("keeps internal auth cookies separate across concurrent requests", async () => {
@@ -507,7 +626,14 @@ describe("reader access", () => {
       headers: { origin, [CLIENT_IP_HEADER]: remote, "content-type": "application/json" },
       body: JSON.stringify({ password: "candidate" }),
     });
-    return unlock({ request, locals: {}, params: { id: "id" } } as unknown as APIContext);
+    const context = {
+      request,
+      url: new URL(request.url),
+      originPathname: path,
+      locals: { rawRemoteAddress: remote },
+      params: { id: "id" },
+    } as unknown as APIContext;
+    return (await onRequest(context, async () => await unlock(context))) as Response;
   };
   it("bounds unlock bodies, checks the origin and fails closed if the limiter fails", async () => {
     expect(resolveMaxBodyBytes("POST", path, config)).toBe(1024);
@@ -527,8 +653,23 @@ describe("reader access", () => {
       expect(result.status).toBe(429);
       expect(result.headers.get("retry-after")).toBe(retry);
     }
-    expect(limiter).toHaveBeenCalledWith("unlock:id:192.0.2.10", 5, 60000);
+    expect(limiter).toHaveBeenCalledWith("unlock", "id:192.0.2.10", 5, 60000);
     expect(unlockPassword).not.toHaveBeenCalled();
+  });
+  it("shows overload retry time separately from password errors", async () => {
+    findById.mockResolvedValue(published);
+    limiter.mockResolvedValue({ allowed: true });
+    unlockPassword.mockRejectedValueOnce(new PostError("service_busy", 503, "Busy"));
+    const res = await unlockRequest();
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Retry-After")).toBe("5");
+    const messages = {
+      busy: "Retry in {seconds}",
+      error: "Invalid password",
+      wait: "Rate limited",
+    };
+    expect(unlockMessage(res, messages)).toBe("Retry in 5");
+    expect(unlockMessage(new Response(null, { status: 403 }), messages)).toBe("Invalid password");
   });
   it("sets an HTTPS-only per-post token only after successful verification", async () => {
     findById.mockResolvedValue(published);
@@ -609,10 +750,20 @@ describe("reader access", () => {
     storageGet.mockClear().mockResolvedValue(Buffer.from("png-bytes"));
     const res = await readMedia(new Request(baseUrl), "public-media");
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe(
-      "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
-    );
+    expect(res.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
     expect(res.headers.get("etag")).toBe('"sha"');
+
+    storageGet.mockClear();
+    storageOpenStream.mockClear();
+    const headRes = await readMedia(new Request(baseUrl, { method: "HEAD" }), "public-media");
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers.get("content-length")).toBe("9");
+    expect(storageOpenStream).not.toHaveBeenCalled();
+
+    const htmlMedia = await readMedia(new Request(baseUrl), "html-media");
+    expect(htmlMedia.status).toBe(200);
+    expect(htmlMedia.headers.get("content-type")).toBe("application/octet-stream");
+    expect(htmlMedia.headers.get("content-disposition")).toContain("attachment;");
 
     storageGet.mockClear();
     const cached = await readMedia(
@@ -620,7 +771,44 @@ describe("reader access", () => {
       "public-media",
     );
     expect(cached.status).toBe(304);
-    expect(storageGet).not.toHaveBeenCalled();
+    expect(storageGet).toHaveBeenCalledOnce();
+    for (const range of ["bytes=1-2", "bytes=99-"]) {
+      const head = await readMedia(
+        new Request(baseUrl, { method: "HEAD", headers: { range } }),
+        "public-media",
+      );
+      expect(head.status).toBe(200);
+      expect(head.headers.get("content-length")).toBe("9");
+      expect(head.body).toBeNull();
+    }
+    storageGet.mockResolvedValueOnce(undefined);
+    expect(
+      (
+        await readMedia(
+          new Request(baseUrl, { headers: { "if-none-match": '"sha"' } }),
+          "public-media",
+        )
+      ).status,
+    ).toBe(404);
+  });
+  it("rechecks access when a formerly public ETag is presented", async () => {
+    canReadMedia.mockResolvedValueOnce(false);
+    openRead.mockClear();
+    const denied = await readMedia(
+      new Request(baseUrl, { headers: { "if-none-match": '"sha"' } }),
+      "media",
+    );
+    expect(denied.status).toBe(404);
+    expect(openRead).not.toHaveBeenCalled();
+  });
+  it("returns an unsatisfied range only for GET", async () => {
+    storageGet.mockResolvedValue(Buffer.from("hello"));
+    const res = await readMedia(
+      new Request(baseUrl, { headers: { range: "bytes=9-" } }),
+      "public-media",
+    );
+    expect(res.status).toBe(416);
+    expect(res.headers.get("content-range")).toBe("bytes */5");
   });
   it("authorizes private Bearer media before storage for full and Range reads", async () => {
     for (const range of [false, true]) {

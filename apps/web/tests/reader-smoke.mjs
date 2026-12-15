@@ -1,13 +1,18 @@
 // Run with node --test tests/reader-smoke.mjs after the production build.
+
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdir, open, symlink, writeFile } from "node:fs/promises";
 import { IncomingMessage } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, before, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const directory = mkdtempSync(join(tmpdir(), "penria-reader-"));
@@ -31,6 +36,7 @@ async function read(url, { cookie, body, method = body ? "POST" : "GET", status 
   req.method = method;
   req.headers = {
     host: "localhost:3000",
+    "user-agent": "Mozilla/5.0",
     "sec-fetch-site": "same-origin",
     "content-type": "application/json",
     cookie,
@@ -68,7 +74,7 @@ function doc(text, lang) {
     ],
   };
 }
-let admin, locked, guestbook;
+let admin, locked, guestbook, ordinary;
 before(async () => {
   await read("/");
   const runtime = (await globalThis.penria.host).requireRuntime();
@@ -128,6 +134,7 @@ before(async () => {
       status: "published",
       ...extra,
     });
+    if (slug === "ordinary") ordinary = item.id;
     if (slug === "locked") locked = item.id;
   }
 });
@@ -152,10 +159,16 @@ test("SSR navigation and filtered moments never hydrate or reveal private notes"
     else assert.match(html, /loading="lazy"/);
   }
   assert.doesNotMatch((await read("/moments?tag=missing")).html, /test.png/);
+  const beyond = await read("/moments?tag=test&page=10000", { status: 302 });
+  assert.equal(beyond.headers.get("location"), "/moments?tag=test");
   const privateView = await read("/moments", { cookie: admin });
   assert.match(privateView.html, /Only admin/);
   assert.equal(privateView.cache, "private, no-store");
 });
+test("malformed URL encoding returns a non-cacheable Astro error", async () => {
+  assert.equal((await read("/%ZZ", { status: 400 })).cache, "private, no-store");
+});
+
 test("draft, unlisted, private and locked articles have separate access and cache behavior", async () => {
   for (const path of ["/posts/secret", "/draft"])
     assert.equal((await read(path, { status: 404 })).cache, "private, no-store");
@@ -174,6 +187,7 @@ test("draft, unlisted, private and locked articles have separate access and cach
   assert.match(bypass.html, /secret-secret/);
   const gate = await read("/posts/locked");
   assert.match(gate.html, /data-unlock/);
+  assert.match(gate.html, /data-busy="[^"]+\{seconds\}/);
   assert.doesNotMatch(
     gate.html,
     /secret-locked|SECRET EXCERPT|data-post-id|<astro-island|data-article|class="toc-/,
@@ -293,4 +307,76 @@ test("admin mutations update navigation, visibility and rendered assets", async 
     body: { contentJson: doc("$a^2$") },
   });
   assert.equal(JSON.parse(preview).hasMath, true);
+});
+
+test("static index excludes links, reserved routes and later additions", async () => {
+  const { indexAssets } = await import("../server.mjs");
+  const root = join(directory, "client");
+  await mkdir(join(root, "admin"), { recursive: true });
+  await writeFile(join(root, "admin", "index.html"), "private");
+  await writeFile(join(root, "ok file.txt"), "ok");
+  await symlink(directory, join(root, "linked-dir"));
+  await symlink(join(root, "ok file.txt"), join(root, "linked-file"));
+  const assets = await indexAssets(root);
+  await writeFile(join(root, "late.txt"), "late");
+  assert.deepEqual([...assets.keys()], ["/ok%20file.txt"]);
+});
+
+test("paused media socket bounds file reads and abort closes the descriptor", {
+  timeout: 5000,
+}, async (t) => {
+  const { server } = await import("../server.mjs");
+  const runtime = (await globalThis.penria.host).requireRuntime();
+  const size = 64 * 1024 * 1024;
+  const file = await open(join(directory, "uploads", "large"), "w");
+  await file.truncate(size);
+  const proto = Object.getPrototypeOf(file);
+  await file.close();
+  const stream = t.mock.method(proto, "createReadStream");
+  t.mock.method(runtime.repositories.media, "findById", async () => ({
+    status: "ready",
+    visibility: "public",
+    mimeType: "video/mp4",
+    storageKey: "large",
+    sha256: "test",
+  }));
+  // A real socket pair exercises the production HTTP parser/writer without binding a port.
+  const child = spawn(
+    process.execPath,
+    [
+      "-e",
+      String.raw`
+   const client=new (require("node:net").Socket)({fd:3,readable:true,writable:true});
+   client.once("data",chunk=>{
+     client.pause();
+     process.on("message",()=>client.destroy());
+     process.send(chunk.toString("ascii",0,12));
+   });
+   client.write("GET /api/media/large HTTP/1.1\r\nHost: localhost:3000\r\n\r\n");
+ `,
+    ],
+    { stdio: ["ignore", "ignore", "inherit", "pipe", "ipc"] },
+  );
+  t.after(() => child.kill());
+  const received = once(child, "message");
+  server.emit("connection", child.stdio[3]);
+  child.stdio[3].resume();
+  assert.equal((await received)[0], "HTTP/1.1 200");
+  await delay(250);
+  const source = stream.mock.calls[0].result;
+  assert.equal(source.closed, false);
+  assert.ok(source.bytesRead > 0 && source.bytesRead < size / 2, String(source.bytesRead));
+  const closed = new Promise((resolve) => source.once("close", resolve));
+  child.send("abort");
+  await closed;
+  assert.equal(source.closed, true);
+});
+
+test("view cookies separate readers behind one proxy", async () => {
+  const url = `/api/posts/${ordinary}/view`;
+  const first = await read(url, { method: "POST" });
+  const cookie = first.headers.get("set-cookie").split(";")[0];
+  assert.equal(JSON.parse(first.html).counted, true);
+  assert.equal(JSON.parse((await read(url, { method: "POST", cookie })).html).counted, false);
+  assert.equal(JSON.parse((await read(url, { method: "POST" })).html).counted, true);
 });

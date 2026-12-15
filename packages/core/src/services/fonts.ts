@@ -53,7 +53,11 @@ function parseFontFaceShards(
     const data = filesByName.get(fileName);
     if (!data || data.byteLength === 0) continue;
     const unicodeRange = rangeMatch[1].trim();
-    if (!unicodeRange || seen.has(`${fileName}|${unicodeRange}`)) continue;
+    if (
+      !/^U\+[0-9A-Fa-f?-]+(?:\s*,\s*U\+[0-9A-Fa-f?-]+)*$/i.test(unicodeRange) ||
+      seen.has(`${fileName}|${unicodeRange}`)
+    )
+      continue;
     seen.add(`${fileName}|${unicodeRange}`);
     shards.push({ fileName, unicodeRange, data });
   }

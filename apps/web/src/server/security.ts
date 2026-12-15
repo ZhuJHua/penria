@@ -45,6 +45,23 @@ function pagePath(pathname: string) {
 }
 
 const adminPath = /^\/admin(?:\/|$)/;
+const apiPath = /^\/api(?:\/|$)/;
+
+export function checkApiWriteCsrf(request: Request, pathname: string) {
+  if (!apiPath.test(pathname) || safeMethods.has(request.method)) return null;
+  switch (pathname.split("/")[2]) {
+    case "auth":
+      return null;
+    case "setup":
+      return checkSetupWriteCsrf(request);
+    case "admin":
+      return checkAdminWriteCsrf(request);
+    default:
+      return checkSameOriginWriteCsrf(request);
+  }
+}
+
+const sensitiveApiPath = /^\/api\/(?:auth|admin|setup)(?:\/|$)/;
 const publicPath = /^\/(?:posts|categories|tags|archives|about|rss)(?:\/|$)/;
 
 export async function pageRedirect(
@@ -80,16 +97,18 @@ export function secureResponse(response: Response, pathname: string, https: bool
   for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value);
   if (https) headers.set("Strict-Transport-Security", hsts);
   const path = pagePath(pathname);
-  if (adminPath.test(path) || path === "/setup") {
+  if (
+    adminPath.test(path) ||
+    /^\/setup(?:\/|$)/.test(path) ||
+    sensitiveApiPath.test(path) ||
+    headers.has("set-cookie") ||
+    ((apiPath.test(path) || response.status >= 400) && !headers.has("Cache-Control"))
+  ) {
     headers.set("Cache-Control", "private, no-store");
   }
   if (headers.get("content-type")?.includes("text/html")) {
-    if (!headers.has("Content-Security-Policy")) {
-      headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-    }
-    if (response.status === 404) {
-      headers.set("Cache-Control", "private, no-store");
-    } else if (!headers.has("Cache-Control")) {
+    headers.append("Content-Security-Policy", "frame-ancestors 'none'");
+    if (!headers.has("Cache-Control")) {
       headers.set("Cache-Control", "private, no-cache");
     }
   }

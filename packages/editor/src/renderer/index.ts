@@ -21,7 +21,7 @@ import { createMathRenderer } from "./math";
 export { countCommentLinks, renderCommentMarkdown } from "./comment";
 export { hasMermaidDiagram, hasRenderedMath } from "./math";
 export { extractMomentMediaIds, renderMomentMarkdown } from "./moment";
-export const RENDERER_VERSION = "v4";
+export const RENDERER_VERSION = "v5";
 
 interface RenderOptions {
   stripLeadingH1Title?: string;
@@ -251,6 +251,12 @@ const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
     th: { "text-align": [/^(left|center|right)$/] },
   },
   allowedSchemes: ["http", "https", "mailto"],
+  allowedSchemesByTag: {
+    img: ["http", "https"],
+    video: ["http", "https"],
+    audio: ["http", "https"],
+    source: ["http", "https"],
+  },
   allowedSchemesAppliedToAttributes: ["href", "src", "poster"],
   allowProtocolRelative: false,
 };

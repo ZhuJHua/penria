@@ -3,7 +3,6 @@ import { jsonError, noStoreJson, requireAdmin } from "./access";
 import { endpoint } from "./endpoint";
 import { mapPostError } from "./posts";
 import { getRuntime } from "./runtime";
-import { checkAdminWriteCsrf } from "./security";
 
 export function adminContent(
   handle: (
@@ -22,7 +21,7 @@ export function adminContent(
       if (error instanceof MomentConflictError) return jsonError(error.code, error.status);
       return mapPostError(error);
     }
-  }, checkAdminWriteCsrf);
+  });
 }
 
 export function contentResult(key: "page" | "moment" | "deleted", value: unknown, status = 200) {

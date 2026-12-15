@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 const http = z.httpUrl();
+export const redisUrlSchema = z.url({ protocol: /^rediss?$/, hostname: /.+/ });
 const serviceHttp = z.url({ protocol: /^https?$/ });
+export const meilisearchUrlSchema = serviceHttp.refine(
+  (raw) => /^https?:\/\/[^/?#@\\]+(?:\/[^?#]*)?$/i.test(raw) && !/[\s\\]/.test(raw),
+  "Meilisearch URL must not contain credentials, query parameters, or fragments",
+);
 const key = z.string().min(1);
 export const siteHeadSchema = z.strictObject({
   favicon: z.union([http, z.string().regex(/^\/(?!\/)[^\\\s]*$/)]).optional(),
@@ -45,13 +50,13 @@ export const penriaConfigSchema = z.strictObject({
   cache: z
     .strictObject({
       driver: z.enum(["memory", "redis"]).default("memory"),
-      url: z.url().optional(),
+      url: redisUrlSchema.optional(),
     })
     .prefault({}),
   search: z
     .strictObject({
       driver: z.enum(["minisearch", "meilisearch"]).default("minisearch"),
-      url: serviceHttp.optional(),
+      url: meilisearchUrlSchema.optional(),
       apiKey: key.optional(),
       indexName: key.default("penria_posts"),
     })

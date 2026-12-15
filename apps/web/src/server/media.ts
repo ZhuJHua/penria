@@ -24,8 +24,9 @@ export async function readMedia(request: Request, id: string) {
       return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
     }
   }
+  const inlineSafe = INLINE_SAFE_MIME.test(media.mimeType);
   const headers = new Headers({
-    "Content-Type": media.mimeType,
+    "Content-Type": inlineSafe ? media.mimeType : "application/octet-stream",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "sandbox; default-src 'none'",
   });
@@ -42,42 +43,53 @@ export async function readMedia(request: Request, id: string) {
     headers.set("Cache-Control", "private, no-store");
   } else {
     const etag = `"${media.sha256}"`;
-    headers.set(
-      "Cache-Control",
-      "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
-    );
+    headers.set("Cache-Control", "public, max-age=0, must-revalidate");
     headers.set("ETag", etag);
-    if (
-      request.headers
-        .get("if-none-match")
-        ?.split(/\s*,\s*/)
-        .some((tag) => tag === "*" || tag.replace(/^W\//, "") === etag)
-    ) {
-      return new Response(null, { status: 304, headers });
-    }
   }
-  if (!INLINE_SAFE_MIME.test(media.mimeType)) {
+  if (!inlineSafe) {
     headers.set(
       "Content-Disposition",
       `attachment; filename*=UTF-8''${encodeURIComponent(media.originalName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
     );
   }
-  const bytes = await runtime.storage.get(media.storageKey);
-  headers.set("Accept-Ranges", "bytes");
-  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+  const etag = headers.get("etag");
+  const unchanged =
+    etag &&
+    request.headers
+      .get("if-none-match")
+      ?.split(/\s*,\s*/)
+      .some((tag) => tag === "*" || tag.replace(/^W\//, "") === etag);
   const ifRange = request.headers.get("if-range");
-  if (range && (range[1] || range[2]) && (!ifRange || ifRange === headers.get("etag"))) {
-    const start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2]));
-    const end =
-      range[1] && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
-    if (start > end) {
-      headers.set("Content-Range", `bytes */${bytes.length}`);
-      return new Response(null, { status: 416, headers });
+  const range =
+    request.method === "GET" && (!ifRange || ifRange === etag)
+      ? /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "")
+      : null;
+  let status = 200;
+  const file = await runtime.storage.openRead(media.storageKey, (size) => {
+    if (unchanged) {
+      status = 304;
+      return null;
     }
-    headers.set("Content-Range", `bytes ${start}-${end}/${bytes.length}`);
-    return new Response(new Uint8Array(bytes.subarray(start, end + 1)), { status: 206, headers });
-  }
-  return new Response(new Uint8Array(bytes), { headers });
+    headers.set("Accept-Ranges", "bytes");
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start > end) {
+        status = 416;
+        headers.set("Content-Range", `bytes */${size}`);
+        return null;
+      }
+      status = 206;
+      headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+      headers.set("Content-Length", String(end - start + 1));
+      return { start, end };
+    }
+    headers.set("Content-Length", String(size));
+    return request.method === "HEAD" || !size ? null : { start: 0, end: size - 1 };
+  });
+  if (!file)
+    return new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+  return new Response(file.body, { status, headers });
 }
 
 function serializeMedia(

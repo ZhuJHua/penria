@@ -12,19 +12,15 @@ const { locale } = page;
 const isAdmin = !!page.navigation?.admin;
 if (isAdmin) Astro.response.headers.set("Cache-Control", "private, no-store");
 const params = Astro.url.searchParams;
-const parsed = momentQuerySchema.safeParse({
-  tag: params.get("tag") || undefined,
-  page: params.get("page") || 1,
-});
-const { tag, page: current } = parsed.success ? parsed.data : { tag: undefined, page: 1 };
-const query = { tag, page: current };
-const [items, tags] = await Promise.all([
+const tag = momentQuerySchema.shape.tag.safeParse(params.get("tag")).data;
+const current = momentQuerySchema.shape.page.safeParse(params.get("page") ?? undefined).data;
+if (current === undefined) return Astro.redirect(href(1, tag));
+const query = { tag, page: current, pageSize: 20 };
+const [{ items, hasNext: next }, tags] = await Promise.all([
   runtime.moments.listPublic(query, { isAdmin }),
   runtime.moments.listDistinctPublicTags(),
 ]);
-const next =
-  items.length === 20 &&
-  (await runtime.moments.listPublic({ ...query, page: current + 1 }, { isAdmin })).length > 0;
+if (current > 1 && !items.length) return Astro.redirect(href(1, tag));
 function href(page: number, filter?: string) {
   const query = new URLSearchParams();
   if (filter) query.set("tag", filter);

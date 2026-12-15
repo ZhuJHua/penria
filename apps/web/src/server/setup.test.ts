@@ -1,21 +1,11 @@
+import { setupStateResponseSchema } from "@penria/schema";
 import { describe, expect, it, vi } from "vitest";
 import { checkSetupWriteRequest } from "./setup-guard";
 
 let mockSetupRequired = false;
 
-vi.mock("@penria/schema", () => ({
-  setupCompleteSchema: {},
-  setupTestConnectionSchema: {},
-  setupVerifyTokenSchema: {},
-}));
-
 vi.mock("@penria/core", () => ({
-  MemoryCacheProvider: class {
-    get() {
-      return undefined;
-    }
-    set() {}
-  },
+  createRateLimiter: () => vi.fn(),
   SetupError: class extends Error {
     constructor(
       readonly code: string,
@@ -55,7 +45,12 @@ vi.mock("./runtime", () => ({
   }),
 }));
 
-import { handleCompleteSetup, handleTestSetupConnection, handleVerifySetupToken } from "./setup";
+import {
+  handleCompleteSetup,
+  handleGetSetupState,
+  handleTestSetupConnection,
+  handleVerifySetupToken,
+} from "./setup";
 
 describe("setupWriteCsrf / checkSetupWriteRequest & setup_closed precedence", () => {
   const activeHost = {
@@ -84,6 +79,11 @@ describe("setupWriteCsrf / checkSetupWriteRequest & setup_closed precedence", ()
     expect(await res!.json()).toMatchObject({ error: "setup_closed" });
 
     mockSetupRequired = false;
+    const stateRes = await handleGetSetupState(
+      new Request("http://127.0.0.1:3000/api/setup/state"),
+    );
+    expect(stateRes.status).toBe(200);
+    expect(setupStateResponseSchema.parse(await stateRes.json())).toEqual({ setupRequired: false });
     for (const handler of [
       handleVerifySetupToken,
       handleTestSetupConnection,

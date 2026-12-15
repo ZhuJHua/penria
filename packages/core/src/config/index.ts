@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { join, resolve } from "node:path";
 import { type ClientIpHeader, type PenriaConfig, penriaConfigSchema } from "@penria/schema";
 import { parseDocument, stringify } from "yaml";
@@ -6,6 +7,16 @@ import type { Settings } from "../db/repositories/types";
 
 export function resolveDataDir(env = process.env) {
   return resolve(env.PENRIA_DATA_DIR ?? "./data");
+}
+
+function normalizeClientIp(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let candidate = raw.trim().replace(/^\[|\]$/g, "");
+  if (!candidate) return undefined;
+  if (/^::ffff:\d+\.\d+\.\d+\.\d+$/i.test(candidate)) {
+    candidate = candidate.slice(7);
+  }
+  return isIP(candidate) ? candidate : undefined;
 }
 
 export function extractTrustedClientIp(
@@ -19,12 +30,11 @@ export function extractTrustedClientIp(
     const parts = raw.split(",");
     for (let i = parts.length - 1; i >= 0; i--) {
       const candidate = parts[i]?.trim();
-      if (candidate) return candidate;
+      if (candidate) return normalizeClientIp(candidate);
     }
     return undefined;
   }
-  const trimmed = raw.trim();
-  return trimmed || undefined;
+  return normalizeClientIp(raw);
 }
 
 export interface InferredEnvDrivers {

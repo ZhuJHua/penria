@@ -766,6 +766,7 @@
   "removeAccess": "移除密码",
   "unlock": "解锁",
   "unlockFailed": "无法解锁，请检查密码。",
+  "unlockBusy": "服务器繁忙，请在 {seconds} 秒后重试。",
   "unlockWait": "尝试次数过多，请稍后再试。",
   "diagramSource": "源码",
   "diagramView": "图表",

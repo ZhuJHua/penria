@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import type { SetupProbeStatus } from "@penria/schema";
+import { createSafeLookup, type DnsLookupFn, safeSetupHost } from "../../setup/ssrf";
 import type { CacheProvider, SlidingWindowResult } from "./types";
 
 const KEY_PREFIX = "penria:";
@@ -43,6 +45,9 @@ function classifyRedisError(error: unknown): SetupProbeStatus {
   const err = error as { code?: string; name?: string; message?: string };
   const msg = String(err?.message ?? "");
   const code = String(err?.code ?? "");
+  if (code === "blocked_host") return "blocked_host";
+  if (code === "invalid_config" || error instanceof TypeError || error instanceof URIError)
+    return "invalid_config";
   if (
     err?.name === "AbortError" ||
     code === "ETIMEDOUT" ||
@@ -54,6 +59,15 @@ function classifyRedisError(error: unknown): SetupProbeStatus {
     return "auth_failed";
   }
   return "unreachable";
+}
+
+function redisSocket(url: string, lookup?: DnsLookupFn) {
+  const { hostname, protocol } = new URL(url);
+  const host = safeSetupHost(hostname);
+  return {
+    lookup: createSafeLookup(lookup),
+    ...(protocol === "rediss:" && !isIP(host) ? { servername: host } : {}),
+  };
 }
 
 export async function createRedisCacheProvider(
@@ -68,6 +82,7 @@ export async function createRedisCacheProvider(
     url,
     disableOfflineQueue: true,
     socket: {
+      ...redisSocket(url),
       connectTimeout: connectTimeoutMs,
       // Fail fast on initial boot; allow bounded reconnects only after initial connect succeeds.
       reconnectStrategy: (retries) => (connectedOnce ? Math.min(retries * 200, 3_000) : false),
@@ -174,24 +189,29 @@ export async function createRedisCacheProvider(
 export async function probeRedis(
   url: string,
   timeoutMs = 5_000,
+  lookup?: DnsLookupFn,
 ): Promise<{ ok: boolean; status: SetupProbeStatus; latencyMs: number }> {
   const start = performance.now();
   const { createClient } = await import("redis");
-  const client = createClient({
-    url,
-    disableOfflineQueue: true,
-    socket: {
-      connectTimeout: timeoutMs,
-      reconnectStrategy: false,
-    },
-  });
-  client.on("error", () => {});
-
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let dispose: (() => void) | undefined;
   try {
+    const client = createClient({
+      url,
+      disableOfflineQueue: true,
+      socket: {
+        ...redisSocket(url, lookup),
+        connectTimeout: timeoutMs,
+        reconnectStrategy: false,
+      },
+    });
+    client.on("error", () => {});
+
+    dispose = () => {
+      if (client.isOpen) client.destroy();
+    };
     const timeoutPromise = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        client.destroy();
         reject(new DOMException("Redis probe timed out", "AbortError"));
       }, timeoutMs);
     });
@@ -215,8 +235,6 @@ export async function probeRedis(
     };
   } finally {
     if (timer) clearTimeout(timer);
-    try {
-      client.destroy();
-    } catch {}
+    dispose?.();
   }
 }

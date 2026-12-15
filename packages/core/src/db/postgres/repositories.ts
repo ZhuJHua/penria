@@ -12,6 +12,7 @@ import {
   gte,
   inArray,
   isNull,
+  like,
   lte,
   min,
   ne,
@@ -80,10 +81,12 @@ import {
   postReferences,
   posts,
   postTags,
+  sessions,
   siteSettings,
   tags,
   twoFactors,
   users,
+  verifications,
 } from "./schema";
 
 type PgExecutor =
@@ -574,7 +577,13 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
 
   return {
     moments: {
-      list: async ({ tag, page = 1, pageSize = 20, includePrivate = false } = {}) =>
+      list: async ({
+        tag,
+        page = 1,
+        pageSize = 20,
+        lookahead = false,
+        includePrivate = false,
+      } = {}) =>
         db
           .select()
           .from(moments)
@@ -585,7 +594,7 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
             ),
           )
           .orderBy(desc(moments.pinned), desc(moments.createdAt), desc(moments.id))
-          .limit(pageSize)
+          .limit(pageSize + (lookahead ? 1 : 0))
           .offset((page - 1) * pageSize),
       hasPublicMoments: async () =>
         Boolean(
@@ -2373,6 +2382,15 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
             .set({ twoFactorEnabled: false, updatedAt: new Date() })
             .where(eq(users.twoFactorEnabled, true))
             .returning({ id: users.id });
+          await tx.delete(sessions);
+          await tx
+            .delete(verifications)
+            .where(
+              or(
+                like(verifications.identifier, "2fa-%"),
+                like(verifications.identifier, "trust-device-%"),
+              ),
+            );
           return Math.max(deleted.length, updated.length);
         }),
     },

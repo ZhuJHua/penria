@@ -1,6 +1,15 @@
 import { copyText } from "./copy";
 import { enhanceDiagrams } from "./diagrams";
 import { enhanceRichBlocks, revealHashTarget } from "./rich-blocks";
+import { recordArticleView } from "./visitor";
+
+function safeDecodeHash(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 const article = document.querySelector<HTMLElement>("[data-article]");
 if (article) mountReader(article);
@@ -8,14 +17,11 @@ function mountReader(prose: HTMLElement) {
   enhanceDiagrams(prose);
   enhanceRichBlocks(prose);
   if (location.hash.length > 1) {
-    revealHashTarget(prose, decodeURIComponent(location.hash.slice(1)));
+    const targetId = safeDecodeHash(location.hash);
+    if (targetId) revealHashTarget(prose, targetId);
   }
   const { postId, copyCodeLabel, permalink } = prose.dataset;
-  if (postId)
-    void fetch(`/api/posts/${encodeURIComponent(postId)}/view`, {
-      method: "POST",
-      keepalive: true,
-    }).catch(() => {});
+  if (postId) void recordArticleView(postId);
 
   const progress = document.querySelector<HTMLElement>(".reader-progress")!;
   const links = document.querySelectorAll<HTMLAnchorElement>(".toc-links a");
@@ -67,7 +73,8 @@ function mountReader(prose: HTMLElement) {
     }
     const link = event.target.closest<HTMLAnchorElement>(".toc-links a,.heading-anchor");
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const id = decodeURIComponent(link.hash.slice(1));
+    const id = safeDecodeHash(link.hash);
+    if (!id) return;
     const heading = revealHashTarget(prose, id) ?? headings.find((h) => h.id === id);
     if (!heading) return;
     event.preventDefault();

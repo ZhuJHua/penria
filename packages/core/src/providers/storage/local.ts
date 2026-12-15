@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
+import { type FileHandle, lstat, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { StorageProvider } from "./types";
+import { Readable } from "node:stream";
+import type { ReadSelection, StorageProvider } from "./types";
 
 export class LocalStorageProvider implements StorageProvider {
   readonly driver = "local";
@@ -40,6 +41,34 @@ export class LocalStorageProvider implements StorageProvider {
       return await file.readFile();
     } finally {
       await file.close();
+    }
+  }
+  async openRead(key: string, select?: ReadSelection) {
+    let file: FileHandle;
+    try {
+      file = await open(
+        await this.path(key),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+    let streaming = false;
+    try {
+      const info = await file.stat();
+      if (!info.isFile()) return null;
+      const { size } = info;
+      const range = select?.(size);
+      if (range === null || !size) return { size, body: null };
+      const stream = file.createReadStream(range);
+      const body = Readable.toWeb(stream, {
+        strategy: { highWaterMark: 1 },
+      }) as ReadableStream<Uint8Array>;
+      streaming = true;
+      return { size, body };
+    } finally {
+      if (!streaming) await file.close();
     }
   }
   async exists(key: string) {

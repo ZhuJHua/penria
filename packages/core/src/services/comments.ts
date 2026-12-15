@@ -11,8 +11,8 @@ import {
 } from "@penria/schema";
 import type { Comment, Repositories } from "../db/repositories/types";
 import { CommentError } from "../errors";
+import type { RateLimiter } from "../providers/cache/rate-limit";
 import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../providers/cache/read-cache";
-import type { CacheProvider } from "../providers/cache/types";
 import { type PostViewer, resolveAccess } from "./post-access";
 import type { SettingsService } from "./settings";
 
@@ -135,7 +135,7 @@ export class CommentService {
   constructor(
     private readonly repositories: Repositories,
     private readonly settings: SettingsService,
-    private readonly cache: CacheProvider,
+    private readonly rateLimit: RateLimiter,
     private readonly secret: string,
     options: CommentServiceOptions = {},
   ) {
@@ -391,8 +391,9 @@ export class CommentService {
           throw new CommentError("ip_blocked", 403, "Submissions from this network are blocked");
         }
         const nowMs = params.nowMs ?? Date.now();
-        const rl = await this.cache.slidingWindowRateLimit(
-          `comment:win:${ipHash}`,
+        const rl = await this.rateLimit(
+          "comment",
+          ipHash,
           this.rateLimitMax,
           this.rateLimitWindowMs,
           nowMs,

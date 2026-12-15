@@ -22,7 +22,7 @@ import { defaultMigrationsFolder } from "../db/sqlite/client";
 import { SetupError } from "../errors";
 import { probeRedis } from "../providers/cache/redis";
 import { probeMeilisearch } from "../providers/search/meilisearch";
-import { assertSafeSetupTarget, type DnsLookupFn } from "./ssrf";
+import type { DnsLookupFn } from "./ssrf";
 
 const REQUIRED_PENRIA_TABLES = [
   "users",
@@ -231,6 +231,7 @@ export function inspectSqliteDatabase(
 
 function classifyPgError(error: unknown): { status: SetupProbeStatus; detailCode?: string } {
   if (error instanceof SetupError) {
+    if (error.code === "probe_failed") return { status: "unreachable" };
     return { status: error.code === "blocked_host" ? "blocked_host" : "invalid_config" };
   }
   const err = error as {
@@ -291,7 +292,7 @@ async function readPgMigrationRows(client: Client): Promise<AppliedMigrationRow[
 
 export async function inspectPostgresDatabase(
   { url, migrationUrl, sslMode }: { url: string; migrationUrl?: string; sslMode?: SslMode },
-  options: { timeoutMs?: number; migrationsFolder?: string } = {},
+  options: { timeoutMs?: number; migrationsFolder?: string; lookup?: DnsLookupFn } = {},
 ): Promise<DbInspectionResult> {
   const start = performance.now();
   const elapsed = () => Math.round(performance.now() - start);
@@ -311,6 +312,7 @@ export async function inspectPostgresDatabase(
 
     const run = async (): Promise<DbInspectionResult> => {
       const runtimeConn = await connectPgClientWithNegotiation(url, sslMode, {
+        lookup: options.lookup,
         connectionTimeoutMillis: timeoutMs,
         query_timeout: timeoutMs,
         statement_timeout: timeoutMs,
@@ -333,6 +335,7 @@ export async function inspectPostgresDatabase(
       let migrationRows: AppliedMigrationRow[];
       if (migrationUrl && migrationUrl !== url) {
         const migConn = await connectPgClientWithNegotiation(migrationUrl, sslMode, {
+          lookup: options.lookup,
           connectionTimeoutMillis: timeoutMs,
           query_timeout: timeoutMs,
           statement_timeout: timeoutMs,
@@ -500,17 +503,8 @@ export async function probeSetupService(
         return fail("database", "postgres");
       }
 
-      parsePostgresUrl(target.url, target.sslMode);
-      await assertSafeSetupTarget(target.url, ["postgres:", "postgresql:"], {
-        lookup: options.lookup,
-      });
-      if (target.migrationUrl) {
-        parsePostgresUrl(target.migrationUrl, target.sslMode);
-        await assertSafeSetupTarget(target.migrationUrl, ["postgres:", "postgresql:"], {
-          lookup: options.lookup,
-        });
-      }
       const result = await inspectPostgresDatabase(target, {
+        lookup: options.lookup,
         timeoutMs,
         migrationsFolder: defaultPostgresMigrationsFolder(env),
       });
@@ -528,8 +522,11 @@ export async function probeSetupService(
       }
       if (!url) return fail("cache", "redis");
 
-      await assertSafeSetupTarget(url, ["redis:", "rediss:"], { lookup: options.lookup });
-      return { service: "cache", driver: "redis", ...(await probeRedis(url, timeoutMs)) };
+      return {
+        service: "cache",
+        driver: "redis",
+        ...(await probeRedis(url, timeoutMs, options.lookup)),
+      };
     }
 
     let searchCfg: { url: string; apiKey?: string; indexName?: string } | undefined;
@@ -549,18 +546,19 @@ export async function probeSetupService(
 
     if (!searchCfg?.url) return fail("search", "meilisearch");
 
-    await assertSafeSetupTarget(searchCfg.url, ["http:", "https:"], { lookup: options.lookup });
     return {
       service: "search",
       driver: "meilisearch",
-      ...(await probeMeilisearch(searchCfg, timeoutMs)),
+      ...(await probeMeilisearch(searchCfg, timeoutMs, options.lookup)),
     };
   } catch (error) {
     const status: SetupProbeStatus =
       error instanceof SetupError
         ? error.code === "blocked_host"
           ? "blocked_host"
-          : "invalid_config"
+          : error.code === "probe_failed"
+            ? "unreachable"
+            : "invalid_config"
         : "unreachable";
     return fail(input.service, driverFor(input.service), status);
   }

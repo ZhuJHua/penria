@@ -1,19 +1,36 @@
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { unlockPostSchema } from "@penria/schema";
 import type { Post, PostRepository } from "../db/repositories/types";
 import { PostError } from "../errors";
 
 const options = { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 };
 const format = "scrypt$131072$8$1";
+const MAX_SCRYPT_QUEUE = 16;
+const SCRYPT_QUEUE_TIMEOUT_MS = 10_000;
 let active = 0;
 const waiting: Array<() => void> = [];
-async function derive(password: string, salt: Buffer) {
-  if (active >= 2) await new Promise<void>((resolve) => waiting.push(resolve));
-  else active++;
+async function withPasswordSlot<T>(run: () => Promise<T>) {
+  if (active >= 2) {
+    if (waiting.length >= MAX_SCRYPT_QUEUE) {
+      throw new PostError("service_busy", 503, "Too many concurrent password operations");
+    }
+    await new Promise<void>((resolve, reject) => {
+      const entry = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        const idx = waiting.indexOf(entry);
+        if (idx !== -1) waiting.splice(idx, 1);
+        reject(new PostError("service_busy", 503, "Password operation timed out"));
+      }, SCRYPT_QUEUE_TIMEOUT_MS);
+      timer.unref();
+      waiting.push(entry);
+    });
+  } else {
+    active++;
+  }
   try {
-    return await new Promise<Buffer>((resolve, reject) =>
-      scrypt(password, salt, 32, options, (err, key) => (err ? reject(err) : resolve(key))),
-    );
+    return await run();
   } finally {
     const next = waiting.shift();
     if (next) next();
@@ -21,19 +38,30 @@ async function derive(password: string, salt: Buffer) {
   }
 }
 
+function derive(password: string, salt: Buffer) {
+  return new Promise<Buffer>((resolve, reject) =>
+    scrypt(password, salt, 32, options, (err, key) => (err ? reject(err) : resolve(key))),
+  );
+}
 export async function hashPostPassword(password: string) {
   const salt = randomBytes(16);
-  const key = await derive(password, salt);
+  const key = await withPasswordSlot(() => derive(password, salt));
   return [format, salt.toString("base64url"), key.toString("base64url")].join("$");
 }
-export async function verifyPostPassword(password: string, hash: string) {
+export async function verifyPostPassword(
+  password: string,
+  hash: string,
+  beforeVerify?: () => Promise<void>,
+) {
   const [algorithm, n, r, p, salt, key, ...extra] = hash.split("$");
   if ([algorithm, n, r, p].join("$") !== format || !salt || !key || extra.length) return false;
   const expected = Buffer.from(key, "base64url");
-  return (
-    expected.length === 32 &&
-    timingSafeEqual(expected, await derive(password, Buffer.from(salt, "base64url")))
-  );
+  if (expected.length !== 32) return false;
+  const actual = await withPasswordSlot(async () => {
+    await beforeVerify?.();
+    return derive(password, Buffer.from(salt, "base64url"));
+  });
+  return timingSafeEqual(expected, actual);
 }
 
 export interface PostViewer {
@@ -93,11 +121,11 @@ export class PostAccessService {
   resolveAccess(post: AccessPost | undefined, viewer?: PostViewer, now?: Date) {
     return resolveAccess(post, viewer, this.secret, now);
   }
-  async unlock(id: string, password: string, now = new Date()) {
-    const input = unlockPostSchema.parse({ password });
+  async unlock(id: string, password: string, beforeVerify?: () => Promise<void>) {
+    const now = new Date();
     const post = await this.posts.findById(id);
     if (!post?.passwordHash || this.resolveAccess(post, {}, now).kind !== "locked") return null;
-    if (!(await verifyPostPassword(input.password, post.passwordHash))) return null;
+    if (!(await verifyPostPassword(password, post.passwordHash, beforeVerify))) return null;
     const expiresAt = now.getTime() + 86400000;
     return {
       token:

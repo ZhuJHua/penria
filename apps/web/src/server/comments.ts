@@ -36,6 +36,7 @@ export async function handleGetPublicComments(request: Request, target: CommentT
         "Cache-Control": access.restricted
           ? "private, no-store"
           : "public, max-age=0, must-revalidate",
+        Vary: "Cookie",
       },
     },
   );

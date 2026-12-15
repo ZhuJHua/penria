@@ -139,6 +139,9 @@ function parseInline(source: string): TiptapNode[] {
         i = end + tickLen;
         continue;
       }
+      buf += delim;
+      i += tickLen;
+      continue;
     }
 
     if (source[i] === "[") {
@@ -247,7 +250,13 @@ function findDirectiveClose(lines: string[], startIndex: number, minColons: numb
   return -1;
 }
 
-function parseBlocks(lines: string[], context?: "tabs" | "columns"): TiptapNode[] {
+const MAX_NESTING_DEPTH = 64;
+
+function parseBlocks(lines: string[], context?: "tabs" | "columns", depth = 0): TiptapNode[] {
+  if (depth > MAX_NESTING_DEPTH) {
+    const text = lines.join("\n").trim();
+    return text ? [{ type: "paragraph", content: [{ type: "text", text }] }] : [];
+  }
   const nodes: TiptapNode[] = [];
   let i = 0;
 
@@ -266,7 +275,7 @@ function parseBlocks(lines: string[], context?: "tabs" | "columns"): TiptapNode[
       const delim = codeMatch[1]!;
       const language = codeMatch[2]?.trim() || null;
       const meta = codeMatch[3] ?? "";
-      const titleMatch = /title="((?:\\.|[^"])*)"/.exec(meta);
+      const titleMatch = /title="((?:\\.|[^"\\])*)"/.exec(meta);
       const filename = titleMatch ? titleMatch[1]!.replace(/\\(.)/g, "$1") : null;
       const codeLines: string[] = [];
       i++;
@@ -330,7 +339,7 @@ function parseBlocks(lines: string[], context?: "tabs" | "columns"): TiptapNode[
         if (closeIdx !== -1) {
           const innerLines = lines.slice(i + 1, closeIdx);
           if (directive.name === "details") {
-            const innerBlocks = parseBlocks(innerLines);
+            const innerBlocks = parseBlocks(innerLines, undefined, depth + 1);
             const label = directive.label?.trim() ?? "";
             nodes.push({
               type: "details",
@@ -346,52 +355,42 @@ function parseBlocks(lines: string[], context?: "tabs" | "columns"): TiptapNode[
                 },
               ],
             });
-            i = closeIdx + 1;
-            continue;
-          }
-          if (directive.name === "tabs") {
-            const panels = parseBlocks(innerLines, "tabs").filter((c) => c.type === "tabPanel");
+          } else if (directive.name === "tabs") {
+            const children = parseBlocks(innerLines, "tabs", depth + 1);
+            const panels = children.filter((c) => c.type === "tabPanel");
             if (panels.length > 0) {
               nodes.push({ type: "tabs", content: panels });
-              i = closeIdx + 1;
-              continue;
-            }
-          }
-          if (directive.name === "tab" && context === "tabs") {
-            const innerBlocks = parseBlocks(innerLines);
+            } else nodes.push(...children);
+          } else if (directive.name === "tab" && context === "tabs") {
+            const innerBlocks = parseBlocks(innerLines, undefined, depth + 1);
             nodes.push({
               type: "tabPanel",
               attrs: { label: directive.label?.trim() || "Tab" },
               content: innerBlocks.length > 0 ? innerBlocks : [{ type: "paragraph" }],
             });
-            i = closeIdx + 1;
-            continue;
-          }
-          if (directive.name === "columns") {
+          } else if (directive.name === "columns") {
             const colsRaw = Number(directive.attrs.cols);
             const cols: 2 | 3 = colsRaw === 3 ? 3 : 2;
-            const parsedCols = parseBlocks(innerLines, "columns").filter(
-              (c) => c.type === "column",
-            );
+            const children = parseBlocks(innerLines, "columns", depth + 1);
+            const parsedCols = children.filter((c) => c.type === "column");
             if (parsedCols.length > 0) {
               const normalized = parsedCols.slice(0, cols);
               while (normalized.length < cols) {
                 normalized.push({ type: "column", content: [{ type: "paragraph" }] });
               }
               nodes.push({ type: "columns", attrs: { cols }, content: normalized });
-              i = closeIdx + 1;
-              continue;
-            }
-          }
-          if (directive.name === "column" && context === "columns") {
-            const innerBlocks = parseBlocks(innerLines);
+            } else nodes.push(...children);
+          } else if (directive.name === "column" && context === "columns") {
+            const innerBlocks = parseBlocks(innerLines, undefined, depth + 1);
             nodes.push({
               type: "column",
               content: innerBlocks.length > 0 ? innerBlocks : [{ type: "paragraph" }],
             });
-            i = closeIdx + 1;
-            continue;
+          } else {
+            nodes.push(...parseBlocks(innerLines, undefined, depth + 1));
           }
+          i = closeIdx + 1;
+          continue;
         }
       }
     }
@@ -418,7 +417,7 @@ function parseBlocks(lines: string[], context?: "tabs" | "columns"): TiptapNode[
     }
 
     // Standalone image
-    const imgMatch = /^!\[((?:\\.|[^\]])*)\]\(([^)\s]+)\)$/.exec(trimmed);
+    const imgMatch = /^!\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)$/.exec(trimmed);
     if (imgMatch && safeReference.safeParse(imgMatch[2]!).success) {
       const alt = unescapeText(imgMatch[1]!);
       nodes.push({
@@ -454,14 +453,14 @@ function parseBlocks(lines: string[], context?: "tabs" | "columns"): TiptapNode[
           | "warning"
           | "danger";
         const title = calloutMatch[2]?.trim() ? unescapeText(calloutMatch[2].trim()) : null;
-        const inner = parseBlocks(quoteLines.slice(1));
+        const inner = parseBlocks(quoteLines.slice(1), undefined, depth + 1);
         nodes.push({
           type: "callout",
           attrs: { variant, title },
           content: inner.length > 0 ? inner : [{ type: "paragraph" }],
         });
       } else {
-        const inner = parseBlocks(quoteLines);
+        const inner = parseBlocks(quoteLines, undefined, depth + 1);
         nodes.push({
           type: "blockquote",
           content: inner.length > 0 ? inner : [{ type: "paragraph" }],
