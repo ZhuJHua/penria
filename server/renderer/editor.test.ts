@@ -156,6 +156,22 @@ test("escapes authored HTML and strips disallowed URLs after rendering", async (
   expect(result.html).toContain("&lt;script&gt;");
 });
 
+test("highlights additional bundled languages lazily via shiki/langs", async () => {
+  for (const [language, source] of [
+    ["java", "public class Demo { int x = 1; }"],
+    ["kotlin", "val x: Int = 1"],
+    ["xml", '<bean id="demo" />'],
+    ["php", "<?php echo 1;"],
+    ["nginx", "server { listen 80; }"],
+  ] as const) {
+    const { html } = await renderDocument(
+      doc({ type: "codeBlock", attrs: { language }, content: [text(source)] }),
+    );
+    expect(html, language).toContain(`data-language="${language}"`);
+    expect(html, language).toContain("--shiki-");
+  }
+});
+
 test("unknown and oversized code falls back to escaped text", async () => {
   for (const [language, source] of [
     ["unsupported", "<em>"],

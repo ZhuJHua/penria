@@ -9,9 +9,9 @@ import {
   createCssVariablesTheme,
   createHighlighterCore,
   type HighlighterCore,
-  type LanguageRegistration,
 } from "shiki/dist/core.mjs";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+import { type BundledLanguage, bundledLanguages } from "shiki/langs";
 import {
   createPenriaSchemaExtensions,
   extractDiaryLinkIds,
@@ -46,54 +46,6 @@ const escapeHtml = (s: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-type LanguageLoader = () => Promise<{ default: LanguageRegistration[] }>;
-
-const languageLoaders = {
-  javascript: () => import("shiki/langs/javascript.mjs"),
-  jsx: () => import("shiki/langs/jsx.mjs"),
-  typescript: () => import("shiki/langs/typescript.mjs"),
-  tsx: () => import("shiki/langs/tsx.mjs"),
-  json: () => import("shiki/langs/json.mjs"),
-  bash: () => import("shiki/langs/bash.mjs"),
-  css: () => import("shiki/langs/css.mjs"),
-  html: () => import("shiki/langs/html.mjs"),
-  python: () => import("shiki/langs/python.mjs"),
-  sql: () => import("shiki/langs/sql.mjs"),
-  yaml: () => import("shiki/langs/yaml.mjs"),
-  toml: () => import("shiki/langs/toml.mjs"),
-  diff: () => import("shiki/langs/diff.mjs"),
-  markdown: () => import("shiki/langs/markdown.mjs"),
-  dart: () => import("shiki/langs/dart.mjs"),
-  rust: () => import("shiki/langs/rust.mjs"),
-  go: () => import("shiki/langs/go.mjs"),
-} as const satisfies Record<string, LanguageLoader>;
-
-type CanonicalLanguage = keyof typeof languageLoaders;
-
-const languageAliases: Readonly<Record<string, CanonicalLanguage>> = {
-  javascript: "javascript",
-  js: "javascript",
-  jsx: "jsx",
-  typescript: "typescript",
-  ts: "typescript",
-  tsx: "tsx",
-  json: "json",
-  bash: "bash",
-  sh: "bash",
-  shell: "bash",
-  css: "css",
-  html: "html",
-  python: "python",
-  sql: "sql",
-  yaml: "yaml",
-  toml: "toml",
-  diff: "diff",
-  markdown: "markdown",
-  dart: "dart",
-  rust: "rust",
-  go: "go",
-};
-
 const shikiTheme = createCssVariablesTheme({
   name: "penria-css-vars",
   variablePrefix: "--shiki-",
@@ -102,9 +54,13 @@ const shikiTheme = createCssVariablesTheme({
 });
 
 let highlighterPromise: Promise<HighlighterCore> | undefined;
-const langLoads = new Map<CanonicalLanguage, Promise<void>>();
+const langLoads = new Map<BundledLanguage, Promise<void>>();
 
-async function getHighlighterFor(lang: CanonicalLanguage): Promise<HighlighterCore> {
+function isBundledLanguage(lang: string): lang is BundledLanguage {
+  return lang !== "" && Object.hasOwn(bundledLanguages, lang);
+}
+
+async function getHighlighterFor(lang: BundledLanguage): Promise<HighlighterCore> {
   highlighterPromise ??= createHighlighterCore({
     themes: [shikiTheme],
     langs: [],
@@ -113,7 +69,7 @@ async function getHighlighterFor(lang: CanonicalLanguage): Promise<HighlighterCo
   const highlighter = await highlighterPromise;
   let load = langLoads.get(lang);
   if (!load) {
-    load = languageLoaders[lang]()
+    load = bundledLanguages[lang]()
       .then((mod) => highlighter.loadLanguage(mod.default))
       .catch((error) => {
         langLoads.delete(lang);
@@ -137,16 +93,15 @@ async function renderCode(
 ) {
   const normalizedLang = language?.trim().toLowerCase() ?? "";
   if (["math", "latex", "katex"].includes(normalizedLang)) return displayMath(code);
-  const canonicalLang = Object.hasOwn(languageAliases, normalizedLang)
-    ? languageAliases[normalizedLang]
-    : undefined;
-  const lang = canonicalLang || normalizedLang === "mermaid" ? normalizedLang : undefined;
+  const highlightLang =
+    normalizedLang !== "mermaid" && isBundledLanguage(normalizedLang) ? normalizedLang : undefined;
+  const lang = highlightLang || normalizedLang === "mermaid" ? normalizedLang : undefined;
   const highlighted = new Set(lines);
   let body: string;
-  if (canonicalLang && code.length <= 16_384) {
-    const highlighter = await getHighlighterFor(canonicalLang);
+  if (highlightLang && code.length <= 16_384) {
+    const highlighter = await getHighlighterFor(highlightLang);
     body = highlighter.codeToHtml(code, {
-      lang: canonicalLang,
+      lang: highlightLang,
       theme: "penria-css-vars",
       transformers: [
         {
