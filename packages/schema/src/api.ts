@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fontWeightMapSchema, meilisearchUrlSchema, sslModeSchema } from "./config";
+import { fontWeightMapSchema, meilisearchUrlSchema, redisUrlSchema, sslModeSchema } from "./config";
 import { validateTiptapDoc } from "./tiptap";
 
 const contentJson = z.unknown().transform((value, ctx) => {
@@ -259,12 +259,6 @@ const postgresUrlSchema = z
   .trim()
   .min(1)
   .refine((v) => /^postgres(?:ql)?:\/\//i.test(v), "Must be a postgresql:// or postgres:// URL");
-const redisUrlSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .refine((v) => /^rediss?:\/\//i.test(v), "Must be a redis:// or rediss:// URL");
-
 export const sqliteConnectionInputSchema = z.strictObject({
   driver: z.literal("sqlite"),
 });

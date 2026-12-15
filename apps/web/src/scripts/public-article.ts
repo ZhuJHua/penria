@@ -1,6 +1,7 @@
 import { copyText } from "./copy";
 import { enhanceDiagrams } from "./diagrams";
 import { enhanceRichBlocks, revealHashTarget } from "./rich-blocks";
+import { recordArticleView } from "./visitor";
 
 function safeDecodeHash(hash: string): string {
   try {
@@ -20,11 +21,7 @@ function mountReader(prose: HTMLElement) {
     if (targetId) revealHashTarget(prose, targetId);
   }
   const { postId, copyCodeLabel, permalink } = prose.dataset;
-  if (postId)
-    void fetch(`/api/posts/${encodeURIComponent(postId)}/view`, {
-      method: "POST",
-      keepalive: true,
-    }).catch(() => {});
+  if (postId) void recordArticleView(postId);
 
   const progress = document.querySelector<HTMLElement>(".reader-progress")!;
   const links = document.querySelectorAll<HTMLAnchorElement>(".toc-links a");

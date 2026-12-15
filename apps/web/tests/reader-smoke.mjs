@@ -165,6 +165,10 @@ test("SSR navigation and filtered moments never hydrate or reveal private notes"
   assert.match(privateView.html, /Only admin/);
   assert.equal(privateView.cache, "private, no-store");
 });
+test("malformed URL encoding returns a non-cacheable Astro error", async () => {
+  assert.equal((await read("/%ZZ", { status: 400 })).cache, "private, no-store");
+});
+
 test("draft, unlisted, private and locked articles have separate access and cache behavior", async () => {
   for (const path of ["/posts/secret", "/draft"])
     assert.equal((await read(path, { status: 404 })).cache, "private, no-store");

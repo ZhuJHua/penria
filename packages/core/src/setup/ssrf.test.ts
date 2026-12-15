@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { expect, it, vi } from "vitest";
 import { buildPgPoolConfig } from "../db/postgres/client";
-import { createRedisCacheProvider } from "../providers/cache/redis";
+import { createRedisCacheProvider, probeRedis } from "../providers/cache/redis";
 import { requestMeili } from "../providers/search/http";
 import { assertSafeSetupHost, createSafeLookup, type DnsLookupFn } from "./ssrf";
 
@@ -31,6 +31,34 @@ it("rejects a changed DNS answer on each actual pg, Redis and Meilisearch connec
     }),
   ).rejects.toMatchObject({ code: "blocked_host" });
   expect(lookup).toHaveBeenCalledTimes(5);
+});
+
+it("preserves absolute names through pg connect while enforcing host and IP restrictions", async () => {
+  const host = "db.example.org.";
+  lookup.mockResolvedValue([blocked]);
+  const config = buildPgPoolConfig("postgres://db.example.org./db", "disable");
+  expect(config.host).toBe(host);
+  const pool = new Pool(config);
+  try {
+    await expect(pool.connect()).rejects.toMatchObject({ code: "blocked_host" });
+    expect(lookup).toHaveBeenLastCalledWith(host, { all: true, verbatim: true });
+  } finally {
+    await pool.end();
+  }
+  await expect(assertSafeSetupHost("metadata.google.internal.")).rejects.toMatchObject({
+    code: "blocked_host",
+  });
+});
+
+it("classifies malformed Redis targets before connecting", async () => {
+  expect(await probeRedis("redis://cache:bad")).toMatchObject({
+    ok: false,
+    status: "invalid_config",
+  });
+  expect(await probeRedis("redis://metadata.goog")).toMatchObject({
+    ok: false,
+    status: "blocked_host",
+  });
 });
 
 it("supports single and all-address Node callbacks and fails closed on resolution failure", async () => {

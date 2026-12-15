@@ -19,6 +19,8 @@ export async function handler(req, res, _next, locals) {
     if (res.destroyed) return await body?.cancel();
     const outgoing = Object.fromEntries(headers);
     if (headers.has("set-cookie")) outgoing["set-cookie"] = headers.getSetCookie();
+    if (status >= 400 && !headers.has("cache-control"))
+      outgoing["cache-control"] = "private, no-store";
     res.writeHead(status, outgoing);
     if (!body) return res.end();
     await pipeline(Readable.fromWeb(body), res);

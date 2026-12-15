@@ -131,7 +131,7 @@ export async function withPasswordRotationLock(
 export async function parseJsonBody<T>(
   request: Request,
   schema: SchemaParser<T>,
-  options?: { allowEmpty?: boolean },
+  options?: { allowEmpty?: boolean; validationCode?: (path: readonly PropertyKey[]) => string },
 ): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
   let raw: unknown;
   try {
@@ -144,12 +144,17 @@ export async function parseJsonBody<T>(
   if (!parsed.success) {
     return {
       ok: false,
-      response: jsonError("validation_error", 422, parsed.error.issues[0]?.message, {
-        issues: parsed.error.issues.map((issue) => ({
-          path: issue.path.map(String).join("."),
-          message: issue.message,
-        })),
-      }),
+      response: jsonError(
+        options?.validationCode?.(parsed.error.issues[0]?.path ?? []) ?? "validation_error",
+        422,
+        parsed.error.issues[0]?.message,
+        {
+          issues: parsed.error.issues.map((issue) => ({
+            path: issue.path.map(String).join("."),
+            message: issue.message,
+          })),
+        },
+      ),
     };
   }
   return { ok: true, data: parsed.data };

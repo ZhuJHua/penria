@@ -778,7 +778,7 @@ it("enforces comment anti-spam, sliding-window rate limits, moderation, trust, a
   const now = Date.now();
   const validToken = app.comments.issueFormToken(post.id, now - 5000);
   const fastToken = app.comments.issueFormToken(post.id, now - 100);
-  const visitorA = "visitor-a-token-12345678901234";
+  const visitorA = "aB_-".repeat(8);
   const visitorB = "visitor-b-token-12345678901234";
 
   // Honeypot, min submit time, tampered token, Turnstile failure
@@ -858,6 +858,14 @@ it("enforces comment anti-spam, sliding-window rate limits, moderation, trust, a
     first.comment.id,
   ]);
   expect(await app.comments.listMinePending(post.id, visitorB)).toHaveLength(0);
+
+  await app.engagement.setLike(post.id, visitorA, true);
+  const upgraded = app.engagement.visitor(visitorA);
+  expect(upgraded.token).toBe(visitorA);
+  const returning = app.engagement.visitor(upgraded.cookie);
+  expect(returning).toEqual({ token: visitorA });
+  expect(await app.engagement.hasLiked(post.id, returning.token)).toBe(true);
+  expect(await app.comments.listMinePending(post.id, returning.token)).toEqual([first.comment]);
 
   const inbox = await app.comments.listAdmin({ status: "pending" });
   expect(inbox.counts).toEqual({ pending: 1, approved: 0, spam: 0 });
@@ -1398,7 +1406,10 @@ it("reconciles shared Moment and Page media, timeline tags, and page guestbook c
 it("refreshes outdated post and page HTML on startup without modifying editorial versions", async () => {
   const app = await start();
   const authorId = (await app.repositories.admins.findPrimaryAdmin())!.id;
-  const contentJson = makeDoc(["$$x^2$$"]);
+  const contentJson = makeDoc(
+    ["$$x^2$$"],
+    [{ type: "image", attrs: { src: "mailto:test@example.org", alt: "old" } }],
+  );
   const post = await app.repositories.posts.create({
     authorId,
     title: "Old",
@@ -1413,8 +1424,8 @@ it("refreshes outdated post and page HTML on startup without modifying editorial
     slug: "old",
     status: "published",
     contentJson,
-    contentHtml: "",
-    rendererVersion: "v2",
+    contentHtml: '<img src="mailto:test@example.org">',
+    rendererVersion: "v4",
     publishedAt: new Date(),
     showInNav: false,
     allowComments: false,
@@ -1428,6 +1439,7 @@ it("refreshes outdated post and page HTML on startup without modifying editorial
   ]) {
     expect(row).toMatchObject({ version: 1, rendererVersion: RENDERER_VERSION });
     expect(row?.contentHtml).toContain("katex-display");
+    expect(row?.contentHtml).not.toContain("mailto:");
   }
   expect(await peer.posts.rerenderOutdatedDocuments(1)).toBe(0);
 });

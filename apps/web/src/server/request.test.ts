@@ -23,6 +23,7 @@ import {
   pageRedirect,
   secureResponse,
 } from "./security";
+import { handleCompleteSetup, handleTestSetupConnection } from "./setup";
 import { detectRequestOrigin } from "./setup-guard";
 
 const baseUrl = "https://blog.example.org";
@@ -406,6 +407,32 @@ describe("CSRF", () => {
     expect((await checkAdminWriteCsrf(write({ authorization: "Bearer random" })))?.status).toBe(
       403,
     );
+  });
+
+  it("rejects malformed Redis URLs before probing or completing setup", async () => {
+    const cache = { driver: "redis", url: "redis://cache:bad" };
+    expect(penriaConfigSchema.safeParse({ cache }).success).toBe(false);
+    const missingToken = await handleTestSetupConnection(
+      new Request(baseUrl, { method: "POST", body: JSON.stringify({ service: "cache" }) }),
+    );
+    expect(await missingToken.json()).toMatchObject({ error: "validation_error" });
+    const request = (body: object) =>
+      new Request(baseUrl, { method: "POST", body: JSON.stringify({ token: "token", ...body }) });
+    for (const response of [
+      await handleTestSetupConnection(request({ service: "cache", config: cache })),
+      await handleCompleteSetup(
+        request({
+          infrastructure: {
+            database: { driver: "sqlite" },
+            cache,
+            search: { driver: "minisearch" },
+          },
+        }),
+      ),
+    ]) {
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({ error: "invalid_config" });
+    }
   });
 
   it("keeps safe methods open and prioritizes closed setup over origin checks", async () => {

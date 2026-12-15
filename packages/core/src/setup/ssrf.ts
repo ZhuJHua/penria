@@ -40,16 +40,14 @@ function canonicalizeHost(rawHost: string): string {
   const bracketed = trimmed.includes(":") ? `[${trimmed}]` : trimmed;
   try {
     const parsed = new URL(`http://${bracketed}`);
-    return parsed.hostname
-      .replace(/^\[|\]$/g, "")
-      .replace(/\.+$/, "")
-      .toLowerCase();
+    return parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   } catch {
     throw new SetupError("invalid_config", 422, "Invalid host format");
   }
 }
 
-function isBlockedHostname(host: string): boolean {
+function isBlockedHostname(hostname: string): boolean {
+  const host = hostname.replace(/\.+$/, "");
   if (BLOCKED_HOSTNAMES.has(host)) return true;
   for (const blocked of BLOCKED_HOSTNAMES) {
     if (host.endsWith(`.${blocked}`)) return true;

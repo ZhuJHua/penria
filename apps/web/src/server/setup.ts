@@ -65,7 +65,10 @@ async function runSetupAction<T>(
       { "Retry-After": String(limit.retryAfterSeconds) },
     );
   }
-  const body = await parseJsonBody(request, config.schema);
+  const body = await parseJsonBody(request, config.schema, {
+    validationCode: ([field]) =>
+      field === "config" || field === "infrastructure" ? "invalid_config" : "validation_error",
+  });
   if (!body.ok) return body.response;
   try {
     return await run(host, body.data);

@@ -40,7 +40,8 @@ export class EngagementService {
       timingSafeEqual(Buffer.from(match[2]!), Buffer.from(this.hash("visitor", match[1]!)))
     )
       return { token: match[1]! };
-    const token = randomBytes(24).toString("base64url");
+    const token =
+      cookie && /^[a-zA-Z0-9_-]{32}$/.test(cookie) ? cookie : randomBytes(24).toString("base64url");
     return { token, cookie: `${token}.${this.hash("visitor", token)}` };
   }
 

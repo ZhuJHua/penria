@@ -21,7 +21,7 @@ import { createMathRenderer } from "./math";
 export { countCommentLinks, renderCommentMarkdown } from "./comment";
 export { hasMermaidDiagram, hasRenderedMath } from "./math";
 export { extractMomentMediaIds, renderMomentMarkdown } from "./moment";
-export const RENDERER_VERSION = "v4";
+export const RENDERER_VERSION = "v5";
 
 interface RenderOptions {
   stripLeadingH1Title?: string;

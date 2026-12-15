@@ -46,6 +46,8 @@ function classifyRedisError(error: unknown): SetupProbeStatus {
   const msg = String(err?.message ?? "");
   const code = String(err?.code ?? "");
   if (code === "blocked_host") return "blocked_host";
+  if (code === "invalid_config" || error instanceof TypeError || error instanceof URIError)
+    return "invalid_config";
   if (
     err?.name === "AbortError" ||
     code === "ETIMEDOUT" ||
@@ -191,22 +193,25 @@ export async function probeRedis(
 ): Promise<{ ok: boolean; status: SetupProbeStatus; latencyMs: number }> {
   const start = performance.now();
   const { createClient } = await import("redis");
-  const client = createClient({
-    url,
-    disableOfflineQueue: true,
-    socket: {
-      ...redisSocket(url, lookup),
-      connectTimeout: timeoutMs,
-      reconnectStrategy: false,
-    },
-  });
-  client.on("error", () => {});
-
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let dispose: (() => void) | undefined;
   try {
+    const client = createClient({
+      url,
+      disableOfflineQueue: true,
+      socket: {
+        ...redisSocket(url, lookup),
+        connectTimeout: timeoutMs,
+        reconnectStrategy: false,
+      },
+    });
+    client.on("error", () => {});
+
+    dispose = () => {
+      if (client.isOpen) client.destroy();
+    };
     const timeoutPromise = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        client.destroy();
         reject(new DOMException("Redis probe timed out", "AbortError"));
       }, timeoutMs);
     });
@@ -230,8 +235,6 @@ export async function probeRedis(
     };
   } finally {
     if (timer) clearTimeout(timer);
-    try {
-      client.destroy();
-    } catch {}
+    dispose?.();
   }
 }
