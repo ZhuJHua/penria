@@ -560,7 +560,9 @@ export async function probeSetupService(
       error instanceof SetupError
         ? error.code === "blocked_host"
           ? "blocked_host"
-          : "invalid_config"
+          : error.code === "probe_failed"
+            ? "unreachable"
+            : "invalid_config"
         : "unreachable";
     return fail(input.service, driverFor(input.service), status);
   }

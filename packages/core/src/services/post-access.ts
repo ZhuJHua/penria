@@ -5,18 +5,44 @@ import { PostError } from "../errors";
 
 const options = { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 };
 const format = "scrypt$131072$8$1";
+const MAX_SCRYPT_QUEUE = 16;
+const SCRYPT_QUEUE_TIMEOUT_MS = 10_000;
 let active = 0;
-const waiting: Array<() => void> = [];
+const waiting: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
 async function derive(password: string, salt: Buffer) {
-  if (active >= 2) await new Promise<void>((resolve) => waiting.push(resolve));
-  else active++;
+  if (active >= 2) {
+    if (waiting.length >= MAX_SCRYPT_QUEUE) {
+      throw new PostError("service_busy", 503, "Too many concurrent password operations");
+    }
+    await new Promise<void>((resolve, reject) => {
+      const entry = {
+        resolve: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        reject: (err: Error) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      };
+      const timer = setTimeout(() => {
+        const idx = waiting.indexOf(entry);
+        if (idx !== -1) waiting.splice(idx, 1);
+        reject(new PostError("service_busy", 503, "Password operation timed out"));
+      }, SCRYPT_QUEUE_TIMEOUT_MS);
+      timer.unref();
+      waiting.push(entry);
+    });
+  } else {
+    active++;
+  }
   try {
     return await new Promise<Buffer>((resolve, reject) =>
       scrypt(password, salt, 32, options, (err, key) => (err ? reject(err) : resolve(key))),
     );
   } finally {
     const next = waiting.shift();
-    if (next) next();
+    if (next) next.resolve();
     else active--;
   }
 }

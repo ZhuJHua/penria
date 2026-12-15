@@ -67,7 +67,7 @@ export function isBlockedSetupIp(ip: string): boolean {
   if (version === 6) {
     const groups = expandIpv6(cleaned);
     if (!groups) return false;
-    // IPv4-mapped IPv6 (::ffff:0:0/96) or well-known NAT64 prefix (64:ff9b::/96)
+    // IPv4-mapped (::ffff:0:0/96), IPv4-translated (::ffff:0:0:0/96), and NAT64 prefixes (64:ff9b::/96, 64:ff9b:1::/48)
     const isIpv4Mapped =
       groups[0] === 0 &&
       groups[1] === 0 &&
@@ -75,14 +75,19 @@ export function isBlockedSetupIp(ip: string): boolean {
       groups[3] === 0 &&
       groups[4] === 0 &&
       groups[5] === 0xffff;
+    const isIpv4Translated =
+      groups[0] === 0 &&
+      groups[1] === 0 &&
+      groups[2] === 0 &&
+      groups[3] === 0 &&
+      groups[4] === 0xffff &&
+      groups[5] === 0;
     const isNat64 =
       groups[0] === 0x0064 &&
       groups[1] === 0xff9b &&
-      groups[2] === 0 &&
-      groups[3] === 0 &&
-      groups[4] === 0 &&
-      groups[5] === 0;
-    if (isIpv4Mapped || isNat64) {
+      ((groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0) ||
+        groups[2] === 0x0001);
+    if (isIpv4Mapped || isIpv4Translated || isNat64) {
       const a = (groups[6]! >> 8) & 0xff;
       const b = groups[6]! & 0xff;
       const c = (groups[7]! >> 8) & 0xff;
@@ -154,8 +159,10 @@ export async function assertSafeSetupHost(
   try {
     records = await resolveDns(host, { all: true, verbatim: true });
   } catch {
-    // Unresolvable hostname is not a security block; downstream probe reports unreachable.
-    return host;
+    throw new SetupError("probe_failed", 502, "Unable to resolve target hostname");
+  }
+  if (records.length === 0) {
+    throw new SetupError("probe_failed", 502, "Unable to resolve target hostname");
   }
   for (const record of records) {
     if (isBlockedSetupIp(record.address)) {

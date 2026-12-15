@@ -251,6 +251,12 @@ const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
     th: { "text-align": [/^(left|center|right)$/] },
   },
   allowedSchemes: ["http", "https", "mailto"],
+  allowedSchemesByTag: {
+    img: ["http", "https"],
+    video: ["http", "https"],
+    audio: ["http", "https"],
+    source: ["http", "https"],
+  },
   allowedSchemesAppliedToAttributes: ["href", "src", "poster"],
   allowProtocolRelative: false,
 };

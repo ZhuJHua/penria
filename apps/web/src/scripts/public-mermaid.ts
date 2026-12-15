@@ -35,6 +35,17 @@ export function mountDiagrams(root: HTMLElement) {
       securityLevel: "strict",
       htmlLabels: false,
       suppressErrorRendering: true,
+      secure: [
+        "secure",
+        "securityLevel",
+        "startOnLoad",
+        "maxTextSize",
+        "suppressErrorRendering",
+        "maxEdges",
+        "htmlLabels",
+        "themeCSS",
+        "flowchart",
+      ],
       theme: "base",
       themeVariables: {
         darkMode: dark,

@@ -45,6 +45,9 @@ export function buildPostgresConnectionUrl(input: PostgresConnectionInput): {
     return { url: input.url.trim(), sslMode: input.sslMode };
   }
   const rawHost = input.host.trim();
+  if (!rawHost || /[/?#@\\\s]/.test(rawHost)) {
+    throw new SetupError("invalid_config", 422, "Invalid PostgreSQL host");
+  }
   const host = rawHost.includes(":") && !rawHost.startsWith("[") ? `[${rawHost}]` : rawHost;
   const port = input.port ?? 5432;
   const user = encodeURIComponent(input.user.trim());

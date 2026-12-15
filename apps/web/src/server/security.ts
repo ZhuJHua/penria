@@ -45,6 +45,7 @@ function pagePath(pathname: string) {
 }
 
 const adminPath = /^\/admin(?:\/|$)/;
+const sensitiveApiPath = /^\/api\/(?:auth|admin|setup)(?:\/|$)/;
 const publicPath = /^\/(?:posts|categories|tags|archives|about|rss)(?:\/|$)/;
 
 export async function pageRedirect(
@@ -80,12 +81,20 @@ export function secureResponse(response: Response, pathname: string, https: bool
   for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value);
   if (https) headers.set("Strict-Transport-Security", hsts);
   const path = pagePath(pathname);
-  if (adminPath.test(path) || path === "/setup") {
+  if (
+    adminPath.test(path) ||
+    path === "/setup" ||
+    sensitiveApiPath.test(path) ||
+    headers.has("set-cookie")
+  ) {
     headers.set("Cache-Control", "private, no-store");
   }
   if (headers.get("content-type")?.includes("text/html")) {
-    if (!headers.has("Content-Security-Policy")) {
+    const existingCsp = headers.get("Content-Security-Policy");
+    if (!existingCsp) {
       headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    } else if (!/\b(?:frame-ancestors|sandbox)\b/i.test(existingCsp)) {
+      headers.set("Content-Security-Policy", `${existingCsp}; frame-ancestors 'none'`);
     }
     if (response.status === 404) {
       headers.set("Cache-Control", "private, no-store");

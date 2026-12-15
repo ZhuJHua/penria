@@ -55,7 +55,12 @@ vi.mock("./runtime", () => ({
   }),
 }));
 
-import { handleCompleteSetup, handleTestSetupConnection, handleVerifySetupToken } from "./setup";
+import {
+  handleCompleteSetup,
+  handleGetSetupState,
+  handleTestSetupConnection,
+  handleVerifySetupToken,
+} from "./setup";
 
 describe("setupWriteCsrf / checkSetupWriteRequest & setup_closed precedence", () => {
   const activeHost = {
@@ -84,6 +89,11 @@ describe("setupWriteCsrf / checkSetupWriteRequest & setup_closed precedence", ()
     expect(await res!.json()).toMatchObject({ error: "setup_closed" });
 
     mockSetupRequired = false;
+    const stateRes = await handleGetSetupState(
+      new Request("http://127.0.0.1:3000/api/setup/state"),
+    );
+    expect(stateRes.status).toBe(200);
+    expect(await stateRes.json()).toEqual({ setupRequired: false });
     for (const handler of [
       handleVerifySetupToken,
       handleTestSetupConnection,

@@ -12,6 +12,7 @@ import {
   gte,
   inArray,
   isNull,
+  like,
   lte,
   min,
   ne,
@@ -80,10 +81,12 @@ import {
   postReferences,
   posts,
   postTags,
+  sessions,
   siteSettings,
   tags,
   twoFactors,
   users,
+  verifications,
 } from "./schema";
 
 type SqliteExecutor = PenriaDatabase | Parameters<Parameters<PenriaDatabase["transaction"]>[0]>[0];
@@ -2216,6 +2219,15 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
               .where(eq(users.twoFactorEnabled, true))
               .run().changes,
           );
+          tx.delete(sessions).run();
+          tx.delete(verifications)
+            .where(
+              or(
+                like(verifications.identifier, "2fa-%"),
+                like(verifications.identifier, "trust-device-%"),
+              ),
+            )
+            .run();
           return Math.max(deleted, updated);
         }, "immediate"),
     },

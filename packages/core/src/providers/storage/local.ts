@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { Readable } from "node:stream";
 import type { StorageProvider } from "./types";
 
 export class LocalStorageProvider implements StorageProvider {
@@ -40,6 +41,27 @@ export class LocalStorageProvider implements StorageProvider {
       return await file.readFile();
     } finally {
       await file.close();
+    }
+  }
+  async stat(key: string) {
+    try {
+      const info = await lstat(await this.path(key));
+      return info.isFile() ? { size: info.size } : null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+  async openReadStream(key: string, range?: { start: number; end: number }) {
+    const file = await open(await this.path(key), constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const nodeStream = file.createReadStream(
+        range ? { start: range.start, end: range.end, autoClose: true } : { autoClose: true },
+      );
+      return Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+    } catch (error) {
+      await file.close();
+      throw error;
     }
   }
   async exists(key: string) {

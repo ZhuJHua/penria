@@ -51,6 +51,9 @@ function mapSetupError(error: unknown): Response {
 
 export async function handleGetSetupState(request: Request): Promise<Response> {
   const host = await getHost();
+  if (!host.isSetupRequired()) {
+    return noStoreJson({ setupRequired: false });
+  }
   const detectedBaseUrl = detectRequestOrigin(request, host.getConfig().server);
   return noStoreJson(host.getSetupState(detectedBaseUrl));
 }

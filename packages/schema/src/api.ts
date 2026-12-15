@@ -296,7 +296,12 @@ export type RedisConnectionInput = z.infer<typeof redisConnectionInputSchema>;
 
 export const meilisearchConnectionInputSchema = z.strictObject({
   driver: z.literal("meilisearch"),
-  url: z.url({ protocol: /^https?$/ }),
+  url: z
+    .url({ protocol: /^https?$/ })
+    .refine(
+      (raw) => !/[?#]/.test(raw) && !/^https?:\/\/[^/]*@/.test(raw),
+      "Meilisearch URL must not contain credentials, query parameters, or fragments",
+    ),
   apiKey: z.string().trim().min(1).max(512).optional(),
   indexName: z
     .string()
@@ -463,7 +468,7 @@ export const updateMomentSchema = z
   });
 export const momentQuerySchema = z.strictObject({
   tag: z.string().trim().min(1).max(32).optional(),
-  page: z.coerce.number().int().positive().default(1),
+  page: z.coerce.number().int().positive().max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type CreateMomentInput = z.input<typeof createMomentSchema>;

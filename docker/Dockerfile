@@ -13,11 +13,11 @@ RUN pnpm --filter @penria/web build && pnpm --filter @penria/web deploy --prod /
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 PENRIA_DATA_DIR=/data PENRIA_MIGRATIONS_ROOT=/app/migrations
-COPY --from=builder --chown=node:node /deploy/node_modules ./node_modules
-COPY --from=builder --chown=node:node /deploy/package.json ./package.json
-COPY --from=builder --chown=node:node /app/apps/web/server.mjs /app/apps/web/transport.ts ./
-COPY --from=builder --chown=node:node /app/apps/web/dist ./dist
-COPY --from=builder --chown=node:node /app/packages/core/drizzle ./migrations
+COPY --from=builder /deploy/node_modules ./node_modules
+COPY --from=builder /deploy/package.json ./package.json
+COPY --from=builder /app/apps/web/server.mjs /app/apps/web/transport.ts ./
+COPY --from=builder /app/apps/web/dist ./dist
+COPY --from=builder /app/packages/core/drizzle ./migrations
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

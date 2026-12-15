@@ -80,6 +80,9 @@ export function createPenriaAuth({
         rpID,
         rpName,
         origin: parsedBase.origin,
+        authenticatorSelection: {
+          userVerification: "required",
+        },
       }),
       ...extraPlugins,
     ],

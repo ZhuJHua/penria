@@ -24,8 +24,9 @@ export async function readMedia(request: Request, id: string) {
       return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
     }
   }
+  const inlineSafe = INLINE_SAFE_MIME.test(media.mimeType);
   const headers = new Headers({
-    "Content-Type": media.mimeType,
+    "Content-Type": inlineSafe ? media.mimeType : "application/octet-stream",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "sandbox; default-src 'none'",
   });
@@ -56,28 +57,41 @@ export async function readMedia(request: Request, id: string) {
       return new Response(null, { status: 304, headers });
     }
   }
-  if (!INLINE_SAFE_MIME.test(media.mimeType)) {
+  if (!inlineSafe) {
     headers.set(
       "Content-Disposition",
       `attachment; filename*=UTF-8''${encodeURIComponent(media.originalName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`,
     );
   }
-  const bytes = await runtime.storage.get(media.storageKey);
+  const info = await runtime.storage.stat(media.storageKey);
+  if (!info) {
+    return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  const totalSize = info.size;
   headers.set("Accept-Ranges", "bytes");
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
   const ifRange = request.headers.get("if-range");
   if (range && (range[1] || range[2]) && (!ifRange || ifRange === headers.get("etag"))) {
-    const start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2]));
-    const end =
-      range[1] && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
-    if (start > end) {
-      headers.set("Content-Range", `bytes */${bytes.length}`);
+    const start = range[1] ? Number(range[1]) : Math.max(0, totalSize - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), totalSize - 1) : totalSize - 1;
+    if (totalSize === 0 || start > end || start >= totalSize) {
+      headers.set("Content-Range", `bytes */${totalSize}`);
       return new Response(null, { status: 416, headers });
     }
-    headers.set("Content-Range", `bytes ${start}-${end}/${bytes.length}`);
-    return new Response(new Uint8Array(bytes.subarray(start, end + 1)), { status: 206, headers });
+    headers.set("Content-Range", `bytes ${start}-${end}/${totalSize}`);
+    headers.set("Content-Length", String(end - start + 1));
+    if (request.method === "HEAD") {
+      return new Response(null, { status: 206, headers });
+    }
+    const stream = await runtime.storage.openReadStream(media.storageKey, { start, end });
+    return new Response(stream, { status: 206, headers });
   }
-  return new Response(new Uint8Array(bytes), { headers });
+  headers.set("Content-Length", String(totalSize));
+  if (request.method === "HEAD" || totalSize === 0) {
+    return new Response(null, { status: 200, headers });
+  }
+  const stream = await runtime.storage.openReadStream(media.storageKey);
+  return new Response(stream, { status: 200, headers });
 }
 
 function serializeMedia(

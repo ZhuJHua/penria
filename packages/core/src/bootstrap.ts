@@ -110,6 +110,7 @@ export async function bootstrapPenria({
 
   let cache: CacheProvider | undefined;
   let commentRateLimitCache: CacheProvider | undefined;
+  let unlockRateLimitCache: CacheProvider | undefined;
   let search: SearchProvider | undefined;
 
   try {
@@ -204,10 +205,12 @@ export async function bootstrapPenria({
     if (config.cache.driver === "redis") {
       cache = await createRedisCacheProvider(config.cache.url!);
       commentRateLimitCache = cache;
+      unlockRateLimitCache = cache;
       readCache = createRedisReadCache(cache);
     } else {
       cache = new MemoryCacheProvider();
       commentRateLimitCache = new MemoryCacheProvider(4096);
+      unlockRateLimitCache = new MemoryCacheProvider(2048);
     }
 
     const storage = new LocalStorageProvider(uploads);
@@ -259,6 +262,7 @@ export async function bootstrapPenria({
     const activeSearch = search;
     const activeCache = cache;
     const activeCommentCache = commentRateLimitCache;
+    const activeUnlockCache = unlockRateLimitCache;
 
     const warming = setImmediate().then(() => posts.syncSearch({ reindex: true }));
     let retrying: Promise<void> | undefined;
@@ -276,6 +280,7 @@ export async function bootstrapPenria({
       repositories,
       auth,
       cache: activeCache,
+      unlockRateLimitCache: activeUnlockCache,
       readCache,
       storage,
       search: activeSearch,
@@ -338,6 +343,9 @@ export async function bootstrapPenria({
         if (activeCommentCache !== activeCache && activeCommentCache.close) {
           closers.push(activeCommentCache.close());
         }
+        if (activeUnlockCache !== activeCache && activeUnlockCache.close) {
+          closers.push(activeUnlockCache.close());
+        }
         closers.push(database.close());
         await Promise.allSettled(closers);
       },
@@ -348,6 +356,9 @@ export async function bootstrapPenria({
       cache?.close?.() ?? Promise.resolve(),
       commentRateLimitCache && commentRateLimitCache !== cache
         ? (commentRateLimitCache.close?.() ?? Promise.resolve())
+        : Promise.resolve(),
+      unlockRateLimitCache && unlockRateLimitCache !== cache
+        ? (unlockRateLimitCache.close?.() ?? Promise.resolve())
         : Promise.resolve(),
       database.close(),
     ]);

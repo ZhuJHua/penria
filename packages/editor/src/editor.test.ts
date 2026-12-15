@@ -650,4 +650,16 @@ test("Penria Markdown directive dialect round-trips nested containers and preser
   const parsed = markdownToPenriaDoc(md);
   expect(validateTiptapDoc(parsed).success).toBe(true);
   expect(docToMarkdown(parsed, { dialect: "penria" })).toBe(md);
+
+  // Backslash & unclosed backtick inputs stay linear-time (no ReDoS / O(N^2))
+  const start = performance.now();
+  const nasty = [
+    `\`\`\`ts title="${"\\".repeat(200)}`,
+    "```",
+    `![${"\\".repeat(200)}](https://example.com/a.png`,
+    "`".repeat(2000),
+  ].join("\n\n");
+  const parsedNasty = markdownToPenriaDoc(nasty);
+  expect(validateTiptapDoc(parsedNasty).success).toBe(true);
+  expect(performance.now() - start).toBeLessThan(200);
 });

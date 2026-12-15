@@ -42,7 +42,7 @@ export class EngagementService {
     if (resolveAccess(post, viewer, this.secret).kind !== "readable") {
       return { counted: false };
     }
-    const visitorKey = this.hash("view", `${clientIp}|${userAgent}`);
+    const visitorKey = this.hash("view", clientIp || "unknown");
     const dedupKey = `view:${postId}:${visitorKey}`;
     let fresh = false;
     try {

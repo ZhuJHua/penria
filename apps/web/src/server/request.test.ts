@@ -34,6 +34,20 @@ const unlockPassword = vi.fn();
 const findById = vi.fn();
 const canReadMedia = vi.fn();
 const storageGet = vi.fn();
+const storageOpenStream = vi.fn(async (_key: string, range?: { start: number; end: number }) => {
+  const buf: Buffer = await storageGet();
+  const slice = range ? buf.subarray(range.start, range.end + 1) : buf;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(slice));
+      controller.close();
+    },
+  });
+});
+const storageStat = vi.fn(async () => {
+  const buf: Buffer | undefined = await storageGet();
+  return buf ? { size: buf.length } : null;
+});
 const verifyApiKey = vi.fn();
 const listPublic = vi.fn(async () => []);
 const published = {
@@ -56,8 +70,9 @@ vi.mock("./runtime", async (importOriginal) => ({
     config,
     posts: { withdraw, reconcileScheduledIfDue: async () => false },
     cache: { slidingWindowRateLimit: limiter },
+    unlockRateLimitCache: { slidingWindowRateLimit: limiter },
     postAccess: { resolveAccess, unlock: unlockPassword, canReadMedia },
-    storage: { get: storageGet },
+    storage: { get: storageGet, stat: storageStat, openReadStream: storageOpenStream },
     comments: { listPublic },
     repositories: {
       posts: { findById },
@@ -70,8 +85,9 @@ vi.mock("./runtime", async (importOriginal) => ({
       media: {
         findById: async (id: string) => ({
           status: "ready",
-          visibility: id === "public-media" ? "public" : "private",
-          mimeType: "image/png",
+          visibility: id === "public-media" || id === "html-media" ? "public" : "private",
+          mimeType: id === "html-media" ? "text/html" : "image/png",
+          originalName: id === "html-media" ? "note.html" : "photo.png",
           sha256: "sha",
           storageKey: "img",
         }),
@@ -126,6 +142,16 @@ describe("transport trust", () => {
       resolveTrustedClientIp(headers, remote, { ...server, clientIpHeader: "cf-connecting-ip" }),
     ).toBe("203.0.113.1");
     expect(resolveTrustedClientIp(new Headers(), remote, server)).toBe(remote);
+    expect(
+      resolveTrustedClientIp(
+        new Headers({ "x-forwarded-for": "not-an-ip, ::ffff:203.0.113.9" }),
+        remote,
+        server,
+      ),
+    ).toBe("203.0.113.9");
+    expect(
+      resolveTrustedClientIp(new Headers({ "x-forwarded-for": "not-an-ip" }), remote, server),
+    ).toBe(remote);
   });
 
   it("uses the direct host for the initial setup page", async () => {
@@ -475,6 +501,25 @@ describe("responses", () => {
     secureResponse(media, "/api/media/a", false);
     expect(media.headers.get("content-security-policy")).toBe("sandbox");
     expect(media.headers.has("strict-transport-security")).toBe(false);
+
+    const astroHtml = new Response("", {
+      headers: { "content-type": "text/html", "content-security-policy": "default-src 'self'" },
+    });
+    expect(
+      secureResponse(astroHtml, "/posts/hello", true).headers.get("content-security-policy"),
+    ).toBe("default-src 'self'; frame-ancestors 'none'");
+
+    const authApi = new Response("{}", { headers: { "content-type": "application/json" } });
+    expect(
+      secureResponse(authApi, "/api/auth/list-sessions", true).headers.get("cache-control"),
+    ).toBe("private, no-store");
+
+    const withCookie = new Response("{}", {
+      headers: { "cache-control": "public, max-age=60", "set-cookie": "s=1; HttpOnly" },
+    });
+    expect(
+      secureResponse(withCookie, "/api/posts/1/comments", true).headers.get("cache-control"),
+    ).toBe("private, no-store");
   });
 
   it("keeps internal auth cookies separate across concurrent requests", async () => {
@@ -613,6 +658,18 @@ describe("reader access", () => {
       "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
     );
     expect(res.headers.get("etag")).toBe('"sha"');
+
+    storageGet.mockClear();
+    storageOpenStream.mockClear();
+    const headRes = await readMedia(new Request(baseUrl, { method: "HEAD" }), "public-media");
+    expect(headRes.status).toBe(200);
+    expect(headRes.headers.get("content-length")).toBe("9");
+    expect(storageOpenStream).not.toHaveBeenCalled();
+
+    const htmlMedia = await readMedia(new Request(baseUrl), "html-media");
+    expect(htmlMedia.status).toBe(200);
+    expect(htmlMedia.headers.get("content-type")).toBe("application/octet-stream");
+    expect(htmlMedia.headers.get("content-disposition")).toContain("attachment;");
 
     storageGet.mockClear();
     const cached = await readMedia(

@@ -12,6 +12,7 @@ import {
   gte,
   inArray,
   isNull,
+  like,
   lte,
   min,
   ne,
@@ -80,10 +81,12 @@ import {
   postReferences,
   posts,
   postTags,
+  sessions,
   siteSettings,
   tags,
   twoFactors,
   users,
+  verifications,
 } from "./schema";
 
 type PgExecutor =
@@ -2373,6 +2376,15 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
             .set({ twoFactorEnabled: false, updatedAt: new Date() })
             .where(eq(users.twoFactorEnabled, true))
             .returning({ id: users.id });
+          await tx.delete(sessions);
+          await tx
+            .delete(verifications)
+            .where(
+              or(
+                like(verifications.identifier, "2fa-%"),
+                like(verifications.identifier, "trust-device-%"),
+              ),
+            );
           return Math.max(deleted.length, updated.length);
         }),
     },

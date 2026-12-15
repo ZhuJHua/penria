@@ -595,7 +595,7 @@ export class PostService {
   }> {
     const now = new Date();
     await this.reconcileScheduledIfDue(now);
-    const trimmed = query.trim();
+    const trimmed = query.trim().slice(0, 200);
     if (!trimmed) return { query: "", results: [] };
     const safeLimit = Math.max(1, Math.min(50, limit));
     // Over-fetch slightly so unpublished/locked IDs filtered below don't truncate results.
@@ -609,7 +609,10 @@ export class PostService {
       .slice(0, safeLimit);
     if (!ordered.length) return { query: trimmed, results: [] };
     const summaries = await this.enrichPublicSummaries(ordered);
-    const terms = trimmed.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const terms = [...new Set(trimmed.toLocaleLowerCase().split(/\s+/).filter(Boolean))].slice(
+      0,
+      16,
+    );
     return {
       query: trimmed,
       results: summaries.map((summary, i) => ({

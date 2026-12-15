@@ -37,6 +37,32 @@ async function readCappedText(response: Response, maxBytes: number): Promise<str
   return Buffer.concat(chunks).toString("utf8");
 }
 
+function normalizeMeilisearchBaseUrl(rawUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new Error("Invalid Meilisearch URL");
+  }
+  if (
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error("Invalid Meilisearch base URL");
+  }
+  if (!parsed.pathname.endsWith("/")) {
+    parsed.pathname = `${parsed.pathname}/`;
+  }
+  return parsed;
+}
+
+function buildMeilisearchEndpoint(base: URL, relativePath: string): string {
+  return new URL(relativePath.replace(/^\/+/, ""), base).toString();
+}
+
 function buildHeaders(apiKey?: string, hasBody = false): Record<string, string> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (hasBody) headers["Content-Type"] = "application/json";
@@ -62,7 +88,7 @@ export class MeilisearchProvider implements SearchProvider {
     apiKey?: string;
     indexName?: string;
   }) {
-    this.baseUrl = url.replace(/\/+$/, "");
+    this.baseUrl = normalizeMeilisearchBaseUrl(url).toString();
     this.apiKey = apiKey;
     this.indexName = indexName;
   }
@@ -72,7 +98,7 @@ export class MeilisearchProvider implements SearchProvider {
     init: RequestInit = {},
     timeoutMs = DEFAULT_SEARCH_TIMEOUT_MS,
   ): Promise<{ status: number; data: T }> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const response = await fetch(buildMeilisearchEndpoint(new URL(this.baseUrl), path), {
       ...init,
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
@@ -302,12 +328,17 @@ export async function probeMeilisearch(
   timeoutMs = 5_000,
 ): Promise<{ ok: boolean; status: SetupProbeStatus; latencyMs: number }> {
   const start = performance.now();
-  const base = url.replace(/\/+$/, "");
+  let base: URL;
+  try {
+    base = normalizeMeilisearchBaseUrl(url);
+  } catch {
+    return { ok: false, status: "invalid_config", latencyMs: 0 };
+  }
   const deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(100, deadline - Date.now());
 
   try {
-    const healthRes = await fetch(`${base}/health`, {
+    const healthRes = await fetch(buildMeilisearchEndpoint(base, "health"), {
       method: "GET",
       redirect: "error",
       signal: AbortSignal.timeout(remaining()),
@@ -331,7 +362,7 @@ export async function probeMeilisearch(
     }
 
     // Verify task-read permissions so search-only keys (which cannot maintain indexes/tasks) fail early.
-    const tasksRes = await fetch(`${base}/tasks?limit=1`, {
+    const tasksRes = await fetch(buildMeilisearchEndpoint(base, "tasks?limit=1"), {
       method: "GET",
       redirect: "error",
       signal: AbortSignal.timeout(remaining()),
@@ -345,12 +376,15 @@ export async function probeMeilisearch(
       return { ok: false, status: "unreachable", latencyMs: Math.round(performance.now() - start) };
     }
 
-    const indexRes = await fetch(`${base}/indexes/${encodeURIComponent(indexName)}`, {
-      method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(remaining()),
-      headers: buildHeaders(apiKey),
-    });
+    const indexRes = await fetch(
+      buildMeilisearchEndpoint(base, `indexes/${encodeURIComponent(indexName)}`),
+      {
+        method: "GET",
+        redirect: "error",
+        signal: AbortSignal.timeout(remaining()),
+        headers: buildHeaders(apiKey),
+      },
+    );
     await readCappedText(indexRes, MAX_PROBE_BODY_BYTES);
 
     if (indexRes.status === 200) {
@@ -362,7 +396,7 @@ export async function probeMeilisearch(
     if (indexRes.status === 404) {
       // Distinguish open instance (missing index) from auth-required instance when apiKey is omitted.
       if (!apiKey) {
-        const listRes = await fetch(`${base}/indexes?limit=1`, {
+        const listRes = await fetch(buildMeilisearchEndpoint(base, "indexes?limit=1"), {
           method: "GET",
           redirect: "error",
           signal: AbortSignal.timeout(remaining()),

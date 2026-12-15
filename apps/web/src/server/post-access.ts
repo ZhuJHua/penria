@@ -1,4 +1,4 @@
-import type { CommentTarget } from "@penria/core";
+import { type CommentTarget, PostError } from "@penria/core";
 import { unlockPostSchema } from "@penria/schema";
 import { getAdmin, getClientIp, jsonError, noStoreJson, parseJsonBody, readCookie } from "./access";
 import { getRuntime } from "./runtime";
@@ -9,7 +9,7 @@ export const unlockToken = (request: Request, id: string) =>
 
 export async function readerAccess(request: Request, target: CommentTarget) {
   const runtime = await getRuntime();
-  const admin = await getAdmin(request.headers);
+  const admin = await getAdmin(request.headers, { disableRefresh: true });
   const viewer = {
     isAdmin: !!admin,
     unlockToken: target.kind === "post" ? unlockToken(request, target.id) : undefined,
@@ -40,14 +40,22 @@ export async function handleUnlock(request: Request, id: string) {
   const post = await runtime.repositories.posts.findById(id);
   if (!post || runtime.postAccess.resolveAccess(post).kind !== "locked")
     return jsonError("post_not_found", 404);
-  const limit = await runtime.cache
-    .slidingWindowRateLimit(`unlock:${post.id}:${getClientIp(request)}`, 5, 60000)
+  const limit = await runtime.unlockRateLimitCache
+    .slidingWindowRateLimit(`unlock:${post.id}:${getClientIp(request) || "unknown"}`, 5, 60000)
     .catch(() => null);
   if (!limit?.allowed)
     return jsonError("rate_limited", 429, undefined, undefined, {
       "Retry-After": String(Math.max(1, limit?.retryAfterSeconds ?? 60)),
     });
-  const result = await runtime.postAccess.unlock(post.id, body.data.password);
+  let result: Awaited<ReturnType<typeof runtime.postAccess.unlock>>;
+  try {
+    result = await runtime.postAccess.unlock(post.id, body.data.password);
+  } catch (error) {
+    if (error instanceof PostError && error.code === "service_busy") {
+      return jsonError("service_busy", 503, error.message, undefined, { "Retry-After": "5" });
+    }
+    throw error;
+  }
   if (!result) return jsonError("invalid_password", 403);
   const secure =
     request.url.startsWith("https://") || runtime.config.server.baseUrl.startsWith("https://")

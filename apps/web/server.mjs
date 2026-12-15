@@ -53,8 +53,9 @@ async function serveStatic(req, res) {
   }
   if (
     !path.startsWith("/") ||
+    path.includes("//") ||
     path.endsWith("/") ||
-    /^\/(?:api|admin|setup)(?:\/|\.html$|$)/.test(path)
+    /^\/(?:api|admin|setup)(?:\/|\.html$|$)/i.test(path)
   )
     return false;
   if (path.includes("\\") || path.includes("\0") || path.split("/").includes("..")) return false;
@@ -66,7 +67,13 @@ async function serveStatic(req, res) {
     if (!file.startsWith(client + sep)) return false;
     info = await stat(file);
   } catch (error) {
-    if (error.code === "ENOENT" || error.code === "ENOTDIR") return false;
+    if (
+      error.code === "ENOENT" ||
+      error.code === "ENOTDIR" ||
+      error.code === "ENAMETOOLONG" ||
+      error.code === "ELOOP"
+    )
+      return false;
     throw error;
   }
   if (!info.isFile()) return false;
