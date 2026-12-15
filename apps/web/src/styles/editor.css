@@ -153,6 +153,204 @@
     background: var(--inset);
   }
 
+  /* Rich block editor views (C2 parity, quiet inline controls) */
+  .ProseMirror .editor-node-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    margin-block-end: 8px;
+  }
+
+  .ProseMirror .editor-node-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ProseMirror .editor-chip-btn {
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    background: var(--paper);
+    color: var(--secondary);
+    padding: 2px 8px;
+    min-block-size: 26px;
+    font: var(--interface-weight-medium) 12px / 1.4 var(--sans);
+    cursor: pointer;
+    transition:
+      background-color var(--ink-fast) var(--ink-ease),
+      color var(--ink-fast) var(--ink-ease),
+      border-color var(--ink-fast) var(--ink-ease);
+  }
+
+  .ProseMirror .editor-chip-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .ProseMirror .editor-chip-btn:hover:not(:disabled) {
+    color: var(--ink);
+    background: var(--inset);
+  }
+
+  .ProseMirror .editor-chip-btn[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+
+  .ProseMirror .editor-inline-input {
+    inline-size: 100%;
+    border: 0;
+    border-block-end: 1px solid transparent;
+    background: transparent;
+    color: var(--ink);
+    padding: 2px 0;
+    outline: none;
+    transition: border-color var(--ink-fast) var(--ink-ease);
+  }
+
+  .ProseMirror .editor-inline-input:focus {
+    border-block-end-color: var(--secondary);
+  }
+
+  .ProseMirror .editor-inline-input::placeholder {
+    color: var(--metadata);
+  }
+
+  .ProseMirror .editor-audio-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    margin-block-end: 10px;
+  }
+
+  .ProseMirror .editor-audio-cover {
+    inline-size: 44px;
+    block-size: 44px;
+    object-fit: cover;
+    border-radius: 2px;
+    flex: none;
+  }
+
+  .ProseMirror .editor-audio-fields {
+    flex: 1 1 180px;
+    min-inline-size: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  .ProseMirror .editor-inline-input.is-title {
+    font: var(--reading-weight-semibold) 15px / 1.45 var(--serif);
+  }
+
+  .ProseMirror .editor-inline-input.is-sub {
+    font: var(--interface-weight-regular) 13px / 1.4 var(--sans);
+    color: var(--secondary);
+  }
+
+  .ProseMirror .editor-video-caption {
+    margin-block-start: 6px;
+    font: var(--interface-weight-regular) 13px / 1.5 var(--sans);
+    color: var(--secondary);
+  }
+
+  .ProseMirror .editor-details {
+    position: relative;
+    border-block-start: 1px solid var(--hairline);
+    border-block-end: 1px solid var(--hairline);
+    padding-block: 10px 14px;
+  }
+
+  .ProseMirror .editor-details + .editor-details {
+    margin-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .ProseMirror .editor-details-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-block-end: 6px;
+  }
+
+  .ProseMirror .editor-details-toggle {
+    border: 0;
+    background: transparent;
+    padding: 4px;
+    min-inline-size: 28px;
+    min-block-size: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .ProseMirror .editor-details-toggle::after {
+    content: "";
+    inline-size: 7px;
+    block-size: 7px;
+    border-inline-end: 1.5px solid var(--secondary);
+    border-block-end: 1.5px solid var(--secondary);
+    transform: rotate(45deg);
+    transition: transform var(--ink-fast) var(--ink-ease);
+  }
+
+  .ProseMirror .editor-details[data-preview-open="true"] .editor-details-toggle::after {
+    transform: rotate(225deg);
+  }
+
+  .ProseMirror .editor-details-inner > summary {
+    list-style: none;
+    font: var(--reading-weight-semibold) 16px / 1.55 var(--serif);
+    color: var(--ink);
+    padding-block-end: 8px;
+  }
+
+  .ProseMirror
+    .editor-details[data-preview-open="false"]
+    .editor-details-inner
+    > div[data-details-content] {
+    display: none;
+  }
+
+  .ProseMirror .editor-details-inner > div[data-details-content] > * + * {
+    margin-block-start: var(--prose-para-gap);
+  }
+
+  .ProseMirror .editor-tabs-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .ProseMirror .editor-tabs-panels > section[data-tab-panel] {
+    padding: 14px 16px;
+  }
+
+  .ProseMirror .editor-tabs-panels > section[data-tab-panel][data-active="false"] {
+    display: none;
+  }
+
+  .ProseMirror .editor-tabs-panels > section[data-tab-panel] > * + * {
+    margin-block-start: var(--prose-para-gap);
+  }
+
+  .ProseMirror .editor-columns .columns-grid > div[data-column] {
+    min-inline-size: 0;
+    border-block-start: 1px solid var(--hairline);
+    padding-block-start: 12px;
+  }
+
+  .ProseMirror .editor-columns .columns-grid > div[data-column] > * + * {
+    margin-block-start: var(--prose-para-gap);
+  }
+
   .editor-popover {
     position: fixed;
     z-index: 16;

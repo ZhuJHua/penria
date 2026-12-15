@@ -7,9 +7,17 @@ import {
   type TiptapDoc,
 } from "@penria/schema";
 import { ArrowLeft, Eye, ImagePlus, SlidersHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminAppProvider } from "@/components/admin/admin-app-provider";
 import { AdminApiError, adminApi } from "@/components/admin/api";
+import {
+  ALLOWED_AUDIO_MIME,
+  ALLOWED_VIDEO_MIME,
+  AUDIO_ACCEPT,
+  getRichNodeLabels,
+  IMAGE_ACCEPT,
+  VIDEO_ACCEPT,
+} from "@/components/admin/format";
 import { Button, Checkline, Dialog, Icon, useSite } from "@/components/ui";
 import { t } from "@/i18n";
 import type { PageData } from "@/lib/site";
@@ -57,6 +65,10 @@ function Workspace({ initial }: { initial?: PageDto }) {
   const menus = useRef<EditorMenusHandle | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const position = useRef<number | undefined>(undefined);
+  const pickCallback = useRef<
+    ((asset: { url: string; id: string; originalName: string }) => void) | null
+  >(null);
+  const richNodeLabels = useMemo(() => getRichNodeLabels(locale), [locale]);
   const published = saved?.status === "published";
   const invalid = !pageSlugSchema.safeParse(slug).success;
   useEffect(() => {
@@ -102,20 +114,43 @@ function Workspace({ initial }: { initial?: PageDto }) {
     setError("");
     setBusy(true);
     try {
-      for (const image of files) {
-        const media = await adminApi.uploadMedia(image);
-        instance
-          .chain()
-          .focus(pos)
-          .setImage({
-            src: media.url,
-            mediaId: media.id,
-            name: media.originalName,
-            alt: media.originalName,
-            width: media.width,
-            height: media.height,
-          })
-          .run();
+      for (const item of files) {
+        const media = await adminApi.uploadMedia(item);
+        if (ALLOWED_AUDIO_MIME.has(item.type)) {
+          instance
+            .chain()
+            .focus(pos)
+            .setAudio({
+              src: media.url,
+              mediaId: media.id,
+              name: media.originalName,
+              title: media.originalName.replace(/\.[^.]+$/, ""),
+            })
+            .run();
+        } else if (ALLOWED_VIDEO_MIME.has(item.type)) {
+          instance
+            .chain()
+            .focus(pos)
+            .setVideo({
+              src: media.url,
+              mediaId: media.id,
+              name: media.originalName,
+            })
+            .run();
+        } else {
+          instance
+            .chain()
+            .focus(pos)
+            .setImage({
+              src: media.url,
+              mediaId: media.id,
+              name: media.originalName,
+              alt: media.originalName,
+              width: media.width,
+              height: media.height,
+            })
+            .run();
+        }
         pos = undefined;
       }
     } catch {
@@ -123,6 +158,20 @@ function Workspace({ initial }: { initial?: PageDto }) {
     } finally {
       setBusy(false);
     }
+  }
+  function openPicker(
+    kind: "image" | "audio" | "video",
+    opts: {
+      pos?: number;
+      onSelect?: (asset: { url: string; id: string; originalName: string }) => void;
+    } = {},
+  ) {
+    const input = file.current;
+    if (!input) return;
+    position.current = opts.pos;
+    pickCallback.current = opts.onSelect ?? null;
+    input.accept = kind === "audio" ? AUDIO_ACCEPT : kind === "video" ? VIDEO_ACCEPT : IMAGE_ACCEPT;
+    input.click();
   }
   return (
     <>
@@ -184,7 +233,7 @@ function Workspace({ initial }: { initial?: PageDto }) {
           <Button variant="quiet" onClick={() => setSettings(true)}>
             /{slug || t(locale, "editorMetaSlug")}
           </Button>
-          <Button variant="quiet" disabled={busy} onClick={() => file.current?.click()}>
+          <Button variant="quiet" disabled={busy} onClick={() => openPicker("image")}>
             <Icon icon={ImagePlus} size={15} />
             {t(locale, "editorToolImage")}
           </Button>
@@ -193,12 +242,28 @@ function Workspace({ initial }: { initial?: PageDto }) {
             type="file"
             multiple
             ref={file}
-            accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+            accept={IMAGE_ACCEPT}
             onChange={(event) => {
-              if (editor && event.target.files)
-                void insert([...event.target.files], editor, position.current);
+              const files = event.target.files ? [...event.target.files] : [];
+              const onSelect = pickCallback.current;
+              const pos = position.current;
+              pickCallback.current = null;
               position.current = undefined;
               event.target.value = "";
+              if (files.length === 0) return;
+              if (onSelect) {
+                setError("");
+                setBusy(true);
+                void adminApi
+                  .uploadMedia(files[0]!)
+                  .then((media) =>
+                    onSelect({ url: media.url, id: media.id, originalName: media.originalName }),
+                  )
+                  .catch(() => setError(t(locale, "errorGeneric")))
+                  .finally(() => setBusy(false));
+                return;
+              }
+              if (editor) void insert(files, editor, pos);
             }}
           />
         </div>
@@ -211,6 +276,7 @@ function Workspace({ initial }: { initial?: PageDto }) {
             codeBlockLabel={t(locale, "editorToolCodeBlock")}
             codeLanguageLabel={t(locale, "editorCodeLanguage")}
             plainTextLabel={t(locale, "editorCodePlainText")}
+            richNodeLabels={richNodeLabels}
             onEditorReady={setEditor}
             onChange={(doc) => {
               setDoc(doc);
@@ -219,7 +285,8 @@ function Workspace({ initial }: { initial?: PageDto }) {
             onSelectionChange={() => menus.current?.scheduleUpdate()}
             onFocusChange={() => menus.current?.scheduleUpdate()}
             onKeyDown={(event) => menus.current?.handleEditorKeyDown(event) ?? false}
-            onImageFiles={insert}
+            onMediaFiles={insert}
+            onPickMediaAsset={(kind, onSelect) => openPicker(kind, { onSelect })}
           />
         </div>
       </div>
@@ -228,10 +295,9 @@ function Workspace({ initial }: { initial?: PageDto }) {
         locale={locale}
         menusRef={menus}
         disabled={busy || settings || preview}
-        onPickInlineImage={(pos) => {
-          position.current = pos;
-          file.current?.click();
-        }}
+        onPickInlineImage={(pos) => openPicker("image", { pos })}
+        onPickInlineAudio={(pos) => openPicker("audio", { pos })}
+        onPickInlineVideo={(pos) => openPicker("video", { pos })}
       />
       <Dialog
         variant="drawer"

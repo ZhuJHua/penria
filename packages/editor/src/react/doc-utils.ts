@@ -268,8 +268,101 @@ function normalizeNode(raw: unknown): TiptapNode | null {
       };
       return { type: "image", attrs };
     }
-    case "video":
-    case "audio":
+    case "video": {
+      const src = typeof node.attrs?.src === "string" ? node.attrs.src.trim() : "";
+      if (!src || !safeReference.safeParse(src).success) return null;
+      const poster = typeof node.attrs?.poster === "string" ? node.attrs.poster.trim() : "";
+      return {
+        type: "video",
+        attrs: {
+          src,
+          name: typeof node.attrs?.name === "string" ? node.attrs.name : null,
+          mediaId:
+            typeof node.attrs?.mediaId === "string" && node.attrs.mediaId.length > 0
+              ? node.attrs.mediaId
+              : null,
+          widthPercent:
+            typeof node.attrs?.widthPercent === "number" &&
+            node.attrs.widthPercent >= 25 &&
+            node.attrs.widthPercent <= 100
+              ? node.attrs.widthPercent
+              : null,
+          poster: poster && safeReference.safeParse(poster).success ? poster : null,
+          caption: typeof node.attrs?.caption === "string" ? node.attrs.caption : null,
+        },
+      };
+    }
+    case "audio": {
+      const src = typeof node.attrs?.src === "string" ? node.attrs.src.trim() : "";
+      if (!src || !safeReference.safeParse(src).success) return null;
+      const cover = typeof node.attrs?.cover === "string" ? node.attrs.cover.trim() : "";
+      return {
+        type: "audio",
+        attrs: {
+          src,
+          name: typeof node.attrs?.name === "string" ? node.attrs.name : null,
+          mediaId:
+            typeof node.attrs?.mediaId === "string" && node.attrs.mediaId.length > 0
+              ? node.attrs.mediaId
+              : null,
+          title: typeof node.attrs?.title === "string" ? node.attrs.title : null,
+          artist: typeof node.attrs?.artist === "string" ? node.attrs.artist : null,
+          cover: cover && safeReference.safeParse(cover).success ? cover : null,
+        },
+      };
+    }
+    case "details": {
+      const summary = children?.find((c) => c.type === "detailsSummary") ?? {
+        type: "detailsSummary" as const,
+      };
+      const content = children?.find((c) => c.type === "detailsContent") ?? {
+        type: "detailsContent" as const,
+        content: [{ type: "paragraph" as const }],
+      };
+      return {
+        type: "details",
+        attrs: { open: Boolean(node.attrs?.open) },
+        content: [summary, content],
+      };
+    }
+    case "detailsSummary":
+      return children && children.length > 0
+        ? { type: "detailsSummary", content: children }
+        : { type: "detailsSummary" };
+    case "detailsContent":
+      return { type: "detailsContent", content: ensureBlockChildren(children) };
+    case "tabs": {
+      const panels = children?.filter((c) => c.type === "tabPanel");
+      if (!panels?.length) return null;
+      return { type: "tabs", content: panels };
+    }
+    case "tabPanel": {
+      const label =
+        typeof node.attrs?.label === "string" && node.attrs.label.trim()
+          ? node.attrs.label.trim()
+          : "Tab";
+      return { type: "tabPanel", attrs: { label }, content: ensureBlockChildren(children) };
+    }
+    case "columns": {
+      const cols: 2 | 3 = node.attrs?.cols === 3 ? 3 : 2;
+      const rawCols = children?.filter((c) => c.type === "column") ?? [];
+      if (!rawCols.length) return null;
+      const normalized = rawCols
+        .slice(0, cols)
+        .map((c) => ({ ...c, content: [...(c.content ?? [])] }));
+      if (rawCols.length > cols) {
+        const last = normalized[cols - 1]!;
+        for (const extra of rawCols.slice(cols)) {
+          last.content.push(...(extra.content ?? []));
+        }
+      }
+      while (normalized.length < cols) {
+        normalized.push({ type: "column", content: [{ type: "paragraph" }] });
+      }
+      return { type: "columns", attrs: { cols }, content: normalized };
+    }
+    case "column":
+      return { type: "column", content: ensureBlockChildren(children) };
     case "attachment":
     case "diaryLink": {
       return raw as TiptapNode;

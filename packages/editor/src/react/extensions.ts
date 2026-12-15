@@ -8,22 +8,28 @@ import TaskList from "@tiptap/extension-task-list";
 import StarterKit from "@tiptap/starter-kit";
 import {
   PenriaAttachment,
-  PenriaAudio,
   PenriaCallout,
   PenriaCodeBlock,
   PenriaDiaryLink,
   PenriaDocument,
   PenriaHorizontalRule,
   PenriaImage,
-  PenriaVideo,
 } from "../schema";
 import { CALLOUT_VARIANTS, type CalloutVariant, CODE_LANGUAGES } from "./languages";
+import { createRichNodeExtensions, type RichMediaAsset, type RichNodeLabels } from "./rich-nodes";
+
+export type { RichMediaAsset, RichNodeLabels } from "./rich-nodes";
 
 export interface PenriaEditorExtensionOptions {
   placeholder?: string;
   codeBlockLabel?: string;
   codeLanguageLabel?: string;
   plainTextLabel?: string;
+  richNodeLabels?: Partial<RichNodeLabels>;
+  onPickMediaAsset?: (
+    kind: "audio" | "video" | "image",
+    onSelect: (asset: RichMediaAsset) => void,
+  ) => void;
 }
 
 declare module "@tiptap/core" {
@@ -48,6 +54,35 @@ declare module "@tiptap/core" {
     };
     penriaCallout: {
       setCallout: (variant: CalloutVariant) => ReturnType;
+    };
+    penriaAudio: {
+      setAudio: (attrs: {
+        src: string;
+        name?: string | null;
+        mediaId?: string | null;
+        title?: string | null;
+        artist?: string | null;
+        cover?: string | null;
+      }) => ReturnType;
+    };
+    penriaVideo: {
+      setVideo: (attrs: {
+        src: string;
+        name?: string | null;
+        mediaId?: string | null;
+        widthPercent?: number | null;
+        poster?: string | null;
+        caption?: string | null;
+      }) => ReturnType;
+    };
+    penriaDetails: {
+      setDetails: (attrs?: { open?: boolean; summary?: string }) => ReturnType;
+    };
+    penriaTabs: {
+      setTabs: (labels?: string[]) => ReturnType;
+    };
+    penriaColumns: {
+      setColumns: (cols?: 2 | 3) => ReturnType;
     };
   }
 }
@@ -408,8 +443,10 @@ export function createPenriaEditorExtensions(options: PenriaEditorExtensionOptio
     createInteractiveCodeBlock({ codeBlockLabel, codeLanguageLabel, plainTextLabel }),
     InteractiveHorizontalRule,
     InteractiveImage,
-    PenriaVideo,
-    PenriaAudio,
+    ...createRichNodeExtensions({
+      labels: options.richNodeLabels,
+      onPickMediaAsset: options.onPickMediaAsset,
+    }),
     PenriaAttachment,
     PenriaDiaryLink,
     InteractiveCallout,

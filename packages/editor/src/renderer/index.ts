@@ -14,14 +14,14 @@ import {
 } from "shiki/dist/core.mjs";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { createPenriaSchemaExtensions, extractDiaryLinkIds, extractLeadHeading } from "../schema";
-import { countTextWords, isMedia, plainText, walk } from "../schema/ast";
+import { countTextWords, extractLocalMediaId, isMedia, plainText, walk } from "../schema/ast";
 
 import { createMathRenderer } from "./math";
 
 export { countCommentLinks, renderCommentMarkdown } from "./comment";
 export { hasMermaidDiagram, hasRenderedMath } from "./math";
 export { extractMomentMediaIds, renderMomentMarkdown } from "./moment";
-export const RENDERER_VERSION = "v3";
+export const RENDERER_VERSION = "v4";
 
 interface RenderOptions {
   stripLeadingH1Title?: string;
@@ -168,7 +168,7 @@ const shikiStyles = {
 const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
   allowedEmptyAttributes: ["alt", "download"],
   allowedTags:
-    "p br h1 h2 h3 h4 h5 h6 a strong em s u mark code pre span div aside header figure figcaption img video source audio hr button blockquote ul ol li input table thead tbody tr td th".split(
+    "p br h1 h2 h3 h4 h5 h6 a strong em s u mark code pre span div section details summary aside header figure figcaption img video source audio hr button blockquote ul ol li input table thead tbody tr td th".split(
       " ",
     ),
   allowedAttributes: {
@@ -186,16 +186,54 @@ const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
       ["h1", "h2", "h3", "h4", "h5", "h6"].map((h) => [h, ["id", "class", "tabindex"]]),
     ),
     span: ["style", "class", "data-diary-link"],
-    div: ["class", "role", "data-variant", "tabindex"],
+    div: [
+      "class",
+      "role",
+      "data-variant",
+      "data-tabs",
+      "data-columns",
+      "data-cols",
+      "data-column",
+      "hidden",
+      "tabindex",
+    ],
+    section: [
+      "class",
+      "role",
+      "data-tab-panel",
+      "data-tab-index",
+      "data-tab-label",
+      "data-single-code",
+      "hidden",
+    ],
+    details: ["class", "open", "data-details"],
+    summary: ["class"],
     aside: ["data-callout"],
-    figure: ["class", "data-code-block", "data-language", "data-width-percent", "data-media"],
+    figure: [
+      "class",
+      "data-code-block",
+      "data-language",
+      "data-width-percent",
+      "data-media",
+      "data-audio-player",
+      "data-title",
+      "data-artist",
+    ],
     figcaption: ["class"],
     img: ["class", "src", "alt", "width", "height", "loading", "decoding"],
-    video: ["controls", "preload", "poster"],
+    video: ["controls", "playsinline", "preload", "poster"],
     source: ["src"],
     audio: ["controls", "preload", "src"],
     hr: ["data-variant"],
-    button: ["type", "class", "data-copy-code"],
+    button: [
+      "type",
+      "class",
+      "role",
+      "aria-selected",
+      "data-copy-code",
+      "data-tab-index",
+      "tabindex",
+    ],
     pre: ["class", "style", "tabindex"],
     code: ["class"],
     ol: ["start", "type"],
@@ -227,8 +265,17 @@ export async function renderDocument(input: TiptapDoc, options: RenderOptions = 
   }
   if (options.resolveMediaUrl) {
     walk(doc, (n) => {
-      if (isMedia(n) && n.attrs.mediaId) {
+      if (!isMedia(n)) return;
+      if (n.attrs.mediaId) {
         n.attrs.src = options.resolveMediaUrl!(n.attrs.mediaId) ?? n.attrs.src;
+      }
+      if (n.type === "video" && n.attrs.poster) {
+        const posterId = extractLocalMediaId(n.attrs.poster);
+        if (posterId) n.attrs.poster = options.resolveMediaUrl!(posterId) ?? n.attrs.poster;
+      }
+      if (n.type === "audio" && n.attrs.cover) {
+        const coverId = extractLocalMediaId(n.attrs.cover);
+        if (coverId) n.attrs.cover = options.resolveMediaUrl!(coverId) ?? n.attrs.cover;
       }
     });
   }
@@ -316,6 +363,76 @@ export async function renderDocument(input: TiptapDoc, options: RenderOptions = 
             : "";
           return `<figure class="article-figure"${widthAttr}><img${imgAttrs} />${caption}</figure>`;
         },
+        video: ({ node }) => {
+          const a = node.attrs;
+          const widthAttr = a.widthPercent
+            ? ` data-width-percent="${escapeHtml(String(a.widthPercent))}"`
+            : "";
+          const videoAttrs = attributes({
+            controls: "",
+            playsinline: "",
+            preload: "metadata",
+            poster: a.poster,
+          });
+          const caption = a.caption ? `<figcaption>${escapeHtml(a.caption)}</figcaption>` : "";
+          return `<figure class="article-figure article-video" data-media="video"${widthAttr}><video${videoAttrs}><source${attributes({ src: a.src })} /></video>${caption}</figure>`;
+        },
+        audio: ({ node }) => {
+          const a = node.attrs;
+          const title = (a.title ?? a.name ?? "").trim();
+          const artist = (a.artist ?? "").trim();
+          const figureAttrs = attributes({
+            class: "audio-card",
+            "data-media": "audio",
+            "data-audio-player": "",
+            "data-title": title || undefined,
+            "data-artist": artist || undefined,
+          });
+          const cover = a.cover
+            ? `<img${attributes({ class: "audio-cover-img", src: a.cover, alt: "", loading: "lazy", decoding: "async" })} />`
+            : "";
+          const fallbackMeta =
+            title || artist
+              ? `<div class="audio-fallback-meta">${title ? `<span class="audio-title">${escapeHtml(title)}</span>` : ""}${artist ? `<span class="audio-artist">${escapeHtml(artist)}</span>` : ""}</div>`
+              : "";
+          const audioAttrs = attributes({
+            controls: "",
+            preload: "metadata",
+            src: a.src,
+          });
+          return `<figure${figureAttrs}>${cover}${fallbackMeta}<audio${audioAttrs}></audio></figure>`;
+        },
+        details: ({ node, children }) =>
+          `<details class="article-details" data-details${node.attrs.open ? " open" : ""}>${join(children)}</details>`,
+        detailsSummary: ({ children }) =>
+          `<summary class="details-summary"><span>${join(children)}</span></summary>`,
+        detailsContent: ({ children }) =>
+          `<div class="details-body penria-prose">${join(children)}</div>`,
+        tabs: ({ node, children }) => {
+          const panels = Array.isArray(children) ? children : children ? [children] : [];
+          const buttons: string[] = [];
+          const renderedPanels: string[] = [];
+          for (let i = 0; i < node.childCount; i++) {
+            const panel = node.child(i);
+            const label = String(panel.attrs.label ?? `Tab ${i + 1}`);
+            const singleCode =
+              panel.childCount === 1 && panel.firstChild?.type.name === "codeBlock";
+            buttons.push(
+              `<button type="button" class="tab-btn" role="tab" aria-selected="${i === 0 ? "true" : "false"}" data-tab-index="${i}"${i === 0 ? "" : ' tabindex="-1"'}>${escapeHtml(label)}</button>`,
+            );
+            renderedPanels.push(
+              `<section class="tab-panel penria-prose" role="tabpanel" data-tab-panel data-tab-index="${i}" data-tab-label="${escapeHtml(label)}"${singleCode ? ' data-single-code="true"' : ""}><div class="tab-fallback-label">${escapeHtml(label)}</div>${panels[i] ?? ""}</section>`,
+            );
+          }
+          return `<div class="article-tabs" data-tabs><div class="tabs-bar"><div class="tabs-list" role="tablist">${buttons.join("")}</div></div>${renderedPanels.join("")}</div>`;
+        },
+        tabPanel: ({ children }) => join(children),
+        columns: ({ node, children }) => {
+          const cols = node.attrs.cols === 3 ? 3 : 2;
+          return `<div class="article-columns" data-columns><div class="columns-grid" data-cols="${cols}">${join(children)}</div></div>`;
+        },
+        column: ({ children }) =>
+          `<div class="col-item penria-prose" data-column>${join(children)}</div>`,
         table: ({ node, children }) => {
           const rows = Array.isArray(children) ? children : children ? [children] : [];
           const firstRow = node.firstChild;

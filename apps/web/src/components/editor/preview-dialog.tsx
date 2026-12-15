@@ -7,6 +7,7 @@ import { Dialog, FeedbackNote, Icon } from "@/components/ui";
 import { type Locale, t } from "@/i18n";
 import { copyText } from "@/scripts/copy";
 import { enhanceDiagrams } from "@/scripts/diagrams";
+import { enhanceRichBlocks } from "@/scripts/rich-blocks";
 
 interface PreviewDialogProps {
   open: boolean;
@@ -124,7 +125,12 @@ function PreviewBody({
       button.onclick = () =>
         void copyText(button, button.closest("figure")!.querySelector("pre")!.textContent);
     }
-    return enhanceDiagrams(root);
+    const cleanupRich = enhanceRichBlocks(root);
+    const cleanupDiagrams = enhanceDiagrams(root);
+    return () => {
+      cleanupRich();
+      cleanupDiagrams?.();
+    };
   }, [html, locale]);
   return (
     <>
