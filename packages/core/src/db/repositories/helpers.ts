@@ -241,10 +241,11 @@ export function assertCommentableEntity(
 }
 
 export function validateCommentSubmissionPolicy(
-  params: Pick<CreateCommentAtomicInput, "data" | "ipHash" | "linkCount">,
+  params: Pick<CreateCommentAtomicInput, "data" | "ipHash" | "ipMatchHashes" | "linkCount">,
   cfg: SiteSettings["comments"],
 ): boolean {
-  if (params.ipHash && cfg.blockedIpHashes.includes(params.ipHash)) {
+  const ipHashes = params.ipMatchHashes ?? (params.ipHash ? [params.ipHash] : []);
+  if (ipHashes.some((hash) => cfg.blockedIpHashes.includes(hash))) {
     throw new CommentError("ip_blocked", 403, "Submissions from this network are blocked");
   }
   if (cfg.requireEmail && !params.data.authorEmail) {

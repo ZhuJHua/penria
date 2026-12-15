@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { fetchVisitor, recordArticleView } from "./visitor";
 
 it("waits for the first view cookie before loading visitor state", async () => {
+  vi.resetModules();
+  const { fetchVisitor, recordArticleView } = await import("./visitor");
   const pending = Promise.withResolvers<void>();
   let cookie: string | undefined;
   let issued = 0;
@@ -26,6 +27,53 @@ it("waits for the first view cookie before loading visitor state", async () => {
       "/api/posts/post/comments/mine",
     ]);
     expect(issued).toBe(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("does not run concurrent cookie initialization when the Web Lock times out", async () => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  const { fetchVisitor } = await import("./visitor");
+  const request = vi.fn();
+  vi.stubGlobal("fetch", request);
+  vi.stubGlobal("navigator", {
+    locks: {
+      request: (_name: string, opts: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          opts.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    },
+  });
+  try {
+    const minePromise = fetchVisitor("page-1", "page");
+    await vi.advanceTimersByTimeAsync(8_500);
+    expect(await minePromise).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("does not break engagement bootstrap when view recording throws synchronously", async () => {
+  vi.resetModules();
+  const { fetchVisitor, recordArticleView } = await import("./visitor");
+  let call = 0;
+  const request = vi.fn((url: string) => {
+    call++;
+    if (url.endsWith("/view")) throw new Error("network unavailable");
+    return Promise.resolve(Response.json({ liked: false, formToken: "tok" }));
+  });
+  vi.stubGlobal("navigator", {});
+  vi.stubGlobal("fetch", request);
+  try {
+    await expect(recordArticleView("post-2")).resolves.toBeUndefined();
+    expect(await fetchVisitor("post-2", "post")).toEqual({ liked: false, formToken: "tok" });
+    expect(call).toBe(2);
   } finally {
     vi.unstubAllGlobals();
   }

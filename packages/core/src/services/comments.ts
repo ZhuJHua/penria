@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import { countCommentLinks, renderCommentMarkdown } from "@penria/editor/renderer";
 import type { CommentTarget, CommentTargetDto } from "@penria/schema";
 import {
@@ -162,6 +163,17 @@ export class CommentService {
 
   hashIp(clientIp: string): string {
     return this.hmac("ip", clientIp);
+  }
+
+  private ipMatchHashes(clientIp: string): string[] {
+    const version = isIP(clientIp);
+    const hashes = [this.hashIp(clientIp)];
+    if (version === 4) {
+      hashes.push(this.hashIp(`::ffff:${clientIp}`), this.hashIp(`[::ffff:${clientIp}]`));
+    } else if (version === 6) {
+      hashes.push(this.hashIp(`[${clientIp}]`));
+    }
+    return hashes;
   }
 
   issueFormToken(postId: TargetInput, nowMs = Date.now()): string {
@@ -342,6 +354,7 @@ export class CommentService {
     const isAdmin = Boolean(params.adminUser);
     const preCfg = (await this.settings.get()).comments;
     const ipHash = params.clientIp ? this.hashIp(params.clientIp) : null;
+    const ipMatchHashes = params.clientIp ? this.ipMatchHashes(params.clientIp) : [];
     const visitorTokenHash = this.hashVisitorToken(params.visitorToken);
     const idempotencyActor = isAdmin ? `admin:${params.adminUser!.id}` : visitorTokenHash;
     const idempotencyScope = data.clientSubmissionId
@@ -387,7 +400,7 @@ export class CommentService {
       }
 
       if (ipHash) {
-        if (preCfg.blockedIpHashes.includes(ipHash)) {
+        if (ipMatchHashes.some((hash) => preCfg.blockedIpHashes.includes(hash))) {
           throw new CommentError("ip_blocked", 403, "Submissions from this network are blocked");
         }
         const nowMs = params.nowMs ?? Date.now();
@@ -437,6 +450,7 @@ export class CommentService {
       adminUser: params.adminUser,
       visitorTokenHash,
       ipHash,
+      ipMatchHashes,
       authorEmail: email,
       authorEmailHash,
       renderedHtml,

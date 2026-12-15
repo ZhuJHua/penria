@@ -14,22 +14,26 @@ function randomId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function withVisitorLock<T>(task: () => Promise<T>): Promise<T> {
+async function withVisitorLock<T>(task: () => Promise<T>): Promise<T | null> {
   if (typeof navigator !== "undefined" && navigator.locks?.request) {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), LOCK_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), LOCK_TIMEOUT_MS);
+    let acquired = false;
     try {
       return await navigator.locks.request(
         LOCK_NAME,
         { mode: "exclusive", signal: controller.signal },
         () => {
-          window.clearTimeout(timer);
+          acquired = true;
+          clearTimeout(timer);
           return task();
         },
       );
-    } catch {
-      window.clearTimeout(timer);
-      return task();
+    } catch (error) {
+      clearTimeout(timer);
+      if (acquired) throw error;
+      if (controller.signal.aborted) return null;
+      // Fall through to localStorage lease only if Web Locks itself is unavailable in this context.
     }
   }
 
@@ -41,6 +45,7 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T> {
   const owner = randomId();
   const deadline = Date.now() + LOCK_TIMEOUT_MS;
   let acquired = false;
+  let storageAvailable = true;
 
   const tryAcquire = (): number => {
     const now = Date.now();
@@ -66,13 +71,14 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T> {
         return 0;
       }
     } catch {
+      storageAvailable = false;
       return 0;
     }
     return 120;
   };
 
   let waitMs = tryAcquire();
-  while (!acquired && waitMs > 0 && Date.now() < deadline) {
+  while (!acquired && storageAvailable && waitMs > 0 && Date.now() < deadline) {
     const remaining = Math.min(waitMs, Math.max(0, deadline - Date.now()));
     if (remaining <= 0) break;
     await new Promise<void>((resolve) => {
@@ -81,7 +87,7 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T> {
       const finish = () => {
         if (done) return;
         done = true;
-        window.clearTimeout(timer);
+        clearTimeout(timer);
         window.removeEventListener("storage", onStorage);
         channel?.close();
         resolve();
@@ -89,7 +95,7 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T> {
       const onStorage = (event: StorageEvent) => {
         if (event.key === LEASE_KEY) finish();
       };
-      const timer = window.setTimeout(finish, remaining);
+      const timer = setTimeout(finish, remaining);
       window.addEventListener("storage", onStorage);
       if (typeof BroadcastChannel !== "undefined") {
         try {
@@ -102,6 +108,8 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T> {
     });
     waitMs = tryAcquire();
   }
+
+  if (storageAvailable && !acquired) return null;
 
   try {
     return await task();
@@ -128,12 +136,23 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T> {
 let view: Promise<void> | undefined;
 export function recordArticleView(postId: string) {
   view ??= withVisitorLock(async () => {
-    await fetch(`/api/posts/${encodeURIComponent(postId)}/view`, {
-      method: "POST",
-      keepalive: true,
-      signal: AbortSignal.timeout(LOCK_TIMEOUT_MS),
-    }).catch(() => {});
-  });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LOCK_TIMEOUT_MS);
+    try {
+      await fetch(`/api/posts/${encodeURIComponent(postId)}/view`, {
+        method: "POST",
+        keepalive: true,
+        signal: controller.signal,
+      });
+    } catch {
+      // View recording is best-effort and must never block engagement bootstrap.
+    } finally {
+      clearTimeout(timer);
+    }
+  }).then(
+    () => undefined,
+    () => undefined,
+  );
   return view;
 }
 

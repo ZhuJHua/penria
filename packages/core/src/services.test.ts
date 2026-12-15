@@ -1487,3 +1487,41 @@ it("refuses overload before charging an unlock attempt", async () => {
     await Promise.allSettled(occupied);
   }
 });
+
+it("matches pre-normalization mapped and bracketed IP hashes in comment blocklists", async () => {
+  const app = await start(headless);
+  const admin = (await app.repositories.admins.findPrimaryAdmin())!;
+  const { post } = await app.posts.createWithIdempotency(admin.id, {
+    ...publishedInput,
+    title: "Blocklist compat",
+    slug: "blocklist-compat",
+  });
+
+  const legacyMappedHash = app.comments.hashIp("::ffff:203.0.113.9");
+  const legacyBracketHash = app.comments.hashIp("[2001:db8::1]");
+  await app.settings.update({
+    comments: { blockedIpHashes: [legacyMappedHash, legacyBracketHash] },
+  });
+
+  const nowMs = Date.now();
+  const renderToken = app.comments.issueFormToken(post.id, nowMs - 5_000);
+  await expect(
+    app.comments.submit({
+      postId: post.id,
+      clientIp: "203.0.113.9",
+      visitorToken: "visitor-legacy-block-1",
+      nowMs,
+      input: { authorName: "Reader", contentMd: "Hello", renderToken },
+    }),
+  ).rejects.toMatchObject({ code: "ip_blocked" });
+
+  await expect(
+    app.comments.submit({
+      postId: post.id,
+      clientIp: "2001:db8::1",
+      visitorToken: "visitor-legacy-block-2",
+      nowMs,
+      input: { authorName: "Reader", contentMd: "Hello", renderToken },
+    }),
+  ).rejects.toMatchObject({ code: "ip_blocked" });
+});
