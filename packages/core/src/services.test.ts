@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { RENDERER_VERSION } from "@penria/editor/renderer";
 import type { TiptapDoc } from "@penria/schema";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -1379,7 +1380,7 @@ it("refreshes outdated post and page HTML on startup without modifying editorial
     await peer.repositories.posts.findById(post.id),
     await peer.repositories.pages.getById(page.id),
   ]) {
-    expect(row).toMatchObject({ version: 1, rendererVersion: "v3" });
+    expect(row).toMatchObject({ version: 1, rendererVersion: RENDERER_VERSION });
     expect(row?.contentHtml).toContain("katex-display");
   }
   expect(await peer.posts.rerenderOutdatedDocuments(1)).toBe(0);

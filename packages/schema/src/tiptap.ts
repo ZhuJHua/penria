@@ -57,11 +57,28 @@ const attrs = {
     width: positive.nullish(),
     height: positive.nullish(),
   }),
-  video: z.strictObject({ ...media, widthPercent: width, poster: safeReference.nullish() }),
-  audio: z.strictObject(media),
+  video: z.strictObject({
+    ...media,
+    widthPercent: width,
+    poster: safeReference.nullish(),
+    caption: string,
+  }),
+  audio: z.strictObject({
+    ...media,
+    title: string,
+    artist: string,
+    cover: safeReference.nullish(),
+  }),
   attachment: z.strictObject({ ...media, mime: string, size: z.int().nonnegative().nullish() }),
   diaryLink: z.strictObject({ id: z.string().min(1), label: z.string() }),
   callout: z.strictObject({ variant: z.enum(["info", "tip", "warning", "danger"]), title: string }),
+  details: z.strictObject({ open: z.boolean().optional() }),
+  detailsSummary: empty,
+  detailsContent: empty,
+  tabs: empty,
+  tabPanel: z.strictObject({ label: z.string().min(1) }),
+  columns: z.strictObject({ cols: z.union([z.literal(2), z.literal(3)]) }),
+  column: empty,
 };
 const markAttrs = {
   link: z.strictObject({ href: safeReference }),
@@ -109,6 +126,9 @@ const blocks: Kind[] = [
   "audio",
   "attachment",
   "callout",
+  "details",
+  "tabs",
+  "columns",
 ];
 const inline: Kind[] = ["text", "hardBreak", "diaryLink"];
 const children: Partial<Record<Kind, Kind[]>> = {
@@ -127,6 +147,13 @@ const children: Partial<Record<Kind, Kind[]>> = {
   tableRow: ["tableCell", "tableHeader"],
   tableCell: blocks,
   tableHeader: blocks,
+  details: ["detailsSummary", "detailsContent"],
+  detailsSummary: inline,
+  detailsContent: blocks,
+  tabs: ["tabPanel"],
+  tabPanel: blocks,
+  columns: ["column"],
+  column: blocks,
 };
 const nodeShape = z.strictObject({
   type: z.string(),
@@ -235,10 +262,31 @@ export function validateTiptapDoc(input: unknown, limits: Partial<typeof default
     const permitted = children[type];
     if (
       permitted &&
-      !["paragraph", "heading", "codeBlock", "tableRow"].includes(type) &&
+      !["paragraph", "heading", "detailsSummary", "codeBlock", "tableRow"].includes(type) &&
       !n.content?.length
     ) {
       return issue([...path, "content"], "Expected child nodes");
+    }
+
+    if (type === "details") {
+      const items = n.content ?? [];
+      if (
+        items.length !== 2 ||
+        (items[0] as { type?: unknown } | undefined)?.type !== "detailsSummary" ||
+        (items[1] as { type?: unknown } | undefined)?.type !== "detailsContent"
+      ) {
+        return issue(
+          [...path, "content"],
+          "Details must contain detailsSummary and detailsContent",
+        );
+      }
+    }
+
+    if (type === "columns") {
+      const cols = (a.data as { cols: 2 | 3 }).cols;
+      if ((n.content?.length ?? 0) !== cols) {
+        return issue([...path, "content"], `Columns must contain exactly ${cols} column nodes`);
+      }
     }
 
     let codeLength = 0;

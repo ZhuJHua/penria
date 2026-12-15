@@ -22,15 +22,22 @@ export function plainText(node: TiptapNode): string {
   if (node.type === "hardBreak") return "\n";
   if (node.type === "diaryLink") return node.attrs.label;
   if (node.type === "image") return node.attrs.caption ?? "";
+  if (node.type === "video") return node.attrs.caption ?? "";
+  if (node.type === "audio") {
+    return [node.attrs.title ?? node.attrs.name, node.attrs.artist].filter(Boolean).join(" ");
+  }
   if (node.type === "attachment") return node.attrs.name ?? "";
-  if (isMedia(node)) return "";
   if (node.type === "horizontalRule")
     return node.attrs?.variant === "text" ? (node.attrs.label ?? "") : "";
   const body =
     node.content
       ?.map(plainText)
-      .join(["paragraph", "codeBlock", "heading"].includes(node.type) ? "" : "\n") ?? "";
-  return node.type === "callout" && node.attrs.title ? `${node.attrs.title}\n${body}` : body;
+      .join(
+        ["paragraph", "codeBlock", "heading", "detailsSummary"].includes(node.type) ? "" : "\n",
+      ) ?? "";
+  if (node.type === "callout" && node.attrs.title) return `${node.attrs.title}\n${body}`;
+  if (node.type === "tabPanel" && node.attrs.label) return `${node.attrs.label}\n${body}`;
+  return body;
 }
 const WORD_PATTERN =
   /\p{Script=Han}|[[\p{L}\p{N}]--\p{Script=Han}]+(?:['’][[\p{L}\p{N}]--\p{Script=Han}]+)*/gv;
@@ -110,6 +117,7 @@ export function extractReferencedMediaIds(doc: TiptapDoc, baseOrigin?: string): 
       if (node.attrs.mediaId) ids.add(node.attrs.mediaId);
       addUrl(node.attrs.src);
       if (node.type === "video") addUrl(node.attrs.poster);
+      if (node.type === "audio") addUrl(node.attrs.cover);
     }
     for (const mark of node.marks ?? []) {
       if (mark.type === "link") addUrl(mark.attrs.href);
@@ -134,8 +142,20 @@ export function rewriteMediaSources(input: TiptapDoc, mediaMap: Readonly<Record<
     } else if (
       !/^https?:\/\//i.test(src) &&
       !(node.attrs.mediaId && src === `/api/media/${encodeURIComponent(node.attrs.mediaId)}`)
-    )
+    ) {
       missing.push({ path, src });
+    }
+    const rewriteSecondary = (field: "poster" | "cover", value: string | null | undefined) => {
+      if (!value) return;
+      if (Object.hasOwn(mediaMap, value)) {
+        const id = mediaMap[value]!;
+        (node.attrs as Record<string, unknown>)[field] = `/api/media/${encodeURIComponent(id)}`;
+      } else if (!/^https?:\/\//i.test(value) && !extractLocalMediaId(value)) {
+        missing.push({ path: `${path}.attrs.${field}`, src: value });
+      }
+    };
+    if (node.type === "video") rewriteSecondary("poster", node.attrs.poster);
+    if (node.type === "audio") rewriteSecondary("cover", node.attrs.cover);
   });
   return { doc, missing };
 }

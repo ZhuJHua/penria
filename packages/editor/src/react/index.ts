@@ -10,6 +10,8 @@ export { countDocWords, EMPTY_PENRIA_DOC, normalizePenriaDoc } from "./doc-utils
 export {
   createPenriaEditorExtensions,
   type PenriaEditorExtensionOptions,
+  type RichMediaAsset,
+  type RichNodeLabels,
 } from "./extensions";
 export {
   CALLOUT_VARIANTS,
@@ -26,18 +28,29 @@ export interface PenriaEditorProps {
   onFocusChange?: (focused: boolean, editor: Editor) => void;
   onKeyDown?: (event: KeyboardEvent, editor: Editor) => boolean;
   onImageFiles?: (files: File[], editor: Editor, position?: number) => void;
+  onMediaFiles?: (files: File[], editor: Editor, position?: number) => void;
+  onPickMediaAsset?: (
+    kind: "audio" | "video" | "image",
+    onSelect: (asset: import("./extensions").RichMediaAsset) => void,
+  ) => void;
   editable?: boolean;
   placeholder?: string;
   ariaLabel?: string;
   codeBlockLabel?: string;
   codeLanguageLabel?: string;
   plainTextLabel?: string;
+  richNodeLabels?: Partial<import("./extensions").RichNodeLabels>;
   className?: string;
 }
 
-function extractImageFiles(transfer: DataTransfer | null | undefined): File[] {
+function extractMediaFiles(transfer: DataTransfer | null | undefined): File[] {
   if (!transfer?.files?.length) return [];
-  return [...transfer.files].filter((file) => file.type.startsWith("image/"));
+  return [...transfer.files].filter(
+    (file) =>
+      file.type.startsWith("image/") ||
+      file.type.startsWith("audio/") ||
+      file.type.startsWith("video/"),
+  );
 }
 
 export function PenriaEditor({
@@ -48,12 +61,15 @@ export function PenriaEditor({
   onFocusChange,
   onKeyDown,
   onImageFiles,
+  onMediaFiles,
+  onPickMediaAsset,
   editable = true,
   placeholder,
   ariaLabel = "Article body",
   codeBlockLabel,
   codeLanguageLabel,
   plainTextLabel,
+  richNodeLabels,
   className,
 }: PenriaEditorProps = {}) {
   const callbacksRef = useRef({
@@ -63,6 +79,8 @@ export function PenriaEditor({
     onFocusChange,
     onKeyDown,
     onImageFiles,
+    onMediaFiles,
+    onPickMediaAsset,
   });
   callbacksRef.current = {
     onChange,
@@ -71,6 +89,8 @@ export function PenriaEditor({
     onFocusChange,
     onKeyDown,
     onImageFiles,
+    onMediaFiles,
+    onPickMediaAsset,
   };
 
   const editorRef = useRef<Editor | null>(null);
@@ -85,8 +105,11 @@ export function PenriaEditor({
         codeBlockLabel,
         codeLanguageLabel,
         plainTextLabel,
+        richNodeLabels,
+        onPickMediaAsset: (kind, onSelect) =>
+          callbacksRef.current.onPickMediaAsset?.(kind, onSelect),
       }),
-    [placeholder, codeBlockLabel, codeLanguageLabel, plainTextLabel],
+    [placeholder, codeBlockLabel, codeLanguageLabel, plainTextLabel, richNodeLabels],
   );
 
   const editor = useEditor(
@@ -109,8 +132,15 @@ export function PenriaEditor({
         },
         handlePaste: (_view, event) => {
           const instance = editorRef.current;
-          const images = extractImageFiles(event.clipboardData);
-          if (!instance || images.length === 0 || !callbacksRef.current.onImageFiles) return false;
+          const media = extractMediaFiles(event.clipboardData);
+          if (!instance || media.length === 0) return false;
+          if (callbacksRef.current.onMediaFiles) {
+            event.preventDefault();
+            callbacksRef.current.onMediaFiles(media, instance, instance.state.selection.from);
+            return true;
+          }
+          const images = media.filter((file) => file.type.startsWith("image/"));
+          if (images.length === 0 || !callbacksRef.current.onImageFiles) return false;
           event.preventDefault();
           callbacksRef.current.onImageFiles(images, instance, instance.state.selection.from);
           return true;
@@ -118,10 +148,17 @@ export function PenriaEditor({
         handleDrop: (view, event, _slice, moved) => {
           if (moved) return false;
           const instance = editorRef.current;
-          const images = extractImageFiles(event.dataTransfer);
-          if (!instance || images.length === 0 || !callbacksRef.current.onImageFiles) return false;
-          event.preventDefault();
+          const media = extractMediaFiles(event.dataTransfer);
+          if (!instance || media.length === 0) return false;
           const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (callbacksRef.current.onMediaFiles) {
+            event.preventDefault();
+            callbacksRef.current.onMediaFiles(media, instance, coords?.pos);
+            return true;
+          }
+          const images = media.filter((file) => file.type.startsWith("image/"));
+          if (images.length === 0 || !callbacksRef.current.onImageFiles) return false;
+          event.preventDefault();
           callbacksRef.current.onImageFiles(images, instance, coords?.pos);
           return true;
         },

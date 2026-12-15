@@ -2,8 +2,11 @@ import type { CalloutVariant, Editor } from "@penria/editor/react";
 import {
   Bold,
   CheckSquare,
+  ChevronsUpDown,
   Code,
   Code2,
+  Columns2,
+  Film,
   Heading2,
   Heading3,
   ImagePlus,
@@ -14,6 +17,8 @@ import {
   ListOrdered,
   type LucideIcon,
   Minus,
+  Music,
+  PanelTop,
   Quote,
   Strikethrough,
   Table,
@@ -42,6 +47,8 @@ interface EditorFloatingMenusProps {
   disabled?: boolean;
   menusRef: MutableRefObject<EditorMenusHandle | null>;
   onPickInlineImage: (position: number) => void;
+  onPickInlineAudio?: (position: number) => void;
+  onPickInlineVideo?: (position: number) => void;
 }
 
 interface SlashItem {
@@ -80,6 +87,8 @@ export function EditorFloatingMenus({
   disabled = false,
   menusRef,
   onPickInlineImage,
+  onPickInlineAudio,
+  onPickInlineVideo,
 }: EditorFloatingMenusProps) {
   const [bubble, setBubble] = useState<{ left: number; top: number } | null>(null);
   const [slash, setSlash] = useState<{
@@ -190,6 +199,54 @@ export function EditorFloatingMenus({
         icon: ImagePlus,
         run: (_ed, pos) => onPickInlineImage(pos),
       },
+      ...(onPickInlineAudio
+        ? [
+            {
+              id: "audio",
+              label: t(locale, "editorToolAudio"),
+              keywords: "audio music sound mp3 音频 音乐 播放",
+              icon: Music,
+              run: (_ed: Editor, pos: number) => onPickInlineAudio(pos),
+            },
+          ]
+        : []),
+      ...(onPickInlineVideo
+        ? [
+            {
+              id: "video",
+              label: t(locale, "editorToolVideo"),
+              keywords: "video mp4 movie clip 视频 播放",
+              icon: Film,
+              run: (_ed: Editor, pos: number) => onPickInlineVideo(pos),
+            },
+          ]
+        : []),
+      {
+        id: "details",
+        label: t(locale, "editorToolDetails"),
+        keywords: "details collapse fold accordion 折叠 展开",
+        icon: ChevronsUpDown,
+        run: (ed) =>
+          ed
+            .chain()
+            .focus()
+            .setDetails({ summary: t(locale, "editorDetailsSummary") })
+            .run(),
+      },
+      {
+        id: "tabs",
+        label: t(locale, "editorToolTabs"),
+        keywords: "tabs tab switch 标签 页签 切换",
+        icon: PanelTop,
+        run: (ed) => ed.chain().focus().setTabs(["Tab 1", "Tab 2"]).run(),
+      },
+      {
+        id: "columns",
+        label: t(locale, "editorToolColumns"),
+        keywords: "columns column grid layout 分栏 多栏 双栏",
+        icon: Columns2,
+        run: (ed) => ed.chain().focus().setColumns(2).run(),
+      },
       {
         id: "table",
         label: t(locale, "editorToolTable"),
@@ -206,7 +263,7 @@ export function EditorFloatingMenus({
         run: (ed) => ed.chain().focus().setHorizontalRule().run(),
       },
     ],
-    [insertCallout, locale, onPickInlineImage],
+    [insertCallout, locale, onPickInlineAudio, onPickInlineImage, onPickInlineVideo],
   );
 
   const filteredSlashItems = useMemo(() => {

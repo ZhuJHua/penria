@@ -9,6 +9,47 @@ export const ALLOWED_IMAGE_MIME = new Set([
   "image/avif",
 ]);
 
+export const ALLOWED_AUDIO_MIME = new Set([
+  "audio/mpeg",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/ogg",
+  "audio/wav",
+  "audio/webm",
+  "audio/aac",
+]);
+
+export const ALLOWED_VIDEO_MIME = new Set(["video/mp4", "video/webm", "video/ogg"]);
+
+export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/avif";
+export const AUDIO_ACCEPT =
+  "audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,audio/aac,.mp3,.m4a,.ogg,.wav,.webm,.aac";
+export const VIDEO_ACCEPT = "video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv";
+
+export function getRichNodeLabels(locale: Locale) {
+  return {
+    audioTitlePlaceholder: t(locale, "editorAudioTitle"),
+    audioArtistPlaceholder: t(locale, "editorAudioArtist"),
+    audioReplace: t(locale, "editorAudioReplace"),
+    audioCover: t(locale, "editorAudioCover"),
+    audioClearCover: t(locale, "editorAudioClearCover"),
+    videoCaptionPlaceholder: t(locale, "editorVideoCaption"),
+    videoPoster: t(locale, "editorVideoPoster"),
+    videoClearPoster: t(locale, "editorVideoClearPoster"),
+    videoReplace: t(locale, "editorVideoReplace"),
+    detailsDefaultOpen: t(locale, "editorDetailsDefaultOpen"),
+    detailsSummaryPlaceholder: t(locale, "editorDetailsSummary"),
+    tabsAdd: t(locale, "editorTabsAdd"),
+    tabsRenamePrompt: t(locale, "editorTabsRename"),
+    tabsDelete: t(locale, "editorTabsDelete"),
+    tabsMoveLeft: t(locale, "editorTabsMoveLeft"),
+    tabsMoveRight: t(locale, "editorTabsMoveRight"),
+    columnsTwo: t(locale, "editorColumnsTwo"),
+    columnsThree: t(locale, "editorColumnsThree"),
+    columnsSwap: t(locale, "editorColumnsSwap"),
+  };
+}
+
 const ASCII_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TAXONOMY_SLUG_RE = /^[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*$/u;
 const SHORT_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";

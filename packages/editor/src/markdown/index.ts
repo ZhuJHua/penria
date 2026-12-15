@@ -1,11 +1,15 @@
 import type { TiptapDoc, TiptapNode } from "@penria/schema";
 import { type MediaNode, plainText } from "../schema/ast";
 
+export { markdownToPenriaDoc } from "./parse";
+
 const escapeMarkdown = (value: string) =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replace(/([\\`*_~[\]|])/g, "\\$1");
+const escapeBracket = (value: string) => value.replace(/([\\\]])/g, "\\$1");
+const quoteAttr = (value: string) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 const destination = (value: string) =>
   value.replace(/[\s<>()\\]/gu, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 function fence(value: string, min: number) {
@@ -18,13 +22,47 @@ const quote = (text: string) =>
     .split("\n")
     .map((line) => `> ${line}`)
     .join("\n");
+
+function containerColonDepth(node: TiptapNode): number {
+  let childMax = 0;
+  for (const child of node.content ?? []) {
+    childMax = Math.max(childMax, containerColonDepth(child));
+  }
+  switch (node.type) {
+    case "details":
+    case "tabPanel":
+    case "column":
+      return Math.max(3, childMax + 1);
+    case "tabs":
+    case "columns":
+      return Math.max(4, childMax + 1);
+    default:
+      return childMax;
+  }
+}
+
+function formatDirectiveAttrs(entries: [string, string | number | boolean | null | undefined][]) {
+  const parts: string[] = [];
+  for (const [key, val] of entries) {
+    if (val === undefined || val === null || val === false || val === "") continue;
+    if (val === true) parts.push(key);
+    else if (typeof val === "number") parts.push(`${key}=${val}`);
+    else parts.push(`${key}=${quoteAttr(val)}`);
+  }
+  return parts.length > 0 ? `{${parts.join(" ")}}` : "";
+}
+
 export function docToMarkdown(
   doc: TiptapDoc,
   options: {
+    dialect?: "portable" | "penria";
     mediaPath?: (node: MediaNode) => string;
     rewriteUrl?: (url: string) => string;
   } = {},
 ) {
+  const penria = options.dialect === "penria";
+  const rewrite = (url: string) => options.rewriteUrl?.(url) ?? url;
+
   function render(n: TiptapNode): string {
     const children = n.content ?? [];
     const inline = () => children.map(render).join("");
@@ -42,7 +80,7 @@ export function docToMarkdown(
               break;
             }
             case "link": {
-              const href = options.rewriteUrl?.(mark.attrs.href) ?? mark.attrs.href;
+              const href = rewrite(mark.attrs.href);
               text = `[${text}](${destination(href)})`;
               break;
             }
@@ -57,8 +95,10 @@ export function docToMarkdown(
         }
         return text;
       }
-      case "paragraph":
-        return inline();
+      case "paragraph": {
+        const body = inline();
+        return penria && /^:{2,}/.test(body) ? `\\${body}` : body;
+      }
       case "hardBreak":
         return "  \n";
       case "heading":
@@ -73,14 +113,33 @@ export function docToMarkdown(
       case "video":
       case "audio":
       case "attachment": {
-        const src = options.mediaPath?.(n) ?? options.rewriteUrl?.(n.attrs.src) ?? n.attrs.src;
+        const src = options.mediaPath?.(n) ?? rewrite(n.attrs.src);
+        if (penria && n.type === "audio") {
+          const cover = n.attrs.cover ? rewrite(n.attrs.cover) : null;
+          const title = n.attrs.title ?? n.attrs.name ?? null;
+          return `::audio${formatDirectiveAttrs([
+            ["src", src],
+            ["title", title],
+            ["artist", n.attrs.artist],
+            ["cover", cover],
+          ])}`;
+        }
+        if (penria && n.type === "video") {
+          const poster = n.attrs.poster ? rewrite(n.attrs.poster) : null;
+          return `::video${formatDirectiveAttrs([
+            ["src", src],
+            ["poster", poster],
+            ["width", n.attrs.widthPercent ?? null],
+            ["caption", n.attrs.caption],
+          ])}`;
+        }
         const label = n.attrs.name ?? n.attrs.src;
         const link = `${n.type === "image" ? "!" : ""}[${escapeMarkdown(label)}](${destination(src)})`;
         if (n.type === "image" && n.attrs.caption) {
           return `${link}\n\n${escapeMarkdown(n.attrs.caption)}`;
         }
         if (n.type === "video" && n.attrs.poster) {
-          const poster = options.rewriteUrl?.(n.attrs.poster) ?? n.attrs.poster;
+          const poster = rewrite(n.attrs.poster);
           return `${link}\n\n![${escapeMarkdown(label)}](${destination(poster)})`;
         }
         return link;
@@ -89,6 +148,35 @@ export function docToMarkdown(
         return quote(
           `[!${n.attrs.variant.toUpperCase()}]${n.attrs.title ? ` ${escapeMarkdown(n.attrs.title)}` : ""}\n${blocks()}`,
         );
+      case "details": {
+        const colons = ":".repeat(containerColonDepth(n));
+        const summaryNode = children[0];
+        const contentNode = children[1];
+        const title = summaryNode ? plainText(summaryNode).trim() : "";
+        const attrs = n.attrs?.open ? "{open}" : "";
+        const body = contentNode ? render(contentNode) : "";
+        return `${colons}details[${escapeBracket(title)}]${attrs}\n\n${body}\n\n${colons}`;
+      }
+      case "detailsSummary":
+        return inline();
+      case "detailsContent":
+        return blocks();
+      case "tabs": {
+        const colons = ":".repeat(containerColonDepth(n));
+        return `${colons}tabs\n\n${blocks()}\n\n${colons}`;
+      }
+      case "tabPanel": {
+        const colons = ":".repeat(containerColonDepth(n));
+        return `${colons}tab[${escapeBracket(n.attrs.label)}]\n\n${blocks()}\n\n${colons}`;
+      }
+      case "columns": {
+        const colons = ":".repeat(containerColonDepth(n));
+        return `${colons}columns{cols=${n.attrs.cols}}\n\n${blocks()}\n\n${colons}`;
+      }
+      case "column": {
+        const colons = ":".repeat(containerColonDepth(n));
+        return `${colons}column\n\n${blocks()}\n\n${colons}`;
+      }
       case "blockquote":
         return quote(blocks());
       case "codeBlock": {

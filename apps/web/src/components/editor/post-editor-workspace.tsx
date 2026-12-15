@@ -46,13 +46,19 @@ import {
   type TagRecord,
 } from "@/components/admin/api";
 import {
+  ALLOWED_AUDIO_MIME,
   ALLOWED_IMAGE_MIME,
+  ALLOWED_VIDEO_MIME,
+  AUDIO_ACCEPT,
   copyToClipboard,
   createIdempotencyKey,
   fromDatetimeLocal,
+  getRichNodeLabels,
+  IMAGE_ACCEPT,
   isScheduledTime,
   isValidSlug,
   toDatetimeLocal,
+  VIDEO_ACCEPT,
 } from "@/components/admin/format";
 import { SessionExpiredNotice } from "@/components/admin/session-notice";
 import {
@@ -172,7 +178,12 @@ export function PostEditorWorkspace({
   const slugInputRef = useRef<HTMLInputElement>(null);
   const inlineImageRef = useRef<HTMLInputElement>(null);
   const inlineImagePosRef = useRef<number | null>(null);
+  const mediaPickKindRef = useRef<"image" | "audio" | "video">("image");
+  const mediaPickCallbackRef = useRef<
+    ((asset: { url: string; id: string; originalName: string }) => void) | null
+  >(null);
   const menusRef = useRef<EditorMenusHandle | null>(null);
+  const richNodeLabels = useMemo(() => getRichNodeLabels(locale), [locale]);
 
   const [reviewProtection, setReviewProtection] = useState(false);
   const protectionSeq = useRef(0);
@@ -621,9 +632,14 @@ export function PostEditorWorkspace({
     };
   }, [performSave]);
 
-  const uploadAndInsertImages = useCallback(
+  const uploadAndInsertMedia = useCallback(
     async (files: File[], instance: Editor, position?: number) => {
-      const valid = files.filter((file) => ALLOWED_IMAGE_MIME.has(file.type));
+      const valid = files.filter(
+        (file) =>
+          ALLOWED_IMAGE_MIME.has(file.type) ||
+          ALLOWED_AUDIO_MIME.has(file.type) ||
+          ALLOWED_VIDEO_MIME.has(file.type),
+      );
       if (valid.length === 0) {
         toast(t(locale, "errorGeneric"), "error");
         return;
@@ -634,19 +650,44 @@ export function PostEditorWorkspace({
         try {
           const media = await adminApi.uploadMedia(file);
           const safePos = Math.min(Math.max(1, targetPos), instance.state.doc.content.size);
-          instance
-            .chain()
-            .focus()
-            .setTextSelection(safePos)
-            .setImage({
-              src: media.url,
-              mediaId: media.id,
-              name: media.originalName,
-              alt: media.originalName,
-              width: media.width,
-              height: media.height,
-            })
-            .run();
+          if (ALLOWED_AUDIO_MIME.has(file.type)) {
+            instance
+              .chain()
+              .focus()
+              .setTextSelection(safePos)
+              .setAudio({
+                src: media.url,
+                mediaId: media.id,
+                name: media.originalName,
+                title: media.originalName.replace(/\.[^.]+$/, ""),
+              })
+              .run();
+          } else if (ALLOWED_VIDEO_MIME.has(file.type)) {
+            instance
+              .chain()
+              .focus()
+              .setTextSelection(safePos)
+              .setVideo({
+                src: media.url,
+                mediaId: media.id,
+                name: media.originalName,
+              })
+              .run();
+          } else {
+            instance
+              .chain()
+              .focus()
+              .setTextSelection(safePos)
+              .setImage({
+                src: media.url,
+                mediaId: media.id,
+                name: media.originalName,
+                alt: media.originalName,
+                width: media.width,
+                height: media.height,
+              })
+              .run();
+          }
           targetPos = instance.state.selection.from;
           uploadedCount++;
         } catch (error) {
@@ -660,6 +701,26 @@ export function PostEditorWorkspace({
       if (uploadedCount > 0) toast(t(locale, "adminMediaUploaded"), "success");
     },
     [locale, toast],
+  );
+
+  const openMediaPicker = useCallback(
+    (
+      kind: "image" | "audio" | "video",
+      opts: {
+        position?: number;
+        onSelect?: (asset: { url: string; id: string; originalName: string }) => void;
+      },
+    ) => {
+      const input = inlineImageRef.current;
+      if (!input) return;
+      mediaPickKindRef.current = kind;
+      inlineImagePosRef.current = opts.position ?? null;
+      mediaPickCallbackRef.current = opts.onSelect ?? null;
+      input.accept =
+        kind === "audio" ? AUDIO_ACCEPT : kind === "video" ? VIDEO_ACCEPT : IMAGE_ACCEPT;
+      input.click();
+    },
+    [],
   );
 
   function handleConfirmLeave() {
@@ -1225,8 +1286,7 @@ export function PostEditorWorkspace({
       active: false,
       run: () => {
         if (!editor) return;
-        inlineImagePosRef.current = editor.state.selection.from;
-        inlineImageRef.current?.click();
+        openMediaPicker("image", { position: editor.state.selection.from });
       },
     },
     {
@@ -1385,6 +1445,7 @@ export function PostEditorWorkspace({
             codeBlockLabel={t(locale, "editorToolCodeBlock")}
             codeLanguageLabel={t(locale, "editorCodeLanguage")}
             plainTextLabel={t(locale, "editorCodePlainText")}
+            richNodeLabels={richNodeLabels}
             onEditorReady={setEditor}
             onChange={(doc) => patchManuscript({ contentJson: doc })}
             onSelectionChange={() => {
@@ -1393,8 +1454,11 @@ export function PostEditorWorkspace({
             }}
             onFocusChange={() => menusRef.current?.scheduleUpdate()}
             onKeyDown={(event) => menusRef.current?.handleEditorKeyDown(event) ?? false}
-            onImageFiles={(files, instance, pos) => {
-              void uploadAndInsertImages(files, instance, pos);
+            onMediaFiles={(files, instance, pos) => {
+              void uploadAndInsertMedia(files, instance, pos);
+            }}
+            onPickMediaAsset={(kind, onSelect) => {
+              openMediaPicker(kind, { onSelect });
             }}
           />
         </div>
@@ -1403,15 +1467,35 @@ export function PostEditorWorkspace({
       <input
         ref={inlineImageRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+        accept={IMAGE_ACCEPT}
         hidden
         onChange={(e) => {
           const files = e.currentTarget.files ? [...e.currentTarget.files] : [];
           e.currentTarget.value = "";
-          if (files.length > 0 && editor) {
-            void uploadAndInsertImages(files, editor, inlineImagePosRef.current ?? undefined);
-          }
+          const onSelect = mediaPickCallbackRef.current;
+          const pos = inlineImagePosRef.current ?? undefined;
+          mediaPickCallbackRef.current = null;
           inlineImagePosRef.current = null;
+          if (files.length === 0) return;
+          if (onSelect) {
+            void adminApi
+              .uploadMedia(files[0]!)
+              .then((media) => {
+                onSelect({ url: media.url, id: media.id, originalName: media.originalName });
+                toast(t(locale, "adminMediaUploaded"), "success");
+              })
+              .catch((error) => {
+                if (error instanceof AdminApiError && error.status === 401) {
+                  setSessionExpired(true);
+                  return;
+                }
+                toast(t(locale, "errorGeneric"), "error");
+              });
+            return;
+          }
+          if (editor) {
+            void uploadAndInsertMedia(files, editor, pos);
+          }
         }}
       />
 
@@ -1430,10 +1514,9 @@ export function PostEditorWorkspace({
           deleteOpen ||
           leaveOpen
         }
-        onPickInlineImage={(pos) => {
-          inlineImagePosRef.current = pos;
-          inlineImageRef.current?.click();
-        }}
+        onPickInlineImage={(pos) => openMediaPicker("image", { position: pos })}
+        onPickInlineAudio={(pos) => openMediaPicker("audio", { position: pos })}
+        onPickInlineVideo={(pos) => openMediaPicker("video", { position: pos })}
       />
 
       <PostSettingsDialog

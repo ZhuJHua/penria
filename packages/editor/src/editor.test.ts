@@ -2,12 +2,14 @@ import { ruleVariants, type TiptapDoc, type TiptapNode, validateTiptapDoc } from
 import { getSchema } from "@tiptap/core";
 import { expect, test } from "vitest";
 import fixture from "./fixtures/moodiary-v3.json";
-import { docToMarkdown } from "./markdown";
+import { docToMarkdown, markdownToPenriaDoc } from "./markdown";
+import { normalizePenriaDoc } from "./react/doc-utils";
 import {
   countCommentLinks,
   extractMomentMediaIds,
   hasMermaidDiagram,
   hasRenderedMath,
+  RENDERER_VERSION,
   renderCommentMarkdown,
   renderDocument,
   renderMomentMarkdown,
@@ -430,4 +432,222 @@ test("sanitizeFooterHtml preserves safe ICP links and strips scripts, handlers, 
   expect(clean).not.toContain("onerror");
   expect(clean).not.toContain("style=");
   expect(clean).not.toContain("javascript:");
+});
+
+test("rich content blocks validate, normalize, track media refs, and render clean C2 SSR HTML", async () => {
+  const richDoc = doc(
+    {
+      type: "audio",
+      attrs: {
+        src: "/api/media/01JAUDIO",
+        mediaId: "01JAUDIO",
+        title: "雨夜的东京",
+        artist: "Field Recording",
+        cover: "/api/media/01JCOVER",
+      },
+    },
+    {
+      type: "video",
+      attrs: {
+        src: "/api/media/01JVIDEO",
+        mediaId: "01JVIDEO",
+        widthPercent: 75,
+        poster: "/api/media/01JPOSTER",
+        caption: "傍晚窗边一遍过录音",
+      },
+    },
+    {
+      type: "details",
+      attrs: { open: true },
+      content: [
+        { type: "detailsSummary", content: [text("调弦与指法备忘")] },
+        {
+          type: "detailsContent",
+          content: [{ type: "paragraph", content: [text("DADGAD 变调夹二品")] }],
+        },
+      ],
+    },
+    {
+      type: "tabs",
+      content: [
+        {
+          type: "tabPanel",
+          attrs: { label: "TypeScript" },
+          content: [
+            {
+              type: "codeBlock",
+              attrs: { language: "ts", filename: null, highlightLines: null },
+              content: [text("const bpm = 120;")],
+            },
+          ],
+        },
+        {
+          type: "tabPanel",
+          attrs: { label: "说明" },
+          content: [{ type: "paragraph", content: [text("纯正文面板")] }],
+        },
+      ],
+    },
+    {
+      type: "columns",
+      attrs: { cols: 2 },
+      content: [
+        { type: "column", content: [{ type: "paragraph", content: [text("左栏")] }] },
+        { type: "column", content: [{ type: "paragraph", content: [text("右栏")] }] },
+      ],
+    },
+  );
+
+  expect(validateTiptapDoc(richDoc).success).toBe(true);
+  const normalized = normalizePenriaDoc(richDoc);
+  expect(validateTiptapDoc(normalized).success).toBe(true);
+  expect(normalized.content.map((n) => n.type)).toEqual([
+    "audio",
+    "video",
+    "details",
+    "tabs",
+    "columns",
+  ]);
+  expect([...extractReferencedMediaIds(richDoc)].sort()).toEqual([
+    "01JAUDIO",
+    "01JCOVER",
+    "01JPOSTER",
+    "01JVIDEO",
+  ]);
+
+  const { html, rendererVersion } = await renderDocument(richDoc);
+  expect(rendererVersion).toBe("v4");
+  expect(RENDERER_VERSION).toBe("v4");
+  for (const fragment of [
+    'class="audio-card"',
+    "data-audio-player",
+    'data-title="雨夜的东京"',
+    'data-artist="Field Recording"',
+    'class="audio-cover-img"',
+    'src="/api/media/01JCOVER"',
+    '<audio controls preload="metadata" src="/api/media/01JAUDIO">',
+    'class="article-figure article-video"',
+    'data-width-percent="75"',
+    '<video controls playsinline preload="metadata" poster="/api/media/01JPOSTER">',
+    "<figcaption>傍晚窗边一遍过录音</figcaption>",
+    '<details class="article-details" data-details open>',
+    '<summary class="details-summary"><span>调弦与指法备忘</span></summary>',
+    '<div class="article-tabs" data-tabs>',
+    '<div class="tabs-bar">',
+    'data-single-code="true"',
+    '<div class="article-columns" data-columns>',
+    '<div class="columns-grid" data-cols="2">',
+  ]) {
+    expect(html).toContain(fragment);
+  }
+
+  // Reject mismatched columns count and malformed details
+  expect(
+    validateTiptapDoc(
+      doc({
+        type: "columns",
+        attrs: { cols: 3 },
+        content: [
+          { type: "column", content: [{ type: "paragraph" }] },
+          { type: "column", content: [{ type: "paragraph" }] },
+        ],
+      }),
+    ).success,
+  ).toBe(false);
+  expect(
+    validateTiptapDoc(
+      doc({
+        type: "details",
+        attrs: { open: false },
+        content: [{ type: "detailsSummary", content: [text("Only summary")] }],
+      }),
+    ).success,
+  ).toBe(false);
+});
+
+test("Penria Markdown directive dialect round-trips nested containers and preserves fenced code", () => {
+  const input = doc(
+    {
+      type: "audio",
+      attrs: {
+        src: "./rain.mp3",
+        name: "雨夜的东京",
+        mediaId: null,
+        title: "雨夜的东京",
+        artist: "Field Recording",
+        cover: "./cover.webp",
+      },
+    },
+    {
+      type: "video",
+      attrs: {
+        src: "./walk.mp4",
+        name: null,
+        mediaId: null,
+        widthPercent: 75,
+        poster: "./walk.jpg",
+        caption: "东京散步",
+      },
+    },
+    {
+      type: "tabs",
+      content: [
+        {
+          type: "tabPanel",
+          attrs: { label: "补充 [含括号]" },
+          content: [
+            {
+              type: "details",
+              attrs: { open: true },
+              content: [
+                { type: "detailsSummary", content: [text("查看原始数据")] },
+                {
+                  type: "detailsContent",
+                  content: [
+                    {
+                      type: "codeBlock",
+                      attrs: { language: "markdown", filename: null, highlightLines: null },
+                      content: [text(":::details[not-a-directive]\nliteral\n:::")],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: "tabPanel",
+          attrs: { label: "双栏" },
+          content: [
+            {
+              type: "columns",
+              attrs: { cols: 2 },
+              content: [
+                { type: "column", content: [{ type: "paragraph", content: [text("左栏")] }] },
+                { type: "column", content: [{ type: "paragraph", content: [text("右栏")] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: "paragraph",
+      content: [text("::not-a-directive literal line")],
+    },
+  );
+
+  const md = docToMarkdown(input, { dialect: "penria" });
+  expect(md).toContain(
+    '::audio{src="./rain.mp3" title="雨夜的东京" artist="Field Recording" cover="./cover.webp"}',
+  );
+  expect(md).toContain('::video{src="./walk.mp4" poster="./walk.jpg" width=75 caption="东京散步"}');
+  expect(md).toContain(":::::tabs");
+  expect(md).toContain("::::tab[补充 [含括号\\]]");
+  expect(md).toContain(":::details[查看原始数据]{open}");
+  expect(md).toContain("\\::not-a-directive literal line");
+
+  const parsed = markdownToPenriaDoc(md);
+  expect(validateTiptapDoc(parsed).success).toBe(true);
+  expect(docToMarkdown(parsed, { dialect: "penria" })).toBe(md);
 });
