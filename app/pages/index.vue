@@ -3,8 +3,10 @@ import { ChevronDown } from "lucide-vue-next";
 import { t, tf } from "#shared/i18n";
 import type { PublicHomeResponse } from "#shared/lib/public-types";
 import BookmarkDirectory from "~/components/public/BookmarkDirectory.vue";
+import ListingError from "~/components/public/ListingError.vue";
 import PostStream from "~/components/public/PostStream.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
+import { checkListingError } from "~/utils/listing";
 
 definePageMeta({ layout: "public" });
 
@@ -17,7 +19,7 @@ const pageParam = computed(() => {
   return Number.isSafeInteger(raw) && raw > 1 ? raw : 1;
 });
 
-const [, { data }] = await Promise.all([
+const [, { data, error, refresh }] = await Promise.all([
   ready,
   useAsyncData<PublicHomeResponse>(
     "public-home",
@@ -28,6 +30,7 @@ const [, { data }] = await Promise.all([
     { watch: [pageParam] },
   ),
 ]);
+checkListingError(error.value);
 
 const current = computed(() => data.value?.front.pagination.page ?? 1);
 const totalPages = computed(() => data.value?.front.pagination.totalPages ?? 1);
@@ -51,7 +54,8 @@ usePublicHead(() => ({
 </script>
 
 <template>
-  <div class="home-layout home-width">
+  <ListingError v-if="error" :locale="locale" @retry="refresh()" />
+  <div v-else class="home-layout home-width">
     <section class="home-feed">
       <h1 class="sr-only">{{ tf(locale, "homeHeading", { site: site.title }) }}</h1>
       <p v-if="site.description.trim()" class="site-tagline meta">{{ site.description }}</p>

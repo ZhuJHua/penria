@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { definePlugin } from "nitro";
 import type { H3Event } from "nitro/h3";
 import { getHost } from "../http/runtime";
+import { isPublicDocument } from "../http/security";
 
 const SCRIPT_OPEN_TAG_RE = /<script\b(?![^>]*\bnonce=)([^>]*)>/gi;
 
@@ -77,7 +78,7 @@ export default definePlugin((nitroApp) => {
     const allowTurnstile = Boolean(runtime?.config.auth.turnstile?.siteKey);
     const pathname = event.url.pathname;
     let allowHitokoto = false;
-    if (runtime && (pathname === "/" || pathname === "")) {
+    if (runtime && isPublicDocument(pathname)) {
       const settings = await runtime.settings.getPublic();
       allowHitokoto = settings.captionMode === "hitokoto";
     }

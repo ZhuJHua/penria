@@ -3,6 +3,9 @@ import { Lock, X } from "lucide-vue-next";
 import { formatIsoDate, t } from "#shared/i18n";
 import type { PublicMomentsResponse } from "#shared/lib/public-types";
 
+import ListingError from "~/components/public/ListingError.vue";
+import { checkListingError } from "~/utils/listing";
+
 definePageMeta({ layout: "public" });
 
 const route = useRoute();
@@ -16,7 +19,7 @@ const queryParams = computed(() => {
   return query;
 });
 
-const [, { data }] = await Promise.all([
+const [, { data, error, refresh }] = await Promise.all([
   ready,
   useAsyncData<PublicMomentsResponse>(
     "public-moments",
@@ -24,6 +27,7 @@ const [, { data }] = await Promise.all([
     { watch: [queryParams] },
   ),
 ]);
+checkListingError(error.value);
 
 if (data.value?.redirectTo) {
   await navigateTo(data.value.redirectTo, { redirectCode: 302, replace: true });
@@ -56,7 +60,8 @@ usePublicHead(() => ({
 </script>
 
 <template>
-  <div class="stream moments">
+  <ListingError v-if="error" :locale="locale" @retry="refresh()" />
+  <div v-else class="stream moments">
     <header class="page-head">
       <h1 class="page-title">{{ title }}</h1>
       <nav

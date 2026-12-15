@@ -27,6 +27,8 @@ const props = defineProps<{
   stats?: SiteInfoStats;
 }>();
 
+const now = useState("penria:bookmarks:now", () => new Date());
+
 const nonEmptyTags = computed(() =>
   props.compact ? props.tags.filter((tag) => tag.postCount > 0) : props.tags,
 );
@@ -34,7 +36,7 @@ const nonEmptyTags = computed(() =>
 const visibleTags = computed(() =>
   props.compact
     ? [...nonEmptyTags.value]
-        .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name))
+        .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, props.locale))
         .slice(0, COMPACT_TAG_LIMIT)
     : nonEmptyTags.value,
 );
@@ -46,11 +48,11 @@ const hasCategories = computed(() =>
   props.categoryTree.some((node) => !props.compact || node.totalPostCount > 0),
 );
 const runningDays = computed(() =>
-  props.stats?.startedAt ? formatRunningDays(props.stats.startedAt, props.locale) : null,
+  props.stats?.startedAt ? formatRunningDays(props.stats.startedAt, props.locale, now.value) : null,
 );
 const lastActivity = computed(() =>
   props.stats?.latestActivityAt
-    ? formatRelativeActivity(props.stats.latestActivityAt, props.locale)
+    ? formatRelativeActivity(props.stats.latestActivityAt, props.locale, now.value)
     : null,
 );
 </script>

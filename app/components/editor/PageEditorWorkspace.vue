@@ -95,8 +95,14 @@ const menusDisabled = computed(
     mediaPickerOpen.value,
 );
 
+const router = useRouter();
+const canLeave = () =>
+  !(dirty.value || busy.value) || window.confirm(t(locale.value, "editorLeaveConfirm"));
+onBeforeRouteLeave(canLeave);
+onBeforeRouteUpdate((to, from) => to.params.id === from.params.id || canLeave());
+
 function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (dirty.value) event.preventDefault();
+  if (dirty.value || busy.value) event.preventDefault();
 }
 
 function onGlobalKeyDown(event: KeyboardEvent) {
@@ -132,6 +138,8 @@ async function save(status: PageStatus) {
     navOrder: navOrder.value,
     allowComments: allowComments.value,
   };
+  const creating = !saved.value;
+  const origin = router.currentRoute.value.path;
   busy.value = true;
   error.value = "";
   try {
@@ -141,13 +149,14 @@ async function save(status: PageStatus) {
           expectedVersion: saved.value.version,
         })
       : await adminApi.createPage(input);
-    if (!saved.value) {
-      history.replaceState(null, "", `/admin/pages/${encodeURIComponent(page.id)}`);
-    }
     saved.value = page;
     dirty.value = false;
     sessionExpired.value = false;
     toast(t(locale.value, "saved"), "success");
+    if (creating && router.currentRoute.value.path === origin) {
+      busy.value = false;
+      await router.replace(`/admin/pages/${encodeURIComponent(page.id)}`);
+    }
   } catch (err) {
     if (err instanceof AdminApiError && err.status === 401) {
       sessionExpired.value = true;

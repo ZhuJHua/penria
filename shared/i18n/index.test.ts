@@ -46,6 +46,11 @@ describe("i18n catalogs", () => {
     expect(formatArchiveMonth("2026", "11", "en")).toBe("November");
   });
 
+  it("counts running days at UTC midnight regardless of the rendering time zone", () => {
+    expect(formatRunningDays("2026-12-14", "en", new Date("2026-12-14T23:59:59Z"))).toBe("0d");
+    expect(formatRunningDays("2026-12-14", "en", new Date("2026-12-15T00:00:00Z"))).toBe("1d");
+  });
+
   it("formats site running days and relative activity across zh-CN and en", () => {
     const now = new Date("2026-12-14T12:00:00Z");
     expect(formatRunningDays("2023-01-20", "zh-CN", now)).toBe("3 年 329 天");

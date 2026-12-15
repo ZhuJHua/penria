@@ -39,7 +39,7 @@ async function getDraft(slug: string) {
 }
 
 export async function getArticle(request: Request, slug: string, mode: string | null) {
-  const admin = await getAdmin(request.headers);
+  const admin = await getAdmin(request.headers, { disableRefresh: true });
   const preview = admin && (mode === "draft" || mode === "published") ? mode : null;
   const runtime = await getRuntime();
   const viewer: PostViewer = { isAdmin: !!admin };

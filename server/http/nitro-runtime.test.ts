@@ -4,10 +4,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { H3, H3Event, toNodeHandler } from "nitro/h3";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LocalStorageProvider } from "../core/providers/storage/local";
+import { securityMiddleware } from "../middleware/00-security";
 import { applyCspNonceToHtml, buildDocumentCsp, injectScriptNonce } from "../plugins/csp";
-import { secureResponse } from "./security";
+import { preventErrorCaching } from "../plugins/error-cache";
+import * as runtime from "./runtime";
+import { isPublicDocument, secureResponse } from "./security";
 
 class PausedServerResponse extends EventEmitter {
   statusCode = 200;
@@ -210,6 +213,15 @@ describe("Nitro v3 render:html CSP nonce plugin", () => {
     expect(docResponse.headers.get("content-security-policy")).toBe(csp);
   });
 
+  it("includes SPA entry documents in the public caption policy", () => {
+    for (const path of ["/", "/posts/example", "/categories", "/custom"]) {
+      expect(isPublicDocument(path)).toBe(true);
+    }
+    for (const path of ["/ADMIN/login", "/Setup", "/API/public/site"]) {
+      expect(isPublicDocument(path)).toBe(false);
+    }
+  });
+
   it("generates distinct nonces per request and keeps default CSP tight", () => {
     const a = injectScriptNonce("<script>1</script>", "n1");
     expect(a).toBe('<script nonce="n1">1</script>');
@@ -220,5 +232,42 @@ describe("Nitro v3 render:html CSP nonce plugin", () => {
     expect(tight).not.toContain("hitokoto");
     expect(tight).not.toContain("cloudflare");
     expect(tight).toContain("frame-ancestors 'none'");
+  });
+});
+
+describe("Nitro error cache policy", () => {
+  it("stages security headers even when host boot fails", async () => {
+    const boot = vi.spyOn(runtime, "getHost").mockRejectedValueOnce(new Error("boot failed"));
+    try {
+      const app = new H3({ silent: true, onResponse: preventErrorCaching });
+      app.use(securityMiddleware);
+      const response = await app.fetch(new Request("https://blog.example.org/setup"));
+      expect(boot).toHaveBeenCalledOnce();
+      expect(response.status).toBe(500);
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+    } finally {
+      boot.mockRestore();
+    }
+  });
+
+  it("keeps Nuxt's internal HTML error document out of caches before status propagation", () => {
+    const page = new Response("error", { headers: { "content-type": "text/html" } });
+    secureResponse(page, "/__nuxt_error", false);
+    expect(page.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it("covers malformed URLs rejected before middleware and respects explicit policies", async () => {
+    const app = new H3({ onResponse: preventErrorCaching });
+    const handler = vi.fn(
+      () => new Response(null, { status: 404, headers: { "Cache-Control": "public" } }),
+    );
+    app.use(handler);
+    const response = await app.fetch(new Request("https://blog.example.org/%ZZ"));
+    expect(handler).not.toHaveBeenCalled();
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const missing = await app.fetch(new Request("https://blog.example.org/missing"));
+    expect(missing.headers.get("cache-control")).toBe("public");
   });
 });

@@ -53,14 +53,6 @@ export async function useAdminShellBootstrap(
 ) {
   const { site, locale, theme, resolvedTheme, hydrateFromPageData } = useAdminLocale();
   const headers = useRequestHeaders(["cookie"]);
-  const { data } = await useAsyncData<PageData>("penria:public:site", () =>
-    $fetch<PageData>("/api/public/site", { headers }),
-  );
-
-  if (data.value) {
-    hydrateFromPageData(data.value);
-  }
-
   const favicon = computed(() => site.value.head.favicon || "/favicon.svg");
   const isSvgFavicon = computed(
     () =>
@@ -108,6 +100,14 @@ export async function useAdminShellBootstrap(
       script: [{ key: "penria-theme-boot", innerHTML: THEME_BOOT_SCRIPT }],
     };
   });
+
+  const { data } = await useAsyncData<PageData>("penria:public:site", () =>
+    $fetch<PageData>("/api/public/site", { headers }),
+  );
+
+  if (data.value) {
+    hydrateFromPageData(data.value);
+  }
 
   return { pageData: data };
 }

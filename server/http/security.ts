@@ -38,6 +38,7 @@ export async function checkSetupWriteCsrf(request: Request) {
 function pagePath(pathname: string) {
   return (
     pathname
+      .toLowerCase()
       .replace(/\/+$/, "")
       .replace(/\/index\.html$/, "")
       .replace(/\.html$/, "") || "/"
@@ -48,8 +49,9 @@ const adminPath = /^\/admin(?:\/|$)/;
 const apiPath = /^\/api(?:\/|$)/;
 
 export function checkApiWriteCsrf(request: Request, pathname: string) {
-  if (!apiPath.test(pathname) || safeMethods.has(request.method)) return null;
-  switch (pathname.split("/")[2]) {
+  const path = pathname.toLowerCase();
+  if (!apiPath.test(path) || safeMethods.has(request.method)) return null;
+  switch (path.split("/")[2]) {
     case "auth":
       return null;
     case "setup":
@@ -92,6 +94,11 @@ export async function pageRedirect(
   return `/admin/login?redirect=${encodeURIComponent(target)}`;
 }
 
+export function isPublicDocument(pathname: string) {
+  const path = pagePath(pathname);
+  return !adminPath.test(path) && !apiPath.test(path) && !/^\/setup(?:\/|$)/.test(path);
+}
+
 export function secureResponse(response: Response, pathname: string, https: boolean) {
   const { headers } = response;
   for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value);
@@ -112,7 +119,11 @@ export function secureResponse(response: Response, pathname: string, https: bool
       headers.append("Content-Security-Policy", "frame-ancestors 'none'");
     }
     if (!headers.has("Cache-Control")) {
-      headers.set("Cache-Control", "private, no-cache");
+      // Nuxt copies this internal 200 document's headers onto the outer error response.
+      headers.set(
+        "Cache-Control",
+        path === "/__nuxt_error" ? "private, no-store" : "private, no-cache",
+      );
     }
   }
   return response;

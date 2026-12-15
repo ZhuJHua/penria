@@ -15,6 +15,7 @@ import {
 import { handleAdminDeleteFont, handleAdminUpdateFontWeights } from "./fonts";
 import { readMedia } from "./media";
 import { handleAdminWithdrawPost, handleLike, handleRecordView } from "./posts";
+import { handlePublicPage, handlePublicPost } from "./public";
 import { prepareBoundedRequest, resolveMaxBodyBytes, resolveTrustedClientIp } from "./request";
 import { duringRequest, withAuthCookies } from "./runtime";
 import {
@@ -61,6 +62,10 @@ const published = {
 };
 const remove = vi.fn();
 const updateWeights = vi.fn();
+const getSession = vi.fn(async ({ headers }: { headers: Headers }) => ({
+  headers: new Headers(),
+  response: headers.get("cookie")?.includes("session=valid") ? { user: { role: "admin" } } : null,
+}));
 const setupRequired = vi.fn(() => true);
 
 vi.mock("./runtime", async (importOriginal) => ({
@@ -68,7 +73,11 @@ vi.mock("./runtime", async (importOriginal) => ({
   getServerConfig: async () => config,
   getRuntime: async () => ({
     config,
-    posts: { withdraw, reconcileScheduledIfDue: async () => false },
+    posts: {
+      resolveBySlug: async () => null,
+      withdraw,
+      reconcileScheduledIfDue: async () => false,
+    },
     rateLimit: limiter,
     postAccess: {
       resolveAccess,
@@ -83,6 +92,7 @@ vi.mock("./runtime", async (importOriginal) => ({
     repositories: {
       posts: { findById },
       pages: {
+        getBySlug: async () => null,
         getById: async (id: string) => ({
           status: id === "draft" ? "draft" : "published",
           allowComments: true,
@@ -103,12 +113,7 @@ vi.mock("./runtime", async (importOriginal) => ({
     auth: {
       api: {
         verifyApiKey,
-        getSession: async ({ headers }: { headers: Headers }) => ({
-          headers: new Headers(),
-          response: headers.get("cookie")?.includes("session=valid")
-            ? { user: { role: "admin" } }
-            : null,
-        }),
+        getSession,
       },
     },
   }),
@@ -464,6 +469,21 @@ describe("CSRF", () => {
 });
 
 describe("responses", () => {
+  it("does not refresh sessions on internal article and page reads", async () => {
+    const request = new Request(`${baseUrl}/example?preview=draft`, {
+      headers: { cookie: "session=valid" },
+    });
+    getSession.mockClear();
+    await handlePublicPost(new Request(baseUrl, { headers: request.headers }), "example");
+    await handlePublicPage(request, "example");
+    expect(getSession).toHaveBeenCalledTimes(2);
+    for (const [options] of getSession.mock.calls) {
+      expect(options).toMatchObject({ query: { disableRefresh: true } });
+    }
+    await pageRedirect(request, new URL("/admin", baseUrl), "/admin", false);
+    expect(getSession.mock.calls.at(-1)?.[0]).not.toHaveProperty("query");
+  });
+
   it("redirects only page paths during setup", async () => {
     for (const path of [
       "/",
@@ -476,6 +496,7 @@ describe("responses", () => {
       "/about",
       "/rss",
       "/admin/login",
+      "/ADMIN/pages/new",
     ]) {
       expect(await pageRedirect(new Request(baseUrl), new URL(path, baseUrl), path, true)).toBe(
         "/setup",
@@ -483,6 +504,7 @@ describe("responses", () => {
     }
     for (const path of [
       "/setup",
+      "/Setup",
       "/api/health",
       "/rss.xml",
       "/atom.xml",
@@ -502,6 +524,10 @@ describe("responses", () => {
       const request = new Request(url, { headers: signedIn ? { cookie: "session=valid" } : {} });
       return pageRedirect(request, url, url.pathname, false);
     };
+    expect(await redirect("/Setup")).toBe("/admin");
+    expect(await redirect("/ADMIN/pages/new")).toBe("/admin/login?redirect=%2FADMIN%2Fpages%2Fnew");
+    expect(await redirect("/AdMiN/LoGiN")).toBeNull();
+    expect(await redirect("/ADMIN/LOGIN?redirect=/ADMIN/LOGIN", true)).toBe("/admin");
     expect(await redirect("/setup")).toBe("/admin");
     expect(await redirect("/admin/posts?draft=1")).toBe(
       "/admin/login?redirect=%2Fadmin%2Fposts%3Fdraft%3D1",
@@ -513,6 +539,8 @@ describe("responses", () => {
   });
 
   it.each([
+    ["/API/Admin/new", 403],
+    ["/Api/Setup/new", 409],
     ["/api/new-route", 403],
     ["/api/auth/session", 200],
     ["/api/admin/new", 403],
@@ -526,6 +554,11 @@ describe("responses", () => {
     expect(response?.headers.get("cache-control")).toBe("private, no-store");
     setupRequired.mockReset();
   });
+  it.each(["/ADMIN/pages/new", "/Setup", "/API/ADMIN/posts"])("protects mixed-case %s", (path) => {
+    const res = new Response(null, { headers: { "Cache-Control": "public" } });
+    expect(secureResponse(res, path, false).headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("defaults API and error responses to private and honors explicit public policy", () => {
     for (const [path, status] of [
       ["/api/new", 200],

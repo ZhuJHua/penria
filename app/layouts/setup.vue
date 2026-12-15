@@ -5,13 +5,13 @@ import { ToastViewport } from "~/components/ui";
 import { useSyncDocumentPreferences } from "~/composables/useAdminLocale";
 import { useAdminShellBootstrap } from "~/composables/useAdminSession";
 
-await useAdminShellBootstrap();
 useSyncDocumentPreferences();
 
 const route = useRoute();
 const variant = computed<"auth" | "setup">(() =>
-  route.path.replace(/\/$/, "") === "/admin/login" ? "auth" : "setup",
+  route.path.toLowerCase().replace(/\/$/, "") === "/admin/login" ? "auth" : "setup",
 );
+await useAdminShellBootstrap();
 </script>
 
 <template>

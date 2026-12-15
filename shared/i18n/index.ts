@@ -66,7 +66,7 @@ export function formatRunningDays(
   ) {
     return null;
   }
-  const todayMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const totalDays = Math.floor((todayMs - start.getTime()) / 86_400_000);
   if (totalDays < 0) return null;
   const years = Math.floor(totalDays / 365);

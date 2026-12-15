@@ -16,19 +16,24 @@ import {
 
 definePageMeta({
   layout: "admin",
+  key: "post-editor",
 });
 
 const route = useRoute();
+const router = useRouter();
 const locale = useEditorLocale();
 
-const postId = computed(() => String(route.params.id ?? ""));
+const postId = computed(() => {
+  const id = String(route.params.id ?? "");
+  return id.toLowerCase() === "new" ? "new" : id;
+});
 const initialPreview = computed(() => {
   const raw = route.query.preview;
   return raw === "draft" || raw === "published";
 });
 
 useHead(() => ({
-  title: t(locale.value, "editorPageTitle"),
+  title: t(locale.value, postId.value === "new" ? "adminNewArticle" : "editorPageTitle"),
 }));
 
 type LoadState =
@@ -38,7 +43,7 @@ type LoadState =
   | { status: "error" }
   | {
       status: "ready";
-      post: AdminPostDetail;
+      post: AdminPostDetail | null;
       categories: CategoryRecord[];
       categoryTree: CategoryTreeNode[];
       tags: TagRecord[];
@@ -46,9 +51,17 @@ type LoadState =
 
 const state = ref<LoadState>({ status: "loading" });
 let loadToken = 0;
+let createdId: string | undefined;
+
+// Keep the active editor and its pending edits mounted across the first autosave.
+function onCreated(id: string) {
+  createdId = id;
+  void router.replace(`/admin/posts/${encodeURIComponent(id)}`);
+}
 
 async function loadPost() {
   const id = postId.value;
+  createdId = undefined;
   if (!id) {
     state.value = { status: "not_found" };
     return;
@@ -56,11 +69,14 @@ async function loadPost() {
   const token = ++loadToken;
   state.value = { status: "loading" };
   try {
-    const [postRes, taxRes] = await Promise.all([adminApi.getPost(id), adminApi.getTaxonomy()]);
+    const [postRes, taxRes] = await Promise.all([
+      id === "new" ? null : adminApi.getPost(id),
+      adminApi.getTaxonomy(),
+    ]);
     if (token !== loadToken) return;
     state.value = {
       status: "ready",
-      post: postRes.post,
+      post: postRes?.post ?? null,
       categories: taxRes.categories,
       categoryTree: taxRes.categoryTree,
       tags: taxRes.tags,
@@ -71,6 +87,8 @@ async function loadPost() {
       state.value = { status: "unauthorized" };
     } else if (error instanceof AdminApiError && error.status === 404) {
       state.value = { status: "not_found" };
+    } else if (id === "new") {
+      state.value = { status: "ready", post: null, categories: [], categoryTree: [], tags: [] };
     } else {
       state.value = { status: "error" };
     }
@@ -81,8 +99,8 @@ onMounted(() => {
   void loadPost();
 });
 
-watch(postId, () => {
-  if (import.meta.client) {
+watch(postId, (id) => {
+  if (import.meta.client && id !== createdId) {
     void loadPost();
   }
 });
@@ -121,7 +139,7 @@ watch(postId, () => {
 
   <PostEditorWorkspace
     v-else
-    :key="state.post.id"
+    @created="onCreated"
     :initial-post="state.post"
     :categories="state.categories"
     :category-tree="state.categoryTree"

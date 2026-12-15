@@ -60,7 +60,8 @@ export async function handlePublicPage(request: Request, slug: string): Promise<
   const runtime = await getRuntime();
   const url = new URL(request.url);
   const preview =
-    url.searchParams.get("preview") === "draft" && !!(await getAdmin(request.headers));
+    url.searchParams.get("preview") === "draft" &&
+    !!(await getAdmin(request.headers, { disableRefresh: true }));
   const rawDoc = preview
     ? await runtime.repositories.pages.getBySlug(slug)
     : await runtime.pages.getPublicBySlug(slug);

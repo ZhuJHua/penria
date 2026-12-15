@@ -7,14 +7,14 @@ import { captureTransport, hsts, securityHeaders } from "../http/transport";
 
 const kNotFound = Symbol.for("h3.notFound");
 
-function stageErrorSecurityHeaders(event: H3Event, https: boolean) {
+function stageErrorSecurityHeaders(event: H3Event) {
   const errHeaders = event.res.errHeaders;
   for (const [key, value] of Object.entries(securityHeaders)) errHeaders.set(key, value);
-  if (https) errHeaders.set("Strict-Transport-Security", hsts);
   errHeaders.set("Cache-Control", "private, no-store");
 }
 
 export const securityMiddleware = defineMiddleware(async (event, next) => {
+  stageErrorSecurityHeaders(event);
   let https = false;
   let unhandled = false;
   const pathname = event.url.pathname;
@@ -23,7 +23,7 @@ export const securityMiddleware = defineMiddleware(async (event, next) => {
     const host = await getHost();
     const config = host.getConfig();
     https = config.server.baseUrl.startsWith("https://");
-    stageErrorSecurityHeaders(event, https);
+    if (https) event.res.errHeaders.set("Strict-Transport-Security", hsts);
 
     const nodeReq = event.runtime?.node?.req;
     const transport = nodeReq ? captureTransport(nodeReq) : undefined;

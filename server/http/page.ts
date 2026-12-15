@@ -12,7 +12,7 @@ import { getHost } from "./runtime";
 export async function getPageData(request: Request): Promise<PageData> {
   const host = await getHost();
   // Await navigation before rendering the layout so CSP directives precede streaming.
-  const adminRoute = /^\/(?:admin|setup)(?:\/|$)/.test(new URL(request.url).pathname);
+  const adminRoute = /^\/(?:admin|setup)(?:\/|$)/i.test(new URL(request.url).pathname);
   const [settings, navigation] = await Promise.all([
     host.getRuntime()?.settings.getPublic(),
     adminRoute ? undefined : getNavigation(request),

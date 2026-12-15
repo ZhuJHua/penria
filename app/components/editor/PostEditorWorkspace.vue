@@ -281,6 +281,15 @@ function shouldBlockNavigation(): boolean {
   return !allowLeave && (dirty.value || conflict.value || inFlightSave !== null || actionInFlight);
 }
 
+const emit = defineEmits<{ created: [id: string] }>();
+const canLeave = () =>
+  !shouldBlockNavigation() || window.confirm(t(locale.value, "editorLeaveConfirm"));
+onBeforeRouteLeave(canLeave);
+onBeforeRouteUpdate(
+  (to, from) =>
+    to.params.id === from.params.id || to.params.id === postMeta.value?.id || canLeave(),
+);
+
 function cancelPendingSave() {
   if (saveTimer) {
     clearTimeout(saveTimer);
@@ -411,6 +420,7 @@ function performSave(
               createKey,
             );
             postMeta.value = post;
+            emit("created", post.id);
             if (!trimmedSlug && post.slug && !manuscript.value.slug) {
               manuscript.value = { ...manuscript.value, slug: post.slug };
             }
@@ -435,6 +445,7 @@ function performSave(
             if (!mismatch) throw createError;
             const { post: existing, initialVersion, initialDraftVersion } = mismatch;
             postMeta.value = existing;
+            emit("created", existing.id);
             dirty.value = true;
             if (!trimmedSlug && existing.slug && !manuscript.value.slug) {
               manuscript.value = { ...manuscript.value, slug: existing.slug };
@@ -853,10 +864,6 @@ async function handlePublish(mode: "now" | "schedule", publishAtLocal: string) {
       manuscript.value = extractManuscript(post);
       dirty.value = false;
       savePhase.value = "saved";
-      if (!props.initialPost) {
-        allowLeave = true;
-        window.location.replace(`/admin/posts/${encodeURIComponent(post.id)}`);
-      }
     } else {
       queuedAgain = true;
     }

@@ -133,9 +133,11 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T | null> {
 }
 
 // Either the article script or the hydrated island can start first.
-let view: Promise<void> | undefined;
+const views = new Map<string, Promise<void>>();
 export function recordArticleView(postId: string) {
-  view ??= withVisitorLock(async () => {
+  const existing = views.get(postId);
+  if (existing) return existing;
+  const view = withVisitorLock(async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LOCK_TIMEOUT_MS);
     try {
@@ -153,6 +155,7 @@ export function recordArticleView(postId: string) {
     () => undefined,
     () => undefined,
   );
+  views.set(postId, view);
   return view;
 }
 

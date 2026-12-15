@@ -78,3 +78,24 @@ it("does not break engagement bootstrap when view recording throws synchronously
     vi.unstubAllGlobals();
   }
 });
+
+it("records each post on SPA navigation and shares its view with visitor bootstrap", async () => {
+  vi.resetModules();
+  const { fetchVisitor, recordArticleView } = await import("./visitor");
+  const request = vi.fn(async (_url: string) => Response.json({}));
+  vi.stubGlobal("navigator", {});
+  vi.stubGlobal("fetch", request);
+  try {
+    for (const id of ["a", "b"]) {
+      await Promise.all([recordArticleView(id), fetchVisitor(id, "post")]);
+    }
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      "/api/posts/a/view",
+      "/api/posts/a/comments/mine",
+      "/api/posts/b/view",
+      "/api/posts/b/comments/mine",
+    ]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

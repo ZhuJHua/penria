@@ -7,12 +7,12 @@ import { useSyncDocumentPreferences } from "~/composables/useAdminLocale";
 import { useAdminSession, useAdminShellBootstrap } from "~/composables/useAdminSession";
 
 const route = useRoute();
-const isEditorRoute = computed(() => /^\/admin\/(posts|pages)\/[^/]+\/?$/.test(route.path));
+const isEditorRoute = computed(() => /^\/admin\/(posts|pages)\/[^/]+\/?$/i.test(route.path));
 
-await useAdminShellBootstrap({ editorPreview: isEditorRoute });
 useSyncDocumentPreferences();
 
 const { signOut } = useAdminSession();
+await useAdminShellBootstrap({ editorPreview: isEditorRoute });
 </script>
 
 <template>

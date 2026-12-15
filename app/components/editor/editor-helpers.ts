@@ -1,7 +1,7 @@
-import { computed, onBeforeUnmount, ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
 import type { RichNodeLabels } from "#shared/editor/tiptap";
-import { type Locale, parseLocale, t } from "#shared/i18n";
-import { LOCALE_COOKIE } from "#shared/lib/site";
+import { type Locale, t } from "#shared/i18n";
+import { useAdminLocale } from "~/composables/useAdminLocale";
 import type { CategoryTreeNode } from "~/utils/admin-api";
 
 export type FeedbackTone = "info" | "success" | "warning" | "error";
@@ -173,14 +173,7 @@ export function getFieldDescribedBy(
 }
 
 export function useEditorLocale() {
-  const cookie = useCookie<string | null>(LOCALE_COOKIE, { default: () => null });
-  return computed<Locale>(() => {
-    if (cookie.value) return parseLocale(cookie.value);
-    if (import.meta.client) {
-      return parseLocale(document.documentElement.lang, "zh-CN");
-    }
-    return "zh-CN";
-  });
+  return useAdminLocale().locale;
 }
 
 export interface EditorToastState {

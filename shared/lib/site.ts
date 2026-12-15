@@ -75,14 +75,14 @@ export interface PageData {
 export function isSafeAdminRedirect(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
-  if (!trimmed.startsWith("/admin") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
     return null;
   }
   try {
     const parsed = new URL(trimmed, "http://penria.local");
     if (parsed.origin !== "http://penria.local") return null;
-    if (parsed.pathname !== "/admin" && !parsed.pathname.startsWith("/admin/")) return null;
-    if (parsed.pathname === "/admin/login" || parsed.pathname === "/admin/login/") return null;
+    if (!/^\/admin(?:\/|$)/i.test(parsed.pathname)) return null;
+    if (/^\/admin\/login\/?$/i.test(parsed.pathname)) return null;
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return null;

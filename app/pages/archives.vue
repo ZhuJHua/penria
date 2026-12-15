@@ -3,17 +3,21 @@ import { Lock } from "lucide-vue-next";
 import { formatArchiveMonth, formatMonthDay, t } from "#shared/i18n";
 import type { PublicArchivesResponse } from "#shared/lib/public-types";
 
+import ListingError from "~/components/public/ListingError.vue";
+import { checkListingError } from "~/utils/listing";
+
 definePageMeta({ layout: "public" });
 
 const { ready, locale } = usePublicSite();
 const requestFetch = useRequestFetch();
 
-const [, { data }] = await Promise.all([
+const [, { data, error, refresh }] = await Promise.all([
   ready,
   useAsyncData<PublicArchivesResponse>("public-archives", () =>
     requestFetch<PublicArchivesResponse>("/api/public/archives"),
   ),
 ]);
+checkListingError(error.value);
 
 const yearGroups = computed(() => {
   const byYear = new Map<string, PublicArchivesResponse["groups"]>();
@@ -31,7 +35,8 @@ usePublicHead(() => ({ title: title.value }));
 </script>
 
 <template>
-  <div class="stream">
+  <ListingError v-if="error" :locale="locale" @retry="refresh()" />
+  <div v-else class="stream">
     <header class="page-head">
       <h1 class="page-title">{{ title }}</h1>
     </header>

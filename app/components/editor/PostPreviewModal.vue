@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ExternalLink } from "lucide-vue-next";
-import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import { type Locale, t } from "#shared/i18n";
 import type { TiptapDoc } from "#shared/schema";
 import { adminApi, type MediaSummary, type PreviewResponse } from "~/utils/admin-api";
@@ -36,22 +36,7 @@ const error = ref<string | null>(null);
 const preview = ref<PreviewResponse | null>(null);
 const bodyRef = ref<HTMLDivElement | null>(null);
 
-let cleanupRich: (() => void) | undefined;
-let cleanupDiagrams: (() => void) | undefined;
-let fetchToken = 0;
-
-function clearEnhancements() {
-  cleanupRich?.();
-  cleanupRich = undefined;
-  cleanupDiagrams?.();
-  cleanupDiagrams = undefined;
-}
-
-function attachEnhancements() {
-  clearEnhancements();
-  const root = bodyRef.value;
-  if (!root) return;
-
+function attachEnhancements(root: HTMLDivElement) {
   const main = document.getElementById("main");
   if (main) {
     main.dataset.copied = t(props.locale, "copied");
@@ -76,20 +61,23 @@ function attachEnhancements() {
     };
   }
 
-  cleanupRich = enhanceRichBlocks(root);
-  cleanupDiagrams = enhanceDiagrams(root);
+  const cleanupRich = enhanceRichBlocks(root);
+  const cleanupDiagrams = enhanceDiagrams(root);
+  return () => {
+    cleanupRich?.();
+    cleanupDiagrams?.();
+  };
 }
 
 watch(
   () => props.open,
-  async (isOpen) => {
-    clearEnhancements();
-    if (!isOpen) {
-      preview.value = null;
-      return;
-    }
-    const token = ++fetchToken;
+  async (isOpen, _, onCleanup) => {
     preview.value = null;
+    if (!isOpen) return;
+    let cancelled = false;
+    onCleanup(() => {
+      cancelled = true;
+    });
     loading.value = true;
     error.value = null;
     try {
@@ -97,21 +85,17 @@ watch(
         title: props.title,
         contentJson: props.contentJson,
       });
-      if (token !== fetchToken) return;
+      if (cancelled) return;
       if (import.meta.client && res.hasMath) {
         await import("katex/dist/katex.min.css");
       }
-      preview.value = res;
-      await nextTick();
-      if (token === fetchToken && props.open) {
-        attachEnhancements();
-      }
+      if (!cancelled) preview.value = res;
     } catch {
-      if (token === fetchToken) {
+      if (!cancelled) {
         error.value = t(props.locale, "errorGeneric");
       }
     } finally {
-      if (token === fetchToken) {
+      if (!cancelled) {
         loading.value = false;
       }
     }
@@ -119,9 +103,13 @@ watch(
   { immediate: true },
 );
 
-onBeforeUnmount(() => {
-  clearEnhancements();
-});
+watch(
+  [bodyRef, preview],
+  ([root, result], _, onCleanup) => {
+    if (root && result) onCleanup(attachEnhancements(root));
+  },
+  { flush: "post" },
+);
 </script>
 
 <template>
