@@ -99,17 +99,12 @@ watch(
   },
 );
 
-const katexCssHref = ref<string | undefined>(
-  readable.value?.hasMath ? (await import("katex/dist/katex.min.css?url")).default : undefined,
-);
-
 watch(
   () => readable.value?.hasMath,
-  async (hasMath) => {
-    katexCssHref.value = hasMath
-      ? (await import("katex/dist/katex.min.css?url")).default
-      : undefined;
+  (hasMath) => {
+    if (import.meta.client && hasMath) void import("katex/dist/katex.min.css");
   },
+  { immediate: true },
 );
 
 usePublicHead(() => {
@@ -126,7 +121,6 @@ usePublicHead(() => {
     cover: readable.value.post.cover?.url,
     article: true,
     noIndex: readable.value.noIndex,
-    katexCssHref: katexCssHref.value,
     hasMermaid: readable.value.hasMermaid,
   };
 });

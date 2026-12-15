@@ -52,17 +52,12 @@ if (data.value.preview) {
   });
 }
 
-const katexCssHref = ref<string | undefined>(
-  data.value?.hasMath ? (await import("katex/dist/katex.min.css?url")).default : undefined,
-);
-
 watch(
   () => data.value?.hasMath,
-  async (hasMath) => {
-    katexCssHref.value = hasMath
-      ? (await import("katex/dist/katex.min.css?url")).default
-      : undefined;
+  (hasMath) => {
+    if (import.meta.client && hasMath) void import("katex/dist/katex.min.css");
   },
+  { immediate: true },
 );
 
 usePublicHead(() => {
@@ -70,7 +65,6 @@ usePublicHead(() => {
   return {
     title: data.value.page.title,
     noIndex: data.value.noIndex,
-    katexCssHref: katexCssHref.value,
     hasMermaid: data.value.hasMermaid,
   };
 });
