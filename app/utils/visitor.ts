@@ -133,30 +133,38 @@ async function withVisitorLock<T>(task: () => Promise<T>): Promise<T | null> {
 }
 
 // Either the article script or the hydrated island can start first.
-const views = new Map<string, Promise<void>>();
+const VIEW_COALESCE_MS = 60 * 60 * 1000;
+const views = new Map<string, { promise: Promise<void>; expiresAt: number }>();
 export function recordArticleView(postId: string) {
+  const now = Date.now();
   const existing = views.get(postId);
-  if (existing) return existing;
-  const view = withVisitorLock(async () => {
+  if (existing && existing.expiresAt > now) return existing.promise;
+  let recorded = false;
+  const promise = withVisitorLock(async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), LOCK_TIMEOUT_MS);
     try {
-      await fetch(`/api/posts/${encodeURIComponent(postId)}/view`, {
+      const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/view`, {
         method: "POST",
         keepalive: true,
         signal: controller.signal,
       });
+      recorded = res.ok;
     } catch {
       // View recording is best-effort and must never block engagement bootstrap.
     } finally {
       clearTimeout(timer);
     }
   }).then(
-    () => undefined,
-    () => undefined,
+    () => {
+      if (!recorded && views.get(postId)?.promise === promise) views.delete(postId);
+    },
+    () => {
+      if (views.get(postId)?.promise === promise) views.delete(postId);
+    },
   );
-  views.set(postId, view);
-  return view;
+  views.set(postId, { promise, expiresAt: now + VIEW_COALESCE_MS });
+  return promise;
 }
 
 export interface MinePayload {

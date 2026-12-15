@@ -20,11 +20,17 @@ const lines = computed(() =>
 
 const isHitokoto = computed(() => props.site.captionMode === "hitokoto");
 const isRandom = computed(() => props.site.captionMode === "random" && lines.value.length > 1);
-const initialQuote = computed(() =>
-  isHitokoto.value
-    ? props.site.captionFallback.trim() || lines.value[0] || ""
-    : lines.value[0] || props.site.captionFallback.trim(),
-);
+const randomSeed = useState<number>("penria-caption-seed", () => Math.random());
+const initialQuote = computed(() => {
+  if (isHitokoto.value) {
+    return props.site.captionFallback.trim() || lines.value[0] || "";
+  }
+  if (isRandom.value) {
+    const idx = Math.floor(randomSeed.value * lines.value.length) % lines.value.length;
+    return lines.value[idx] ?? lines.value[0] ?? "";
+  }
+  return lines.value[0] || props.site.captionFallback.trim();
+});
 
 const quote = ref(initialQuote.value);
 const source = ref("");

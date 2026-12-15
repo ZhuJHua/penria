@@ -1108,7 +1108,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("click", onDocumentClick);
   document.removeEventListener("keydown", onGlobalKeyDown);
   document.removeEventListener("visibilitychange", onVisibilityChange);
-  if (saveTimer) clearTimeout(saveTimer);
+  cancelPendingSave();
 });
 </script>
 
@@ -1334,11 +1334,9 @@ onBeforeUnmount(() => {
         "
       />
 
-      <p class="meta input-hint">
+      <p v-if="stats.wordCount > 0" class="meta input-hint">
         {{
-          stats.wordCount > 0
-            ? `${stats.wordCount} · ${tf(locale, "readingMinutes", { minutes: stats.readingTimeMinutes })}`
-            : t(locale, "editorBodyPlaceholder")
+          `${stats.wordCount} · ${tf(locale, "readingMinutes", { minutes: stats.readingTimeMinutes })}`
         }}
       </p>
 

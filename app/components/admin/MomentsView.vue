@@ -19,6 +19,7 @@ const revision = ref(0);
 const busy = ref(false);
 const failed = ref(false);
 const unauthorized = ref(false);
+const writeUnauthorized = ref(false);
 const loading = ref(true);
 const pendingDelete = ref<Moment | null>(null);
 
@@ -61,6 +62,7 @@ async function commit(action: () => Promise<unknown>, reset = false) {
   busy.value = true;
   failed.value = false;
   conflict.value = false;
+  writeUnauthorized.value = false;
   try {
     await action();
     editing.value = null;
@@ -71,7 +73,7 @@ async function commit(action: () => Promise<unknown>, reset = false) {
     revision.value += 1;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
-      unauthorized.value = true;
+      writeUnauthorized.value = true;
     } else if (error instanceof AdminApiError && error.code === "moment_conflict") {
       conflict.value = true;
     } else {
@@ -99,6 +101,7 @@ async function confirmDeleteMoment() {
     <SessionNotice v-if="unauthorized" />
 
     <template v-else>
+      <SessionNotice v-if="writeUnauthorized" />
       <p v-if="failed" role="alert" data-tone="error">
         {{ t(locale, "errorGeneric") }}
       </p>

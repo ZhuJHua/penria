@@ -37,9 +37,22 @@ export function setSsrResponseHeaders(headers: Record<string, string>) {
 }
 
 export function usePublicSite() {
+  const nuxtApp = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
+    _penriaPublicSitePromise?: Promise<PageData>;
+  };
   const requestFetch = useRequestFetch();
-  const asyncData = useAsyncData<PageData>("public-site", () =>
-    requestFetch<PageData>("/api/public/site"),
+  const asyncData = useAsyncData<PageData>(
+    "public-site",
+    () => {
+      if (import.meta.server) {
+        nuxtApp._penriaPublicSitePromise ??= requestFetch<PageData>("/api/public/site");
+        return nuxtApp._penriaPublicSitePromise;
+      }
+      return requestFetch<PageData>("/api/public/site");
+    },
+    {
+      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+    },
   );
   const { data, refresh } = asyncData;
 

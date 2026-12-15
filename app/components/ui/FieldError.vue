@@ -20,7 +20,7 @@ const isHidden = computed(() => props.hidden ?? isEmpty.value);
 </script>
 
 <template>
-  <p class="field-error" role="alert" :hidden="isHidden">
+  <p v-if="!isHidden" class="field-error" role="alert">
     <SemanticIcon v-if="!isEmpty" tone="error" />
     <span><slot>{{ props.message }}</slot></span>
   </p>

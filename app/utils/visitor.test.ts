@@ -59,13 +59,16 @@ it("does not run concurrent cookie initialization when the Web Lock times out", 
   }
 });
 
-it("does not break engagement bootstrap when view recording throws synchronously", async () => {
+it("does not break engagement bootstrap and retries after view recording throws synchronously", async () => {
   vi.resetModules();
   const { fetchVisitor, recordArticleView } = await import("./visitor");
-  let call = 0;
+  let viewCalls = 0;
   const request = vi.fn((url: string) => {
-    call++;
-    if (url.endsWith("/view")) throw new Error("network unavailable");
+    if (url.endsWith("/view")) {
+      viewCalls++;
+      if (viewCalls === 1) throw new Error("network unavailable");
+      return Promise.resolve(Response.json({ counted: true }));
+    }
     return Promise.resolve(Response.json({ liked: false, formToken: "tok" }));
   });
   vi.stubGlobal("navigator", {});
@@ -73,7 +76,7 @@ it("does not break engagement bootstrap when view recording throws synchronously
   try {
     await expect(recordArticleView("post-2")).resolves.toBeUndefined();
     expect(await fetchVisitor("post-2", "post")).toEqual({ liked: false, formToken: "tok" });
-    expect(call).toBe(2);
+    expect(viewCalls).toBe(2);
   } finally {
     vi.unstubAllGlobals();
   }
