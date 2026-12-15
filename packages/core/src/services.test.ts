@@ -859,14 +859,6 @@ it("enforces comment anti-spam, sliding-window rate limits, moderation, trust, a
   ]);
   expect(await app.comments.listMinePending(post.id, visitorB)).toHaveLength(0);
 
-  await app.engagement.setLike(post.id, visitorA, true);
-  const upgraded = app.engagement.visitor(visitorA);
-  expect(upgraded.token).toBe(visitorA);
-  const returning = app.engagement.visitor(upgraded.cookie);
-  expect(returning).toEqual({ token: visitorA });
-  expect(await app.engagement.hasLiked(post.id, returning.token)).toBe(true);
-  expect(await app.comments.listMinePending(post.id, returning.token)).toEqual([first.comment]);
-
   const inbox = await app.comments.listAdmin({ status: "pending" });
   expect(inbox.counts).toEqual({ pending: 1, approved: 0, spam: 0 });
   expect(inbox.comments[0]).toMatchObject({
@@ -1092,6 +1084,7 @@ it("tracks deduplicated views with bot filtering, resilient flush retry, and ide
 
   const identity = app.engagement.visitor();
   expect(app.engagement.visitor(identity.cookie)).toEqual({ token: identity.token });
+  expect(app.engagement.visitor(identity.token).token).not.toBe(identity.token);
   expect(app.engagement.visitor(`${identity.token}.invalid`).token).not.toBe(identity.token);
   expect(
     await app.engagement.recordView(post.id, identity.token, "198.51.100.2", "Mozilla"),
