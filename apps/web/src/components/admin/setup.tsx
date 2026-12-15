@@ -1,4 +1,4 @@
-import type { SetupStateResponse } from "@penria/schema";
+import type { OpenSetupState } from "@penria/schema";
 import type { PageData } from "@/lib/site";
 import { AdminAppProvider } from "./admin-app-provider";
 import { SetupWizard } from "./setup-wizard";
@@ -8,7 +8,7 @@ export default function SetupWizardIsland({
   initialState,
 }: {
   page: PageData;
-  initialState: SetupStateResponse;
+  initialState: OpenSetupState;
 }) {
   return (
     <AdminAppProvider page={page} variant="setup">

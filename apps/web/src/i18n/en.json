@@ -766,6 +766,7 @@
   "removeAccess": "Remove password",
   "unlock": "Unlock",
   "unlockFailed": "Unable to unlock. Check the password.",
+  "unlockBusy": "The server is busy. Try again in {seconds} seconds.",
   "unlockWait": "Too many attempts. Try again later.",
   "diagramSource": "Source",
   "diagramView": "Diagram",

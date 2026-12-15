@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { TiptapDoc } from "@penria/schema";
+import { setupStateResponseSchema, type TiptapDoc } from "@penria/schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   assertSafeSetupHost,
@@ -30,6 +30,7 @@ import {
   SetupError,
   writeSetupConfigYaml,
 } from "../index";
+import * as meiliHttp from "../providers/search/http";
 
 const contentJson: TiptapDoc = {
   type: "doc",
@@ -64,6 +65,9 @@ describe("Setup SSRF policy", () => {
       "0:0:0:0:0:ffff:6464:64c8",
       "::ffff:100.100.100.200",
       "64:ff9b::169.254.169.254",
+      "::ffff:0:a9fe:a9fe",
+      "64:ff9b:1::a9fe:a9fe",
+      "64:ff9b:1:a9fe:a9:fe00::",
     ]) {
       expect(isBlockedSetupIp(blocked)).toBe(true);
     }
@@ -144,6 +148,7 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
 
     expect(host.getMode()).toBe("setup");
     expect(host.isSetupRequired()).toBe(true);
+    expect(setupStateResponseSchema.parse(host.getSetupState()).setupRequired).toBe(true);
     expect(existsSync(join(dataDir, "penria.db"))).toBe(false);
     expect(existsSync(join(dataDir, ".setup-token"))).toBe(true);
     expect(statSync(join(dataDir, ".setup-token")).mode & 0o777).toBe(0o600);
@@ -1121,7 +1126,7 @@ describe("Meilisearch probe, provider, and live DB search hydration", () => {
   });
 
   it("classifies connected, reachable_missing_index, auth_failed (incl. search-only keys), and timeout in probeMeilisearch", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const fetchMock = vi.spyOn(meiliHttp, "requestMeili");
 
     fetchMock
       .mockResolvedValueOnce(Response.json({ status: "available" }, { status: 200 }))
@@ -1173,8 +1178,8 @@ describe("Meilisearch probe, provider, and live DB search hydration", () => {
     const uploadedDocIds: string[] = [];
     const removedDocIds: string[] = [];
 
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    vi.spyOn(meiliHttp, "requestMeili").mockImplementation(async (input, init) => {
+      const url = input.href;
       const method = init?.method ?? "GET";
 
       if (method === "POST" && url.endsWith("/indexes")) {

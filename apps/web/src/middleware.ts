@@ -2,7 +2,7 @@ import { defineMiddleware } from "astro:middleware";
 import { getClientIp } from "@/server/access";
 import { prepareBoundedRequest } from "@/server/request";
 import { duringRequest, getHost } from "@/server/runtime";
-import { pageRedirect, secureResponse } from "@/server/security";
+import { checkApiWriteCsrf, pageRedirect, secureResponse } from "@/server/security";
 
 export const onRequest = defineMiddleware(
   async ({ request, url, originPathname, locals, redirect }, next) => {
@@ -23,6 +23,9 @@ export const onRequest = defineMiddleware(
       locals.bodyLimitExceeded = bounded.isExceeded;
       locals.clientIp = getClientIp(bounded.request);
       locals.setupRequired = host.isSetupRequired();
+
+      const blocked = await checkApiWriteCsrf(bounded.request, originPathname);
+      if (blocked) return blocked;
 
       const location = await pageRedirect(
         bounded.request,
@@ -45,8 +48,6 @@ export const onRequest = defineMiddleware(
       }
       return new Response(null, { status: 413 });
     });
-    if (/^\/api\/(posts|pages)\//.test(originPathname) && response.status >= 400)
-      response.headers.set("Cache-Control", "private, no-store");
     return secureResponse(response, originPathname, https);
   },
 );

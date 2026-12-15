@@ -16,6 +16,7 @@ import { buildCategoryTree } from "./db/repositories/helpers";
 import { defaultMigrationsFolder, openSqlite } from "./db/sqlite/client";
 import { createSqliteRepositories } from "./db/sqlite/repositories";
 import { MemoryCacheProvider } from "./providers/cache/memory";
+import { createRateLimiter } from "./providers/cache/rate-limit";
 import {
   createRedisReadCache,
   NOOP_PUBLIC_READ_CACHE,
@@ -109,8 +110,6 @@ export async function bootstrapPenria({
       : openSqlite(join(dataDir, "penria.db"));
 
   let cache: CacheProvider | undefined;
-  let commentRateLimitCache: CacheProvider | undefined;
-  let unlockRateLimitCache: CacheProvider | undefined;
   let search: SearchProvider | undefined;
 
   try {
@@ -204,15 +203,12 @@ export async function bootstrapPenria({
     let readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE;
     if (config.cache.driver === "redis") {
       cache = await createRedisCacheProvider(config.cache.url!);
-      commentRateLimitCache = cache;
-      unlockRateLimitCache = cache;
       readCache = createRedisReadCache(cache);
     } else {
       cache = new MemoryCacheProvider();
-      commentRateLimitCache = new MemoryCacheProvider(4096);
-      unlockRateLimitCache = new MemoryCacheProvider(2048);
     }
 
+    const rateLimit = createRateLimiter(config.cache.driver === "redis" ? cache : undefined);
     const storage = new LocalStorageProvider(uploads);
     search =
       config.search.driver === "meilisearch"
@@ -240,7 +236,7 @@ export async function bootstrapPenria({
     const moments = new MomentService(repositories.moments, readCache, baseOrigin);
     const pages = new PageService(repositories.pages, posts, readCache, baseOrigin);
     await posts.rerenderOutdatedDocuments();
-    const comments = new CommentService(repositories, settings, commentRateLimitCache, secret, {
+    const comments = new CommentService(repositories, settings, rateLimit, secret, {
       turnstileSecretKey: config.auth.turnstile?.secretKey,
       verifyTurnstile,
       minSubmitMs: commentMinSubmitMs,
@@ -249,6 +245,7 @@ export async function bootstrapPenria({
     const engagement = new EngagementService(
       repositories.posts,
       cache,
+      rateLimit,
       secret,
       undefined,
       readCache,
@@ -261,8 +258,6 @@ export async function bootstrapPenria({
 
     const activeSearch = search;
     const activeCache = cache;
-    const activeCommentCache = commentRateLimitCache;
-    const activeUnlockCache = unlockRateLimitCache;
 
     const warming = setImmediate().then(() => posts.syncSearch({ reindex: true }));
     let retrying: Promise<void> | undefined;
@@ -280,7 +275,7 @@ export async function bootstrapPenria({
       repositories,
       auth,
       cache: activeCache,
-      unlockRateLimitCache: activeUnlockCache,
+      rateLimit,
       readCache,
       storage,
       search: activeSearch,
@@ -340,12 +335,6 @@ export async function bootstrapPenria({
         }
         const closers: Promise<unknown>[] = [activeSearch.close?.() ?? Promise.resolve()];
         if (activeCache.close) closers.push(activeCache.close());
-        if (activeCommentCache !== activeCache && activeCommentCache.close) {
-          closers.push(activeCommentCache.close());
-        }
-        if (activeUnlockCache !== activeCache && activeUnlockCache.close) {
-          closers.push(activeUnlockCache.close());
-        }
         closers.push(database.close());
         await Promise.allSettled(closers);
       },
@@ -354,12 +343,6 @@ export async function bootstrapPenria({
     await Promise.allSettled([
       search?.close?.() ?? Promise.resolve(),
       cache?.close?.() ?? Promise.resolve(),
-      commentRateLimitCache && commentRateLimitCache !== cache
-        ? (commentRateLimitCache.close?.() ?? Promise.resolve())
-        : Promise.resolve(),
-      unlockRateLimitCache && unlockRateLimitCache !== cache
-        ? (unlockRateLimitCache.close?.() ?? Promise.resolve())
-        : Promise.resolve(),
       database.close(),
     ]);
     throw error;

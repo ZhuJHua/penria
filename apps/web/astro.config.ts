@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import node from "@astrojs/node";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
@@ -23,10 +24,25 @@ function penriaDevTransport(): AstroIntegration {
   };
 }
 
+function streamingNode(): AstroIntegration {
+  const integration = node({ mode: "middleware", bodySizeLimit: 0 });
+  const configure = integration.hooks["astro:config:done"]!;
+  integration.hooks["astro:config:done"] = (context) =>
+    configure({
+      ...context,
+      setAdapter: (adapter) =>
+        context.setAdapter({
+          ...adapter,
+          serverEntrypoint: fileURLToPath(new URL("./node-entry.mjs", import.meta.url)),
+        }),
+    });
+  return integration;
+}
+
 export default defineConfig({
   output: "server",
   markdown: { syntaxHighlight: false },
-  adapter: node({ mode: "middleware", bodySizeLimit: 0 }),
+  adapter: streamingNode(),
   integrations: [react(), penriaDevTransport()],
   trailingSlash: "ignore",
   server: { port: 3000 },

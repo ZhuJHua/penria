@@ -1,11 +1,19 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RENDERER_VERSION } from "@penria/editor/renderer";
 import type { TiptapDoc } from "@penria/schema";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { bootstrapPenria, CLIENT_IP_HEADER, CommentError } from "./index";
+import {
+  bootstrapPenria,
+  CLIENT_IP_HEADER,
+  CommentError,
+  LocalStorageProvider,
+  MemoryCacheProvider,
+  verifyPostPassword,
+} from "./index";
+import { createRateLimiter } from "./providers/cache/rate-limit";
 
 let dataDir: string;
 const instances: Awaited<ReturnType<typeof bootstrapPenria>>[] = [];
@@ -634,13 +642,16 @@ it("gates password-protected, unlisted, and private posts across detail, comment
   expect(await app.postAccess.canReadMedia(cover.id, () => ({}))).toBe(false);
   expect(await app.postAccess.canReadMedia(cover.id, () => viewer)).toBe(true);
   expect(await app.engagement.setLike(post.id, "visitor", true)).toBeNull();
-  expect((await app.engagement.recordView(post.id, "203.0.113.10", "Mozilla")).counted).toBe(false);
+  expect(
+    (await app.engagement.recordView(post.id, "visitor-1", "203.0.113.10", "Mozilla")).counted,
+  ).toBe(false);
   expect(await app.engagement.setLike(post.id, "visitor", true, viewer)).toMatchObject({
     liked: true,
   });
   expect(await app.engagement.hasLiked(post.id, "visitor")).toBe(false);
   expect(
-    (await app.engagement.recordView(post.id, "203.0.113.10", "Mozilla", viewer)).counted,
+    (await app.engagement.recordView(post.id, "visitor-1", "203.0.113.10", "Mozilla", viewer))
+      .counted,
   ).toBe(true);
 
   const commentParams = {
@@ -1049,16 +1060,37 @@ it("tracks deduplicated views with bot filtering, resilient flush retry, and ide
     pinned: false,
   });
 
-  expect(await app.engagement.recordView(post.id, "198.51.100.1", "Googlebot/2.1")).toEqual({
+  expect(
+    await app.engagement.recordView(post.id, "visitor-1", "198.51.100.1", "Googlebot/2.1"),
+  ).toEqual({
     counted: false,
   });
   expect(
-    await app.engagement.recordView(post.id, "198.51.100.2", "Mozilla/5.0 Chrome/130.0"),
+    await app.engagement.recordView(
+      post.id,
+      "visitor-1",
+      "198.51.100.2",
+      "Mozilla/5.0 Chrome/130.0",
+    ),
   ).toEqual({ counted: true });
   expect(
-    await app.engagement.recordView(post.id, "198.51.100.2", "Mozilla/5.0 Chrome/130.0"),
+    await app.engagement.recordView(
+      post.id,
+      "visitor-1",
+      "198.51.100.2",
+      "Mozilla/5.0 Chrome/130.0",
+    ),
   ).toEqual({ counted: false });
 
+  const identity = app.engagement.visitor();
+  expect(app.engagement.visitor(identity.cookie)).toEqual({ token: identity.token });
+  expect(app.engagement.visitor(`${identity.token}.invalid`).token).not.toBe(identity.token);
+  expect(
+    await app.engagement.recordView(post.id, identity.token, "198.51.100.2", "Mozilla"),
+  ).toEqual({ counted: true });
+  expect(
+    await app.engagement.recordView(post.id, identity.token, "198.51.100.3", "Mozilla"),
+  ).toEqual({ counted: false });
   // Failed flush retains pending counts and succeeds on retry
   const realIncrement = app.repositories.posts.incrementViewsBatch.bind(app.repositories.posts);
   app.repositories.posts.incrementViewsBatch = async () => {
@@ -1066,9 +1098,14 @@ it("tracks deduplicated views with bot filtering, resilient flush retry, and ide
   };
   await expect(app.engagement.flushViews()).rejects.toThrow("SQLITE_BUSY");
   app.repositories.posts.incrementViewsBatch = realIncrement;
-  expect(await app.engagement.flushViews()).toBe(1);
-  expect((await app.repositories.posts.findById(post.id))?.viewCount).toBe(1);
+  expect(await app.engagement.flushViews()).toBe(2);
+  expect((await app.repositories.posts.findById(post.id))?.viewCount).toBe(2);
 
+  for (let i = 0; i < 120; i++)
+    await app.engagement.recordView(post.id, "existing", "198.51.100.4", "Mozilla");
+  expect((await app.engagement.recordView(post.id, "new", "198.51.100.4", "Mozilla")).counted).toBe(
+    false,
+  );
   expect(await app.engagement.setLike(post.id, "visitor-1", true)).toEqual({
     liked: true,
     likeCount: 1,
@@ -1245,8 +1282,15 @@ it("reconciles shared Moment and Page media, timeline tags, and page guestbook c
     visibility: "private",
   });
   expect(note.contentHtml).toContain('loading="lazy"');
-  expect(await app.moments.listPublic()).toEqual([]);
-  expect(await app.moments.listPublic({}, { isAdmin: true })).toHaveLength(1);
+  expect(await app.moments.listPublic({ page: 1, pageSize: 20 })).toEqual({
+    items: [],
+    hasNext: false,
+  });
+  expect(
+    await app.moments
+      .listPublic({ page: 1, pageSize: 20 }, { isAdmin: true })
+      .then((page) => page.items),
+  ).toHaveLength(1);
   expect(await app.moments.hasPublicMoments()).toBe(false);
   expect(await app.moments.listDistinctPublicTags()).toEqual([]);
   expect(await visibility()).toBe("private");
@@ -1265,8 +1309,10 @@ it("reconciles shared Moment and Page media, timeline tags, and page guestbook c
   expect(current).toMatchObject({ pinned: true, visibility: "public" });
   await app.moments.create(admin.id, { contentMd: "ordinary", tags: ["天气预报"] });
   expect(await app.moments.hasPublicMoments()).toBe(true);
-  expect((await app.moments.listPublic())[0]?.id).toBe(note.id);
-  const filtered = await app.moments.listPublic({ tag: "天气" });
+  expect((await app.moments.listPublic({ page: 1, pageSize: 1 })).items[0]?.id).toBe(note.id);
+  expect((await app.moments.listPublic({ page: 1, pageSize: 1 })).hasNext).toBe(true);
+  expect((await app.moments.listPublic({ page: 10000, pageSize: 1 })).hasNext).toBe(false);
+  const { items: filtered } = await app.moments.listPublic({ tag: "天气", page: 1, pageSize: 20 });
   expect(filtered).toHaveLength(1);
   expect(filtered[0]).not.toHaveProperty("contentMd");
   expect(await app.moments.listDistinctPublicTags()).toContain("天气");
@@ -1384,4 +1430,48 @@ it("refreshes outdated post and page HTML on startup without modifying editorial
     expect(row?.contentHtml).toContain("katex-display");
   }
   expect(await peer.posts.rerenderOutdatedDocuments(1)).toBe(0);
+});
+
+it("streams the original open file after unlink and replacement", async () => {
+  const storage = new LocalStorageProvider(dataDir);
+  await storage.put("asset", Buffer.from("first"));
+  const file = await storage.openRead("asset", (size) => {
+    unlinkSync(join(dataDir, "asset"));
+    return { start: 1, end: size - 1 };
+  });
+  expect(await storage.openRead("asset")).toBeNull();
+  await storage.put("asset", Buffer.from("new"));
+  expect(await new Response(file?.body).text()).toBe("irst");
+  expect(await storage.openRead("asset", () => null)).toEqual({ body: null, size: 3 });
+  const next = await storage.openRead("asset");
+  await next?.body?.cancel();
+});
+
+it("isolates namespace budgets in memory and with a shared store", async () => {
+  for (const rate of [createRateLimiter(), createRateLimiter(new MemoryCacheProvider())]) {
+    expect((await rate("unlock", "reader", 1, 60000)).allowed).toBe(true);
+    expect((await rate("view", "reader", 1, 60000)).allowed).toBe(true);
+    expect((await rate("unlock", "reader", 1, 60000)).allowed).toBe(false);
+  }
+});
+
+it("refuses overload before charging an unlock attempt", async () => {
+  const hash = `scrypt$131072$8$1$salt$${Buffer.alloc(32).toString("base64url")}`;
+  const gate = Promise.withResolvers<void>();
+  const occupied = Array.from({ length: 18 }, () =>
+    verifyPostPassword("pass", hash, async () => {
+      await gate.promise;
+      throw new Error("release");
+    }),
+  );
+  const charge = vi.fn();
+  try {
+    await expect(verifyPostPassword("pass", hash, charge)).rejects.toMatchObject({
+      code: "service_busy",
+    });
+    expect(charge).not.toHaveBeenCalled();
+  } finally {
+    gate.resolve();
+    await Promise.allSettled(occupied);
+  }
 });

@@ -1,12 +1,14 @@
+// Returning null selects metadata only. Selection and streaming share one open file.
+export type ReadSelection = (size: number) => { start: number; end: number } | null;
+
 export interface StorageProvider {
   readonly driver: "local" | "s3";
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
-  stat(key: string): Promise<{ size: number } | null>;
-  openReadStream(
+  openRead(
     key: string,
-    range?: { start: number; end: number },
-  ): Promise<ReadableStream<Uint8Array>>;
+    select?: ReadSelection,
+  ): Promise<{ size: number; body: ReadableStream<Uint8Array> | null } | null>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
   getPublicUrl(mediaId: string): string;

@@ -1,5 +1,6 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { PostRepository } from "../db/repositories/types";
+import type { RateLimiter } from "../providers/cache/rate-limit";
 import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../providers/cache/read-cache";
 import type { CacheProvider } from "../providers/cache/types";
 import { type PostViewer, resolveAccess } from "./post-access";
@@ -17,6 +18,7 @@ export class EngagementService {
   constructor(
     private readonly posts: PostRepository,
     private readonly cache: CacheProvider,
+    private readonly rateLimit: RateLimiter,
     private readonly secret: string,
     flushIntervalMs = FLUSH_INTERVAL_MS,
     private readonly readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE,
@@ -31,8 +33,20 @@ export class EngagementService {
     return createHmac("sha256", this.secret).update(`${purpose}:${raw}`).digest("hex");
   }
 
+  visitor(cookie?: string | null) {
+    const match = /^([a-zA-Z0-9_-]{32})\.([a-f0-9]{64})$/.exec(cookie ?? "");
+    if (
+      match &&
+      timingSafeEqual(Buffer.from(match[2]!), Buffer.from(this.hash("visitor", match[1]!)))
+    )
+      return { token: match[1]! };
+    const token = randomBytes(24).toString("base64url");
+    return { token, cookie: `${token}.${this.hash("visitor", token)}` };
+  }
+
   async recordView(
     postId: string,
+    visitorId: string,
     clientIp: string,
     userAgent: string,
     viewer: PostViewer = {},
@@ -42,10 +56,17 @@ export class EngagementService {
     if (resolveAccess(post, viewer, this.secret).kind !== "readable") {
       return { counted: false };
     }
-    const visitorKey = this.hash("view", clientIp || "unknown");
+    const visitorKey = this.hash("view", visitorId);
     const dedupKey = `view:${postId}:${visitorKey}`;
     let fresh = false;
     try {
+      const limit = await this.rateLimit(
+        "view",
+        this.hash("ip", clientIp || "unknown"),
+        120,
+        60_000,
+      );
+      if (!limit.allowed) return { counted: false };
       fresh = await this.cache.setIfAbsent(dedupKey, true, VIEW_DEDUP_TTL_MS);
     } catch {
       return { counted: false };

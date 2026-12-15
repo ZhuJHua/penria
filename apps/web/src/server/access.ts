@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import {
   CLIENT_IP_HEADER,
   isPenriaBearer,
@@ -18,7 +17,6 @@ interface SchemaParser<T> {
 }
 
 const VISITOR_COOKIE = "penria_visitor";
-const VISITOR_TOKEN_PATTERN = /^[A-Za-z0-9_-]{24,128}$/;
 
 export async function getAdmin(headers: Headers, options?: { disableRefresh?: boolean }) {
   const { auth } = await getRuntime();
@@ -82,22 +80,16 @@ export function readCookie(headers: Headers, name: string): string | null {
   return null;
 }
 
-function getVisitorToken(headers: Headers): string | null {
-  const raw = readCookie(headers, VISITOR_COOKIE);
-  return raw && VISITOR_TOKEN_PATTERN.test(raw) ? raw : null;
-}
-
 export async function getOrCreateVisitorToken(
   headers: Headers,
 ): Promise<{ token: string; setCookie?: string }> {
-  const existing = getVisitorToken(headers);
-  if (existing) return { token: existing };
-  const token = randomBytes(24).toString("base64url");
-  const { config } = await getRuntime();
+  const { config, engagement } = await getRuntime();
+  const { token, cookie } = engagement.visitor(readCookie(headers, VISITOR_COOKIE));
+  if (!cookie) return { token };
   const secure = config.server.baseUrl.startsWith("https://") ? "; Secure" : "";
   return {
     token,
-    setCookie: `${VISITOR_COOKIE}=${token}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`,
+    setCookie: `${VISITOR_COOKIE}=${cookie}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`,
   };
 }
 

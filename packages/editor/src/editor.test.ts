@@ -663,3 +663,8 @@ test("Penria Markdown directive dialect round-trips nested containers and preser
   expect(validateTiptapDoc(parsedNasty).success).toBe(true);
   expect(performance.now() - start).toBeLessThan(200);
 });
+
+test("malformed nested tabs and columns consume each container once", () => {
+  const input = `${":::tabs\n:::columns\n".repeat(30)}orphan\n${":::\n".repeat(60)}after`;
+  expect(markdownToPenriaDoc(input).content.at(-1)?.content?.[0]?.text).toBe("after");
+});

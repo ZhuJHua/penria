@@ -1,12 +1,13 @@
 import type {
+  OpenSetupState,
   PostgresConnectionInput,
   SetupCompleteInput,
   SetupProbeStatus,
-  SetupStateResponse,
   SetupTestConnectionInput,
   SetupTestConnectionResponse,
   SslMode,
 } from "@penria/schema";
+import { meilisearchUrlSchema, postgresHostSchema } from "@penria/schema";
 import { type Locale, t, tf } from "@/i18n";
 import type { FeedbackTone } from "@/lib/preferences";
 import { isValidSchemeUrl } from "./format";
@@ -86,7 +87,7 @@ function detectFallbackBaseUrl(detectedBaseUrl: string): string {
   return "";
 }
 
-function isEnvExternalService(state: SetupStateResponse, key: ServiceKey): boolean {
+function isEnvExternalService(state: OpenSetupState, key: ServiceKey): boolean {
   if (!state.lockedByEnv[key]) return false;
   if (key === "database") return state.envDrivers.database === "postgres";
   if (key === "cache") return state.envDrivers.cache === "redis";
@@ -94,7 +95,7 @@ function isEnvExternalService(state: SetupStateResponse, key: ServiceKey): boole
 }
 
 function isUserExternalService(
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
   key: ServiceKey,
 ): boolean {
@@ -102,7 +103,7 @@ function isUserExternalService(
 }
 
 export function isServiceExternal(
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
   key: ServiceKey,
 ): boolean {
@@ -111,7 +112,7 @@ export function isServiceExternal(
 
 /** Database is always probed (both built-in SQLite and external/ENV Postgres); cache/search when external. */
 export function serviceNeedsProbe(
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
   key: ServiceKey,
 ): boolean {
@@ -120,7 +121,7 @@ export function serviceNeedsProbe(
 }
 
 export function hasAnyUserExternalService(
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
 ): boolean {
   return SERVICE_KEYS.some((key) => isUserExternalService(setupState, services, key));
@@ -163,7 +164,7 @@ export function hasSelectedDbTwoFactor(services: ServicesFormState): boolean {
 
 export function getEffectiveDriverLabel(
   locale: Locale,
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
   key: ServiceKey,
   withBuiltInSuffix = false,
@@ -245,7 +246,7 @@ export function invalidateAllProbes(prev: ServicesFormState): ServicesFormState 
 }
 
 export function createInitialSiteState(
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   initialLocale: Locale,
 ): SiteFormState {
   return {
@@ -286,7 +287,7 @@ function buildDatabaseConfig(db: DatabaseServiceForm): PostgresConnectionInput {
 export function buildProbeRequest(
   key: ServiceKey,
   token: string,
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
 ): SetupTestConnectionInput {
   if (setupState.lockedByEnv[key]) {
@@ -345,7 +346,7 @@ export function formatMaskedServiceEndpoint(key: ServiceKey, services: ServicesF
 
 export function getServiceStampInfo(
   locale: Locale,
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
   key: ServiceKey,
 ): { label: string; tone?: FeedbackTone } {
@@ -440,7 +441,7 @@ export function getProbeFeedback(
 
 export function validateServiceConfig(
   key: ServiceKey,
-  setupState: SetupStateResponse,
+  setupState: OpenSetupState,
   services: ServicesFormState,
 ): { valid: boolean; focusId?: string } {
   if (setupState.lockedByEnv[key]) return { valid: true };
@@ -452,7 +453,8 @@ export function validateServiceConfig(
         ? { valid: true }
         : { valid: false, focusId: "setup-db-url" };
     }
-    if (!db.host.trim()) return { valid: false, focusId: "setup-db-host" };
+    if (!postgresHostSchema.safeParse(db.host).success)
+      return { valid: false, focusId: "setup-db-host" };
     if (!isValidPort(db.port)) return { valid: false, focusId: "setup-db-port" };
     if (!db.database.trim()) return { valid: false, focusId: "setup-db-name" };
     if (!db.user.trim()) return { valid: false, focusId: "setup-db-user" };
@@ -466,14 +468,14 @@ export function validateServiceConfig(
       : { valid: false, focusId: "setup-cache-url" };
   }
   if (services.search.driver !== "external") return { valid: true };
-  return isValidSchemeUrl(services.search.url, ["http:", "https:"])
+  return meilisearchUrlSchema.safeParse(services.search.url).success
     ? { valid: true }
     : { valid: false, focusId: "setup-search-url" };
 }
 
 export function buildCompletePayload(params: {
   token: string;
-  setupState: SetupStateResponse;
+  setupState: OpenSetupState;
   services: ServicesFormState;
   site: SiteFormState;
   authSecret: string;

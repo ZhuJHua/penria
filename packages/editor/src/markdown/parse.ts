@@ -355,54 +355,42 @@ function parseBlocks(lines: string[], context?: "tabs" | "columns", depth = 0): 
                 },
               ],
             });
-            i = closeIdx + 1;
-            continue;
-          }
-          if (directive.name === "tabs") {
-            const panels = parseBlocks(innerLines, "tabs", depth + 1).filter(
-              (c) => c.type === "tabPanel",
-            );
+          } else if (directive.name === "tabs") {
+            const children = parseBlocks(innerLines, "tabs", depth + 1);
+            const panels = children.filter((c) => c.type === "tabPanel");
             if (panels.length > 0) {
               nodes.push({ type: "tabs", content: panels });
-              i = closeIdx + 1;
-              continue;
-            }
-          }
-          if (directive.name === "tab" && context === "tabs") {
+            } else nodes.push(...children);
+          } else if (directive.name === "tab" && context === "tabs") {
             const innerBlocks = parseBlocks(innerLines, undefined, depth + 1);
             nodes.push({
               type: "tabPanel",
               attrs: { label: directive.label?.trim() || "Tab" },
               content: innerBlocks.length > 0 ? innerBlocks : [{ type: "paragraph" }],
             });
-            i = closeIdx + 1;
-            continue;
-          }
-          if (directive.name === "columns") {
+          } else if (directive.name === "columns") {
             const colsRaw = Number(directive.attrs.cols);
             const cols: 2 | 3 = colsRaw === 3 ? 3 : 2;
-            const parsedCols = parseBlocks(innerLines, "columns", depth + 1).filter(
-              (c) => c.type === "column",
-            );
+            const children = parseBlocks(innerLines, "columns", depth + 1);
+            const parsedCols = children.filter((c) => c.type === "column");
             if (parsedCols.length > 0) {
               const normalized = parsedCols.slice(0, cols);
               while (normalized.length < cols) {
                 normalized.push({ type: "column", content: [{ type: "paragraph" }] });
               }
               nodes.push({ type: "columns", attrs: { cols }, content: normalized });
-              i = closeIdx + 1;
-              continue;
-            }
-          }
-          if (directive.name === "column" && context === "columns") {
+            } else nodes.push(...children);
+          } else if (directive.name === "column" && context === "columns") {
             const innerBlocks = parseBlocks(innerLines, undefined, depth + 1);
             nodes.push({
               type: "column",
               content: innerBlocks.length > 0 ? innerBlocks : [{ type: "paragraph" }],
             });
-            i = closeIdx + 1;
-            continue;
+          } else {
+            nodes.push(...parseBlocks(innerLines, undefined, depth + 1));
           }
+          i = closeIdx + 1;
+          continue;
         }
       }
     }

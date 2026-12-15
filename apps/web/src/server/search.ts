@@ -1,12 +1,13 @@
 import { SearchUnavailableError } from "@penria/core";
+import { publicSearchQuerySchema } from "@penria/schema";
 import { jsonError } from "./access";
 import { getRuntime } from "./runtime";
 
 export async function handleSearchRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const q = (url.searchParams.get("q") ?? "").slice(0, 200);
-  const rawLimit = Number(url.searchParams.get("limit") ?? 20);
-  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, Math.floor(rawLimit))) : 20;
+  const parsed = publicSearchQuerySchema.safeParse(Object.fromEntries(url.searchParams));
+  if (!parsed.success) return jsonError("invalid_query", 400);
+  const { q, limit } = parsed.data;
   try {
     const runtime = await getRuntime();
     const result = await runtime.posts.searchPublic(q, limit);

@@ -408,7 +408,9 @@ export type PageRow = Omit<PageDto, "createdAt" | "updatedAt" | "publishedAt"> &
 export type NewMoment = Omit<MomentRow, "id" | "createdAt" | "updatedAt">;
 export type NewPage = Omit<PageRow, "id" | "version" | "createdAt" | "updatedAt">;
 export interface MomentRepository {
-  list(options?: Partial<MomentQuery> & { includePrivate?: boolean }): Promise<MomentRow[]>;
+  list(
+    options?: Partial<MomentQuery> & { includePrivate?: boolean; lookahead?: boolean },
+  ): Promise<MomentRow[]>;
   getById(id: string): Promise<MomentRow | undefined>;
   create(input: NewMoment, baseOrigin?: string): Promise<MomentRow>;
   update(

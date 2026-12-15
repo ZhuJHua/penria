@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
+import { type FileHandle, lstat, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
-import type { StorageProvider } from "./types";
+import type { ReadSelection, StorageProvider } from "./types";
 
 export class LocalStorageProvider implements StorageProvider {
   readonly driver = "local";
@@ -43,25 +43,32 @@ export class LocalStorageProvider implements StorageProvider {
       await file.close();
     }
   }
-  async stat(key: string) {
+  async openRead(key: string, select?: ReadSelection) {
+    let file: FileHandle;
     try {
-      const info = await lstat(await this.path(key));
-      return info.isFile() ? { size: info.size } : null;
+      file = await open(
+        await this.path(key),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;
     }
-  }
-  async openReadStream(key: string, range?: { start: number; end: number }) {
-    const file = await open(await this.path(key), constants.O_RDONLY | constants.O_NOFOLLOW);
+    let streaming = false;
     try {
-      const nodeStream = file.createReadStream(
-        range ? { start: range.start, end: range.end, autoClose: true } : { autoClose: true },
-      );
-      return Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
-    } catch (error) {
-      await file.close();
-      throw error;
+      const info = await file.stat();
+      if (!info.isFile()) return null;
+      const { size } = info;
+      const range = select?.(size);
+      if (range === null || !size) return { size, body: null };
+      const stream = file.createReadStream(range);
+      const body = Readable.toWeb(stream, {
+        strategy: { highWaterMark: 1 },
+      }) as ReadableStream<Uint8Array>;
+      streaming = true;
+      return { size, body };
+    } finally {
+      if (!streaming) await file.close();
     }
   }
   async exists(key: string) {

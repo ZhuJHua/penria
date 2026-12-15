@@ -91,13 +91,17 @@ export async function handleRecordView(request: Request, postId: string) {
   const access = await readerAccess(request, { kind: "post", id: postId });
   if (access instanceof Response) return access;
   const runtime = await getRuntime();
+  const visitor = await getOrCreateVisitorToken(request.headers);
   return noStoreJson(
     await runtime.engagement.recordView(
       postId,
+      visitor.token,
       getClientIp(request),
       request.headers.get("user-agent") ?? "",
       access.viewer,
     ),
+    200,
+    visitor.setCookie ? { "Set-Cookie": visitor.setCookie } : undefined,
   );
 }
 

@@ -27,8 +27,9 @@ export class PostError extends Error {
       | "invalid_media"
       | "invalid_category"
       | "schedule_time_past"
+      | "rate_limited"
       | "service_busy",
-    readonly status: 400 | 404 | 409 | 503,
+    readonly status: 400 | 404 | 409 | 429 | 503,
     message: string,
     readonly details?: Record<string, unknown>,
   ) {

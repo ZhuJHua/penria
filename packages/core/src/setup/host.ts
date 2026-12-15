@@ -2,10 +2,11 @@ import { timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type OpenSetupState,
   type PenriaConfig,
   type SetupCompleteInput,
   type SetupCompleteResponse,
-  type SetupStateResponse,
+  type SetupProbeStatus,
   type SetupTestConnectionInput,
   type SetupTestConnectionResponse,
   type SslMode,
@@ -20,11 +21,7 @@ import {
   type PenriaRuntime,
 } from "../bootstrap";
 import { loadConfig, resolveDataDir } from "../config";
-import {
-  defaultPostgresMigrationsFolder,
-  openPostgres,
-  parsePostgresUrl,
-} from "../db/postgres/client";
+import { defaultPostgresMigrationsFolder, openPostgres } from "../db/postgres/client";
 import { createPostgresRepositories } from "../db/postgres/repositories";
 import { defaultMigrationsFolder, openSqlite } from "../db/sqlite/client";
 import { createSqliteRepositories } from "../db/sqlite/repositories";
@@ -45,7 +42,22 @@ import {
   probeSetupService,
   resolveSetupPostgresTarget,
 } from "./probe";
-import { assertSafeSetupTarget, type DnsLookupFn } from "./ssrf";
+import type { DnsLookupFn } from "./ssrf";
+
+function checkConnection(
+  service: "database" | "cache" | "search",
+  probe: { ok: boolean; status: SetupProbeStatus },
+) {
+  if (probe.ok) return;
+  if (probe.status === "blocked_host")
+    throw new SetupError("blocked_host", 403, "Target host is blocked by security policy");
+  if (probe.status === "invalid_config")
+    throw new SetupError("invalid_config", 422, "Invalid connection settings");
+  throw new SetupError("probe_failed", 502, "Connection check failed", {
+    service,
+    status: probe.status,
+  });
+}
 
 const PG_SETUP_LOCK_KEY = 7015200;
 const MAX_CONCURRENT_PROBES = 3;
@@ -72,7 +84,7 @@ export interface PenriaHost {
   getConfig(): PenriaConfig;
   getRuntime(): PenriaRuntime | null;
   requireRuntime(): PenriaRuntime;
-  getSetupState(detectedBaseUrl?: string): SetupStateResponse;
+  getSetupState(detectedBaseUrl?: string): OpenSetupState;
   verifySetupToken(token: string): void;
   testConnection(rawInput: SetupTestConnectionInput): Promise<SetupTestConnectionResponse>;
   completeSetup(
@@ -248,14 +260,15 @@ export async function createPenriaHost(options: PenriaHostOptions = {}): Promise
       }
       return runtime;
     },
-    getSetupState(detectedBaseUrl?: string): SetupStateResponse {
+    getSetupState(detectedBaseUrl?: string): OpenSetupState {
+      assertSetupOpen();
       const { lockedByEnv, envDrivers } = detectEnvLocks(env);
       const cfg = loadConfig(dataDir, env);
       const effectiveBaseUrl = lockedByEnv.baseUrl
         ? (env.PENRIA_BASE_URL ?? "http://localhost:3000")
         : (detectedBaseUrl ?? cfg.server.baseUrl);
       let existingTwoFactor: boolean | undefined;
-      if (mode === "setup" && cfg.database.driver === "sqlite") {
+      if (cfg.database.driver === "sqlite") {
         const sqlitePath = join(dataDir, "penria.db");
         if (existsSync(sqlitePath)) {
           const localProbe = inspectSqliteDatabase(sqlitePath, defaultMigrationsFolder(env));
@@ -267,7 +280,7 @@ export async function createPenriaHost(options: PenriaHostOptions = {}): Promise
       const existingAuthSecretPresent =
         lockedByEnv.authSecret || Boolean(cfg.auth.secret?.trim()) || hasValidSecretFile(dataDir);
       return {
-        setupRequired: mode === "setup",
+        setupRequired: true,
         tokenHintPath: tokenPath,
         detectedBaseUrl: effectiveBaseUrl,
         lockedByEnv,
@@ -391,46 +404,17 @@ export async function createPenriaHost(options: PenriaHostOptions = {}): Promise
           searchTarget = { driver: "minisearch" };
         }
 
-        if (dbTarget.driver === "postgres") {
-          parsePostgresUrl(dbTarget.url, dbTarget.sslMode);
-          await assertSafeSetupTarget(dbTarget.url, ["postgres:", "postgresql:"], {
-            lookup: options.dnsLookup,
-          });
-          if (dbTarget.migrationUrl) {
-            parsePostgresUrl(dbTarget.migrationUrl, dbTarget.sslMode);
-            await assertSafeSetupTarget(dbTarget.migrationUrl, ["postgres:", "postgresql:"], {
-              lookup: options.dnsLookup,
-            });
-          }
-        }
         if (cacheTarget.driver === "redis") {
-          await assertSafeSetupTarget(cacheTarget.url, ["redis:", "rediss:"], {
-            lookup: options.dnsLookup,
-          });
+          checkConnection(
+            "cache",
+            await probeRedis(cacheTarget.url, probeTimeoutMs, options.dnsLookup),
+          );
         }
         if (searchTarget.driver === "meilisearch") {
-          await assertSafeSetupTarget(searchTarget.url, ["http:", "https:"], {
-            lookup: options.dnsLookup,
-          });
-        }
-
-        if (cacheTarget.driver === "redis") {
-          const cacheProbe = await probeRedis(cacheTarget.url, probeTimeoutMs);
-          if (!cacheProbe.ok) {
-            throw new SetupError("probe_failed", 502, "Cache connection check failed", {
-              service: "cache",
-              status: cacheProbe.status,
-            });
-          }
-        }
-        if (searchTarget.driver === "meilisearch") {
-          const searchProbe = await probeMeilisearch(searchTarget, probeTimeoutMs);
-          if (!searchProbe.ok) {
-            throw new SetupError("probe_failed", 502, "Search connection check failed", {
-              service: "search",
-              status: searchProbe.status,
-            });
-          }
+          checkConnection(
+            "search",
+            await probeMeilisearch(searchTarget, probeTimeoutMs, options.dnsLookup),
+          );
         }
 
         const sqlitePath = join(dataDir, "penria.db");
@@ -443,6 +427,7 @@ export async function createPenriaHost(options: PenriaHostOptions = {}): Promise
                   sslMode: dbTarget.sslMode,
                 },
                 {
+                  lookup: options.dnsLookup,
                   timeoutMs: probeTimeoutMs,
                   migrationsFolder: defaultPostgresMigrationsFolder(env),
                 },
@@ -451,23 +436,18 @@ export async function createPenriaHost(options: PenriaHostOptions = {}): Promise
 
         const preProbe = await inspectTargetDb();
 
-        if (!preProbe.ok) {
-          if (
-            preProbe.status === "existing_penria_non_admin_users" ||
-            preProbe.status === "foreign_or_incompatible"
-          ) {
-            throw new SetupError(
-              "database_incompatible",
-              409,
-              "Target database is not compatible with Penria",
-              { status: preProbe.status },
-            );
-          }
-          throw new SetupError("probe_failed", 502, "Database connection check failed", {
-            service: "database",
-            status: preProbe.status,
-          });
+        if (
+          preProbe.status === "existing_penria_non_admin_users" ||
+          preProbe.status === "foreign_or_incompatible"
+        ) {
+          throw new SetupError(
+            "database_incompatible",
+            409,
+            "Target database is not compatible with Penria",
+            { status: preProbe.status },
+          );
         }
+        checkConnection("database", preProbe);
 
         const hasMountedSecret = hasValidSecretFile(dataDir);
         const existingYamlSecret = envConfig.auth.secret?.trim() || "";

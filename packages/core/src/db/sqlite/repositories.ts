@@ -552,7 +552,13 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
 
   return {
     moments: {
-      list: async ({ tag, page = 1, pageSize = 20, includePrivate = false } = {}) =>
+      list: async ({
+        tag,
+        page = 1,
+        pageSize = 20,
+        lookahead = false,
+        includePrivate = false,
+      } = {}) =>
         db
           .select()
           .from(moments)
@@ -565,7 +571,7 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
             ),
           )
           .orderBy(desc(moments.pinned), desc(moments.createdAt), desc(moments.id))
-          .limit(pageSize)
+          .limit(pageSize + (lookahead ? 1 : 0))
           .offset((page - 1) * pageSize)
           .all(),
       hasPublicMoments: async () =>

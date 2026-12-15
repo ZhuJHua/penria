@@ -45,6 +45,22 @@ function pagePath(pathname: string) {
 }
 
 const adminPath = /^\/admin(?:\/|$)/;
+const apiPath = /^\/api(?:\/|$)/;
+
+export function checkApiWriteCsrf(request: Request, pathname: string) {
+  if (!apiPath.test(pathname) || safeMethods.has(request.method)) return null;
+  switch (pathname.split("/")[2]) {
+    case "auth":
+      return null;
+    case "setup":
+      return checkSetupWriteCsrf(request);
+    case "admin":
+      return checkAdminWriteCsrf(request);
+    default:
+      return checkSameOriginWriteCsrf(request);
+  }
+}
+
 const sensitiveApiPath = /^\/api\/(?:auth|admin|setup)(?:\/|$)/;
 const publicPath = /^\/(?:posts|categories|tags|archives|about|rss)(?:\/|$)/;
 
@@ -83,22 +99,16 @@ export function secureResponse(response: Response, pathname: string, https: bool
   const path = pagePath(pathname);
   if (
     adminPath.test(path) ||
-    path === "/setup" ||
+    /^\/setup(?:\/|$)/.test(path) ||
     sensitiveApiPath.test(path) ||
-    headers.has("set-cookie")
+    headers.has("set-cookie") ||
+    ((apiPath.test(path) || response.status >= 400) && !headers.has("Cache-Control"))
   ) {
     headers.set("Cache-Control", "private, no-store");
   }
   if (headers.get("content-type")?.includes("text/html")) {
-    const existingCsp = headers.get("Content-Security-Policy");
-    if (!existingCsp) {
-      headers.set("Content-Security-Policy", "frame-ancestors 'none'");
-    } else if (!/\b(?:frame-ancestors|sandbox)\b/i.test(existingCsp)) {
-      headers.set("Content-Security-Policy", `${existingCsp}; frame-ancestors 'none'`);
-    }
-    if (response.status === 404) {
-      headers.set("Cache-Control", "private, no-store");
-    } else if (!headers.has("Cache-Control")) {
+    headers.append("Content-Security-Policy", "frame-ancestors 'none'");
+    if (!headers.has("Cache-Control")) {
       headers.set("Cache-Control", "private, no-cache");
     }
   }

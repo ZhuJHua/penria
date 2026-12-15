@@ -1,9 +1,11 @@
+import { Socket } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PostgresConnectionInput, SslMode } from "@penria/schema";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Client, ClientConfig, Pool, PoolConfig } from "pg";
 import { SetupError } from "../../errors";
+import { createSafeLookup, type DnsLookupFn, safeSetupHost } from "../../setup/ssrf";
 
 const DISALLOWED_PG_QUERY_PARAMS = new Set([
   "host",
@@ -44,10 +46,7 @@ export function buildPostgresConnectionUrl(input: PostgresConnectionInput): {
   if ("url" in input) {
     return { url: input.url.trim(), sslMode: input.sslMode };
   }
-  const rawHost = input.host.trim();
-  if (!rawHost || /[/?#@\\\s]/.test(rawHost)) {
-    throw new SetupError("invalid_config", 422, "Invalid PostgreSQL host");
-  }
+  const rawHost = input.host;
   const host = rawHost.includes(":") && !rawHost.startsWith("[") ? `[${rawHost}]` : rawHost;
   const port = input.port ?? 5432;
   const user = encodeURIComponent(input.user.trim());
@@ -149,6 +148,7 @@ export function buildPgClientConfig(
   sslMode?: SslMode,
   options: {
     connectionTimeoutMillis?: number;
+    lookup?: DnsLookupFn;
     query_timeout?: number;
     statement_timeout?: number;
     sslOverride?: ClientConfig["ssl"];
@@ -157,8 +157,17 @@ export function buildPgClientConfig(
   const parsed = parsePostgresUrl(rawUrl, sslMode);
   const ssl =
     options.sslOverride !== undefined ? options.sslOverride : resolvePgSslConfig(parsed.sslMode);
+  const host = safeSetupHost(parsed.host);
   return {
-    host: parsed.host,
+    host,
+    // pg calls stream.connect(port, host) and exposes no lookup option.
+    stream: () => {
+      const socket = new Socket();
+      const connect = socket.connect.bind(socket);
+      socket.connect = () =>
+        connect({ host, port: parsed.port, lookup: createSafeLookup(options.lookup) });
+      return socket;
+    },
     port: parsed.port,
     database: parsed.database,
     ...(parsed.user !== undefined ? { user: parsed.user } : {}),
@@ -196,6 +205,7 @@ export async function connectPgClientWithNegotiation(
   sslMode?: SslMode,
   options: {
     connectionTimeoutMillis?: number;
+    lookup?: DnsLookupFn;
     query_timeout?: number;
     statement_timeout?: number;
     onError?: (error: Error) => void;

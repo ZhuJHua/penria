@@ -1,5 +1,7 @@
-import type { SetupProbeStatus } from "@penria/schema";
+import { meilisearchUrlSchema, type SetupProbeStatus } from "@penria/schema";
 import { SearchUnavailableError } from "../../errors";
+import type { DnsLookupFn } from "../../setup/ssrf";
+import { requestMeili } from "./http";
 import type { SearchDocument, SearchProvider, SearchStatus } from "./types";
 
 const MAX_PROBE_BODY_BYTES = 64 * 1024;
@@ -38,29 +40,15 @@ async function readCappedText(response: Response, maxBytes: number): Promise<str
 }
 
 function normalizeMeilisearchBaseUrl(rawUrl: string): URL {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error("Invalid Meilisearch URL");
-  }
-  if (
-    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-    parsed.username ||
-    parsed.password ||
-    parsed.search ||
-    parsed.hash
-  ) {
-    throw new Error("Invalid Meilisearch base URL");
-  }
+  const parsed = new URL(meilisearchUrlSchema.parse(rawUrl));
   if (!parsed.pathname.endsWith("/")) {
     parsed.pathname = `${parsed.pathname}/`;
   }
   return parsed;
 }
 
-function buildMeilisearchEndpoint(base: URL, relativePath: string): string {
-  return new URL(relativePath.replace(/^\/+/, ""), base).toString();
+function buildMeilisearchEndpoint(base: URL, relativePath: string): URL {
+  return new URL(relativePath.replace(/^\/+/, ""), base);
 }
 
 function buildHeaders(apiKey?: string, hasBody = false): Record<string, string> {
@@ -71,7 +59,7 @@ function buildHeaders(apiKey?: string, hasBody = false): Record<string, string> 
 }
 
 export class MeilisearchProvider implements SearchProvider {
-  private readonly baseUrl: string;
+  private readonly baseUrl: URL;
   private readonly apiKey?: string;
   private readonly indexName: string;
   private current: SearchStatus = "warming";
@@ -88,24 +76,20 @@ export class MeilisearchProvider implements SearchProvider {
     apiKey?: string;
     indexName?: string;
   }) {
-    this.baseUrl = normalizeMeilisearchBaseUrl(url).toString();
+    this.baseUrl = normalizeMeilisearchBaseUrl(url);
     this.apiKey = apiKey;
     this.indexName = indexName;
   }
 
   private async requestJson<T>(
     path: string,
-    init: RequestInit = {},
+    init: { method: string; body?: string },
     timeoutMs = DEFAULT_SEARCH_TIMEOUT_MS,
   ): Promise<{ status: number; data: T }> {
-    const response = await fetch(buildMeilisearchEndpoint(new URL(this.baseUrl), path), {
+    const response = await requestMeili(buildMeilisearchEndpoint(this.baseUrl, path), {
       ...init,
-      redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        ...buildHeaders(this.apiKey, init.body !== undefined),
-        ...(init.headers as Record<string, string> | undefined),
-      },
+      headers: buildHeaders(this.apiKey, init.body !== undefined),
     });
     const text = await response.text();
     let data: unknown = null;
@@ -313,6 +297,7 @@ export class MeilisearchProvider implements SearchProvider {
 
 function classifyFetchError(error: unknown): SetupProbeStatus {
   const err = error as { name?: string; code?: string; message?: string };
+  if (err?.code === "blocked_host") return "blocked_host";
   if (
     err?.name === "TimeoutError" ||
     err?.name === "AbortError" ||
@@ -326,6 +311,7 @@ function classifyFetchError(error: unknown): SetupProbeStatus {
 export async function probeMeilisearch(
   { url, apiKey, indexName = "penria_posts" }: { url: string; apiKey?: string; indexName?: string },
   timeoutMs = 5_000,
+  lookup?: DnsLookupFn,
 ): Promise<{ ok: boolean; status: SetupProbeStatus; latencyMs: number }> {
   const start = performance.now();
   let base: URL;
@@ -334,14 +320,13 @@ export async function probeMeilisearch(
   } catch {
     return { ok: false, status: "invalid_config", latencyMs: 0 };
   }
-  const deadline = Date.now() + timeoutMs;
-  const remaining = () => Math.max(100, deadline - Date.now());
+  const signal = AbortSignal.timeout(timeoutMs);
 
   try {
-    const healthRes = await fetch(buildMeilisearchEndpoint(base, "health"), {
+    const healthRes = await requestMeili(buildMeilisearchEndpoint(base, "health"), {
       method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(remaining()),
+      signal,
+      lookup,
       headers: buildHeaders(apiKey),
     });
     const healthText = await readCappedText(healthRes, MAX_PROBE_BODY_BYTES);
@@ -362,10 +347,10 @@ export async function probeMeilisearch(
     }
 
     // Verify task-read permissions so search-only keys (which cannot maintain indexes/tasks) fail early.
-    const tasksRes = await fetch(buildMeilisearchEndpoint(base, "tasks?limit=1"), {
+    const tasksRes = await requestMeili(buildMeilisearchEndpoint(base, "tasks?limit=1"), {
       method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(remaining()),
+      signal,
+      lookup,
       headers: buildHeaders(apiKey),
     });
     await readCappedText(tasksRes, MAX_PROBE_BODY_BYTES);
@@ -376,12 +361,12 @@ export async function probeMeilisearch(
       return { ok: false, status: "unreachable", latencyMs: Math.round(performance.now() - start) };
     }
 
-    const indexRes = await fetch(
+    const indexRes = await requestMeili(
       buildMeilisearchEndpoint(base, `indexes/${encodeURIComponent(indexName)}`),
       {
         method: "GET",
-        redirect: "error",
-        signal: AbortSignal.timeout(remaining()),
+        signal,
+        lookup,
         headers: buildHeaders(apiKey),
       },
     );
@@ -396,10 +381,10 @@ export async function probeMeilisearch(
     if (indexRes.status === 404) {
       // Distinguish open instance (missing index) from auth-required instance when apiKey is omitted.
       if (!apiKey) {
-        const listRes = await fetch(buildMeilisearchEndpoint(base, "indexes?limit=1"), {
+        const listRes = await requestMeili(buildMeilisearchEndpoint(base, "indexes?limit=1"), {
           method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(remaining()),
+          signal,
+          lookup,
           headers: buildHeaders(),
         });
         await readCappedText(listRes, MAX_PROBE_BODY_BYTES);

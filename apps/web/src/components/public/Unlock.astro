@@ -19,6 +19,7 @@ const { id, title, locale } = Astro.props;
     action={`/api/posts/${id}/unlock`}
     method="post"
     data-error={t(locale, "unlockFailed")}
+    data-busy={t(locale, "unlockBusy")}
     data-wait={t(locale, "unlockWait")}
   >
     <label for="post-password">{t(locale, "authPassword")}</label>
@@ -36,6 +37,8 @@ const { id, title, locale } = Astro.props;
   </form>
 </section>
 <script>
+import { unlockMessage } from "./unlock-message";
+
 const form = document.querySelector<HTMLFormElement>("[data-unlock]");
 form?.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -52,7 +55,7 @@ form?.addEventListener("submit", async (event) => {
       location.reload();
       return;
     }
-    error.textContent = (res.status === 429 ? form.dataset.wait : form.dataset.error)!;
+    error.textContent = unlockMessage(res, form.dataset);
   } catch {
     error.textContent = form.dataset.error!;
   } finally {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fontWeightMapSchema, sslModeSchema } from "./config";
+import { fontWeightMapSchema, meilisearchUrlSchema, sslModeSchema } from "./config";
 import { validateTiptapDoc } from "./tiptap";
 
 const contentJson = z.unknown().transform((value, ctx) => {
@@ -270,6 +270,23 @@ export const sqliteConnectionInputSchema = z.strictObject({
 });
 export type SqliteConnectionInput = z.infer<typeof sqliteConnectionInputSchema>;
 
+export const publicSearchQuerySchema = z.object({
+  q: z.string().trim().max(200).default(""),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const postgresHostSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine((host) => {
+    if (/[/\\?#@%\s]/.test(host)) return false;
+    if (!host.includes(":")) return /^[a-zA-Z0-9._-]+$/.test(host);
+    return z.ipv6().safeParse(host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host)
+      .success;
+  });
+
 export const postgresConnectionInputSchema = z.union([
   z.strictObject({
     driver: z.literal("postgres"),
@@ -278,7 +295,7 @@ export const postgresConnectionInputSchema = z.union([
   }),
   z.strictObject({
     driver: z.literal("postgres"),
-    host: z.string().trim().min(1).max(255),
+    host: postgresHostSchema,
     port: z.int().min(1).max(65535).optional(),
     database: z.string().trim().min(1).max(128),
     user: z.string().trim().min(1).max(128),
@@ -296,12 +313,7 @@ export type RedisConnectionInput = z.infer<typeof redisConnectionInputSchema>;
 
 export const meilisearchConnectionInputSchema = z.strictObject({
   driver: z.literal("meilisearch"),
-  url: z
-    .url({ protocol: /^https?$/ })
-    .refine(
-      (raw) => !/[?#]/.test(raw) && !/^https?:\/\/[^/]*@/.test(raw),
-      "Meilisearch URL must not contain credentials, query parameters, or fragments",
-    ),
+  url: meilisearchUrlSchema,
   apiKey: z.string().trim().min(1).max(512).optional(),
   indexName: z
     .string()
@@ -330,8 +342,8 @@ export const setupProbeStatusSchema = z.enum([
 ]);
 export type SetupProbeStatus = z.infer<typeof setupProbeStatusSchema>;
 
-export const setupStateResponseSchema = z.strictObject({
-  setupRequired: z.boolean(),
+const openSetupStateSchema = z.strictObject({
+  setupRequired: z.literal(true),
   tokenHintPath: z.string(),
   detectedBaseUrl: z.string(),
   lockedByEnv: z.strictObject({
@@ -349,6 +361,11 @@ export const setupStateResponseSchema = z.strictObject({
   existingTwoFactor: z.boolean().optional(),
   existingAuthSecretPresent: z.boolean(),
 });
+export type OpenSetupState = z.infer<typeof openSetupStateSchema>;
+export const setupStateResponseSchema = z.discriminatedUnion("setupRequired", [
+  z.strictObject({ setupRequired: z.literal(false) }),
+  openSetupStateSchema,
+]);
 export type SetupStateResponse = z.infer<typeof setupStateResponseSchema>;
 
 export const setupVerifyTokenSchema = z.strictObject({
@@ -466,9 +483,10 @@ export const updateMomentSchema = z
   .extend({
     expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
   });
+export const MAX_MOMENT_PAGE = 10_000;
 export const momentQuerySchema = z.strictObject({
   tag: z.string().trim().min(1).max(32).optional(),
-  page: z.coerce.number().int().positive().max(10_000).default(1),
+  page: z.coerce.number().int().positive().max(MAX_MOMENT_PAGE).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type CreateMomentInput = z.input<typeof createMomentSchema>;

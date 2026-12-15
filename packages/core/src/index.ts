@@ -64,6 +64,7 @@ export {
   TaxonomyError,
 } from "./errors";
 export { MemoryCacheProvider } from "./providers/cache/memory";
+export { createRateLimiter } from "./providers/cache/rate-limit";
 export {
   createRedisReadCache,
   NOOP_PUBLIC_READ_CACHE,

@@ -2,8 +2,9 @@ import { renderMomentMarkdown } from "@penria/editor/renderer";
 import {
   type CreateMomentInput,
   createMomentSchema,
+  MAX_MOMENT_PAGE,
   type Moment,
-  momentQuerySchema,
+  type MomentQuery,
   type PublicMoment,
   type UpdateMomentInput,
   updateMomentSchema,
@@ -22,22 +23,22 @@ export class MomentService {
     private readonly baseOrigin: string,
   ) {}
   async listPublic(
-    query: unknown = {},
+    query: MomentQuery,
     viewer: { isAdmin?: boolean } = {},
-  ): Promise<PublicMoment[]> {
+  ): Promise<{ items: PublicMoment[]; hasNext: boolean }> {
     const rows = await this.moments.list({
-      ...momentQuerySchema.parse(query),
+      ...query,
+      lookahead: true,
       includePrivate: viewer.isAdmin,
     });
-    return rows.map((row) => {
+    const items = rows.slice(0, query.pageSize).map((row) => {
       const { contentMd, authorId, ...item } = dto(row);
       return item;
     });
+    return { items, hasNext: query.page < MAX_MOMENT_PAGE && rows.length > query.pageSize };
   }
-  async listAdmin(query: unknown = {}) {
-    return (
-      await this.moments.list({ ...momentQuerySchema.parse(query), includePrivate: true })
-    ).map(dto);
+  async listAdmin(query: Partial<MomentQuery> = {}) {
+    return (await this.moments.list({ ...query, includePrivate: true })).map(dto);
   }
   async getAdminById(id: string) {
     const row = await this.moments.getById(id);
