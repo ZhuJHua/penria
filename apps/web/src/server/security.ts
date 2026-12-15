@@ -79,13 +79,18 @@ export function secureResponse(response: Response, pathname: string, https: bool
   const { headers } = response;
   for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value);
   if (https) headers.set("Strict-Transport-Security", hsts);
+  const path = pagePath(pathname);
+  if (adminPath.test(path) || path === "/setup") {
+    headers.set("Cache-Control", "private, no-store");
+  }
   if (headers.get("content-type")?.includes("text/html")) {
     if (!headers.has("Content-Security-Policy")) {
       headers.set("Content-Security-Policy", "frame-ancestors 'none'");
     }
-    const path = pagePath(pathname);
-    if (adminPath.test(path) || path === "/setup" || response.status === 404) {
+    if (response.status === 404) {
       headers.set("Cache-Control", "private, no-store");
+    } else if (!headers.has("Cache-Control")) {
+      headers.set("Cache-Control", "private, no-cache");
     }
   }
   return response;

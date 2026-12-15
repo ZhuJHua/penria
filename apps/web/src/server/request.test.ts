@@ -68,9 +68,9 @@ vi.mock("./runtime", async (importOriginal) => ({
         }),
       },
       media: {
-        findById: async () => ({
+        findById: async (id: string) => ({
           status: "ready",
-          visibility: "private",
+          visibility: id === "public-media" ? "public" : "private",
           mimeType: "image/png",
           sha256: "sha",
           storageKey: "img",
@@ -440,12 +440,35 @@ describe("responses", () => {
     expect(await redirect("/admin/posts", true)).toBeNull();
   });
 
-  it("secures private HTML and preserves sandbox CSP", () => {
+  it("secures private HTML, non-HTML admin redirects, public HTML, and preserves sandbox CSP", () => {
     const html = new Response("", { headers: { "content-type": "text/html" } });
     const { headers } = secureResponse(html, "/admin", true);
     expect(headers.get("cache-control")).toBe("private, no-store");
     expect(headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     expect(headers.has("strict-transport-security")).toBe(true);
+
+    const adminRedirect = new Response(null, {
+      status: 302,
+      headers: { location: "/admin/login" },
+    });
+    expect(secureResponse(adminRedirect, "/admin", true).headers.get("cache-control")).toBe(
+      "private, no-store",
+    );
+
+    const publicHtml = new Response("", {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+    expect(secureResponse(publicHtml, "/posts/hello", true).headers.get("cache-control")).toBe(
+      "private, no-cache",
+    );
+
+    const lockedHtml = new Response("", {
+      headers: { "content-type": "text/html", "cache-control": "private, no-store" },
+    });
+    expect(secureResponse(lockedHtml, "/posts/locked", true).headers.get("cache-control")).toBe(
+      "private, no-store",
+    );
+
     const media = new Response("", {
       headers: { "content-type": "text/html", "content-security-policy": "sandbox" },
     });
@@ -581,6 +604,23 @@ describe("reader access", () => {
     expect(ok.headers.get("cache-control")).toBe("private, no-store");
     expect(ok.headers.has("etag")).toBe(false);
     expect(await ok.text()).toBe("he");
+  });
+  it("serves public media with CDN-friendly cache headers and ETag revalidation", async () => {
+    storageGet.mockClear().mockResolvedValue(Buffer.from("png-bytes"));
+    const res = await readMedia(new Request(baseUrl), "public-media");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe(
+      "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+    );
+    expect(res.headers.get("etag")).toBe('"sha"');
+
+    storageGet.mockClear();
+    const cached = await readMedia(
+      new Request(baseUrl, { headers: { "if-none-match": '"sha"' } }),
+      "public-media",
+    );
+    expect(cached.status).toBe(304);
+    expect(storageGet).not.toHaveBeenCalled();
   });
   it("authorizes private Bearer media before storage for full and Range reads", async () => {
     for (const range of [false, true]) {

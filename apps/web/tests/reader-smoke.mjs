@@ -137,7 +137,8 @@ after(async () => {
 });
 test("SSR navigation and filtered moments never hydrate or reveal private notes", async () => {
   for (const path of ["/", "/moments?tag=test"]) {
-    const { html } = await read(path);
+    const { html, cache } = await read(path);
+    assert.equal(cache, "private, no-cache");
     assert.match(html, /href="\/moments"/);
     assert.match(html, /href="\/message"/);
     assert.doesNotMatch(
@@ -158,6 +159,7 @@ test("SSR navigation and filtered moments never hydrate or reveal private notes"
 test("draft, unlisted, private and locked articles have separate access and cache behavior", async () => {
   for (const path of ["/posts/secret", "/draft"])
     assert.equal((await read(path, { status: 404 })).cache, "private, no-store");
+  assert.equal((await read("/admin", { status: 302 })).cache, "private, no-store");
   assert.match((await read("/draft?preview=draft", { cookie: admin })).html, /Draft!/);
   const direct = await read("/posts/direct");
   assert.match(direct.html, /noindex, nofollow/);
