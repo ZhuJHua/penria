@@ -379,7 +379,6 @@ export interface CreateCommentAtomicInput {
   adminUser?: { id: string; name: string; email: string } | null;
   visitorTokenHash: string;
   ipHash: string | null;
-  ipMatchHashes?: readonly string[];
   authorEmail: string | null;
   authorEmailHash: string | null;
   renderedHtml: string;

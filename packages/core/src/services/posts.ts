@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { RENDERER_VERSION, renderDocument } from "@penria/editor/renderer";
 import { extractDiaryLinkIds, extractLeadHeading, plainText } from "@penria/editor/schema";
 import {
@@ -789,7 +789,6 @@ export class PostService {
     scopeKey: string,
     requestHash: string,
     now: Date,
-    legacyPayload?: Omit<CreatePostInput, "visibility" | "accessPassword">,
   ): Promise<{
     post: AdminPostDetail;
     initialVersion: number;
@@ -811,12 +810,7 @@ export class PostService {
       existingPost && existingPost.status !== "deleted"
         ? await this.toAdminDetail(existingPost)
         : null;
-    if (
-      existingKey.requestHash !== requestHash &&
-      (!legacyPayload ||
-        existingKey.requestHash !==
-          createHash("sha256").update(JSON.stringify(legacyPayload)).digest("hex"))
-    ) {
+    if (existingKey.requestHash !== requestHash) {
       throw new PostError(
         "idempotency_mismatch",
         409,
@@ -861,14 +855,7 @@ export class PostService {
     const requestHash = scopeKey ? this.access.requestHash({ ...input, accessPassword }) : null;
 
     if (scopeKey && requestHash) {
-      // Before visibility and passwords, public creates used an unkeyed digest.
-      const { visibility, ...legacyPayload } = input;
-      const preExisting = await this.lookupIdempotentCreate(
-        scopeKey,
-        requestHash,
-        new Date(),
-        visibility === "public" && accessPassword === undefined ? legacyPayload : undefined,
-      );
+      const preExisting = await this.lookupIdempotentCreate(scopeKey, requestHash, new Date());
       if (preExisting) return { ...preExisting, replayed: true };
     }
 
