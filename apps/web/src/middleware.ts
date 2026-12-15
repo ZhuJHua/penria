@@ -30,7 +30,11 @@ export const onRequest = defineMiddleware(
         originPathname,
         locals.setupRequired,
       );
-      if (location) return redirect(location, 302);
+      if (location) {
+        const redirected = redirect(location, 302);
+        redirected.headers.set("Cache-Control", "private, no-store");
+        return redirected;
+      }
 
       try {
         const result = await next();

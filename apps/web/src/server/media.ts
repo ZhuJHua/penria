@@ -42,7 +42,10 @@ export async function readMedia(request: Request, id: string) {
     headers.set("Cache-Control", "private, no-store");
   } else {
     const etag = `"${media.sha256}"`;
-    headers.set("Cache-Control", "public, no-cache");
+    headers.set(
+      "Cache-Control",
+      "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+    );
     headers.set("ETag", etag);
     if (
       request.headers
