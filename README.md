@@ -1,10 +1,10 @@
 # Penria
 
-Penria is a modern, minimalist, self-hosted personal blog built with Astro, React islands, TypeScript, and SQLite or PostgreSQL. It pairs a fast, zero-React public reading experience with a focused Tiptap writing desk, progressive infrastructure, and full data ownership in a single data directory.
+Penria is a modern, minimalist, self-hosted personal blog built with Nuxt 4, Vue 3, Nitro v3, TypeScript, and SQLite or PostgreSQL. It pairs a clean, server-rendered public reading experience with a focused Tiptap writing desk, progressive infrastructure, and full data ownership in a single data directory.
 
 ## Highlights
 
-- **Zero-React public reader**: Server-rendered Astro pages with static HTML pre-rendering and Shiki syntax highlighting — no editor or React runtime shipped to public readers.
+- **Clean SSR public reader**: Server-rendered Nuxt 4 / Vue 3 pages with static HTML pre-rendering and server-only Shiki syntax highlighting — editor (`@tiptap/vue-3`) and `shiki` code stay strictly out of public bundles.
 - **Tiptap writing desk**: Focused rich-text and Markdown editing with draft snapshots, media management, and instant preview.
 - **Posts, Moments & Custom Pages**: Long-form articles with nested categories and tags, short-form moments stream, standalone custom pages, plus RSS, Atom, and sitemap feeds.
 - **Visibility & password protection**: Public, unlisted, private, and password-protected posts with per-post unlock cookies.
@@ -40,16 +40,14 @@ docker compose -f docker/docker-compose.yml exec penria cat /data/.setup-token
 
 Then visit `http://localhost:3000/setup` to complete initial configuration.
 
-## Workspace Layout
+## Project Layout
 
 ```text
-packages/
-  schema/   @penria/schema — Zod 4 schemas, DTOs, and config JSON Schema (framework-free)
-  editor/   @penria/editor — Tiptap schema, static HTML renderer, Markdown converter, and React editor
-  core/     @penria/core   — Repositories (SQLite / PostgreSQL), providers, auth, and domain services
-apps/
-  web/      @penria/web    — Astro SSR reader, API routes, setup wizard, and React admin islands
-docker/     Multi-stage production Dockerfile and Compose setup
+shared/   Zod 4 schemas, Tiptap doc schema & Markdown converter, i18n, and isomorphic helpers
+server/   Nitro v3 API/feed routes, security middleware, Shiki/KaTeX renderer, Drizzle repositories (SQLite / PostgreSQL), auth, and domain services
+app/      Nuxt 4 / Vue 3 public reader, admin dashboard, @tiptap/vue-3 writing desk, and /setup wizard
+drizzle/  SQLite and PostgreSQL database migrations
+docker/   Multi-stage production Dockerfile (.output/) and Compose setup
 ```
 
 ## License
