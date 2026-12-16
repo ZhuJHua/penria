@@ -549,16 +549,26 @@ async function handleRetryVisitorToken() {
 </script>
 
 <template>
-  <section id="letters" class="letters" aria-labelledby="letters-heading">
-    <h2 id="letters-heading" class="section-title">
+  <section
+    id="letters"
+    class="mt-9 font-sans text-[15px] leading-[1.65] [scroll-margin-top:calc(var(--header-height)+16px)] md:mt-12 md:text-[16px]"
+    aria-labelledby="letters-heading"
+  >
+    <h2
+      id="letters-heading"
+      class="mb-5 font-serif font-reading-semibold text-[26px] leading-[1.4] [overflow-wrap:anywhere]"
+    >
       {{ messages.lettersTitle }}
     </h2>
 
-    <div v-if="threads.length > 0" class="letter-list">
-      <div v-for="{ root, replies } in threads" :key="root.id">
-        <article :id="`letter-${root.id}`">
-          <div class="od-cluster" style="--od-gap: 6px 10px;">
-            <span class="letter-author">
+    <div v-if="threads.length > 0" class="grid gap-5 sm:gap-6">
+      <div v-for="{ root, replies } in threads" :key="root.id" class="min-w-0">
+        <article
+          :id="`letter-${root.id}`"
+          class="min-w-0 [scroll-margin-top:calc(var(--header-height)+16px)]"
+        >
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <span class="font-ui-semibold [overflow-wrap:anywhere]">
               <a
                 v-if="isSafeHttpUrl(root.authorUrl)"
                 :href="root.authorUrl"
@@ -569,26 +579,46 @@ async function handleRetryVisitorToken() {
               </a>
               <template v-else>{{ root.authorName }}</template>
             </span>
-            <span v-if="root.isAuthor" class="letter-label">{{ messages.letterAuthorBadge }}</span>
-            <span v-if="root.replyToAuthorName" class="meta">
-              <CornerDownRight :size="13" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <span v-if="root.isAuthor" class="text-[11px] tracking-[0.08em] text-metadata">
+              {{ messages.letterAuthorBadge }}
+            </span>
+            <span
+              v-if="root.replyToAuthorName"
+              class="inline-flex items-center gap-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+            >
+              <CornerDownRight
+                :size="13"
+                :stroke-width="1.65"
+                class="size-[13px] shrink-0"
+                aria-hidden="true"
+              />
               {{ root.replyToAuthorName }}
             </span>
-            <time class="meta" :datetime="root.createdAt">
+            <time
+              class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+              :datetime="root.createdAt"
+            >
               {{ formatIsoDate(root.createdAt) }}
             </time>
-            <span v-if="root.status === 'pending'" class="semantic-stamp" data-tone="info">
-              <Info :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <span
+              v-if="root.status === 'pending'"
+              class="inline-flex w-fit max-w-full items-center gap-[5px] border border-feedback-line bg-feedback-bg px-1.5 py-[1px] font-sans font-ui-semibold text-[12px] leading-[1.55] text-feedback-text [overflow-wrap:anywhere]"
+              data-tone="info"
+            >
+              <Info :size="14" :stroke-width="1.65" class="size-3.5 shrink-0" aria-hidden="true" />
               {{ messages.letterPendingSelf }}
             </span>
           </div>
 
-          <div class="letter-message" v-html="root.contentHtml" />
+          <div
+            class="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] [&>p+p]:mt-2 [&_img]:h-auto [&_img]:max-w-full [&_pre]:max-w-full [&_pre]:overflow-x-auto"
+            v-html="root.contentHtml"
+          />
 
-          <div v-if="allowComments && root.status === 'approved'" style="margin-block-start: 6px;">
+          <div v-if="allowComments && root.status === 'approved'" class="mt-1.5">
             <button
               type="button"
-              class="quiet"
+              class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
               :disabled="submitting"
               @click="handleSelectReply(root, root.id)"
             >
@@ -597,10 +627,18 @@ async function handleRetryVisitorToken() {
           </div>
         </article>
 
-        <div v-if="replies.length > 0" class="letter-replies">
-          <article v-for="reply in replies" :id="`letter-${reply.id}`" :key="reply.id">
-            <div class="od-cluster" style="--od-gap: 6px 10px;">
-              <span class="letter-author">
+        <div
+          v-if="replies.length > 0"
+          class="mt-[18px] grid gap-[18px] border-l border-hairline pl-3 sm:mt-6 sm:gap-6 sm:pl-[15px]"
+        >
+          <article
+            v-for="reply in replies"
+            :id="`letter-${reply.id}`"
+            :key="reply.id"
+            class="min-w-0 [scroll-margin-top:calc(var(--header-height)+16px)]"
+          >
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <span class="font-ui-semibold [overflow-wrap:anywhere]">
                 <a
                   v-if="isSafeHttpUrl(reply.authorUrl)"
                   :href="reply.authorUrl"
@@ -611,36 +649,51 @@ async function handleRetryVisitorToken() {
                 </a>
                 <template v-else>{{ reply.authorName }}</template>
               </span>
-              <span v-if="reply.isAuthor" class="letter-label">
+              <span v-if="reply.isAuthor" class="text-[11px] tracking-[0.08em] text-metadata">
                 {{ messages.letterAuthorBadge }}
               </span>
-              <span v-if="reply.replyToAuthorName" class="meta">
+              <span
+                v-if="reply.replyToAuthorName"
+                class="inline-flex items-center gap-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+              >
                 <CornerDownRight
                   :size="13"
                   :stroke-width="1.65"
-                  class="od-icon"
+                  class="size-[13px] shrink-0"
                   aria-hidden="true"
                 />
                 {{ reply.replyToAuthorName }}
               </span>
-              <time class="meta" :datetime="reply.createdAt">
+              <time
+                class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+                :datetime="reply.createdAt"
+              >
                 {{ formatIsoDate(reply.createdAt) }}
               </time>
-              <span v-if="reply.status === 'pending'" class="semantic-stamp" data-tone="info">
-                <Info :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+              <span
+                v-if="reply.status === 'pending'"
+                class="inline-flex w-fit max-w-full items-center gap-[5px] border border-feedback-line bg-feedback-bg px-1.5 py-[1px] font-sans font-ui-semibold text-[12px] leading-[1.55] text-feedback-text [overflow-wrap:anywhere]"
+                data-tone="info"
+              >
+                <Info
+                  :size="14"
+                  :stroke-width="1.65"
+                  class="size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
                 {{ messages.letterPendingSelf }}
               </span>
             </div>
 
-            <div class="letter-message" v-html="reply.contentHtml" />
-
             <div
-              v-if="allowComments && reply.status === 'approved'"
-              style="margin-block-start: 6px;"
-            >
+              class="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] [&>p+p]:mt-2 [&_img]:h-auto [&_img]:max-w-full [&_pre]:max-w-full [&_pre]:overflow-x-auto"
+              v-html="reply.contentHtml"
+            />
+
+            <div v-if="allowComments && reply.status === 'approved'" class="mt-1.5">
               <button
                 type="button"
-                class="quiet"
+                class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
                 :disabled="submitting"
                 @click="handleSelectReply(reply, root.id)"
               >
@@ -651,37 +704,43 @@ async function handleRetryVisitorToken() {
         </div>
       </div>
     </div>
-    <p v-else class="empty">{{ messages.lettersEmpty }}</p>
+    <p v-else class="py-5 text-metadata">{{ messages.lettersEmpty }}</p>
 
-    <p v-if="!allowComments" class="meta" style="margin-block-start: 20px;">
+    <p
+      v-if="!allowComments"
+      class="mt-5 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+    >
       {{ messages.lettersClosed }}
     </p>
     <form
       v-else
-      class="letter-form form-stack"
+      class="mt-6 grid content-start gap-4"
       method="post"
       novalidate
       @submit.prevent="handleSubmit"
     >
-      <div v-if="replyTarget" class="reply-context meta">
+      <div
+        v-if="replyTarget"
+        class="flex flex-wrap items-center justify-between gap-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums sm:justify-start"
+      >
         <span>
           {{ interpolate(messages.letterReplyingTo, { name: replyTarget.authorName }) }}
         </span>
         <button
           type="button"
-          class="quiet"
+          class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
           :disabled="submitting"
           @click="
             replyTarget = null;
             invalidateDraftSubmissionId();
           "
         >
-          <X :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <X :size="14" :stroke-width="1.65" class="size-3.5 shrink-0" aria-hidden="true" />
           {{ messages.letterCancelReply }}
         </button>
       </div>
 
-      <fieldset class="od-fieldset form-stack" :disabled="submitting">
+      <fieldset class="m-0 grid min-w-0 content-start gap-4 border-0 p-0" :disabled="submitting">
         <div class="sr-only" aria-hidden="true">
           <label for="letter-website-trap">Website</label>
           <input
@@ -694,12 +753,18 @@ async function handleRetryVisitorToken() {
           >
         </div>
 
-        <div class="form-grid">
-          <div class="field">
-            <label for="letter-name">{{ messages.letterName }}</label>
+        <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          <div class="grid min-w-0 content-start gap-2">
+            <label
+              for="letter-name"
+              class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
+            >
+              {{ messages.letterName }}
+            </label>
             <input
               id="letter-name"
               v-model="authorName"
+              class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
               name="authorName"
               type="text"
               maxlength="100"
@@ -715,19 +780,31 @@ async function handleRetryVisitorToken() {
             <p
               v-if="fieldErrors.authorName"
               id="letter-name-error"
-              class="field-error"
+              data-tone="error"
+              class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
               role="alert"
             >
-              <AlertCircle :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+              <AlertCircle
+                :size="15"
+                :stroke-width="1.65"
+                class="mt-[0.2em] size-[15px] shrink-0"
+                aria-hidden="true"
+              />
               <span>{{ fieldErrors.authorName }}</span>
             </p>
           </div>
 
-          <div class="field">
-            <label for="letter-email">{{ messages.letterEmail }}</label>
+          <div class="grid min-w-0 content-start gap-2">
+            <label
+              for="letter-email"
+              class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
+            >
+              {{ messages.letterEmail }}
+            </label>
             <input
               id="letter-email"
               v-model="authorEmail"
+              class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
               name="authorEmail"
               type="email"
               autocomplete="email"
@@ -742,19 +819,31 @@ async function handleRetryVisitorToken() {
             <p
               v-if="fieldErrors.authorEmail"
               id="letter-email-error"
-              class="field-error"
+              data-tone="error"
+              class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
               role="alert"
             >
-              <AlertCircle :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+              <AlertCircle
+                :size="15"
+                :stroke-width="1.65"
+                class="mt-[0.2em] size-[15px] shrink-0"
+                aria-hidden="true"
+              />
               <span>{{ fieldErrors.authorEmail }}</span>
             </p>
           </div>
 
-          <div class="field span-all">
-            <label for="letter-website">{{ messages.letterWebsite }}</label>
+          <div class="grid min-w-0 content-start gap-2 sm:col-span-full">
+            <label
+              for="letter-website"
+              class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
+            >
+              {{ messages.letterWebsite }}
+            </label>
             <input
               id="letter-website"
               v-model="authorUrl"
+              class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
               name="authorUrl"
               type="url"
               placeholder="https://"
@@ -769,21 +858,33 @@ async function handleRetryVisitorToken() {
             <p
               v-if="fieldErrors.authorUrl"
               id="letter-website-error"
-              class="field-error"
+              data-tone="error"
+              class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
               role="alert"
             >
-              <AlertCircle :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+              <AlertCircle
+                :size="15"
+                :stroke-width="1.65"
+                class="mt-[0.2em] size-[15px] shrink-0"
+                aria-hidden="true"
+              />
               <span>{{ fieldErrors.authorUrl }}</span>
             </p>
           </div>
         </div>
 
-        <div class="field">
-          <label for="letter-body">{{ messages.letterBody }}</label>
+        <div class="grid min-w-0 content-start gap-2">
+          <label
+            for="letter-body"
+            class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
+          >
+            {{ messages.letterBody }}
+          </label>
           <textarea
             id="letter-body"
             ref="bodyRef"
             v-model="contentMd"
+            class="min-h-[88px] w-full min-w-0 max-w-full resize-y rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
             name="contentMd"
             rows="4"
             maxlength="10000"
@@ -795,32 +896,62 @@ async function handleRetryVisitorToken() {
               if (fieldErrors.contentMd) fieldErrors.contentMd = undefined;
             "
           />
-          <p v-if="fieldErrors.contentMd" id="letter-body-error" class="field-error" role="alert">
-            <AlertCircle :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <p
+            v-if="fieldErrors.contentMd"
+            id="letter-body-error"
+            data-tone="error"
+            class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
+            role="alert"
+          >
+            <AlertCircle
+              :size="15"
+              :stroke-width="1.65"
+              class="mt-[0.2em] size-[15px] shrink-0"
+              aria-hidden="true"
+            />
             <span>{{ fieldErrors.contentMd }}</span>
           </p>
         </div>
 
-        <div v-if="visitor.turnstileSiteKey.value" class="form-stack">
-          <div class="od-cluster">
+        <div v-if="visitor.turnstileSiteKey.value" class="grid content-start gap-4">
+          <div class="flex max-w-full flex-wrap items-center gap-2 overflow-x-auto">
             <div ref="turnstileContainerRef" />
-            <button v-if="turnstileError" type="button" class="button" @click="turnstileAttempt++">
+            <button
+              v-if="turnstileError"
+              type="button"
+              class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
+              @click="turnstileAttempt++"
+            >
               {{ messages.retry }}
             </button>
           </div>
-          <p v-if="turnstileError" class="field-error" role="alert">
-            <AlertCircle :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <p
+            v-if="turnstileError"
+            data-tone="error"
+            class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
+            role="alert"
+          >
+            <AlertCircle
+              :size="15"
+              :stroke-width="1.65"
+              class="mt-[0.2em] size-[15px] shrink-0"
+              aria-hidden="true"
+            />
             <span>{{ messages.letterTurnstileError }}</span>
           </p>
         </div>
 
-        <div v-if="submitFeedback" class="form-stack">
-          <p class="feedback-note" :data-tone="submitFeedback.tone" role="alert">
+        <div v-if="submitFeedback" class="grid content-start gap-4">
+          <p
+            class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
+            :data-tone="submitFeedback.tone"
+            role="alert"
+          >
             <component
               :is="TONE_ICONS[submitFeedback.tone]"
               :size="15"
               :stroke-width="1.65"
-              class="od-icon"
+              class="mt-[0.2em] size-[15px] shrink-0"
               aria-hidden="true"
             />
             <span>{{ submitFeedback.message }}</span>
@@ -828,7 +959,7 @@ async function handleRetryVisitorToken() {
           <div v-if="submitFeedback.canRetryToken">
             <button
               type="button"
-              class="button"
+              class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata md:min-h-9"
               :disabled="retryingToken || submitting"
               @click="handleRetryVisitorToken"
             >
@@ -838,7 +969,11 @@ async function handleRetryVisitorToken() {
         </div>
 
         <div>
-          <button type="submit" class="button primary" :disabled="submitDisabled">
+          <button
+            type="submit"
+            class="inline-flex min-h-11 w-full items-center justify-center gap-[7px] rounded-[2px] border border-ink bg-ink px-[18px] py-1.5 font-sans font-ui-semibold text-[14px] leading-[1.55] tracking-[0.02em] text-paper transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:border-secondary hover:enabled:bg-secondary active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata sm:min-h-10 sm:w-auto"
+            :disabled="submitDisabled"
+          >
             {{ submitting ? messages.letterSending : messages.letterSend }}
           </button>
         </div>

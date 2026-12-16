@@ -10,7 +10,7 @@ export {
   type ActionMenuSeparator,
   default as ActionMenu,
 } from "./ActionMenu.vue";
-export { type ButtonVariant, default as Button } from "./Button.vue";
+export { type ButtonVariant, buttonVariants, default as Button } from "./Button.vue";
 export { default as Checkline } from "./Checkline.vue";
 export { default as ConfirmDialog } from "./ConfirmDialog.vue";
 export { default as Dialog, type FocusReturnTarget } from "./Dialog.vue";

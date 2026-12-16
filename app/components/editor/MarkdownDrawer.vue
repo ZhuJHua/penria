@@ -6,7 +6,7 @@ import { countDocWords, normalizePenriaDoc } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
 import type { TiptapDoc } from "#shared/schema";
 import EditorDialog from "./EditorDialog.vue";
-import { copyToClipboard } from "./editor-helpers";
+import { copyToClipboard, EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -110,35 +110,41 @@ function handleApplyImport() {
     variant="drawer"
     @close="emit('close')"
   >
-    <div class="form-stack">
-      <fieldset class="od-fieldset segmented" :aria-label="isZh ? '操作模式' : 'Mode'">
+    <div class="grid gap-4 content-start">
+      <fieldset
+        class="border-0 m-0 p-0 min-w-0 flex flex-wrap gap-1"
+        :aria-label="isZh ? '操作模式' : 'Mode'"
+      >
         <button
           type="button"
-          class="filter"
+          :class="EDITOR_UI.filter"
           :aria-pressed="mode === 'export'"
           @click="mode = 'export'"
         >
-          <Download :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <Download :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
           {{ isZh ? "导出 Markdown" : "Export" }}
         </button>
         <button
           type="button"
-          class="filter"
+          :class="EDITOR_UI.filter"
           :aria-pressed="mode === 'import'"
           @click="mode = 'import'"
         >
-          <Upload :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <Upload :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
           {{ isZh ? "导入 Markdown" : "Import" }}
         </button>
       </fieldset>
 
       <template v-if="mode === 'export'">
-        <div class="field">
-          <span class="field-label">{{ isZh ? "导出方言" : "Dialect" }}</span>
-          <fieldset class="od-fieldset segmented" :aria-label="isZh ? '导出方言' : 'Dialect'">
+        <div :class="EDITOR_UI.field">
+          <span :class="EDITOR_UI.fieldLabel">{{ isZh ? "导出方言" : "Dialect" }}</span>
+          <fieldset
+            class="border-0 m-0 p-0 min-w-0 flex flex-wrap gap-1"
+            :aria-label="isZh ? '导出方言' : 'Dialect'"
+          >
             <button
               type="button"
-              class="filter"
+              :class="EDITOR_UI.filter"
               :aria-pressed="dialect === 'penria'"
               @click="dialect = 'penria'"
             >
@@ -146,14 +152,14 @@ function handleApplyImport() {
             </button>
             <button
               type="button"
-              class="filter"
+              :class="EDITOR_UI.filter"
               :aria-pressed="dialect === 'portable'"
               @click="dialect = 'portable'"
             >
               {{ isZh ? "标准 Markdown" : "Standard" }}
             </button>
           </fieldset>
-          <p class="meta">
+          <p :class="EDITOR_UI.meta">
             {{
               dialect === "penria"
                 ? isZh
@@ -166,33 +172,38 @@ function handleApplyImport() {
           </p>
         </div>
 
-        <div class="field">
-          <label for="md-export-output">Markdown</label>
+        <div :class="EDITOR_UI.field">
+          <label :class="EDITOR_UI.fieldLabel" for="md-export-output">Markdown</label>
           <textarea
             id="md-export-output"
-            class="md-code-area"
+            :class="[EDITOR_UI.textarea, 'font-mono text-[13px] leading-[1.55] [tab-size:2]']"
             rows="14"
             readonly
             :value="exportedMarkdown"
           />
         </div>
 
-        <div class="od-cluster">
-          <button type="button" class="button primary" @click="void handleCopy()">
-            <Copy :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" :class="EDITOR_UI.buttonPrimary" @click="void handleCopy()">
+            <Copy :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ copied ? t(locale, "copied") : t(locale, "copy") }}
           </button>
-          <button type="button" class="button" @click="handleDownload">
-            <Download :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <button type="button" :class="EDITOR_UI.button" @click="handleDownload">
+            <Download :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ isZh ? "下载 .md" : "Download .md" }}
           </button>
         </div>
       </template>
 
       <template v-else>
-        <div class="od-cluster">
-          <button type="button" class="button" :disabled="disabled" @click="fileInputRef?.click()">
-            <FileUp :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            :class="EDITOR_UI.button"
+            :disabled="disabled"
+            @click="fileInputRef?.click()"
+          >
+            <FileUp :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ isZh ? "选择 .md 文件" : "Choose .md file" }}
           </button>
           <input
@@ -204,8 +215,8 @@ function handleApplyImport() {
           >
         </div>
 
-        <div class="field">
-          <label for="md-import-input">
+        <div :class="EDITOR_UI.field">
+          <label :class="EDITOR_UI.fieldLabel" for="md-import-input">
             {{
               isZh
                 ? "粘贴 Markdown 内容（支持 Penria 指令）"
@@ -215,14 +226,14 @@ function handleApplyImport() {
           <textarea
             id="md-import-input"
             v-model="importText"
-            class="md-code-area"
+            :class="[EDITOR_UI.textarea, 'font-mono text-[13px] leading-[1.55] [tab-size:2]']"
             rows="14"
             :disabled="disabled"
             :placeholder="isZh ? '# 标题\n\n正文内容…' : '# Heading\n\nWrite or paste Markdown…'"
           />
         </div>
 
-        <p v-if="parsedImportPreview" class="meta">
+        <p v-if="parsedImportPreview" :class="EDITOR_UI.meta">
           {{
             isZh
               ? `已解析 ${parsedImportPreview.blocks} 个内容块 · ${parsedImportPreview.words} 字`
@@ -230,7 +241,7 @@ function handleApplyImport() {
           }}
         </p>
 
-        <p class="meta">
+        <p :class="EDITOR_UI.meta">
           {{
             isZh
               ? "应用导入将替换当前正文内容。"
@@ -238,16 +249,16 @@ function handleApplyImport() {
           }}
         </p>
 
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="button primary"
+            :class="EDITOR_UI.buttonPrimary"
             :disabled="disabled || !parsedImportPreview"
             @click="handleApplyImport"
           >
             {{ isZh ? "导入到编辑器" : "Apply to editor" }}
           </button>
-          <button type="button" class="button" @click="emit('close')">
+          <button type="button" :class="EDITOR_UI.button" @click="emit('close')">
             {{ t(locale, "cancel") }}
           </button>
         </div>
@@ -255,12 +266,3 @@ function handleApplyImport() {
     </div>
   </EditorDialog>
 </template>
-
-<style scoped>
-.md-code-area {
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.55;
-  tab-size: 2;
-}
-</style>

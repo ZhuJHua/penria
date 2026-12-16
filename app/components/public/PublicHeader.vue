@@ -68,8 +68,63 @@ const searchTitle = computed(() => {
 });
 
 const inkStyle = ref<Record<string, string>>({});
+const inkTrackStyle = ref<Record<string, string>>({});
 const inkVisible = ref(false);
 const inkReady = ref(false);
+const isScrollable = ref(false);
+const canScrollStart = ref(false);
+const canScrollEnd = ref(false);
+
+const navMaskStyle = computed(() => {
+  if (canScrollStart.value && canScrollEnd.value) {
+    return {
+      maskImage:
+        "linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent)",
+    };
+  }
+  if (canScrollEnd.value) {
+    return {
+      maskImage: "linear-gradient(to right, #000 calc(100% - 20px), transparent)",
+    };
+  }
+  if (canScrollStart.value) {
+    return {
+      maskImage: "linear-gradient(to right, transparent, #000 20px)",
+    };
+  }
+  return undefined;
+});
+
+function syncNavOverflow() {
+  const nav = navRef.value;
+  if (!nav) return;
+  const maxScroll = nav.scrollWidth - nav.clientWidth;
+  isScrollable.value = maxScroll > 2;
+  canScrollStart.value = maxScroll > 2 && nav.scrollLeft > 2;
+  canScrollEnd.value = maxScroll > 2 && nav.scrollLeft < maxScroll - 2;
+}
+
+function revealActiveNav(smooth: boolean) {
+  const nav = navRef.value;
+  if (!nav || nav.scrollWidth <= nav.clientWidth + 1) return;
+  const selected = nav.querySelector<HTMLElement>(":scope > [aria-current='page']");
+  if (!selected) return;
+  const navRect = nav.getBoundingClientRect();
+  const tabRect = selected.getBoundingClientRect();
+  const pad = 20;
+  let nextLeft: number | null = null;
+  if (tabRect.left < navRect.left + pad) {
+    nextLeft = nav.scrollLeft + (tabRect.left - navRect.left) - pad;
+  } else if (tabRect.right > navRect.right - pad) {
+    nextLeft = nav.scrollLeft + (tabRect.right - navRect.right) + pad;
+  }
+  if (nextLeft === null) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  nav.scrollTo({
+    left: Math.max(0, nextLeft),
+    behavior: smooth && !reduced ? "smooth" : "auto",
+  });
+}
 
 function syncInkIndicator(animate: boolean) {
   const group = navRef.value;
@@ -87,6 +142,10 @@ function syncInkIndicator(animate: boolean) {
     inkReady.value = false;
     return;
   }
+  const lastLink = group.querySelector<HTMLElement>(":scope > a:last-of-type");
+  const trackWidth = lastLink ? Math.ceil(lastLink.offsetLeft + lastLink.offsetWidth) : 0;
+  inkTrackStyle.value = trackWidth > 0 ? { width: `${trackWidth}px` } : {};
+
   const x = rect.left - frame.left + group.scrollLeft - group.clientLeft;
   const y = rect.top - frame.top - group.clientTop + rect.height - 1.5;
   const transform = `translate3d(${x}px, ${y}px, 0) scale(${rect.width}, 1.5)`;
@@ -146,6 +205,7 @@ function onMobileMediaChange() {
 
 function onWindowResize() {
   syncInkIndicator(false);
+  syncNavOverflow();
 }
 
 onMounted(() => {
@@ -163,11 +223,20 @@ onMounted(() => {
 
   const nav = navRef.value;
   if (nav) {
+    revealActiveNav(false);
     syncInkIndicator(false);
-    navObserver = new ResizeObserver(() => syncInkIndicator(false));
+    syncNavOverflow();
+    navObserver = new ResizeObserver(() => {
+      syncInkIndicator(false);
+      syncNavOverflow();
+    });
     navObserver.observe(nav);
     void document.fonts?.ready.then(() => {
-      if (!cancelled) syncInkIndicator(false);
+      if (!cancelled) {
+        revealActiveNav(false);
+        syncInkIndicator(false);
+        syncNavOverflow();
+      }
     });
   }
 
@@ -175,7 +244,7 @@ onMounted(() => {
   document.addEventListener("focusin", closeOutside);
   document.addEventListener("keydown", onKeyDown);
   window.addEventListener("resize", onWindowResize);
-  mobileMedia = window.matchMedia("(max-width:640px)");
+  mobileMedia = window.matchMedia("(max-width: 639.98px)");
   mobileMedia.addEventListener("change", onMobileMediaChange);
 });
 
@@ -188,7 +257,9 @@ watch(
   ],
   async () => {
     await nextTick();
+    revealActiveNav(true);
     syncInkIndicator(true);
+    syncNavOverflow();
   },
 );
 
@@ -205,57 +276,89 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header id="site-header" ref="headerRef" class="site-header shell">
-    <div class="header-bar home-width">
-      <NuxtLink class="brand" to="/">
-        <span class="wordmark">{{ siteTitle }}</span>
+  <header
+    id="site-header"
+    ref="headerRef"
+    class="sticky top-0 z-30 border-b border-hairline bg-paper/95 pl-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-left))] pr-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-right))] backdrop-blur-sm transition-[background-color,border-color] duration-180 ease-out md:pl-[max(32px,env(safe-area-inset-left))] md:pr-[max(32px,env(safe-area-inset-right))]"
+  >
+    <div
+      class="mx-auto flex min-w-0 max-w-[var(--stream)] flex-wrap items-center gap-x-3 gap-y-0 md:min-h-[54px] md:flex-nowrap md:gap-x-[18px] lg:min-h-14 lg:max-w-[var(--home-measure)] lg:gap-x-7"
+    >
+      <NuxtLink
+        class="order-1 inline-flex min-h-10 min-w-0 flex-1 items-center gap-x-2 no-underline md:order-none md:min-h-0 md:flex-none md:items-baseline"
+        to="/"
+      >
+        <span
+          class="truncate font-serif font-reading-bold text-[20px] leading-[1.15] tracking-[-0.02em] whitespace-nowrap md:overflow-visible md:text-clip"
+        >
+          {{ siteTitle }}
+        </span>
       </NuxtLink>
       <nav
         ref="navRef"
-        class="site-nav"
+        class="relative isolate order-3 -ml-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-left))] -mr-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-right))] flex min-h-9 min-w-0 flex-none basis-full flex-nowrap items-center gap-x-[clamp(14px,4vw,20px)] overflow-x-auto overflow-y-hidden pl-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-left))] pr-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-right))] [scroll-padding-inline:max(clamp(18px,4.8vw,24px),env(safe-area-inset-left))] no-scrollbar md:order-none md:mx-0 md:min-h-[54px] md:flex-1 md:basis-auto md:gap-x-4 md:px-0 md:data-[scrollable]:pr-3 md:[scroll-padding-inline:16px] lg:min-h-14 lg:gap-x-[22px]"
+        :style="navMaskStyle"
         data-ink-group
+        data-ink-scrollable
         :data-ink-ready="inkReady ? '' : undefined"
+        :data-scrollable="isScrollable ? '' : undefined"
+        :data-overflow-start="canScrollStart ? '' : undefined"
+        :data-overflow-end="canScrollEnd ? '' : undefined"
         :aria-label="t(locale, 'siteNavigation')"
+        @scroll.passive="syncNavOverflow"
       >
         <NuxtLink
           v-for="item in navLinks"
           :key="item.href"
-          class="nav-link"
+          :class="[
+            'inline-flex min-h-9 flex-none items-center justify-center gap-1.5 whitespace-nowrap font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink md:min-h-[54px] lg:min-h-14',
+            !inkReady && 'aria-[current=page]:shadow-[inset_0_-1.5px_var(--ink)]',
+          ]"
           :to="item.href"
           :aria-current="activePath === item.href ? 'page' : undefined"
         >
           {{ item.label }}
         </NuxtLink>
-        <span class="ink-track" aria-hidden="true">
+        <span class="ink-track" :style="inkTrackStyle" aria-hidden="true">
           <span v-show="inkVisible" class="ink-marker" :style="inkStyle" />
         </span>
       </nav>
-      <div class="utilities">
+      <div
+        class="relative order-2 flex flex-none items-center gap-x-1 md:order-none md:ml-auto md:gap-x-2"
+      >
         <button
           type="button"
-          class="quiet icon-button utility-search"
+          class="inline-flex min-h-10 w-10 items-center justify-center rounded-[2px] border-0 bg-transparent p-0 text-secondary transition-[transform,color] duration-160 ease-ink hover:bg-inset hover:text-ink active:scale-[0.985] md:min-h-9 md:w-8"
           :aria-label="t(locale, 'searchArticles')"
           :title="searchTitle"
           aria-haspopup="dialog"
           @click="handleOpenSearch"
         >
-          <Search :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <Search :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
         </button>
         <button
           ref="prefsTriggerRef"
           type="button"
-          class="quiet icon-button utility-mobile-prefs"
+          class="inline-flex min-h-10 w-10 items-center justify-center rounded-[2px] border-0 bg-transparent p-0 text-secondary transition-[transform,color] duration-160 ease-ink hover:bg-inset hover:text-ink active:scale-[0.985] sm:hidden"
           :aria-label="t(locale, 'preferencesMenuLabel')"
           :aria-expanded="prefsOpen"
           aria-controls="preferences"
           @click="prefsOpen = !prefsOpen"
         >
-          <Settings :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <Settings :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
         </button>
-        <div id="preferences" class="utility-desktop-prefs">
+        <div
+          id="preferences"
+          :class="[
+            prefsOpen
+              ? 'absolute top-[calc(100%+4px)] right-0 z-40 flex w-max max-w-[calc(100vw-36px)] items-center gap-2 whitespace-nowrap rounded-[3px] border border-hairline bg-paper py-1 pr-3 pl-1.5 shadow-[0_8px_24px_rgb(25_25_23/10%)]'
+              : 'hidden',
+            'sm:contents',
+          ]"
+        >
           <button
             type="button"
-            class="quiet icon-button"
+            class="inline-flex min-h-10 w-10 flex-none items-center justify-center rounded-[2px] border-0 bg-transparent p-0 text-secondary transition-[transform,color] duration-160 ease-ink hover:bg-inset hover:text-ink active:scale-[0.985] md:min-h-9 md:w-8"
             :aria-label="themeAriaLabel"
             :title="themeAriaLabel"
             @click="emit('cycleTheme')"
@@ -263,25 +366,25 @@ onBeforeUnmount(() => {
             <Sun
               :size="16"
               :stroke-width="1.65"
-              class="od-icon theme-glyph theme-light"
+              class="hidden size-4 shrink-0 [[data-theme-pref='light']_&]:inline-block"
               aria-hidden="true"
             />
             <Moon
               :size="16"
               :stroke-width="1.65"
-              class="od-icon theme-glyph theme-dark"
+              class="hidden size-4 shrink-0 [[data-theme-pref='dark']_&]:inline-block"
               aria-hidden="true"
             />
             <Monitor
               :size="16"
               :stroke-width="1.65"
-              class="od-icon theme-glyph theme-system"
+              class="hidden size-4 shrink-0 [[data-theme-pref='system']_&]:inline-block"
               aria-hidden="true"
             />
           </button>
           <button
             type="button"
-            class="quiet utility-lang"
+            class="inline-flex min-h-10 flex-none items-center justify-center border-0 bg-transparent px-1.5 font-sans font-ui-medium text-[13px] leading-normal tracking-[0.02em] whitespace-nowrap text-secondary transition-[transform,color] duration-160 ease-ink hover:text-ink active:scale-[0.985] md:min-h-9"
             :lang="nextLanguage"
             :aria-label="nextLangAriaLabel"
             @click="emit('toggleLocale')"

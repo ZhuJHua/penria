@@ -33,6 +33,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
+import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -138,11 +139,15 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
 </script>
 
 <template>
-  <div class="editor-toolbar-wrap">
-    <div class="od-cluster editor-tools" role="toolbar" :aria-label="t(locale, 'editorPageTitle')">
+  <div>
+    <div
+      class="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar scroll-px-2 py-0.5 pr-4 md:flex-wrap md:overflow-visible md:py-0 md:pr-0"
+      role="toolbar"
+      :aria-label="t(locale, 'editorPageTitle')"
+    >
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolBold')"
         :title="t(locale, 'editorToolBold')"
         :aria-pressed="isActive('bold')"
@@ -150,12 +155,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleBold().run()"
       >
-        <Bold :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Bold :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolItalic')"
         :title="t(locale, 'editorToolItalic')"
         :aria-pressed="isActive('italic')"
@@ -163,12 +168,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleItalic().run()"
       >
-        <Italic :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Italic :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="isZh ? '下划线' : 'Underline'"
         :title="isZh ? '下划线' : 'Underline'"
         :aria-pressed="isActive('underline')"
@@ -176,12 +181,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleUnderline().run()"
       >
-        <Underline :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Underline :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolStrike')"
         :title="t(locale, 'editorToolStrike')"
         :aria-pressed="isActive('strike')"
@@ -189,12 +194,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleStrike().run()"
       >
-        <Strikethrough :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Strikethrough :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="isZh ? '高亮' : 'Highlight'"
         :title="isZh ? '高亮' : 'Highlight'"
         :aria-pressed="isActive('highlight')"
@@ -202,12 +207,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleHighlight().run()"
       >
-        <Highlighter :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Highlighter :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolCode')"
         :title="t(locale, 'editorToolCode')"
         :aria-pressed="isActive('code')"
@@ -215,12 +220,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleCode().run()"
       >
-        <Code :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Code :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolLink')"
         :title="t(locale, 'editorToolLink')"
         :aria-pressed="isActive('link')"
@@ -228,12 +233,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="emit('openLink')"
       >
-        <Link2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Link2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolH2')"
         :title="t(locale, 'editorToolH2')"
         :aria-pressed="isActive('heading', { level: 2 })"
@@ -241,12 +246,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleHeading({ level: 2 }).run()"
       >
-        <Heading2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Heading2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolH3')"
         :title="t(locale, 'editorToolH3')"
         :aria-pressed="isActive('heading', { level: 3 })"
@@ -254,12 +259,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleHeading({ level: 3 }).run()"
       >
-        <Heading3 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Heading3 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="isZh ? '四级标题' : 'Heading 4'"
         :title="isZh ? '四级标题' : 'Heading 4'"
         :aria-pressed="isActive('heading', { level: 4 })"
@@ -267,12 +272,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleHeading({ level: 4 }).run()"
       >
-        <Heading4 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Heading4 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolQuote')"
         :title="t(locale, 'editorToolQuote')"
         :aria-pressed="isActive('blockquote')"
@@ -280,12 +285,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleBlockquote().run()"
       >
-        <Quote :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Quote :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolBulletList')"
         :title="t(locale, 'editorToolBulletList')"
         :aria-pressed="isActive('bulletList')"
@@ -293,12 +298,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleBulletList().run()"
       >
-        <List :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <List :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolOrderedList')"
         :title="t(locale, 'editorToolOrderedList')"
         :aria-pressed="isActive('orderedList')"
@@ -306,12 +311,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleOrderedList().run()"
       >
-        <ListOrdered :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <ListOrdered :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolTaskList')"
         :title="t(locale, 'editorToolTaskList')"
         :aria-pressed="isActive('taskList')"
@@ -319,12 +324,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleTaskList().run()"
       >
-        <CheckSquare :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <CheckSquare :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolCodeBlock')"
         :title="t(locale, 'editorToolCodeBlock')"
         :aria-pressed="isCodeBlockActive"
@@ -332,13 +337,13 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().toggleCodeBlock().run()"
       >
-        <Code2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Code2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
-      <div ref="calloutWrapRef" class="action-menu">
+      <div ref="calloutWrapRef" class="relative inline-flex flex-none">
         <button
           type="button"
-          class="button"
+          :class="EDITOR_UI.toolButton"
           :aria-label="t(locale, 'editorToolCallout')"
           :title="t(locale, 'editorToolCallout')"
           :aria-pressed="isActive('callout')"
@@ -348,99 +353,99 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
           @mousedown.prevent
           @click="calloutMenuOpen = !calloutMenuOpen"
         >
-          <Info :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-          <ChevronDown :size="12" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <Info :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <ChevronDown :size="12" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
         </button>
-        <div v-if="calloutMenuOpen" class="action-menu-panel action-menu-start" role="menu">
+        <div v-if="calloutMenuOpen" :class="[EDITOR_UI.menuPanel, 'start-0']" role="menu">
           <button
             v-for="opt in calloutOptions"
             :key="opt.variant"
             type="button"
             role="menuitem"
-            class="action-menu-item"
+            :class="EDITOR_UI.menuItem"
             @mousedown.prevent
             @click="insertCallout(opt.variant)"
           >
-            <span class="action-menu-label">{{ opt.label }}</span>
+            <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{ opt.label }}</span>
           </button>
         </div>
       </div>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="isZh ? '行内公式' : 'Inline math'"
         :title="isZh ? '行内公式 ($…$)' : 'Inline math ($…$)'"
         :disabled="!editor || disabled"
         @mousedown.prevent
         @click="insertInlineMath"
       >
-        <Sigma :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Sigma :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="isZh ? '块级公式' : 'Math block'"
         :title="isZh ? '块级公式 (KaTeX)' : 'Math block (KaTeX)'"
         :disabled="!editor || disabled"
         @mousedown.prevent
         @click="insertBlockMath"
       >
-        <SquareSigma :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <SquareSigma :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="isZh ? 'Mermaid 图表' : 'Mermaid diagram'"
         :title="isZh ? 'Mermaid 图表' : 'Mermaid diagram'"
         :disabled="!editor || disabled"
         @mousedown.prevent
         @click="insertMermaid"
       >
-        <Workflow :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Workflow :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolImage')"
         :title="t(locale, 'editorToolImage')"
         :disabled="!editor || disabled"
         @mousedown.prevent
         @click="triggerMedia('image')"
       >
-        <ImagePlus :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <ImagePlus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolAudio')"
         :title="t(locale, 'editorToolAudio')"
         :disabled="!editor || disabled"
         @mousedown.prevent
         @click="triggerMedia('audio')"
       >
-        <Music :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Music :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolVideo')"
         :title="t(locale, 'editorToolVideo')"
         :disabled="!editor || disabled"
         @mousedown.prevent
         @click="triggerMedia('video')"
       >
-        <Film :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Film :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolDetails')"
         :title="t(locale, 'editorToolDetails')"
         :aria-pressed="isActive('details')"
@@ -454,12 +459,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
             .run()
         "
       >
-        <ChevronsUpDown :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <ChevronsUpDown :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolTabs')"
         :title="t(locale, 'editorToolTabs')"
         :aria-pressed="isActive('tabs')"
@@ -467,12 +472,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().setTabs(['Tab 1', 'Tab 2']).run()"
       >
-        <PanelTop :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <PanelTop :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolColumns')"
         :title="t(locale, 'editorToolColumns')"
         :aria-pressed="isActive('columns')"
@@ -480,12 +485,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
         @mousedown.prevent
         @click="editor?.chain().focus().setColumns(2).run()"
       >
-        <Columns2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Columns2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolTable')"
         :title="t(locale, 'editorToolTable')"
         :aria-pressed="isTableActive"
@@ -495,34 +500,34 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
           editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
         "
       >
-        <Table :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Table :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
 
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.toolButton"
         :aria-label="t(locale, 'editorToolDivider')"
         :title="t(locale, 'editorToolDivider')"
         :disabled="!editor || disabled"
         @mousedown.prevent
         @click="editor?.chain().focus().setHorizontalRule().run()"
       >
-        <Minus :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Minus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
     </div>
 
     <fieldset
       v-if="isCodeBlockActive && editor"
-      class="od-fieldset od-cluster editor-context-bar"
+      class="border-0 m-0 p-0 min-w-0 flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-hairline"
       :aria-label="t(locale, 'editorToolCodeBlock')"
     >
-      <label class="meta" for="editor-code-filename">
+      <label :class="EDITOR_UI.meta" for="editor-code-filename">
         {{ isZh ? "文件名" : "Filename" }}
       </label>
       <input
         id="editor-code-filename"
         type="text"
-        class="input editor-context-input"
+        class="w-[min(260px,100%)] min-w-0 max-w-full min-h-[32px] px-2 py-1 border border-hairline rounded-[2px] bg-paper text-ink font-mono text-[13px] transition-colors duration-[var(--ink-theme)] ease-out focus:border-secondary"
         :placeholder="isZh ? '可选，如 index.ts' : 'Optional, e.g. index.ts'"
         :value="codeFilename"
         :disabled="disabled"
@@ -532,12 +537,12 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
 
     <fieldset
       v-if="isTableActive && editor"
-      class="od-fieldset od-cluster editor-context-bar"
+      class="border-0 m-0 p-0 min-w-0 flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-hairline"
       :aria-label="t(locale, 'editorToolTable')"
     >
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.button"
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().addRowAfter().run()"
@@ -546,7 +551,7 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.button"
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().deleteRow().run()"
@@ -555,7 +560,7 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.button"
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().addColumnAfter().run()"
@@ -564,7 +569,7 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.button"
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().deleteColumn().run()"
@@ -573,7 +578,7 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.buttonDanger"
         data-tone="error"
         :disabled="disabled"
         @mousedown.prevent
@@ -584,19 +589,3 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
     </fieldset>
   </div>
 </template>
-
-<style scoped>
-.editor-context-bar {
-  margin-block-start: 8px;
-  padding-block-start: 8px;
-  border-block-start: 1px solid var(--hairline);
-}
-
-.editor-context-input {
-  inline-size: min(260px, 100%);
-  min-block-size: 32px;
-  padding: 4px 8px;
-  font-family: var(--mono);
-  font-size: 13px;
-}
-</style>

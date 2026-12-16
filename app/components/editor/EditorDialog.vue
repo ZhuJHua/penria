@@ -2,6 +2,7 @@
 import { X } from "lucide-vue-next";
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { type Locale, t } from "#shared/i18n";
+import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -78,24 +79,38 @@ function handleBackdropClick(event: MouseEvent) {
   <dialog
     :id="id"
     ref="dialogRef"
-    class="dialog"
-    :class="{ drawer: variant === 'drawer' }"
+    :class="[
+      'dialog text-ink bg-paper border border-hairline max-w-none p-0',
+      variant === 'drawer'
+        ? 'my-0 me-0 ms-auto h-[100dvh] max-h-[100dvh] w-[min(440px,100%)] rounded-none'
+        : 'm-auto w-[min(560px,calc(100%-24px))] sm:w-[min(560px,calc(100%-40px))] max-h-[min(86dvh,720px)] rounded-[3px]',
+    ]"
     :aria-label="title"
     @cancel="handleCancel"
     @click="handleBackdropClick"
     @keydown.esc="handleCancel"
   >
-    <div v-if="open" class="dialog-inner">
-      <div class="dialog-head">
-        <h2>{{ title }}</h2>
+    <div
+      v-if="open"
+      :class="[
+        'min-w-0',
+        variant === 'drawer'
+          ? 'pt-5 pb-[calc(24px+env(safe-area-inset-bottom))] ps-[max(16px,env(safe-area-inset-left))] pe-[max(16px,env(safe-area-inset-right))] md:ps-6 md:pe-[max(24px,env(safe-area-inset-right))]'
+          : 'pt-5 pb-6 px-4 md:px-6',
+      ]"
+    >
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="font-serif font-reading-semibold text-[26px] leading-[1.4] m-0">
+          {{ title }}
+        </h2>
         <button
           v-if="dismissible"
           type="button"
-          class="quiet icon-button"
+          :class="EDITOR_UI.iconButton"
           :aria-label="t(locale, 'close')"
           @click="emit('close')"
         >
-          <X :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <X :size="16" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
         </button>
       </div>
       <slot />

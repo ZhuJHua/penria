@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import "~/assets/css/desk.css";
 import "~/assets/css/editor.css";
 
 import type { Editor } from "@tiptap/core";
@@ -57,6 +56,7 @@ import {
   ALLOWED_VIDEO_MIME,
   copyToClipboard,
   createIdempotencyKey,
+  EDITOR_UI,
   type FeedbackTone,
   fromDatetimeLocal,
   getFieldDescribedBy,
@@ -1114,140 +1114,169 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <div class="desk editorbar">
+    <div :class="[EDITOR_UI.desk, 'pb-2 md:pb-3 border-b border-hairline mb-6 md:mb-8']">
       <h1 class="sr-only">{{ t(locale, "editorPageTitle") }}</h1>
 
-      <div class="editor-top">
-        <div class="od-cluster">
-          <a href="/admin" class="quiet">
-            <ArrowLeft :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="/admin" :class="EDITOR_UI.quiet">
+            <ArrowLeft :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "navArticles") }}
           </a>
-          <span class="semantic-stamp" :data-tone="statusTone">{{ statusText }}</span>
-          <span v-if="saveLabel" class="meta" :data-tone="saveTone" role="status">
+          <span
+            class="inline-flex items-center gap-[5px] max-w-full w-fit px-1.5 py-px border border-hairline text-metadata bg-transparent font-sans font-ui-semibold text-[12px] leading-[1.55] [overflow-wrap:anywhere] data-[tone]:border-feedback-line data-[tone]:text-feedback-text data-[tone]:bg-feedback-bg"
+            :data-tone="statusTone"
+          >
+            {{ statusText }}
+          </span>
+          <span
+            v-if="saveLabel"
+            :class="[
+              EDITOR_UI.meta,
+              'inline-flex items-center gap-1.5 data-[tone]:text-feedback-text',
+            ]"
+            :data-tone="saveTone"
+            role="status"
+          >
             {{ saveLabel }}
           </span>
         </div>
 
-        <div class="od-cluster editor-actions">
+        <div class="flex flex-wrap items-center gap-1.5">
           <button
             v-if="dirty || savePhase === 'error'"
             type="button"
-            class="button"
+            :class="EDITOR_UI.actionButton"
             :disabled="actionBusy || conflict || savePhase === 'saving'"
             @click="void performSave()"
           >
-            <Save :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <Save :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "saveDraft") }}
           </button>
 
-          <button type="button" class="button" @click="settingsOpen = true">
-            <SlidersHorizontal :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <button type="button" :class="EDITOR_UI.actionButton" @click="settingsOpen = true">
+            <SlidersHorizontal
+              :size="15"
+              :stroke-width="1.65"
+              class="shrink-0"
+              aria-hidden="true"
+            />
             {{ t(locale, "editorActionSettings") }}
           </button>
 
           <button
             type="button"
-            class="button"
+            :class="EDITOR_UI.actionButton"
             :aria-label="locale === 'zh-CN' ? 'Markdown 导入 / 导出' : 'Markdown'"
             @click="markdownOpen = true"
           >
-            <FileCode2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <FileCode2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             Markdown
           </button>
 
-          <button type="button" class="button" @click="previewOpen = true">
-            <Eye :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <button type="button" :class="EDITOR_UI.actionButton" @click="previewOpen = true">
+            <Eye :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "editorActionPreview") }}
           </button>
 
           <button
             type="button"
-            class="button primary"
+            :class="EDITOR_UI.actionButtonPrimary"
             :disabled="conflict || actionBusy"
             @click="openPublishDialog"
           >
-            <Send :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <Send :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ publishLabel }}
           </button>
 
-          <div v-if="hasMoreMenuItems" ref="moreMenuWrapRef" class="action-menu">
+          <div v-if="hasMoreMenuItems" ref="moreMenuWrapRef" class="relative inline-flex">
             <button
               type="button"
-              class="button"
+              :class="EDITOR_UI.actionButton"
               :aria-label="t(locale, 'moreActions')"
               :aria-expanded="moreMenuOpen"
               aria-haspopup="menu"
               :disabled="actionBusy"
               @click="moreMenuOpen = !moreMenuOpen"
             >
-              <MoreHorizontal :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+              <MoreHorizontal :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             </button>
-            <div v-if="moreMenuOpen" class="action-menu-panel" role="menu">
+            <div v-if="moreMenuOpen" :class="[EDITOR_UI.menuPanel, 'end-0']" role="menu">
               <a
                 v-if="liveSlug"
-                class="action-menu-item"
+                :class="EDITOR_UI.menuItem"
                 role="menuitem"
                 :href="`/posts/${encodeURIComponent(liveSlug)}`"
                 target="_blank"
                 rel="noopener noreferrer"
                 @click="moreMenuOpen = false"
               >
-                <ExternalLink :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-                <span class="action-menu-label">{{ t(locale, "editorViewPublished") }}</span>
+                <ExternalLink :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{
+                  t(locale, "editorViewPublished")
+                }}</span>
               </a>
 
               <button
                 v-if="isScheduled"
                 type="button"
                 role="menuitem"
-                class="action-menu-item"
+                :class="EDITOR_UI.menuItem"
                 :disabled="actionBusy || conflict"
                 @click="
                   moreMenuOpen = false;
                   withdrawOpen = true;
                 "
               >
-                <CalendarX2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-                <span class="action-menu-label">{{ t(locale, "editorCancelSchedule") }}</span>
+                <CalendarX2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{
+                  t(locale, "editorCancelSchedule")
+                }}</span>
               </button>
 
               <button
                 v-else-if="isPublished"
                 type="button"
                 role="menuitem"
-                class="action-menu-item"
+                :class="EDITOR_UI.menuItem"
                 :disabled="actionBusy || conflict"
                 @click="
                   moreMenuOpen = false;
                   withdrawOpen = true;
                 "
               >
-                <Undo2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-                <span class="action-menu-label">{{ t(locale, "editorActionWithdraw") }}</span>
+                <Undo2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{
+                  t(locale, "editorActionWithdraw")
+                }}</span>
               </button>
 
               <button
                 v-if="canDiscard"
                 type="button"
                 role="menuitem"
-                class="action-menu-item"
+                :class="EDITOR_UI.menuItem"
                 :disabled="actionBusy"
                 @click="
                   moreMenuOpen = false;
                   discardOpen = true;
                 "
               >
-                <RotateCcw :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-                <span class="action-menu-label">{{ t(locale, "editorActionDiscard") }}</span>
+                <RotateCcw :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{
+                  t(locale, "editorActionDiscard")
+                }}</span>
               </button>
 
               <template v-if="postMeta">
-                <hr v-if="liveSlug || isPublished || canDiscard" class="action-menu-sep">
+                <hr
+                  v-if="liveSlug || isPublished || canDiscard"
+                  class="my-1 mx-0.5 border-0 border-t border-hairline"
+                >
                 <button
                   type="button"
                   role="menuitem"
-                  class="action-menu-item"
+                  :class="EDITOR_UI.menuItemDanger"
                   data-tone="error"
                   :disabled="actionBusy"
                   @click="
@@ -1255,8 +1284,10 @@ onBeforeUnmount(() => {
                     deleteOpen = true;
                   "
                 >
-                  <Trash2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-                  <span class="action-menu-label">{{ t(locale, "editorActionDelete") }}</span>
+                  <Trash2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                  <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{
+                    t(locale, "editorActionDelete")
+                  }}</span>
                 </button>
               </template>
             </div>
@@ -1274,19 +1305,19 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div class="prose-column editor-area">
-      <div v-if="sessionExpired" class="editor-banner-gap">
+    <div class="prose-column">
+      <div v-if="sessionExpired" class="mb-5">
         <EditorSessionNotice :locale="locale" new-tab />
       </div>
 
-      <div v-if="conflict" class="surface-inset form-stack editor-banner-gap">
-        <p class="feedback-note" data-tone="error" role="alert">
+      <div v-if="conflict" :class="[EDITOR_UI.surfaceInset, 'grid gap-4 content-start mb-5']">
+        <p :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
           {{ t(locale, reviewProtection ? "protectionConflict" : "editorConflict") }}
         </p>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="button"
+            :class="EDITOR_UI.button"
             :disabled="actionBusy"
             @click="void handleReloadLatest()"
           >
@@ -1294,16 +1325,16 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="button"
+            :class="EDITOR_UI.button"
             :disabled="actionBusy"
             @click="void handleCopyLocalDraft()"
           >
-            <Copy :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <Copy :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "editorConflictCopyMine") }}
           </button>
           <button
             type="button"
-            class="button"
+            :class="EDITOR_UI.buttonDanger"
             data-tone="error"
             :disabled="actionBusy"
             @click="reviewProtection ? (settingsOpen = true) : (replaceConfirmOpen = true)"
@@ -1319,7 +1350,7 @@ onBeforeUnmount(() => {
       <textarea
         id="editor-title"
         ref="titleRef"
-        class="article-title editor-title"
+        :class="EDITOR_UI.titleInput"
         rows="1"
         maxlength="200"
         :disabled="reloading"
@@ -1334,13 +1365,13 @@ onBeforeUnmount(() => {
         "
       />
 
-      <p v-if="stats.wordCount > 0" class="meta input-hint">
+      <p v-if="stats.wordCount > 0" :class="[EDITOR_UI.meta, 'mb-3']">
         {{
           `${stats.wordCount} · ${tf(locale, "readingMinutes", { minutes: stats.readingTimeMinutes })}`
         }}
       </p>
 
-      <div class="editor-body">
+      <div class="min-h-[45vh]">
         <ClientOnly>
           <LazyPenriaEditor
             :key="editorKey"
@@ -1364,7 +1395,7 @@ onBeforeUnmount(() => {
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
           <template #fallback>
-            <p class="meta">{{ t(locale, "loading") }}</p>
+            <p :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
           </template>
         </ClientOnly>
       </div>
@@ -1434,20 +1465,23 @@ onBeforeUnmount(() => {
       :dismissible="!actionBusy"
       @close="!actionBusy && (publishOpen = false)"
     >
-      <div class="editor-publish-panel">
-        <div class="editor-publish-summary">
+      <div class="grid gap-4">
+        <div class="grid gap-1.5 px-3.5 py-3 bg-inset border border-hairline rounded-[2px]">
           <strong>{{ manuscript.title.trim() || t(locale, "untitled") }}</strong>
-          <span class="meta">
+          <span :class="EDITOR_UI.meta">
             /posts/{{ manuscript.slug.trim() || "auto" }}{{
               categoryName ? ` · ${categoryName}` : ""
             }}
           </span>
         </div>
 
-        <fieldset class="od-fieldset segmented" :aria-label="t(locale, 'editorPublishTiming')">
+        <fieldset
+          class="border-0 m-0 p-0 min-w-0 flex flex-wrap gap-1"
+          :aria-label="t(locale, 'editorPublishTiming')"
+        >
           <button
             type="button"
-            class="filter"
+            :class="EDITOR_UI.filter"
             :aria-pressed="publishTiming === 'now'"
             @click="
               publishTiming = 'now';
@@ -1458,7 +1492,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="filter"
+            :class="EDITOR_UI.filter"
             :aria-pressed="publishTiming === 'schedule'"
             @click="
               publishTiming = 'schedule';
@@ -1469,12 +1503,15 @@ onBeforeUnmount(() => {
           </button>
         </fieldset>
 
-        <div v-if="publishTiming === 'schedule'" class="field">
-          <label for="publish-schedule-input">{{ t(locale, "editorMetaSchedule") }}</label>
+        <div v-if="publishTiming === 'schedule'" :class="EDITOR_UI.field">
+          <label :class="EDITOR_UI.fieldLabel" for="publish-schedule-input">{{
+            t(locale, "editorMetaSchedule")
+          }}</label>
           <input
             id="publish-schedule-input"
             v-model="scheduleDraft"
             type="datetime-local"
+            :class="EDITOR_UI.input"
             :disabled="actionBusy"
             :aria-invalid="scheduleError ? 'true' : undefined"
             :aria-describedby="
@@ -1485,13 +1522,13 @@ onBeforeUnmount(() => {
             "
             @input="scheduleError = null"
           >
-          <p id="publish-schedule-input-hint" class="meta">
+          <p id="publish-schedule-input-hint" :class="EDITOR_UI.meta">
             {{ tf(locale, "editorLocalTimezoneHint", { tz: localTimeZone }) }}
           </p>
           <p
             v-if="scheduleError"
             id="publish-schedule-input-error"
-            class="field-error"
+            :class="EDITOR_UI.feedbackError"
             data-tone="error"
             role="alert"
           >
@@ -1499,17 +1536,24 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <div class="editor-publish-actions">
-          <button type="button" class="button" :disabled="actionBusy" @click="publishOpen = false">
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3 border-t border-hairline"
+        >
+          <button
+            type="button"
+            :class="EDITOR_UI.button"
+            :disabled="actionBusy"
+            @click="publishOpen = false"
+          >
             {{ t(locale, "cancel") }}
           </button>
           <button
             type="button"
-            class="button primary"
+            :class="EDITOR_UI.buttonPrimary"
             :disabled="actionBusy"
             @click="void handlePublish(publishTiming, scheduleDraft)"
           >
-            <Send :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <Send :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{
               publishTiming === "schedule"
                 ? t(locale, "editorPublishScheduled")
@@ -1605,7 +1649,7 @@ onBeforeUnmount(() => {
 
     <div
       v-if="toastState"
-      class="toast"
+      :class="EDITOR_UI.toast"
       :data-tone="toastState.tone"
       role="status"
       aria-live="polite"
@@ -1614,9 +1658,3 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
-
-<style scoped>
-.editor-banner-gap {
-  margin-block-end: 20px;
-}
-</style>

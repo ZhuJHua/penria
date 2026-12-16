@@ -82,11 +82,14 @@ function onSubmit() {
 </script>
 
 <template>
-  <fieldset :disabled="props.busy || upload" class="form-stack moment-compose">
+  <fieldset
+    :disabled="props.busy || upload"
+    class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start mb-6"
+  >
     <textarea
       ref="inputRef"
       v-model="contentMd"
-      class="input"
+      class="w-full min-w-0 max-w-full min-h-36 resize-y leading-[1.65] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-[180ms] ease-out focus:border-secondary"
       rows="5"
       :aria-label="t(locale, 'navMoments')"
       :placeholder="t(locale, 'momentWrite')"
@@ -94,12 +97,12 @@ function onSubmit() {
     />
     <input
       v-model="tags"
-      class="input"
+      class="w-full min-w-0 max-w-full min-h-[42px] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-[180ms] ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
       :aria-invalid="invalid"
       :aria-label="t(locale, 'editorMetaTags')"
       :placeholder="t(locale, 'momentTags')"
     >
-    <p v-if="invalid" role="alert" data-tone="error">
+    <p v-if="invalid" role="alert" data-tone="error" class="text-[14px] text-feedback-text">
       {{ t(locale, "momentTagLimit") }}
     </p>
     <input
@@ -109,16 +112,16 @@ function onSubmit() {
       accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
       @change="onFileChange"
     >
-    <p v-if="failed" role="alert" data-tone="error">
+    <p v-if="failed" role="alert" data-tone="error" class="text-[14px] text-feedback-text">
       {{ t(locale, "errorGeneric") }}
     </p>
-    <div class="od-cluster">
+    <div class="flex flex-wrap items-center gap-3 min-w-0">
       <Button variant="quiet" @click="fileRef?.click()">
         <Icon :icon="ImagePlus" :size="16" />
         {{ t(locale, "editorToolImage") }}
       </Button>
       <select
-        class="quiet"
+        class="min-h-[36px] px-2.5 py-1 border border-hairline rounded-[2px] bg-paper text-secondary text-[14px]/[1.5] font-sans font-ui-medium transition-colors duration-[160ms] ease-ink hover:text-ink hover:bg-inset focus:border-secondary"
         :aria-label="t(locale, 'visibility')"
         :value="privateNote ? 'private' : 'public'"
         @change="privateNote = ($event.target as HTMLSelectElement).value === 'private'"

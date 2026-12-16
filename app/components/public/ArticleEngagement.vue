@@ -64,25 +64,46 @@ function handleApprovedComment() {
 </script>
 
 <template>
-  <div v-if="targetKind === 'post' || visitor.failed.value" class="reader-actions">
+  <div
+    v-if="targetKind === 'post' || visitor.failed.value"
+    class="mt-8 mb-5 flex flex-wrap items-center gap-3"
+  >
     <button
       v-if="targetKind === 'post'"
       type="button"
-      class="button"
+      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9"
       :aria-pressed="visitor.liked.value"
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
     >
-      <Heart :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+      <Heart
+        :size="15"
+        :stroke-width="1.65"
+        class="size-[15px] shrink-0 fill-none"
+        aria-hidden="true"
+      />
       {{ visitor.liked.value ? messages.liked : messages.like }}
-      <span class="meta">{{ likes }}</span>
+      <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
+        {{ likes }}
+      </span>
     </button>
-    <span v-if="failed" role="alert" class="meta" data-tone="error">
+    <span
+      v-if="failed"
+      role="alert"
+      class="inline-flex items-center gap-1.5 font-sans font-ui-regular text-[13px] leading-[1.65] text-feedback-text tabular-nums"
+      data-tone="error"
+    >
       {{ messages.errorGeneric }}
     </span>
-    <div v-if="visitor.failed.value" role="status" class="od-cluster">
-      <span class="meta">{{ messages.visitorStatusLoadFailed }}</span>
-      <button type="button" class="quiet" @click="visitor.refresh()">
+    <div v-if="visitor.failed.value" role="status" class="flex flex-wrap items-center gap-2">
+      <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
+        {{ messages.visitorStatusLoadFailed }}
+      </span>
+      <button
+        type="button"
+        class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
+        @click="visitor.refresh()"
+      >
         {{ messages.visitorReloadStatus }}
       </button>
     </div>

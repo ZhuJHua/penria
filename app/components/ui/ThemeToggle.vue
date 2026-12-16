@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import type { ClassValue } from "clsx";
 import { Monitor, Moon, Sun } from "lucide-vue-next";
 import { computed } from "vue";
 import { t, tf } from "#shared/i18n";
 import { useAdminLocale } from "~/composables/useAdminLocale";
+import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
+import { cn } from "./utils";
+
+const props = defineProps<{
+  class?: ClassValue;
+}>();
 
 const { locale, theme, cycleTheme } = useAdminLocale();
 
@@ -21,13 +28,13 @@ const ariaLabel = computed(() => tf(locale.value, "themeSwitchAria", { current: 
 <template>
   <button
     type="button"
-    class="quiet icon-button"
+    :class="cn(buttonVariants({ variant: 'icon' }), props.class)"
     :aria-label="ariaLabel"
     :title="label"
     @click="cycleTheme"
   >
-    <Icon :icon="Sun" class="theme-glyph theme-light" />
-    <Icon :icon="Moon" class="theme-glyph theme-dark" />
-    <Icon :icon="Monitor" class="theme-glyph theme-system" />
+    <Icon :icon="Sun" :size="16" class="hidden [[data-theme-pref=light]_&]:inline-block" />
+    <Icon :icon="Moon" :size="16" class="hidden [[data-theme-pref=dark]_&]:inline-block" />
+    <Icon :icon="Monitor" :size="16" class="hidden [[data-theme-pref=system]_&]:inline-block" />
   </button>
 </template>

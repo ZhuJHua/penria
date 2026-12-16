@@ -36,29 +36,61 @@ usePublicHead(() => ({ title: title.value }));
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else class="stream">
-    <header class="page-head">
-      <h1 class="page-title">{{ title }}</h1>
+  <div v-else class="mx-auto min-w-0 max-w-[var(--stream)]">
+    <header class="mb-8">
+      <h1
+        :class="[
+          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
+          locale === 'en'
+            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
+            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
+        ]"
+      >
+        {{ title }}
+      </h1>
     </header>
-    <p v-if="yearGroups.length === 0" class="empty">{{ t(locale, "archiveEmpty") }}</p>
+    <p v-if="yearGroups.length === 0" class="py-5 text-metadata">{{ t(locale, "archiveEmpty") }}</p>
     <section v-for="[ year, months ] in yearGroups" :key="year">
-      <h2 class="archive-year">{{ year }}</h2>
-      <section v-for="group in months" :key="group.month" class="archive-month">
-        <h3>{{ formatArchiveMonth(year, group.month.slice(5), locale) }}</h3>
-        <ul class="archive-list">
-          <li v-for="post in group.posts" :key="post.slug">
-            <NuxtLink :to="`/posts/${encodeURIComponent(post.slug)}`">
+      <h2
+        class="border-b border-hairline pb-[9px] font-serif font-reading-semibold text-[30px] leading-[1.35] transition-[border-color] duration-180 ease-out"
+      >
+        {{ year }}
+      </h2>
+      <section
+        v-for="(group, index) in months"
+        :key="group.month"
+        :class="[
+          'grid grid-cols-1 gap-1.5 py-5 transition-[border-color] duration-180 ease-out md:grid-cols-[94px_minmax(0,1fr)] md:gap-x-4 md:gap-y-0',
+          index > 0 && 'border-t border-hairline',
+        ]"
+      >
+        <h3 class="font-sans font-ui-medium text-[16px] leading-[1.6]">
+          {{ formatArchiveMonth(year, group.month.slice(5), locale) }}
+        </h3>
+        <ul class="m-0 grid list-none gap-3 p-0">
+          <li
+            v-for="post in group.posts"
+            :key="post.slug"
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
+          >
+            <NuxtLink
+              class="font-serif font-reading-semibold text-[19px] leading-[1.45] no-underline [overflow-wrap:anywhere] hover:underline"
+              :to="`/posts/${encodeURIComponent(post.slug)}`"
+            >
               <span
                 v-if="post.passwordProtected"
-                class="lock-mark"
+                class="mr-2 inline-flex align-baseline text-metadata"
                 :aria-label="t(locale, 'protectedPost')"
                 role="img"
               >
-                <Lock :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+                <Lock :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
               </span>
               {{ post.title || t(locale, "untitled") }}
             </NuxtLink>
-            <time class="meta" :datetime="post.publishedAt">
+            <time
+              class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+              :datetime="post.publishedAt"
+            >
               {{ formatMonthDay(post.publishedAt) }}
             </time>
           </li>

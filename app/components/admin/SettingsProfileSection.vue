@@ -186,22 +186,27 @@ const lockedHint = computed(() =>
 <template>
   <section
     id="site-profile"
-    class="settings-section"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-[180ms] ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-profile-heading"
   >
-    <h2 id="settings-profile-heading" class="section-title">
+    <h2
+      id="settings-profile-heading"
+      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
+    >
       {{ t(locale, "settingsGroupProfile") }}
     </h2>
 
-    <form class="form-stack" novalidate @submit.prevent="handleSubmit">
+    <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSubmit">
       <FeedbackNote v-if="props.locked" tone="warning">
         {{ t(locale, "settingsLockedByConfig") }}
       </FeedbackNote>
       <FeedbackNote v-if="error" tone="error">{{ error }}</FeedbackNote>
 
-      <fieldset class="od-fieldset form-stack" :disabled="saving">
-        <div class="form-grid">
+      <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="saving">
+        <div
+          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
+        >
           <Field
             :label="t(locale, 'settingsSiteName')"
             html-for="settings-title"
@@ -391,11 +396,13 @@ const lockedHint = computed(() =>
 
         <Checkline v-model="rssFullText" :label="t(locale, 'settingsRssFull')" />
 
-        <div class="settings-section-footer">
-          <span class="meta">
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"
+        >
+          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             {{ t(locale, dirty ? "settingsSectionDirty" : "settingsSectionSaved") }}
           </span>
-          <div class="od-cluster">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <Button type="button" :disabled="saving || !dirty" @click="applyDraftFrom(baseline)">
               {{ t(locale, "discardChanges") }}
             </Button>

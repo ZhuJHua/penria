@@ -30,9 +30,18 @@ usePublicHead(() => ({ title: title.value }));
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else class="stream">
-    <header class="page-head">
-      <h1 class="page-title">{{ title }}</h1>
+  <div v-else class="mx-auto min-w-0 max-w-[var(--stream)]">
+    <header class="mb-8">
+      <h1
+        :class="[
+          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
+          locale === 'en'
+            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
+            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
+        ]"
+      >
+        {{ title }}
+      </h1>
     </header>
     <BookmarkDirectory
       v-if="taxonomy.categoryTree.length > 0 || taxonomy.tags.length > 0"
@@ -40,7 +49,11 @@ usePublicHead(() => ({ title: title.value }));
       :category-tree="taxonomy.categoryTree"
       :tags="taxonomy.tags"
     />
-    <h2 class="section-title">{{ t(locale, "allArticles") }}</h2>
+    <h2
+      class="mb-6 font-serif font-reading-semibold text-[26px] leading-[1.4] [overflow-wrap:anywhere] md:mb-7"
+    >
+      {{ t(locale, "allArticles") }}
+    </h2>
     <PostStream :posts="posts" :locale="locale" />
   </div>
 </template>

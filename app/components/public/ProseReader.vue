@@ -5,6 +5,7 @@ import type { TocItem } from "#shared/schema";
 import TocContents from "~/components/public/TocContents.vue";
 import { copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
+import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 import { enhanceRichBlocks, revealHashTarget } from "~/utils/rich-blocks";
 
 const props = defineProps<{
@@ -37,6 +38,7 @@ function safeDecodeHash(hash: string): string {
 
 let disposeRichBlocks: (() => void) | undefined;
 let disposeDiagrams: (() => void) | undefined;
+let disposeLightbox: (() => void) | undefined;
 let resizeObserver: ResizeObserver | null = null;
 let rafId = 0;
 
@@ -71,6 +73,9 @@ function syncProseLabels() {
   if (!prose) return;
   const permalink = t(props.locale, "permalink");
   const copyCodeLabel = t(props.locale, "copyCode");
+  const diagramSource = t(props.locale, "diagramSource");
+  const diagramView = t(props.locale, "diagramView");
+  const diagramExpand = t(props.locale, "diagramExpand");
   for (const anchor of prose.querySelectorAll(".heading-anchor")) {
     anchor.setAttribute("aria-label", permalink);
   }
@@ -78,13 +83,21 @@ function syncProseLabels() {
     button.textContent = copyCodeLabel;
     delete button.dataset.label;
   }
+  for (const button of prose.querySelectorAll<HTMLElement>("[data-diagram-toggle]")) {
+    button.textContent = button.dataset.showingSource === "true" ? diagramView : diagramSource;
+  }
+  for (const button of prose.querySelectorAll<HTMLElement>("[data-diagram-expand]")) {
+    button.textContent = diagramExpand;
+  }
 }
 
 function mountProseEnhancements() {
   disposeRichBlocks?.();
   disposeDiagrams?.();
+  disposeLightbox?.();
   disposeRichBlocks = undefined;
   disposeDiagrams = undefined;
+  disposeLightbox = undefined;
 
   const prose = proseRef.value;
   if (!prose) return;
@@ -92,10 +105,13 @@ function mountProseEnhancements() {
   if (props.hasMermaid) {
     document.body.dataset.diagramSource = t(props.locale, "diagramSource");
     document.body.dataset.diagramView = t(props.locale, "diagramView");
+    document.body.dataset.diagramExpand = t(props.locale, "diagramExpand");
   }
 
-  disposeDiagrams = enhanceDiagrams(prose);
+  const getLocale = () => props.locale;
+  disposeDiagrams = enhanceDiagrams(prose, { getLocale });
   disposeRichBlocks = enhanceRichBlocks(prose);
+  disposeLightbox = enhanceMediaLightbox(prose, { getLocale });
   syncProseLabels();
 
   if (window.location.hash.length > 1) {
@@ -163,17 +179,19 @@ watch(
   () => props.locale,
   () => {
     if (!import.meta.client) return;
-    syncProseLabels();
     if (props.hasMermaid) {
       document.body.dataset.diagramSource = t(props.locale, "diagramSource");
       document.body.dataset.diagramView = t(props.locale, "diagramView");
+      document.body.dataset.diagramExpand = t(props.locale, "diagramExpand");
     }
+    syncProseLabels();
   },
 );
 
 onBeforeUnmount(() => {
   disposeRichBlocks?.();
   disposeDiagrams?.();
+  disposeLightbox?.();
   resizeObserver?.disconnect();
   if (rafId) window.cancelAnimationFrame(rafId);
   if (import.meta.client) {
@@ -188,26 +206,49 @@ onBeforeUnmount(() => {
 <template>
   <div ref="rootRef">
     <div
-      class="reader-progress"
+      class="reader-progress pointer-events-none fixed inset-x-0 top-0 z-40 h-[1.5px]"
       aria-hidden="true"
       :style="{ '--reading-progress': String(readingProgress) }"
     >
-      <span />
+      <span
+        class="block h-full origin-left bg-ink [transform:scaleX(var(--reading-progress,0))] transition-[transform,background-color] duration-160 ease-ink"
+      />
     </div>
-    <div :class="['reader-grid prose-column', { 'reader-with-toc': hasToc }]">
-      <article ref="centerRef" class="reader-center">
+    <div
+      :class="[
+        'mx-auto w-full min-w-0 max-w-[var(--stream)]',
+        hasToc &&
+          'lg:grid lg:max-w-[calc(var(--stream)+var(--reading-rail)+32px)] lg:grid-cols-[minmax(0,var(--stream))_var(--reading-rail)] lg:items-start lg:gap-8 xl:max-w-[calc(var(--stream)+var(--reading-rail)+40px)] xl:gap-10',
+      ]"
+    >
+      <article
+        ref="centerRef"
+        :class="[
+          'min-w-0 lg:col-start-1',
+          hasToc
+            ? '[&_:is(h2,h3,h4)[id]]:[scroll-margin-top:calc(var(--header-height)+var(--toc-bar-height,46px)+16px)] lg:[&_:is(h2,h3,h4)[id]]:[scroll-margin-top:calc(var(--header-height)+16px)]'
+            : '[&_:is(h2,h3,h4)[id]]:[scroll-margin-top:calc(var(--header-height)+16px)]',
+        ]"
+      >
         <slot name="before-toc" />
-        <details v-if="hasToc" ref="mobileTocRef" class="toc-inline">
-          <summary ref="mobileTocSummaryRef">
+        <details
+          v-if="hasToc"
+          ref="mobileTocRef"
+          class="toc-inline group sticky top-[var(--header-height)] z-20 mb-6 block border-y border-hairline bg-paper font-sans font-ui-regular text-[14px] leading-[1.55] lg:hidden"
+        >
+          <summary
+            ref="mobileTocSummaryRef"
+            class="flex min-h-10 list-none items-center gap-2 font-ui-medium md:min-h-11 [&::-webkit-details-marker]:hidden"
+          >
             {{ tocTitle }}
             <ChevronDown
               :size="16"
               :stroke-width="1.65"
-              class="od-icon toc-chevron"
+              class="ml-auto size-4 shrink-0 transition-transform duration-160 ease-ink group-open:rotate-180"
               aria-hidden="true"
             />
           </summary>
-          <TocContents :items="toc" :locale="locale" :active-id="activeHeadingId" />
+          <TocContents :items="toc" :locale="locale" :active-id="activeHeadingId" inline />
         </details>
         <div
           ref="proseRef"
@@ -218,8 +259,12 @@ onBeforeUnmount(() => {
         />
         <slot name="after-prose" />
       </article>
-      <nav v-if="hasToc" class="toc-rail" :aria-label="tocTitle">
-        <p>{{ tocTitle }}</p>
+      <nav
+        v-if="hasToc"
+        class="sticky top-[calc(var(--header-height)+24px)] hidden max-h-[calc(100dvh-var(--header-height)-40px)] overflow-auto overscroll-contain border-l border-hairline py-1 pl-[15px] font-sans font-ui-regular text-[14px] leading-[1.55] transition-[border-color] duration-180 ease-out [scrollbar-width:thin] lg:col-start-2 lg:block"
+        :aria-label="tocTitle"
+      >
+        <p class="font-ui-semibold">{{ tocTitle }}</p>
         <TocContents :items="toc" :locale="locale" :active-id="activeHeadingId" />
       </nav>
     </div>

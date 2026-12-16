@@ -42,9 +42,9 @@ const canDismiss = computed(() => props.dismissible ?? !props.busy);
     initial-focus-selector="[data-confirm-cancel]"
     @close="emit('close')"
   >
-    <div class="form-stack">
+    <div class="grid gap-4 content-start">
       <FeedbackNote :tone="props.destructive ? 'error' : 'info'">{{ props.message }}</FeedbackNote>
-      <div class="od-cluster">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
         <Button data-confirm-cancel="" :disabled="props.busy" @click="emit('close')">
           {{ props.cancelLabel ?? t(locale, "cancel") }}
         </Button>

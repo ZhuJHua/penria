@@ -357,8 +357,11 @@ async function handleConfirmDeleteTag() {
 
 <template>
   <section aria-labelledby="taxonomy-heading">
-    <div class="page-head desk-heading">
-      <h1 id="taxonomy-heading" class="page-title">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
+      <h1
+        id="taxonomy-heading"
+        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
+      >
         {{ t(locale, "adminTaxonomyTitle") }}
       </h1>
       <Button
@@ -382,9 +385,9 @@ async function handleConfirmDeleteTag() {
         :options="tabOptions"
       />
 
-      <div v-if="loadState === 'error'" class="form-stack" style="padding-block: 20px;">
+      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
         <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="loadTaxonomy">
             <Icon :icon="RefreshCw" :size="14" />
             {{ t(locale, "retry") }}
@@ -392,7 +395,9 @@ async function handleConfirmDeleteTag() {
         </div>
       </div>
 
-      <p v-else-if="loadState === 'loading'" class="empty">{{ t(locale, "loading") }}</p>
+      <p v-else-if="loadState === 'loading'" class="text-metadata py-5">
+        {{ t(locale, "loading") }}
+      </p>
 
       <template v-else-if="tab === 'categories'">
         <CategoryBranch
@@ -407,12 +412,21 @@ async function handleConfirmDeleteTag() {
           @add-sub="handleAddSubcategory"
           @delete="deleteCatTarget = $event"
         />
-        <p v-else class="empty">{{ t(locale, "adminCategoryEmpty") }}</p>
+        <p v-else class="text-metadata py-5">{{ t(locale, "adminCategoryEmpty") }}</p>
       </template>
 
       <template v-else>
-        <form class="taxonomy-form" novalidate @submit.prevent="handleCreateTag">
-          <Field :label="t(locale, 'adminNewTag')" html-for="new-tag-name" :error="newTagError">
+        <form
+          class="flex flex-wrap items-start gap-2 py-3.5"
+          novalidate
+          @submit.prevent="handleCreateTag"
+        >
+          <Field
+            class="flex-[1_1_220px] max-w-[460px]"
+            :label="t(locale, 'adminNewTag')"
+            html-for="new-tag-name"
+            :error="newTagError"
+          >
             <input
               id="new-tag-name"
               ref="newTagInputRef"
@@ -426,29 +440,35 @@ async function handleConfirmDeleteTag() {
               @input="newTagError && (newTagError = null)"
             >
           </Field>
-          <Button type="submit" :disabled="busy || !newTagName.trim()">
+          <Button
+            class="sm:mt-[29px] min-h-[42px]"
+            type="submit"
+            :disabled="busy || !newTagName.trim()"
+          >
             <Icon :icon="Plus" :size="15" />
             {{ t(locale, "add") }}
           </Button>
         </form>
 
-        <ul class="desk-list desk-panel">
-          <li v-if="tags.length === 0" class="empty">{{ t(locale, "adminTagEmpty") }}</li>
+        <ul class="list-none m-0 p-0 border-t border-hairline">
+          <li v-if="tags.length === 0" class="text-metadata py-4">
+            {{ t(locale, "adminTagEmpty") }}
+          </li>
           <li
             v-for="(tag, idx) in tags"
             v-else
             :key="tag.id"
-            class="desk-row taxonomy-row"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-[180ms] ease-out"
             :data-tag-row="tag.id"
           >
-            <div class="od-field">
-              <span class="admin-note-title">{{ tag.name }}</span>
-              <span class="meta">
-                <span class="slug">/{{ tag.slug }}</span> ·
+            <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
+              <span class="font-ui-semibold text-ink">{{ tag.name }}</span>
+              <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+                <span class="font-mono">/{{ tag.slug }}</span> ·
                 {{ tf(locale, "articleCount", { count: tag.postCount ?? 0 }) }}
               </span>
             </div>
-            <div class="desk-row-actions">
+            <div class="inline-flex flex-wrap items-center justify-start md:justify-end gap-1.5">
               <Button variant="quiet" :disabled="busy" @click="openTagDialog(tag)">
                 <Icon :icon="Pencil" :size="14" />
                 {{ t(locale, "edit") }}
@@ -484,8 +504,10 @@ async function handleConfirmDeleteTag() {
       initial-focus-selector="#cat-name"
       @close="!busy && (catDialogOpen = false)"
     >
-      <form class="form-stack" novalidate @submit.prevent="handleSaveCategory">
-        <div class="form-grid">
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveCategory">
+        <div
+          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
+        >
           <Field :label="t(locale, 'adminCategoryName')" html-for="cat-name" required>
             <input
               id="cat-name"
@@ -500,7 +522,7 @@ async function handleConfirmDeleteTag() {
           <Field :label="t(locale, 'adminCategorySlug')" html-for="cat-slug">
             <input
               id="cat-slug"
-              class="slug"
+              class="font-mono"
               maxlength="120"
               :spellcheck="false"
               :disabled="busy"
@@ -539,7 +561,7 @@ async function handleConfirmDeleteTag() {
 
         <FieldError :message="catError" />
 
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="busy">
             {{ busy ? t(locale, "saving") : t(locale, "adminCategorySave") }}
           </Button>
@@ -557,8 +579,10 @@ async function handleConfirmDeleteTag() {
       initial-focus-selector="#tag-edit-name"
       @close="!busy && (editingTag = null)"
     >
-      <form class="form-stack" novalidate @submit.prevent="handleSaveTag">
-        <div class="form-grid">
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveTag">
+        <div
+          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
+        >
           <Field :label="t(locale, 'adminCategoryName')" html-for="tag-edit-name" required>
             <input
               id="tag-edit-name"
@@ -572,7 +596,7 @@ async function handleConfirmDeleteTag() {
           <Field :label="t(locale, 'adminCategorySlug')" html-for="tag-edit-slug">
             <input
               id="tag-edit-slug"
-              class="slug"
+              class="font-mono"
               maxlength="120"
               :spellcheck="false"
               :disabled="busy"
@@ -585,7 +609,7 @@ async function handleConfirmDeleteTag() {
           </Field>
         </div>
         <FieldError :message="tagEditError" />
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="busy">
             {{ busy ? t(locale, "saving") : t(locale, "save") }}
           </Button>

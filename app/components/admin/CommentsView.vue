@@ -280,8 +280,13 @@ function returnFocusAfterDelete() {
 
 <template>
   <section aria-labelledby="admin-letters-heading">
-    <div class="page-head desk-heading">
-      <h1 id="admin-letters-heading" ref="headingRef" tabindex="-1" class="page-title">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
+      <h1
+        id="admin-letters-heading"
+        ref="headingRef"
+        tabindex="-1"
+        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
+      >
         {{ t(locale, "adminLettersTitle") }}
       </h1>
     </div>
@@ -299,9 +304,9 @@ function returnFocusAfterDelete() {
 
       <SessionNotice v-if="notice === 'inline'" new-tab />
 
-      <div v-if="loadState === 'error'" class="form-stack" style="padding-block: 20px;">
+      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
         <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="loadComments">
             <Icon :icon="RefreshCw" :size="14" />
             {{ t(locale, "retry") }}
@@ -309,24 +314,38 @@ function returnFocusAfterDelete() {
         </div>
       </div>
 
-      <div v-else class="admin-notes" aria-live="polite">
-        <p v-if="loadState === 'loading' && !data" class="empty">{{ t(locale, "loading") }}</p>
-        <p v-else-if="comments.length === 0" class="empty">{{ t(locale, "adminLettersEmpty") }}</p>
+      <div v-else class="grid gap-0" aria-live="polite">
+        <p v-if="loadState === 'loading' && !data" class="text-metadata py-5">
+          {{ t(locale, "loading") }}
+        </p>
+        <p v-else-if="comments.length === 0" class="text-metadata py-5">
+          {{ t(locale, "adminLettersEmpty") }}
+        </p>
         <article
           v-for="(comment, index) in comments"
           v-else
           :key="comment.id"
-          class="admin-note"
+          class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-[180ms] ease-out"
           :data-comment-row="comment.id"
           tabindex="-1"
         >
           <!-- Sanitized server-side via renderCommentMarkdown. -->
           <!-- eslint-disable-next-line vue/no-v-html -->
-          <div class="letter-message" dir="auto" v-html="comment.contentHtml" />
+          <div
+            class="mt-1 whitespace-pre-wrap wrap-anywhere [&_p+p]:mt-2"
+            dir="auto"
+            v-html="comment.contentHtml"
+          />
 
-          <div class="od-cluster meta" style="margin-block-start: 8px;">
-            <strong class="admin-note-title">{{ comment.authorName }}</strong>
-            <span v-if="comment.isAuthor" class="letter-label" lang="en">
+          <div
+            class="flex flex-wrap items-center gap-2 min-w-0 mt-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+          >
+            <strong class="font-ui-semibold text-ink">{{ comment.authorName }}</strong>
+            <span
+              v-if="comment.isAuthor"
+              class="tracking-[0.08em] text-[11px] text-metadata"
+              lang="en"
+            >
               {{ t(locale, "letterAuthorBadge") }}
             </span>
             <SemanticStamp
@@ -357,6 +376,7 @@ function returnFocusAfterDelete() {
               ·
               <a
                 v-if="comment.postStatus === 'published'"
+                class="hover:text-ink hover:underline"
                 :href="`${comment.targetKind === 'page' ? '' : '/posts'}/${encodeURIComponent(comment.targetSlug)}`"
               >
                 {{ comment.targetTitle }}
@@ -370,12 +390,18 @@ function returnFocusAfterDelete() {
             </span>
           </div>
 
-          <details v-if="!comment.isAuthor" style="margin-block-start: 6px;">
-            <summary class="quiet meta">{{ t(locale, "adminLetterContactDetails") }}</summary>
-            <p class="meta" style="margin-block-start: 4px;">{{ contactInfo(comment) }}</p>
+          <details v-if="!comment.isAuthor" class="mt-1.5">
+            <summary
+              class="inline-flex items-center gap-1.5 min-h-[30px] text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-[160ms] ease-ink"
+            >
+              {{ t(locale, "adminLetterContactDetails") }}
+            </summary>
+            <p class="mt-1 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              {{ contactInfo(comment) }}
+            </p>
           </details>
 
-          <div class="od-cluster">
+          <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2">
             <Button
               v-if="comment.status === 'pending'"
               variant="primary"
@@ -394,6 +420,7 @@ function returnFocusAfterDelete() {
             </Button>
             <ActionMenu
               :label="t(locale, 'moreActions')"
+              align="start"
               :disabled="busy"
               :items="buildMoreItems(comment, index)"
             />
@@ -401,7 +428,7 @@ function returnFocusAfterDelete() {
 
           <form
             v-if="replyTarget === comment.id"
-            class="admin-inline form-stack"
+            class="mt-2.5 max-w-[520px] grid gap-4 content-start"
             novalidate
             @submit.prevent="handleReplySubmit(comment.id)"
           >
@@ -428,7 +455,7 @@ function returnFocusAfterDelete() {
                 @input="replyError && (replyError = null)"
               />
             </Field>
-            <div class="od-cluster">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
               <Button type="submit" variant="primary" :disabled="busy">
                 <Icon :icon="Send" :size="14" />
                 {{ replyPrompt(locale, comment.status).submit }}

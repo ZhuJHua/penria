@@ -3,7 +3,7 @@ import { RefreshCw } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
 import { t } from "#shared/i18n";
 import EditorSessionNotice from "~/components/editor/EditorSessionNotice.vue";
-import { useEditorLocale } from "~/components/editor/editor-helpers";
+import { EDITOR_UI, useEditorLocale } from "~/components/editor/editor-helpers";
 import PostEditorWorkspace from "~/components/editor/PostEditorWorkspace.vue";
 import {
   AdminApiError,
@@ -107,31 +107,36 @@ watch(postId, (id) => {
 </script>
 
 <template>
-  <div v-if="state.status === 'loading'" class="desk">
-    <p class="empty">{{ t(locale, "loading") }}</p>
+  <div v-if="state.status === 'loading'" :class="EDITOR_UI.desk">
+    <p class="text-metadata py-5">{{ t(locale, "loading") }}</p>
   </div>
 
-  <div v-else-if="state.status === 'unauthorized'" class="desk">
+  <div v-else-if="state.status === 'unauthorized'" :class="EDITOR_UI.desk">
     <EditorSessionNotice :locale="locale" />
   </div>
 
-  <div v-else-if="state.status === 'error'" class="desk form-stack">
-    <p class="feedback-note" data-tone="error" role="alert">{{ t(locale, "loadFailed") }}</p>
-    <div class="od-cluster">
-      <button type="button" class="button" @click="void loadPost()">
-        <RefreshCw :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+  <div v-else-if="state.status === 'error'" :class="[EDITOR_UI.desk, 'grid gap-4 content-start']">
+    <p :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+      {{ t(locale, "loadFailed") }}
+    </p>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" :class="EDITOR_UI.button" @click="void loadPost()">
+        <RefreshCw :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "retry") }}
       </button>
-      <a class="button" href="/admin">
+      <a :class="EDITOR_UI.button" href="/admin">
         {{ t(locale, "navArticles") }}
       </a>
     </div>
   </div>
 
-  <div v-else-if="state.status === 'not_found'" class="desk form-stack">
-    <h1 class="page-title">{{ t(locale, "draftNotFound") }}</h1>
+  <div
+    v-else-if="state.status === 'not_found'"
+    :class="[EDITOR_UI.desk, 'grid gap-4 content-start']"
+  >
+    <h1 :class="EDITOR_UI.pageTitle">{{ t(locale, "draftNotFound") }}</h1>
     <div>
-      <a class="button" href="/admin">
+      <a :class="EDITOR_UI.button" href="/admin">
         {{ t(locale, "navArticles") }}
       </a>
     </div>

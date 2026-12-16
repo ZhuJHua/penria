@@ -1,10 +1,6 @@
 /* Public & shared stylesheet — must never import admin, editor, or setup CSS. */
-@import "./layers.css";
-
 @import "tailwindcss" source(none);
 @import "./tokens.css";
-@import "./od-layout.css";
-@import "./foundations.css";
 
 @source "../../layouts";
 @source "../../pages";
@@ -12,7 +8,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
-@theme {
+@theme inline {
   --color-paper: var(--paper);
   --color-inset: var(--inset);
   --color-ink: var(--ink);
@@ -20,9 +16,70 @@
   --color-metadata: var(--metadata);
   --color-hairline: var(--hairline);
 
+  --color-sand-3: var(--sand3);
+  --color-sand-6: var(--sand6);
+  --color-sand-9: var(--sand9);
+  --color-sand-10: var(--sand10);
+  --color-sand-11: var(--sand11);
+  --color-sand-12: var(--sand12);
+
+  --color-feedback-bg: var(--feedback-bg);
+  --color-feedback-line: var(--feedback-line);
+  --color-feedback-edge: var(--feedback-edge);
+  --color-feedback-text: var(--feedback-text);
+  --color-feedback-accent: var(--feedback-accent);
+
+  --color-danger: var(--red11);
+  --color-danger-bg: var(--red3);
+  --color-danger-line: var(--red6);
+  --color-danger-edge: var(--red7);
+  --color-danger-accent: var(--red9);
+
   --font-serif: var(--serif);
   --font-sans: var(--sans);
   --font-mono: var(--mono);
+
+  --ease-ink: var(--ink-ease);
+  --ease-ink-exit: var(--ink-exit);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility font-reading-light {
+  font-weight: var(--reading-weight-light);
+}
+@utility font-reading-regular {
+  font-weight: var(--reading-weight-regular);
+}
+@utility font-reading-medium {
+  font-weight: var(--reading-weight-medium);
+}
+@utility font-reading-semibold {
+  font-weight: var(--reading-weight-semibold);
+}
+@utility font-reading-bold {
+  font-weight: var(--reading-weight-bold);
+}
+
+@utility font-ui-light {
+  font-weight: var(--interface-weight-light);
+}
+@utility font-ui-regular {
+  font-weight: var(--interface-weight-regular);
+}
+@utility font-ui-medium {
+  font-weight: var(--interface-weight-medium);
+}
+@utility font-ui-semibold {
+  font-weight: var(--interface-weight-semibold);
+}
+@utility font-ui-bold {
+  font-weight: var(--interface-weight-bold);
 }
 
 @layer base {
@@ -168,5 +225,239 @@
   [tabindex="-1"]:focus,
   [tabindex="-1"]:focus-visible {
     outline: none;
+  }
+}
+
+/* Native hidden, closed-dialog, and reduced-motion states stay unlayered. */
+[hidden]:not([hidden="until-found" i]),
+dialog:not([open]) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+
+  :is([data-paper-enter], [data-ink-stagger], [data-ink-update], .toast, .dialog),
+  .dialog::backdrop {
+    animation: none;
+  }
+
+  .dialog[open] {
+    transform: none;
+  }
+}
+
+/* CSS-only motion, sliding ink track, and native <dialog> top-layer primitives. */
+@layer components {
+  [data-ink-group][data-ink-ready] > [aria-current],
+  [data-ink-group][data-ink-ready] > [aria-pressed="true"],
+  [data-ink-group][data-ink-ready] > [aria-checked="true"],
+  [data-ink-group][data-ink-ready] > [data-active="true"] {
+    box-shadow: none;
+  }
+
+  .ink-track {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: clip;
+    pointer-events: none;
+  }
+
+  /* Scrollable nav bars clip via their own scrollport so the sliding marker stays visible past clientWidth. */
+  [data-ink-scrollable] > .ink-track {
+    inset: 0 auto 0 0;
+    min-inline-size: 100%;
+    overflow: visible;
+  }
+
+  .ink-marker {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: block;
+    inline-size: 1px;
+    block-size: 1px;
+    transform-origin: 0 0;
+    pointer-events: none;
+    background: var(--ink);
+    transition:
+      transform var(--ink-slide) var(--ink-ease),
+      background-color var(--ink-theme) ease-out;
+  }
+
+  [data-ink-pill] > .ink-track > .ink-marker {
+    background: var(--inset);
+  }
+
+  .dialog::backdrop {
+    background: color-mix(in srgb, var(--ink) 24%, transparent);
+    backdrop-filter: blur(1px);
+  }
+
+  [data-paper-enter] {
+    animation: paper-enter var(--ink-page) var(--ink-ease) both;
+  }
+
+  [data-paper-enter="next"],
+  [data-paper-enter="back"] {
+    animation-name: paper-step;
+  }
+
+  [data-paper-enter="back"] {
+    --ink-step-offset: -10px;
+  }
+
+  [data-paper-enter="next"] {
+    --ink-step-offset: 10px;
+  }
+
+  [data-ink-stagger] {
+    animation: ink-row var(--ink-fast) var(--ink-ease) var(--ink-delay, 0ms) both;
+  }
+
+  [data-ink-update] {
+    animation: ink-update var(--ink-theme) var(--ink-ease) both;
+  }
+
+  [data-ink-flowing] {
+    overflow: clip;
+  }
+
+  @keyframes paper-enter {
+    from {
+      opacity: 0.72;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes paper-step {
+    from {
+      opacity: 0.65;
+      transform: translateX(var(--ink-step-offset));
+    }
+  }
+
+  @keyframes ink-row {
+    from {
+      opacity: 0.7;
+    }
+  }
+
+  @keyframes ink-update {
+    from {
+      opacity: 0.55;
+      transform: translateY(2px);
+    }
+  }
+
+  @keyframes ink-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes ink-toast-out {
+    to {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @keyframes ink-dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.985);
+    }
+  }
+
+  @keyframes ink-dialog-out {
+    to {
+      opacity: 0;
+      transform: translateY(4px) scale(0.985);
+    }
+  }
+
+  @keyframes ink-backdrop-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes ink-backdrop-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @supports (overlay: auto) and (transition-behavior: allow-discrete) {
+    .dialog {
+      opacity: 0;
+      transform: translateY(4px) scale(0.985);
+      transition:
+        opacity var(--ink-fast) var(--ink-exit),
+        transform var(--ink-fast) var(--ink-exit),
+        display var(--ink-fast) allow-discrete,
+        overlay var(--ink-fast) allow-discrete,
+        color var(--ink-theme) ease-out,
+        background-color var(--ink-theme) ease-out,
+        border-color var(--ink-theme) ease-out;
+    }
+
+    .dialog[open] {
+      opacity: 1;
+      transform: none;
+      transition-duration: var(--ink-fast);
+      transition-timing-function: var(--ink-ease);
+    }
+
+    .dialog::backdrop {
+      opacity: 0;
+      transition:
+        opacity var(--ink-fast) var(--ink-exit),
+        display var(--ink-fast) allow-discrete,
+        overlay var(--ink-fast) allow-discrete;
+    }
+
+    .dialog[open]::backdrop {
+      opacity: 1;
+      transition-duration: var(--ink-fast);
+      transition-timing-function: var(--ink-ease);
+    }
+
+    @starting-style {
+      .dialog[open] {
+        opacity: 0.96;
+        transform: translateY(4px) scale(0.985);
+      }
+
+      .dialog[open]::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+
+  @supports not ((overlay: auto) and (transition-behavior: allow-discrete)) {
+    .dialog[open] {
+      animation: ink-dialog-in var(--ink-page) var(--ink-ease) both;
+    }
+
+    .dialog[open]::backdrop {
+      animation: ink-backdrop-in var(--ink-page) var(--ink-ease) both;
+    }
+
+    .dialog[open][data-motion-leaving] {
+      animation: ink-dialog-out var(--ink-fast) var(--ink-exit) both;
+    }
+
+    .dialog[open][data-motion-leaving]::backdrop {
+      animation: ink-backdrop-out var(--ink-fast) var(--ink-exit) both;
+    }
   }
 }

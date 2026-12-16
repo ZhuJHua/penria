@@ -193,21 +193,27 @@ function jumpToSection(id: SectionId) {
 
 <template>
   <section aria-labelledby="admin-settings-title">
-    <div class="page-head desk-heading">
-      <h1 id="admin-settings-title" class="page-title">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
+      <h1
+        id="admin-settings-title"
+        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
+      >
         {{ t(locale, "adminSettingsTitle") }}
       </h1>
     </div>
 
     <SessionNotice v-if="loadState === 'unauthorized' && !settings" />
 
-    <p v-else-if="loadState === 'loading' && !settings" class="meta">
+    <p
+      v-else-if="loadState === 'loading' && !settings"
+      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+    >
       {{ t(locale, "loading") }}
     </p>
 
-    <div v-else-if="loadState === 'error' && !settings" class="form-stack">
+    <div v-else-if="loadState === 'error' && !settings" class="grid gap-4 content-start">
       <FeedbackNote tone="error">{{ error || t(locale, "loadFailed") }}</FeedbackNote>
-      <div class="od-cluster">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
         <Button @click="loadSettings">
           <Icon :icon="RefreshCw" :size="14" />
           <span>{{ t(locale, "retry") }}</span>
@@ -216,22 +222,25 @@ function jumpToSection(id: SectionId) {
     </div>
 
     <template v-else-if="settings">
-      <div v-if="sessionExpired" style="margin-block-end: 20px;">
+      <div v-if="sessionExpired" class="mb-5">
         <SessionNotice new-tab />
       </div>
 
-      <div class="settings-layout">
+      <div
+        class="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)] gap-3 lg:gap-x-10 lg:gap-y-5 items-start [&>*]:min-w-0"
+      >
         <nav
           ref="navRef"
-          class="settings-index"
+          class="group/snav sticky isolate z-20 top-[var(--header-height)] lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -mx-[max(var(--gutter),env(safe-area-inset-left))] px-[max(var(--gutter),env(safe-area-inset-left))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-[180ms] ease-out"
           data-ink-group="settings"
+          data-ink-scrollable=""
           :aria-label="t(locale, 'adminSettingsGroups')"
         >
           <a
             v-for="section in SETTINGS_SECTIONS"
             :key="section.id"
             :href="`#${section.id}`"
-            class="quiet"
+            class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] lg:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-[160ms] ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
             :data-ink-item="section.id"
             :aria-current="activeSection === section.id ? 'location' : undefined"
             @click.prevent="jumpToSection(section.id)"
@@ -239,7 +248,7 @@ function jumpToSection(id: SectionId) {
             <span>{{ t(locale, section.labelKey) }}</span>
             <template v-if="dirtyMap[section.id]">
               <span
-                class="settings-dirty-dot"
+                class="inline-block size-1.5 rounded-full bg-ink shrink-0"
                 aria-hidden="true"
                 :title="t(locale, 'unsavedChanges')"
               />

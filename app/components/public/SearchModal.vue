@@ -146,27 +146,34 @@ defineExpose({ open, close });
 <template>
   <dialog
     ref="dialogRef"
-    class="dialog search-dialog"
+    class="dialog mx-auto mt-[max(16px,env(safe-area-inset-top))] mb-auto w-[min(560px,calc(100%-24px))] max-w-none max-h-[calc(100dvh-32px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-hidden rounded-[3px] border border-hairline bg-paper p-0 text-ink sm:mt-[min(12dvh,96px)] sm:w-[min(560px,calc(100%-40px))] sm:max-h-[min(86dvh,720px)]"
     aria-labelledby="search-title"
     @close="onClose"
   >
-    <div class="dialog-inner">
-      <div class="dialog-head">
-        <h2 id="search-title">{{ t(locale, "searchTitle") }}</h2>
+    <div
+      class="flex min-w-0 max-h-[calc(100dvh-32px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden px-4 py-4 sm:max-h-[min(82dvh,640px)] sm:px-6 sm:pt-5 sm:pb-6"
+    >
+      <div class="mb-3 flex flex-none items-center justify-between gap-2">
+        <h2
+          id="search-title"
+          class="font-serif font-reading-semibold text-[22px] leading-[1.3] sm:text-[26px] sm:leading-[1.4]"
+        >
+          {{ t(locale, "searchTitle") }}
+        </h2>
         <button
           type="button"
-          class="quiet icon-button"
+          class="inline-flex min-h-10 w-10 items-center justify-center rounded-[2px] border-0 bg-transparent p-0 text-secondary transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink active:scale-[0.985] md:min-h-9 md:w-8"
           :aria-label="t(locale, 'close')"
           @click="close"
         >
-          <X :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <X :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
         </button>
       </div>
       <input
         ref="inputRef"
         v-model="query"
         type="search"
-        class="input"
+        class="min-h-[42px] w-full min-w-0 max-w-full flex-none rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary"
         role="combobox"
         aria-autocomplete="list"
         aria-controls="results"
@@ -180,8 +187,18 @@ defineExpose({ open, close });
         @input="onInput"
         @keydown="onKeyDown"
       >
-      <p role="status" class="meta">{{ status }}</p>
-      <button v-if="failed" type="button" class="button" @click="onRetry">
+      <p
+        role="status"
+        class="flex-none font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [&:not(:empty)]:py-3"
+      >
+        {{ status }}
+      </p>
+      <button
+        v-if="failed"
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center gap-[7px] self-start rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
+        @click="onRetry"
+      >
         {{ t(locale, "retry") }}
       </button>
       <div
@@ -189,25 +206,35 @@ defineExpose({ open, close });
         ref="listRef"
         role="listbox"
         :aria-label="t(locale, 'searchResultsLabel')"
-        class="search-list"
+        class="mt-3 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0 empty:hidden"
       >
         <NuxtLink
           v-for="(item, index) in results"
           :id="`result-${index}`"
           :key="item.slug"
           :to="`/posts/${encodeURIComponent(item.slug)}`"
-          class="search-result"
+          class="grid w-full gap-0.5 border-0 border-t border-hairline px-2 py-[11px] text-start no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:bg-inset aria-[selected=true]:bg-inset sm:py-[9px]"
           tabindex="-1"
           role="option"
           :aria-selected="selected === index"
           @mouseenter="selected = index"
           @click="close"
         >
-          <span class="result-title">{{ item.title }}</span>
-          <span class="meta">{{ item.snippet }}</span>
+          <span
+            class="font-serif font-reading-semibold text-[18px] leading-[1.45] [overflow-wrap:anywhere]"
+          >
+            {{ item.title }}
+          </span>
+          <span
+            class="line-clamp-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+          >
+            {{ item.snippet }}
+          </span>
         </NuxtLink>
       </div>
-      <div class="search-keyboard meta">
+      <div
+        class="mt-3 hidden flex-none flex-wrap gap-x-3 gap-y-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums sm:flex"
+      >
         <span>↑ ↓ {{ t(locale, "searchKeySelect") }}</span>
         <span>↵ {{ t(locale, "searchKeyOpen") }}</span>
         <span>Esc {{ t(locale, "searchKeyClose") }}</span>

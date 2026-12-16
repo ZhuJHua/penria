@@ -26,7 +26,10 @@ const svgData = computed(() => {
 </script>
 
 <template>
-  <div v-if="svgData" class="qr-box">
+  <div
+    v-if="svgData"
+    class="grid place-items-center size-[168px] border border-hairline bg-white p-2 text-metadata text-center text-[13px]/[1.3]"
+  >
     <svg
       role="img"
       :aria-label="props.label"

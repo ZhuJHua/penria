@@ -1,9 +1,16 @@
 <script setup lang="ts">
+import type { ClassValue } from "clsx";
 import { Globe } from "lucide-vue-next";
 import { computed } from "vue";
 import { t } from "#shared/i18n";
 import { useAdminLocale } from "~/composables/useAdminLocale";
+import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
+import { cn } from "./utils";
+
+const props = defineProps<{
+  class?: ClassValue;
+}>();
 
 const { locale, toggleLocale } = useAdminLocale();
 
@@ -16,17 +23,26 @@ const ariaLabel = computed(() =>
 <template>
   <button
     type="button"
-    class="quiet language-choices"
+    :class="
+      cn(
+        buttonVariants({ variant: 'quiet' }),
+        'min-h-10 md:min-h-[34px] hover:not-disabled:no-underline motion-safe:active:not-disabled:scale-[0.985]',
+        props.class,
+      )
+    "
     :aria-label="ariaLabel"
     :title="ariaLabel"
     @click="toggleLocale"
   >
-    <span lang="zh-CN" :class="['od-row', isZh && 'current']" style="--od-gap: 4px;">
+    <span
+      lang="zh-CN"
+      :class="cn('inline-flex items-center gap-1 min-w-0', isZh && 'text-ink font-ui-semibold')"
+    >
       <Icon :icon="Globe" :size="15" />
       {{ t(locale, "localeShortZh") }}
     </span>
-    <span class="divider" aria-hidden="true">/</span>
-    <span lang="en" :class="[!isZh && 'current']">
+    <span class="text-metadata px-0.5" aria-hidden="true">/</span>
+    <span lang="en" :class="cn(!isZh && 'text-ink font-ui-semibold')">
       {{ t(locale, "localeShortEn") }}
     </span>
   </button>

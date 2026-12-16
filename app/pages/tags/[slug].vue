@@ -46,10 +46,24 @@ usePublicHead(() => ({ title: title.value }));
 </script>
 
 <template>
-  <div v-if="data" class="stream">
-    <header class="page-head">
-      <h1 class="page-title">{{ title }}</h1>
-      <NuxtLink class="quiet" to="/categories">{{ t(locale, "browseAll") }}</NuxtLink>
+  <div v-if="data" class="mx-auto min-w-0 max-w-[var(--stream)]">
+    <header class="mb-8">
+      <h1
+        :class="[
+          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
+          locale === 'en'
+            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
+            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
+        ]"
+      >
+        {{ title }}
+      </h1>
+      <NuxtLink
+        class="mt-1.5 inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"
+        to="/categories"
+      >
+        {{ t(locale, "browseAll") }}
+      </NuxtLink>
     </header>
     <PostStream :posts="data.posts" :locale="locale" />
   </div>

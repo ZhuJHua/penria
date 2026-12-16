@@ -94,19 +94,23 @@ async function confirmDeleteMoment() {
 
 <template>
   <section>
-    <header class="page-head">
-      <h1 class="page-title">{{ t(locale, "navMoments") }}</h1>
+    <header class="mb-8">
+      <h1
+        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
+      >
+        {{ t(locale, "navMoments") }}
+      </h1>
     </header>
 
     <SessionNotice v-if="unauthorized" />
 
     <template v-else>
       <SessionNotice v-if="writeUnauthorized" />
-      <p v-if="failed" role="alert" data-tone="error">
+      <p v-if="failed" role="alert" data-tone="error" class="mb-3 text-[14px] text-feedback-text">
         {{ t(locale, "errorGeneric") }}
       </p>
 
-      <div v-if="conflict" role="alert" class="od-cluster">
+      <div v-if="conflict" role="alert" class="flex flex-wrap items-center gap-2 min-w-0 mb-4">
         {{ t(locale, "momentConflict") }}
         <Button
           @click="
@@ -123,11 +127,15 @@ async function confirmDeleteMoment() {
         <MomentComposer :key="composerKey" :busy="busy" :commit="commit" />
       </div>
 
-      <p v-if="loading" class="empty">{{ t(locale, "loading") }}</p>
-      <p v-else-if="!items.length" class="empty">{{ t(locale, "momentsEmpty") }}</p>
+      <p v-if="loading" class="text-metadata py-5">{{ t(locale, "loading") }}</p>
+      <p v-else-if="!items.length" class="text-metadata py-5">{{ t(locale, "momentsEmpty") }}</p>
 
-      <ul class="desk-list">
-        <li v-for="item in items" :key="item.id" class="desk-moment">
+      <ul class="list-none m-0 p-0">
+        <li
+          v-for="item in items"
+          :key="item.id"
+          class="py-6 border-t border-hairline wrap-anywhere transition-colors duration-[180ms] ease-out"
+        >
           <MomentComposer
             v-if="editing?.id === item.id"
             :note="editing"
@@ -136,7 +144,9 @@ async function confirmDeleteMoment() {
             :cancel="() => (editing = null)"
           />
           <template v-else>
-            <div class="od-cluster meta">
+            <div
+              class="flex flex-wrap items-center gap-2 min-w-0 mb-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+            >
               <time :datetime="item.createdAt">{{ formatIsoDate(item.createdAt) }}</time>
               <Icon v-if="item.pinned" :icon="Pin" :size="14" />
               <Icon v-if="item.visibility === 'private'" :icon="Lock" :size="14" />
@@ -144,7 +154,10 @@ async function confirmDeleteMoment() {
             </div>
             <!-- eslint-disable-next-line vue/no-v-html -->
             <div class="penria-prose" v-html="item.contentHtml" />
-            <fieldset class="od-cluster" :disabled="busy || Boolean(editing)">
+            <fieldset
+              class="border-0 m-0 p-0 min-w-0 mt-3 flex flex-wrap items-center gap-3"
+              :disabled="busy || Boolean(editing)"
+            >
               <Button variant="quiet" @click="editing = item">
                 {{ t(locale, "edit") }}
               </Button>
@@ -184,7 +197,10 @@ async function confirmDeleteMoment() {
         </li>
       </ul>
 
-      <fieldset class="od-cluster" :disabled="Boolean(editing) || busy || loading">
+      <fieldset
+        class="border-0 m-0 p-0 min-w-0 mt-4 flex flex-wrap items-center gap-3"
+        :disabled="Boolean(editing) || busy || loading"
+      >
         <Button v-if="page > 1" variant="quiet" @click="page = page - 1">
           {{ t(locale, "paginationPrev") }}
         </Button>

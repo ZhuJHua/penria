@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import type { ClassValue } from "clsx";
+import { cn } from "./utils";
+
 const props = defineProps<{
   id?: string;
   name?: string;
   label?: string;
   modelValue: boolean;
   disabled?: boolean;
+  class?: ClassValue;
 }>();
 
 const emit = defineEmits<{
@@ -18,13 +22,22 @@ function onChange(event: Event) {
 </script>
 
 <template>
-  <label class="checkline">
+  <label
+    :class="
+      cn(
+        'flex items-start gap-2 text-[15px] cursor-pointer',
+        props.disabled && 'cursor-default text-metadata',
+        props.class,
+      )
+    "
+  >
     <input
       :id="props.id"
       :name="props.name"
       type="checkbox"
       :checked="props.modelValue"
       :disabled="props.disabled"
+      class="mt-[0.42em] size-[1em] shrink-0 accent-ink"
       @change="onChange"
     >
     <span><slot>{{ props.label }}</slot></span>

@@ -35,6 +35,9 @@ const initialQuote = computed(() => {
 const quote = ref(initialQuote.value);
 const source = ref("");
 const loading = ref(false);
+const quoteLang = computed(() =>
+  quote.value ? detectTextLang(quote.value, props.locale) : undefined,
+);
 
 watch(initialQuote, (next) => {
   quote.value = next;
@@ -76,20 +79,35 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="quote || isHitokoto" class="epigraph" :hidden="!quote">
-    <blockquote :lang="quote ? detectTextLang(quote, locale) : undefined">
-      <span class="quote-line">{{ quote }}</span>
-      <span class="epigraph-source">{{ source }}</span>
+  <div
+    v-if="quote || isHitokoto"
+    class="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-l border-hairline pl-3.5 [overflow-wrap:anywhere] md:mb-8 md:pl-[17px] lg:mb-4 lg:border-0 lg:pl-0"
+    :hidden="!quote"
+  >
+    <blockquote
+      :lang="quoteLang"
+      :class="[
+        'font-serif font-reading-light text-[16px] leading-[1.6] text-secondary md:text-[18px] md:leading-[1.65]',
+        quoteLang === 'en' && 'italic',
+      ]"
+    >
+      <span class="block">{{ quote }}</span>
+      <span
+        v-if="source"
+        class="mt-[7px] block font-sans font-ui-regular text-[13px] leading-normal text-metadata"
+      >
+        {{ source }}
+      </span>
     </blockquote>
     <button
       v-if="isRandom || isHitokoto"
       type="button"
-      class="quiet icon-button"
+      class="-mr-2 inline-flex min-h-10 w-10 items-center justify-center rounded-[2px] border-0 bg-transparent p-0 text-secondary transition-[transform,color] duration-160 ease-ink hover:bg-inset hover:text-ink active:scale-[0.985] md:min-h-9 md:w-8 lg:mr-0"
       :disabled="loading"
       :aria-label="t(locale, 'epigraphRefresh')"
       @click="refresh"
     >
-      <RefreshCw :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+      <RefreshCw :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
     </button>
   </div>
 </template>

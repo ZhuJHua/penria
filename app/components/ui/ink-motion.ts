@@ -128,13 +128,16 @@ export function useInkIndicator(
 
 export function useStickyHeaderMetrics(): void {
   let observer: ResizeObserver | null = null;
+  let onResize: (() => void) | null = null;
 
   onMounted(() => {
     const header = document.getElementById("site-header");
     if (!header) return;
     const update = () =>
       document.documentElement.style.setProperty("--header-height", `${header.offsetHeight}px`);
+    onResize = update;
     update();
+    window.addEventListener("resize", update);
     if (typeof ResizeObserver === "function") {
       observer = new ResizeObserver(update);
       observer.observe(header);
@@ -143,5 +146,6 @@ export function useStickyHeaderMetrics(): void {
 
   onUnmounted(() => {
     observer?.disconnect();
+    if (onResize) window.removeEventListener("resize", onResize);
   });
 }

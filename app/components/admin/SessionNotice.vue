@@ -20,13 +20,16 @@ const href = computed(() => buildLoginRedirectHref());
 </script>
 
 <template>
-  <div class="surface-inset form-stack" role="alert">
+  <div
+    class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
+    role="alert"
+  >
     <FeedbackNote tone="warning">
       <strong>{{ t(locale, "sessionExpiredTitle") }}</strong>
       —
       {{ t(locale, "sessionExpiredDesc") }}
     </FeedbackNote>
-    <div class="od-cluster">
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
       <LinkButton
         :href="href"
         variant="primary"

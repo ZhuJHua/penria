@@ -6,6 +6,57 @@ import type { CategoryTreeNode } from "~/utils/admin-api";
 
 export type FeedbackTone = "info" | "success" | "warning" | "error";
 
+export const EDITOR_UI = {
+  desk: "min-w-0 max-w-[920px] mx-auto",
+  button:
+    "inline-flex items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper text-ink px-3 py-1.5 min-h-[44px] md:min-h-[36px] font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-inset active:not-disabled:scale-[0.985] disabled:text-metadata disabled:bg-inset disabled:border-hairline",
+  buttonPrimary:
+    "inline-flex items-center justify-center gap-[7px] rounded-[2px] border border-ink bg-ink text-paper px-3 py-1.5 min-h-[44px] md:min-h-[36px] font-sans font-ui-semibold text-[14px] leading-[1.55] tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-secondary hover:not-disabled:border-secondary hover:not-disabled:text-paper active:not-disabled:scale-[0.985] disabled:text-metadata disabled:bg-inset disabled:border-hairline",
+  buttonDanger:
+    "inline-flex items-center justify-center gap-[7px] rounded-[2px] border border-danger-edge bg-paper text-danger px-3 py-1.5 min-h-[44px] md:min-h-[36px] font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-danger-bg hover:not-disabled:border-danger-edge hover:not-disabled:text-danger active:not-disabled:scale-[0.985] disabled:text-metadata disabled:bg-inset disabled:border-hairline",
+  buttonDangerPrimary:
+    "inline-flex items-center justify-center gap-[7px] rounded-[2px] border border-danger-edge bg-danger-bg text-danger px-3 py-1.5 min-h-[44px] md:min-h-[36px] font-sans font-ui-semibold text-[14px] leading-[1.55] tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-danger-bg hover:not-disabled:border-danger-edge hover:not-disabled:text-danger active:not-disabled:scale-[0.985] disabled:text-metadata disabled:bg-inset disabled:border-hairline",
+  actionButton:
+    "inline-flex items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper text-ink px-2.5 py-[5px] min-h-[38px] text-[13.5px] md:px-3 md:py-1.5 md:min-h-[36px] md:text-[14px] font-sans font-ui-medium leading-[1.55] tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-inset active:not-disabled:scale-[0.985] disabled:text-metadata disabled:bg-inset disabled:border-hairline",
+  actionButtonPrimary:
+    "inline-flex items-center justify-center gap-[7px] rounded-[2px] border border-ink bg-ink text-paper px-2.5 py-[5px] min-h-[38px] text-[13.5px] md:px-3 md:py-1.5 md:min-h-[36px] md:text-[14px] font-sans font-ui-semibold leading-[1.55] tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-secondary hover:not-disabled:border-secondary hover:not-disabled:text-paper active:not-disabled:scale-[0.985] disabled:text-metadata disabled:bg-inset disabled:border-hairline",
+  toolButton:
+    "inline-flex flex-none items-center justify-center gap-1.5 rounded-[2px] border border-transparent bg-paper text-ink px-2 py-1.5 min-w-[40px] min-h-[40px] md:min-w-[34px] md:min-h-[36px] font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-inset active:not-disabled:scale-[0.985] aria-pressed:bg-inset aria-pressed:border-hairline aria-pressed:text-ink disabled:text-metadata disabled:bg-inset disabled:border-transparent",
+  bubbleButton:
+    "inline-flex flex-none items-center justify-center gap-1.5 rounded-[2px] border border-transparent bg-paper text-ink px-2 py-1 min-w-[34px] min-h-[34px] font-sans font-ui-medium text-[14px] leading-[1.55] transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-inset active:not-disabled:scale-[0.985] aria-pressed:bg-inset aria-pressed:border-hairline aria-pressed:text-ink",
+  quiet:
+    "inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary font-sans font-ui-medium text-[14px] leading-[1.5] tracking-[0.02em] no-underline transition-colors duration-[var(--ink-fast)] ease-ink hover:not-disabled:text-ink hover:not-disabled:underline disabled:opacity-50",
+  iconButton:
+    "inline-flex items-center justify-center size-10 md:w-8 md:min-h-[36px] md:h-auto p-0 border-0 rounded-[2px] bg-transparent text-secondary transition-colors duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-inset hover:not-disabled:text-ink",
+  filter:
+    "inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] px-2.5 py-1 border border-hairline rounded-[2px] max-w-full text-start text-secondary text-[14px] font-ui-medium tracking-[0.02em] [overflow-wrap:anywhere] transition-[transform,color,background-color,border-color] duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-inset active:not-disabled:scale-[0.985] aria-pressed:bg-inset aria-pressed:border-hairline aria-pressed:text-ink aria-pressed:font-ui-semibold",
+  input:
+    "w-full min-w-0 max-w-full px-2.5 py-2 border border-hairline rounded-[2px] bg-paper text-ink min-h-[42px] transition-colors duration-[var(--ink-theme)] ease-out focus:border-secondary aria-invalid:border-danger-accent",
+  textarea:
+    "w-full min-w-0 max-w-full px-2.5 py-2 border border-hairline rounded-[2px] bg-paper text-ink min-h-[88px] resize-y transition-colors duration-[var(--ink-theme)] ease-out focus:border-secondary aria-invalid:border-danger-accent",
+  field: "grid gap-2 content-start min-w-0",
+  fieldLabel: "inline-flex items-center gap-1.5 text-[14px] text-secondary font-ui-medium",
+  fieldLine: "flex flex-wrap md:flex-nowrap min-w-0 items-center gap-2",
+  checkline: "flex items-start gap-2 text-[15px] cursor-pointer",
+  checkbox: "mt-[0.42em] size-[1em] shrink-0 accent-ink",
+  meta: "text-metadata font-sans font-ui-regular text-[13px] leading-[1.65] tabular-nums tracking-normal",
+  feedbackError:
+    "flex items-start gap-1.5 px-3 py-2 border border-danger-line bg-danger-bg text-danger text-[14px] [overflow-wrap:anywhere]",
+  surfaceInset: "bg-inset border border-hairline rounded-[2px] px-4 py-3.5",
+  menuPanel:
+    "absolute top-[calc(100%+4px)] z-[18] min-w-[180px] max-w-[min(260px,calc(100vw-24px))] p-1 bg-paper border border-hairline rounded-[3px] shadow-[0_8px_24px_rgb(25_25_23/12%)] grid gap-0.5",
+  menuItem:
+    "flex items-center gap-2 w-full min-h-[42px] md:min-h-[36px] px-2.5 py-1.5 border-0 rounded-[2px] bg-transparent text-ink font-sans font-ui-medium text-[14px] leading-[1.45] text-start no-underline transition-colors duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-inset disabled:text-metadata disabled:opacity-65",
+  menuItemDanger:
+    "flex items-center gap-2 w-full min-h-[42px] md:min-h-[36px] px-2.5 py-1.5 border-0 rounded-[2px] bg-transparent text-danger font-sans font-ui-medium text-[14px] leading-[1.45] text-start no-underline transition-colors duration-[var(--ink-fast)] ease-ink hover:not-disabled:bg-danger-bg hover:not-disabled:text-danger disabled:text-metadata disabled:opacity-65",
+  titleInput:
+    "block w-full border-0 p-0 bg-transparent resize-none overflow-y-hidden text-ink font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal mb-3 [overflow-wrap:anywhere]",
+  pageTitle:
+    "font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [overflow-wrap:anywhere]",
+  toast:
+    "toast fixed z-[24] end-[var(--gutter)] bottom-6 max-w-[calc(100%-2*var(--gutter))] bg-ink text-paper px-3.5 py-[9px] text-[14px] [overflow-wrap:anywhere] animate-[ink-toast-in_var(--ink-page)_var(--ink-ease)_both] data-[tone]:flex data-[tone]:items-start data-[tone]:gap-1.5 data-[tone]:border data-[tone]:border-feedback-line data-[tone]:bg-feedback-bg data-[tone]:text-feedback-text",
+} as const;
+
 export const ALLOWED_IMAGE_MIME = new Set([
   "image/jpeg",
   "image/png",

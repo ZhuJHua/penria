@@ -192,17 +192,23 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
 </script>
 
 <template>
-  <div class="page-head">
-    <h1 class="page-title">
+  <div class="mb-5">
+    <h1
+      class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
+    >
       {{ t(locale, twoFactorStep ? "authTwoFactorTitle" : "authSignIn") }}
     </h1>
   </div>
 
   <template v-if="twoFactorStep">
-    <p class="profile-note meta">
+    <p class="mb-4 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
       {{ tf(locale, "authTwoFactorForEmail", { email: trimmedEmail }) }}
     </p>
-    <form class="auth-form form-stack" novalidate @submit.prevent="handleTwoFactorSubmit">
+    <form
+      class="grid gap-4 content-start py-4 border-t border-hairline"
+      novalidate
+      @submit.prevent="handleTwoFactorSubmit"
+    >
       <Field
         :label="t(locale, useRecovery ? 'authRecoveryCode' : 'authTotpCode')"
         html-for="login-proof"
@@ -228,7 +234,7 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
         >
       </Field>
 
-      <div class="auth-options">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <Button type="submit" variant="primary" :disabled="busy">
           {{ busy ? t(locale, "authVerifying") : t(locale, "authVerifySubmit") }}
         </Button>
@@ -266,7 +272,7 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
 
   <form
     v-else
-    class="auth-form form-stack"
+    class="grid gap-4 content-start py-4 border-t border-hairline"
     method="post"
     novalidate
     @submit.prevent="handlePasswordSubmit"
@@ -310,7 +316,7 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
       {{ passkeyFeedback.message }}
     </FeedbackNote>
 
-    <div class="auth-options">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
       <Button type="submit" variant="primary" :disabled="busy || passkeyBusy">
         {{ busy ? t(locale, "authSigningIn") : t(locale, "authSignInSubmit") }}
       </Button>

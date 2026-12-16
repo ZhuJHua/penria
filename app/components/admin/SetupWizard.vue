@@ -599,31 +599,47 @@ function onSecretToggle(event: Event) {
 </script>
 
 <template>
-  <ol class="setup-progress" :aria-label="t(locale, 'setupProgressLabel')">
+  <ol
+    class="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-2.5 md:gap-2 list-none p-0 m-0 mb-5 md:mb-6"
+    :aria-label="t(locale, 'setupProgressLabel')"
+  >
     <li
       v-for="item in progressSteps"
       :key="item.num"
+      class="group/step pt-1.5 pb-0.5 border-t border-hairline min-w-0 wrap-anywhere transition-[border-color] duration-[180ms] ease-out data-[completed]:border-secondary aria-[current]:border-secondary aria-[current]:border-t-2 aria-[current]:pt-[5px]"
       :aria-current="launchPhase !== 'ready' && step === item.num ? 'step' : undefined"
       :data-completed="
         (launchPhase === 'ready' || step > item.num) && !item.skipped ? '' : undefined
       "
     >
-      <span class="step-index">
+      <span class="block text-metadata font-sans font-ui-regular text-[11px]/[1.4] tabular-nums">
         {{ item.code }}{{ item.skipped ? ` · ${t(locale, "setupStepSkipped")}` : "" }}
       </span>
-      <span class="step-name">{{ item.label }}</span>
+      <span
+        class="block font-sans font-ui-medium text-[13px]/[1.45] text-metadata group-aria-[current]/step:text-ink group-aria-[current]/step:font-ui-semibold"
+      >
+        {{ item.label }}
+      </span>
     </li>
   </ol>
 
-  <section v-if="setupClosed" class="setup-stage" aria-labelledby="setup-stage-title">
-    <div class="step-intro">
-      <h1 id="setup-stage-title" class="setup-stage-title" tabindex="-1">
+  <section
+    v-if="setupClosed"
+    class="grid gap-6 content-start min-w-0"
+    aria-labelledby="setup-stage-title"
+  >
+    <div class="grid gap-1.5">
+      <h1
+        id="setup-stage-title"
+        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
+        tabindex="-1"
+      >
         {{ t(locale, "setupReadyHeading") }}
       </h1>
     </div>
-    <div class="surface-inset form-stack">
+    <div class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start">
       <FeedbackNote tone="info">{{ t(locale, "setupClosedError") }}</FeedbackNote>
-      <div class="od-cluster">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
         <LinkButton href="/admin/login" variant="primary" :external="true">
           {{ t(locale, "setupClosedSignInCta") }}
         </LinkButton>
@@ -633,16 +649,22 @@ function onSecretToggle(event: Event) {
 
   <section
     v-else-if="launchPhase === 'ready'"
-    class="setup-stage"
+    class="grid gap-6 content-start min-w-0"
     aria-labelledby="setup-stage-title"
   >
-    <div class="step-intro">
-      <h1 id="setup-stage-title" class="setup-stage-title" tabindex="-1">
+    <div class="grid gap-1.5">
+      <h1
+        id="setup-stage-title"
+        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
+        tabindex="-1"
+      >
         {{ t(locale, "setupReadyHeading") }}
       </h1>
-      <p class="meta">{{ t(locale, reuse ? "setupReadyReuseDesc" : "setupReadyNewDesc") }}</p>
+      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, reuse ? "setupReadyReuseDesc" : "setupReadyNewDesc") }}
+      </p>
     </div>
-    <div class="od-cluster">
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
       <LinkButton :href="adminHref" variant="primary" :external="true">
         {{ t(locale, "setupBtnOpenAdmin") }}
       </LinkButton>
@@ -652,59 +674,90 @@ function onSecretToggle(event: Event) {
 
   <section
     v-else-if="launchPhase === 'launching'"
-    class="setup-stage"
+    class="grid gap-6 content-start min-w-0"
     aria-labelledby="setup-stage-title"
   >
-    <h1 id="setup-stage-title" class="setup-stage-title" tabindex="-1">
+    <h1
+      id="setup-stage-title"
+      class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
+      tabindex="-1"
+    >
       {{ t(locale, reuse ? "setupStepReconnect" : "setupStepLaunch") }}
     </h1>
-    <div class="setup-pending" role="status" aria-live="polite">
-      <div class="setup-pending-head">
-        <Icon :icon="LoaderCircle" :size="18" />
+    <div
+      class="grid gap-2.5 p-5 bg-inset border border-hairline rounded-[2px]"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="flex items-center gap-2.5 font-sans font-ui-semibold text-[15px]/[1.4]">
+        <Icon :icon="LoaderCircle" :size="18" class="animate-spin" />
         <span>{{ t(locale, "setupPendingTitle") }}</span>
       </div>
-      <p class="meta">{{ t(locale, "setupPendingDesc") }}</p>
+      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, "setupPendingDesc") }}
+      </p>
     </div>
   </section>
 
-  <form v-else-if="step === 1" class="setup-stage" novalidate @submit.prevent="handleTokenSubmit">
-    <div class="step-intro">
-      <h1 id="setup-stage-title" class="setup-stage-title" tabindex="-1">
+  <form
+    v-else-if="step === 1"
+    class="grid gap-6 content-start min-w-0"
+    novalidate
+    @submit.prevent="handleTokenSubmit"
+  >
+    <div class="grid gap-1.5">
+      <h1
+        id="setup-stage-title"
+        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
+        tabindex="-1"
+      >
         {{ t(locale, "setupStepStart") }}
       </h1>
-      <p class="meta">{{ t(locale, "setupTokenDesc") }}</p>
+      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, "setupTokenDesc") }}
+      </p>
     </div>
 
-    <div class="form-groups">
+    <div class="grid gap-8 content-start">
       <FormGroup
         :legend="t(locale, 'setupLangHeading')"
         :description="t(locale, reuse ? 'setupLangHintReuse' : 'setupLangHintNew')"
       >
-        <div class="setup-lang-picker">
+        <div class="grid grid-cols-2 gap-3">
           <button
             type="button"
-            class="setup-lang-option"
+            class="grid gap-0.5 content-center text-start px-3.5 py-3 border border-hairline rounded-[2px] bg-paper text-secondary transition-colors duration-[180ms] ease-out hover:border-secondary hover:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
             :aria-pressed="locale === 'zh-CN'"
             @click="handleLanguageSelect('zh-CN')"
           >
-            <strong>{{ t("zh-CN", "localeZh") }}</strong>
-            <span class="meta">{{ t("en", "localeOther") }}</span>
+            <strong class="font-sans font-ui-semibold text-[15px]/[1.4]">
+              {{ t("zh-CN", "localeZh") }}
+            </strong>
+            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              {{ t("en", "localeOther") }}
+            </span>
           </button>
           <button
             type="button"
-            class="setup-lang-option"
+            class="grid gap-0.5 content-center text-start px-3.5 py-3 border border-hairline rounded-[2px] bg-paper text-secondary transition-colors duration-[180ms] ease-out hover:border-secondary hover:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
             :aria-pressed="locale === 'en'"
             @click="handleLanguageSelect('en')"
           >
-            <strong>{{ t("en", "localeEn") }}</strong>
-            <span class="meta">{{ t("zh-CN", "localeOther") }}</span>
+            <strong class="font-sans font-ui-semibold text-[15px]/[1.4]">
+              {{ t("en", "localeEn") }}
+            </strong>
+            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              {{ t("zh-CN", "localeOther") }}
+            </span>
           </button>
         </div>
       </FormGroup>
 
       <FormGroup :legend="t(locale, 'setupTokenField')">
         <FieldLine>
-          <pre class="setup-command input"><code>{{ tokenCommand }}</code></pre>
+          <pre
+            class="flex-[1_1_220px] min-w-0 max-w-full min-h-[42px] px-2.5 py-[9px] m-0 border border-hairline rounded-[2px] bg-inset text-ink whitespace-pre-wrap wrap-anywhere"
+          ><code class="text-[13px]">{{ tokenCommand }}</code></pre>
           <Button @click="copyTokenCommand">
             <Icon :icon="Copy" :size="14" />
             {{ t(locale, "setupTokenCopyCmd") }}
@@ -749,7 +802,9 @@ function onSecretToggle(event: Event) {
       </FormGroup>
     </div>
 
-    <div class="setup-actions">
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-4 mt-1 [&>:last-child]:ml-auto"
+    >
       <Button type="submit" variant="primary" :disabled="tokenBusy">
         {{ tokenBusy ? t(locale, "setupBtnVerifying") : t(locale, "setupBtnVerifyContinue") }}
       </Button>
@@ -758,27 +813,37 @@ function onSecretToggle(event: Event) {
 
   <form
     v-else-if="step === 2"
-    class="setup-stage"
+    class="grid gap-6 content-start min-w-0"
     novalidate
     @submit.prevent="runInfraGateAndAdvance()"
   >
-    <div class="step-intro">
-      <h1 id="setup-stage-title" class="setup-stage-title" tabindex="-1">
+    <div class="grid gap-1.5">
+      <h1
+        id="setup-stage-title"
+        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
+        tabindex="-1"
+      >
         {{ t(locale, "setupStepConnect") }}
       </h1>
-      <p class="meta">{{ t(locale, "setupInfraDesc") }}</p>
+      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, "setupInfraDesc") }}
+      </p>
     </div>
 
-    <div class="service-stack">
-      <div v-for="key in SERVICE_KEYS" :key="key" class="service">
-        <div class="service-summary">
-          <div class="od-field">
+    <div class="grid gap-3">
+      <div
+        v-for="key in SERVICE_KEYS"
+        :key="key"
+        class="border border-hairline rounded-[2px] px-3 py-3.5 md:px-4 min-w-0 grid gap-3 transition-colors duration-[180ms] ease-out"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          <div class="flex-1 min-w-0 grid gap-0.5 content-start [&>*]:wrap-anywhere">
             <strong>{{ serviceTitle(key) }}</strong>
-            <span class="meta">
+            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere">
               {{ getEffectiveDriverLabel(locale, props.initialState, services, key, true) }}
             </span>
           </div>
-          <div class="od-cluster">
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
             <ServiceStamp
               :tone="getServiceStampInfo(locale, props.initialState, services, key).tone"
             >
@@ -814,8 +879,13 @@ function onSecretToggle(event: Event) {
           {{ getProbeFeedback(locale, services, key)!.message }}
         </FeedbackNote>
 
-        <div v-if="props.initialState.lockedByEnv[key]" class="od-cluster">
-          <span class="meta">{{ t(locale, "setupEnvManagedNotice") }}</span>
+        <div
+          v-if="props.initialState.lockedByEnv[key]"
+          class="flex flex-wrap items-center gap-2 min-w-0"
+        >
+          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere">
+            {{ t(locale, "setupEnvManagedNotice") }}
+          </span>
           <Button
             v-if="serviceNeedsProbe(props.initialState, services, key)"
             variant="quiet"
@@ -832,7 +902,7 @@ function onSecretToggle(event: Event) {
 
         <fieldset
           v-else-if="expandedServices[key] || isErrorProbeStatus(services[key].probe)"
-          class="od-fieldset service-body"
+          class="border-0 m-0 p-0 min-w-0 grid gap-3 pt-3 border-t border-hairline"
           :disabled="autoProbing || infraBusy || services[key].probe === 'testing'"
         >
           <SegmentedControl
@@ -845,7 +915,7 @@ function onSecretToggle(event: Event) {
 
           <div
             v-if="key === 'database' && isServiceExternal(props.initialState, services, 'database')"
-            class="service-form"
+            class="grid gap-3"
           >
             <SegmentedControl
               group-id="setup-db-method"
@@ -874,7 +944,10 @@ function onSecretToggle(event: Event) {
               >
             </Field>
 
-            <div v-else class="form-grid">
+            <div
+              v-else
+              class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
+            >
               <Field :label="t(locale, 'setupFieldHost')" html-for="setup-db-host" required>
                 <input
                   id="setup-db-host"
@@ -967,7 +1040,7 @@ function onSecretToggle(event: Event) {
 
           <div
             v-if="key === 'search' && isServiceExternal(props.initialState, services, 'search')"
-            class="form-grid"
+            class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
           >
             <Field
               :label="t(locale, 'setupFieldMeiliUrl')"
@@ -1009,7 +1082,10 @@ function onSecretToggle(event: Event) {
             </Field>
           </div>
 
-          <div v-if="serviceNeedsProbe(props.initialState, services, key)" class="od-cluster">
+          <div
+            v-if="serviceNeedsProbe(props.initialState, services, key)"
+            class="flex flex-wrap items-center gap-2 min-w-0"
+          >
             <Button
               :disabled="autoProbing || services[key].probe === 'testing' || infraBusy"
               @click="probeService(key)"
@@ -1025,15 +1101,19 @@ function onSecretToggle(event: Event) {
       </div>
     </div>
 
-    <p class="meta">{{ tf(locale, "setupMediaLocalHint", { path: "/data/uploads" }) }}</p>
+    <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      {{ tf(locale, "setupMediaLocalHint", { path: "/data/uploads" }) }}
+    </p>
     <FieldError :message="infraError" />
 
-    <div class="setup-actions">
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-4 mt-1 [&>:last-child]:ml-auto"
+    >
       <Button :disabled="autoProbing || infraBusy" @click="step = 1">
         <Icon :icon="ArrowLeft" :size="15" />
         {{ t(locale, "setupBtnBack") }}
       </Button>
-      <div class="od-cluster">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
         <Button
           v-if="showUseDefaults"
           :disabled="autoProbing || infraBusy"
@@ -1050,15 +1130,26 @@ function onSecretToggle(event: Event) {
     </div>
   </form>
 
-  <form v-else-if="step === 3" class="setup-stage" novalidate @submit.prevent="handleSiteSubmit">
-    <div class="step-intro">
-      <h1 id="setup-stage-title" class="setup-stage-title" tabindex="-1">
+  <form
+    v-else-if="step === 3"
+    class="grid gap-6 content-start min-w-0"
+    novalidate
+    @submit.prevent="handleSiteSubmit"
+  >
+    <div class="grid gap-1.5">
+      <h1
+        id="setup-stage-title"
+        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
+        tabindex="-1"
+      >
         {{ t(locale, "setupStepCreateSite") }}
       </h1>
-      <p class="meta">{{ t(locale, "setupSiteDesc") }}</p>
+      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, "setupSiteDesc") }}
+      </p>
     </div>
 
-    <div class="form-groups">
+    <div class="grid gap-8 content-start">
       <FormGroup :legend="t(locale, 'setupSiteGroupInfo')">
         <Field
           :label="t(locale, 'setupFieldSiteName')"
@@ -1086,7 +1177,9 @@ function onSecretToggle(event: Event) {
       </FormGroup>
 
       <FormGroup :legend="t(locale, 'setupAdminSubheading')">
-        <div class="form-grid">
+        <div
+          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
+        >
           <Field
             :label="t(locale, 'setupFieldAdminName')"
             html-for="setup-admin-name"
@@ -1179,7 +1272,9 @@ function onSecretToggle(event: Event) {
       </FormGroup>
     </div>
 
-    <div class="setup-actions">
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-4 mt-1 [&>:last-child]:ml-auto"
+    >
       <Button @click="step = 2">
         <Icon :icon="ArrowLeft" :size="15" />
         {{ t(locale, "setupBtnBack") }}
@@ -1190,15 +1285,26 @@ function onSecretToggle(event: Event) {
     </div>
   </form>
 
-  <form v-else class="setup-stage" novalidate @submit.prevent="handleLaunchSubmit">
-    <div class="step-intro">
-      <h1 id="setup-stage-title" class="setup-stage-title" tabindex="-1">
+  <form
+    v-else
+    class="grid gap-6 content-start min-w-0"
+    novalidate
+    @submit.prevent="handleLaunchSubmit"
+  >
+    <div class="grid gap-1.5">
+      <h1
+        id="setup-stage-title"
+        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
+        tabindex="-1"
+      >
         {{ t(locale, reuse ? "setupStepReconnect" : "setupStepLaunch") }}
       </h1>
-      <p v-if="reuse" class="meta">{{ t(locale, "setupReviewReuseNotice") }}</p>
+      <p v-if="reuse" class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, "setupReviewReuseNotice") }}
+      </p>
     </div>
 
-    <div class="form-groups">
+    <div class="grid gap-8 content-start">
       <Field
         :label="t(locale, 'setupFieldBaseUrl')"
         html-for="setup-review-base"
@@ -1231,21 +1337,30 @@ function onSecretToggle(event: Event) {
         >
       </Field>
 
-      <div class="form-stack">
-        <p v-if="props.initialState.lockedByEnv.authSecret" class="meta">
+      <div class="grid gap-4 content-start">
+        <p
+          v-if="props.initialState.lockedByEnv.authSecret"
+          class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+        >
           <strong>AUTH_SECRET</strong> · {{ t(locale, "setupSecretSourceEnv") }}
         </p>
 
         <template v-else-if="props.initialState.existingAuthSecretPresent">
-          <p class="meta">
+          <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             <strong>AUTH_SECRET</strong> · {{ t(locale, "setupSecretSourceFile") }}
           </p>
-          <details class="setup-secret" :open="secretDetailsOpen" @toggle="onSecretToggle">
-            <summary class="quiet">
-              <Icon :icon="ChevronRight" :size="14" />
+          <details class="group/secret" :open="secretDetailsOpen" @toggle="onSecretToggle">
+            <summary
+              class="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] transition-colors duration-[160ms] ease-ink"
+            >
+              <Icon
+                :icon="ChevronRight"
+                :size="14"
+                class="transition-transform duration-[160ms] ease-ink group-open/secret:rotate-90"
+              />
               {{ t(locale, "setupReviewAuthSecretToggle") }}
             </summary>
-            <div class="setup-secret-fields">
+            <div class="grid pt-2">
               <Field
                 label="AUTH_SECRET"
                 html-for="setup-auth-secret"
@@ -1273,7 +1388,10 @@ function onSecretToggle(event: Event) {
           </details>
         </template>
 
-        <div v-else-if="requiresManualSecret" class="surface-inset form-stack">
+        <div
+          v-else-if="requiresManualSecret"
+          class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
+        >
           <FeedbackNote tone="warning">{{ t(locale, "setupReviewTwoFactorNotice") }}</FeedbackNote>
           <Field
             label="AUTH_SECRET"
@@ -1303,15 +1421,21 @@ function onSecretToggle(event: Event) {
         </div>
 
         <template v-else>
-          <p class="meta">
+          <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             <strong>AUTH_SECRET</strong> · {{ t(locale, "setupSecretSourceAuto") }}
           </p>
-          <details class="setup-secret" :open="secretDetailsOpen" @toggle="onSecretToggle">
-            <summary class="quiet">
-              <Icon :icon="ChevronRight" :size="14" />
+          <details class="group/secret" :open="secretDetailsOpen" @toggle="onSecretToggle">
+            <summary
+              class="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] transition-colors duration-[160ms] ease-ink"
+            >
+              <Icon
+                :icon="ChevronRight"
+                :size="14"
+                class="transition-transform duration-[160ms] ease-ink group-open/secret:rotate-90"
+              />
               {{ t(locale, "setupReviewAuthSecretToggle") }}
             </summary>
-            <div class="setup-secret-fields">
+            <div class="grid pt-2">
               <Field
                 label="AUTH_SECRET"
                 html-for="setup-auth-secret"
@@ -1340,17 +1464,28 @@ function onSecretToggle(event: Event) {
         </template>
       </div>
 
-      <div class="setup-summary surface-inset">
-        <dl class="setup-review">
-          <div>
-            <dt class="meta">{{ t(locale, "setupReviewDeployment") }}</dt>
-            <dd>{{ t(locale, reuse ? "setupReviewModeReuse" : "setupReviewModeNew") }}</dd>
+      <div class="grid gap-3 p-3.5 sm:px-5 sm:py-4 bg-inset border border-hairline rounded-[2px]">
+        <dl class="m-0 p-0 divide-y divide-hairline">
+          <div
+            class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
+          >
+            <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              {{ t(locale, "setupReviewDeployment") }}
+            </dt>
+            <dd class="m-0 wrap-anywhere">
+              {{ t(locale, reuse ? "setupReviewModeReuse" : "setupReviewModeNew") }}
+            </dd>
           </div>
-          <div v-if="reuse && services.database.existingSite">
-            <dt class="meta">{{ t(locale, "setupReviewSite") }}</dt>
-            <dd>
+          <div
+            v-if="reuse && services.database.existingSite"
+            class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
+          >
+            <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              {{ t(locale, "setupReviewSite") }}
+            </dt>
+            <dd class="m-0 wrap-anywhere">
               <strong>{{ services.database.existingSite.title || "Penria" }}</strong>
-              <div class="meta">
+              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
                 {{
                   tf(locale, "setupReviewExistingStats", {
                     posts: services.database.existingSite.postCount,
@@ -1361,32 +1496,59 @@ function onSecretToggle(event: Event) {
             </dd>
           </div>
           <template v-else>
-            <div>
-              <dt class="meta">{{ t(locale, "setupReviewSite") }}</dt>
-              <dd>
+            <div
+              class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
+            >
+              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+                {{ t(locale, "setupReviewSite") }}
+              </dt>
+              <dd class="m-0 wrap-anywhere">
                 <strong>{{ site.name.trim() || "Penria" }}</strong>
-                <div v-if="site.tagline.trim()" class="meta">{{ site.tagline.trim() }}</div>
-                <div class="meta">
+                <div
+                  v-if="site.tagline.trim()"
+                  class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+                >
+                  {{ site.tagline.trim() }}
+                </div>
+                <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
                   {{ t(locale, site.defaultLocale === "en" ? "localeEn" : "localeZh") }}
                 </div>
               </dd>
             </div>
-            <div>
-              <dt class="meta">{{ t(locale, "setupReviewAdmin") }}</dt>
-              <dd>{{ site.adminName.trim() }} · {{ site.email.trim() }}</dd>
+            <div
+              class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
+            >
+              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+                {{ t(locale, "setupReviewAdmin") }}
+              </dt>
+              <dd class="m-0 wrap-anywhere">
+                {{ site.adminName.trim() }} · {{ site.email.trim() }}
+              </dd>
             </div>
           </template>
         </dl>
 
-        <details>
-          <summary>
-            <Icon :icon="ChevronRight" :size="14" />
+        <details class="group/svc">
+          <summary
+            class="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-0 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink font-sans font-ui-medium text-[13px]/[1.5] transition-colors duration-[160ms] ease-ink"
+          >
+            <Icon
+              :icon="ChevronRight"
+              :size="14"
+              class="transition-transform duration-[160ms] ease-ink group-open/svc:rotate-90"
+            />
             <span>{{ t(locale, "setupServiceSummaryToggle") }}</span>
           </summary>
-          <dl class="setup-review">
-            <div v-for="key in SERVICE_KEYS" :key="key">
-              <dt class="meta">{{ serviceTitle(key) }}</dt>
-              <dd>
+          <dl class="m-0 p-0 mt-2 divide-y divide-hairline">
+            <div
+              v-for="key in SERVICE_KEYS"
+              :key="key"
+              class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
+            >
+              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+                {{ serviceTitle(key) }}
+              </dt>
+              <dd class="m-0 wrap-anywhere">
                 {{ getEffectiveDriverLabel(locale, props.initialState, services, key, true) }}{{
                   !props.initialState.lockedByEnv[key] && services[key].driver === "external"
                     ? ` · ${formatMaskedServiceEndpoint(key, services)}`
@@ -1394,9 +1556,13 @@ function onSecretToggle(event: Event) {
                 }}
               </dd>
             </div>
-            <div>
-              <dt class="meta">{{ t(locale, "setupReviewLocalMedia") }}</dt>
-              <dd>/data/uploads</dd>
+            <div
+              class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
+            >
+              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+                {{ t(locale, "setupReviewLocalMedia") }}
+              </dt>
+              <dd class="m-0 wrap-anywhere">/data/uploads</dd>
             </div>
           </dl>
         </details>
@@ -1405,7 +1571,9 @@ function onSecretToggle(event: Event) {
 
     <FeedbackNote v-if="launchError" tone="error">{{ launchError }}</FeedbackNote>
 
-    <div class="setup-actions">
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-hairline pt-4 mt-1 [&>:last-child]:ml-auto"
+    >
       <Button @click="step = reuse ? 2 : 3">
         <Icon :icon="ArrowLeft" :size="15" />
         {{ t(locale, "setupBtnBack") }}

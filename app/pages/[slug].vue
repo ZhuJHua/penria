@@ -82,13 +82,23 @@ usePublicHead(() => {
     <template #before-toc>
       <NuxtLink
         v-if="data.preview"
-        class="quiet meta"
+        class="mb-3 inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[13px] leading-[1.65] tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"
         :to="`/admin/pages/${encodeURIComponent(data.page.id)}`"
       >
         {{ t(locale, "backToEditor") }}
       </NuxtLink>
-      <header class="article-header">
-        <h1 class="article-title">{{ data.page.title }}</h1>
+      <header class="mb-6 md:mb-8">
+        <h1
+          :lang="detectTextLang(data.page.title, locale)"
+          :class="[
+            'mb-3 font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
+            detectTextLang(data.page.title, locale) === 'en'
+              ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
+              : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
+          ]"
+        >
+          {{ data.page.title }}
+        </h1>
       </header>
     </template>
 

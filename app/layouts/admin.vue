@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import "~/assets/css/desk.css";
 import { computed } from "vue";
 import AdminShell from "~/components/admin/AdminShell.vue";
 import { ToastViewport } from "~/components/ui";

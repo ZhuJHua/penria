@@ -196,7 +196,7 @@
   --feedback-accent: var(--red9);
 }
 
-@media (max-width: 700px) {
+@media (width < 48rem) {
   :root {
     --gutter: 24px;
     --top-gap: 36px;

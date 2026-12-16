@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import type { ClassValue } from "clsx";
 import { computed, resolveComponent } from "vue";
+import { buttonVariants } from "./Button.vue";
+import { cn } from "./utils";
 
 const props = withDefaults(
   defineProps<{
@@ -9,6 +12,7 @@ const props = withDefaults(
     target?: string;
     rel?: string;
     external?: boolean;
+    class?: ClassValue;
   }>(),
   {
     variant: "default",
@@ -17,17 +21,6 @@ const props = withDefaults(
 );
 
 const NuxtLinkComponent = resolveComponent("NuxtLink");
-
-const variantClass = computed(() => {
-  switch (props.variant) {
-    case "primary":
-      return "button primary";
-    case "quiet":
-      return "quiet";
-    default:
-      return "button";
-  }
-});
 
 const useNativeAnchor = computed(
   () => props.external || Boolean(props.target) || !props.href.startsWith("/admin"),
@@ -42,7 +35,7 @@ const useNativeAnchor = computed(
     :target="props.target"
     :rel="props.rel"
     :data-tone="props.tone"
-    :class="variantClass"
+    :class="cn(buttonVariants({ variant: props.variant, tone: props.tone }), props.class)"
   >
     <slot />
   </component>

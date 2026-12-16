@@ -12,34 +12,67 @@ defineProps<{
 </script>
 
 <template>
-  <p v-if="posts.length === 0" class="empty">{{ t(locale, "homeEmpty") }}</p>
-  <article v-for="post in posts" :key="post.id" class="entry">
-    <p v-if="showPins && !post.passwordProtected && post.pinned" class="entry-note">
-      {{ t(locale, "pinnedNote") }}
-    </p>
-    <h2 class="entry-title" :lang="detectTextLang(post.title, locale)">
-      <NuxtLink :to="`/posts/${encodeURIComponent(post.slug)}`">
-        <span
-          v-if="post.passwordProtected"
-          class="lock-mark"
-          :aria-label="t(locale, 'protectedPost')"
-          role="img"
-        >
-          <Lock :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-        </span>
-        {{ post.title || t(locale, "untitled") }}
-      </NuxtLink>
-    </h2>
-    <p
-      v-if="!post.passwordProtected && post.excerpt"
-      class="entry-excerpt"
-      :lang="detectTextLang(post.excerpt, locale)"
+  <p v-if="posts.length === 0" class="py-5 text-metadata">{{ t(locale, "homeEmpty") }}</p>
+  <div v-else class="divide-y divide-hairline">
+    <article
+      v-for="post in posts"
+      :key="post.id"
+      class="py-6 transition-[border-color] duration-180 ease-out first:pt-0 md:py-7 md:first:pt-0"
     >
-      {{ post.excerpt }}
-    </p>
-    <time v-if="post.passwordProtected" class="meta" :datetime="post.publishedAt ?? undefined">
-      {{ post.publishedAt ? formatIsoDate(post.publishedAt) : "" }}
-    </time>
-    <PostMetadata v-else :post="post" :locale="locale" show-category />
-  </article>
+      <p
+        v-if="showPins && !post.passwordProtected && post.pinned"
+        class="mb-2 inline-flex items-center text-[12px] leading-normal tracking-[0.08em] text-metadata"
+      >
+        {{ t(locale, "pinnedNote") }}
+      </p>
+      <h2
+        :lang="detectTextLang(post.title, locale)"
+        :class="[
+          'font-serif font-reading-semibold text-[22px] leading-[1.4] [overflow-wrap:anywhere]',
+          detectTextLang(post.title, locale) === 'en'
+            ? 'tracking-normal md:text-[26px] md:tracking-[-0.015em] [text-wrap:pretty]'
+            : 'tracking-normal md:text-[25px]',
+        ]"
+      >
+        <NuxtLink
+          class="no-underline hover:underline"
+          :to="`/posts/${encodeURIComponent(post.slug)}`"
+        >
+          <span
+            v-if="post.passwordProtected"
+            class="mr-2 inline-flex align-baseline text-metadata"
+            :aria-label="t(locale, 'protectedPost')"
+            role="img"
+          >
+            <Lock :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
+          </span>
+          {{ post.title || t(locale, "untitled") }}
+        </NuxtLink>
+      </h2>
+      <p
+        v-if="!post.passwordProtected && post.excerpt"
+        :lang="detectTextLang(post.excerpt, locale)"
+        :class="[
+          'mt-2.5 mb-4 font-serif font-reading-regular text-[16px] text-secondary [overflow-wrap:anywhere]',
+          detectTextLang(post.excerpt, locale) === 'en' ? 'leading-[1.6]' : 'leading-[1.75]',
+        ]"
+      >
+        {{ post.excerpt }}
+      </p>
+      <time
+        v-if="post.passwordProtected"
+        class="mt-3 block font-sans font-ui-regular text-[12.5px] leading-[1.65] text-metadata tabular-nums md:text-[13px]"
+        :datetime="post.publishedAt ?? undefined"
+      >
+        {{ post.publishedAt ? formatIsoDate(post.publishedAt) : "" }}
+      </time>
+      <PostMetadata
+        v-else
+        :class="!post.excerpt && 'mt-3'"
+        :post="post"
+        :locale="locale"
+        show-category
+      />
+    </article>
+  </div>
 </template>

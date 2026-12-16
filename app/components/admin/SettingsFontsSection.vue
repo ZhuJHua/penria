@@ -348,18 +348,23 @@ async function handleRestoreDefault() {
 <template>
   <section
     id="typography-fonts"
-    class="settings-section"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-[180ms] ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-fonts-heading"
   >
-    <h2 id="settings-fonts-heading" class="section-title">
+    <h2
+      id="settings-fonts-heading"
+      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
+    >
       {{ t(locale, "settingsGroupFonts") }}
     </h2>
 
-    <div class="form-stack">
-      <p class="meta">{{ t(locale, "fontsIntro") }}</p>
+    <div class="grid gap-4 content-start">
+      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, "fontsIntro") }}
+      </p>
 
-      <div class="od-cluster">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
         <SegmentedControl
           group-id="font-slot"
           :label="t(locale, 'fontsRoleLabel')"
@@ -368,13 +373,17 @@ async function handleRestoreDefault() {
         />
       </div>
 
-      <div class="surface-inset form-stack">
-        <span class="meta"> {{ t(locale, "fontsCurrentActive") }} · {{ activeSlotLabel }} </span>
+      <div
+        class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
+      >
+        <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "fontsCurrentActive") }} · {{ activeSlotLabel }}
+        </span>
 
         <template v-if="activeFont">
-          <div class="od-cluster">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <strong>{{ activeFont.familyName || activeFont.originalName }}</strong>
-            <span class="meta">
+            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
               {{ activeFont.originalName }} · {{ activeFont.format.toUpperCase() }}
             </span>
             <SemanticStamp v-if="activeFont.isVariable && activeFont.weightRange" tone="success">
@@ -396,7 +405,7 @@ async function handleRestoreDefault() {
             </SemanticStamp>
           </div>
 
-          <p class="meta">
+          <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             {{
               tf(locale, "fontsChunkSummary", {
                 count: activeFont.chunkCount,
@@ -406,7 +415,10 @@ async function handleRestoreDefault() {
             · {{ formatByteSize(activeFont.totalBytes) }}
           </p>
 
-          <p v-if="activeFont.isVariable" class="meta">
+          <p
+            v-if="activeFont.isVariable"
+            class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+          >
             {{ t(locale, "fontsActiveWeights") }}{{
               FONT_WEIGHT_KEYS.map(
                 (key) => `${t(locale, `fontWeight_${key}`)} ${draftWeights[key]}`,
@@ -415,7 +427,7 @@ async function handleRestoreDefault() {
           </p>
           <FeedbackNote v-else tone="info">{{ t(locale, "fontsStaticNote") }}</FeedbackNote>
 
-          <div class="od-cluster">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <Button
               tone="error"
               :disabled="slotBusy"
@@ -426,9 +438,9 @@ async function handleRestoreDefault() {
           </div>
         </template>
 
-        <div v-else class="od-cluster">
+        <div v-else class="flex flex-wrap items-center gap-2 min-w-0">
           <strong>{{ t(locale, "fontsSourceDefault") }}</strong>
-          <span class="meta">
+          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             {{
               slot === "reading"
                 ? t(locale, "fontsDefaultReadingStack")
@@ -438,7 +450,7 @@ async function handleRestoreDefault() {
         </div>
       </div>
 
-      <div class="font-upload form-stack">
+      <div class="border-t border-hairline pt-3 grid gap-4 content-start">
         <Field
           :label="`${activeFont ? t(locale, 'fontsReplaceLabel') : t(locale, 'fontsUploadLabel')} · ${t(locale, 'fontsApplyToSlot')}`"
           :html-for="`font-file-${slot}`"
@@ -447,6 +459,7 @@ async function handleRestoreDefault() {
         >
           <input
             :id="`font-file-${slot}`"
+            class="max-w-full"
             type="file"
             accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2"
             :disabled="slotBusy"
@@ -461,19 +474,25 @@ async function handleRestoreDefault() {
           >
         </Field>
         <FeedbackNote v-if="uploading" tone="info">{{ t(locale, "fontsProcessing") }}</FeedbackNote>
-        <p v-else-if="!activeFont" class="meta">{{ t(locale, "fontsUploadIntroNote") }}</p>
+        <p v-else-if="!activeFont" class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "fontsUploadIntroNote") }}
+        </p>
       </div>
 
       <FeedbackNote v-if="weightConflicts[slot]" tone="error">
         {{ t(locale, "fontsBundleConflict") }}
       </FeedbackNote>
 
-      <details v-if="activeFont?.isVariable" class="font-tune">
-        <summary>
+      <details v-if="activeFont?.isVariable" class="border-t border-hairline pt-2.5">
+        <summary
+          class="inline-flex items-center gap-1.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink font-sans font-ui-medium text-[14px]/[1.5] transition-colors duration-[160ms] ease-ink"
+        >
           <Icon :icon="SlidersHorizontal" :size="14" />
           <span>{{ t(locale, "fontsFineTuneSummary") }}</span>
         </summary>
-        <div class="font-tune-grid">
+        <div
+          class="grid grid-cols-2 md:grid-cols-5 gap-2.5 my-3 mb-2.5 items-start [&>*]:content-start"
+        >
           <Field
             v-for="key in FONT_WEIGHT_KEYS"
             :key="key"
@@ -482,6 +501,7 @@ async function handleRestoreDefault() {
           >
             <input
               :id="`font-weight-${slot}-${key}`"
+              class="tabular-nums px-2"
               type="number"
               :min="minWeight"
               :max="maxWeight"
@@ -493,11 +513,13 @@ async function handleRestoreDefault() {
             >
           </Field>
         </div>
-        <div class="settings-section-footer">
-          <span class="meta">
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"
+        >
+          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             {{ t(locale, weightsDirty ? "settingsSectionDirty" : "settingsSectionSaved") }}
           </span>
-          <div class="od-cluster">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <Button
               type="button"
               :disabled="slotBusy || !weightsDirty"
@@ -524,8 +546,8 @@ async function handleRestoreDefault() {
         </div>
       </details>
 
-      <div class="font-specimen form-stack">
-        <p class="meta">
+      <div class="border-t border-hairline pt-3 grid gap-4 content-start">
+        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
           {{
             activeFont && !activeFont.isVariable
               ? t(locale, "fontsSpecimenStaticTitle")
@@ -535,38 +557,59 @@ async function handleRestoreDefault() {
 
         <div
           v-if="activeFont && !activeFont.isVariable"
-          class="font-preview font-preview-static"
+          class="grid grid-cols-2 border-y border-hairline divide-x divide-hairline"
           :style="{ '--preview-font': previewFamily }"
         >
-          <div class="font-sample">
-            <span class="font-weight-number">
+          <div class="min-w-0 grid content-start gap-2 p-2.5">
+            <span
+              class="font-sans font-ui-medium text-[13px]/[1.5] tabular-nums text-metadata [&>span]:block [&>span]:wrap-anywhere"
+            >
               <span>{{ t(locale, "fontsSpecimenRegular") }}</span>
               <span>normal</span>
             </span>
-            <p style="--sample-weight: normal;">
+            <p
+              class="text-[15px] md:text-[17px] leading-[1.45] wrap-anywhere [font-family:var(--preview-font)] [font-weight:var(--sample-weight)] [font-synthesis:weight_style] [&>span]:block"
+              style="--sample-weight: normal;"
+            >
               <span>{{ t(locale, "fontsSpecimenZh") }}</span>
               <span>{{ t(locale, "fontsSpecimenEn") }}</span>
             </p>
           </div>
-          <div class="font-sample">
-            <span class="font-weight-number">
+          <div class="min-w-0 grid content-start gap-2 p-2.5">
+            <span
+              class="font-sans font-ui-medium text-[13px]/[1.5] tabular-nums text-metadata [&>span]:block [&>span]:wrap-anywhere"
+            >
               <span>{{ t(locale, "fontsSpecimenBold") }}</span>
               <span>bold</span>
             </span>
-            <p style="--sample-weight: bold;">
+            <p
+              class="text-[15px] md:text-[17px] leading-[1.45] wrap-anywhere [font-family:var(--preview-font)] [font-weight:var(--sample-weight)] [font-synthesis:weight_style] [&>span]:block"
+              style="--sample-weight: bold;"
+            >
               <span>{{ t(locale, "fontsSpecimenZh") }}</span>
               <span>{{ t(locale, "fontsSpecimenEn") }}</span>
             </p>
           </div>
         </div>
 
-        <div v-else class="font-preview" :style="{ '--preview-font': previewFamily }">
-          <div v-for="key in FONT_WEIGHT_KEYS" :key="key" class="font-sample">
-            <span class="font-weight-number">
+        <div
+          v-else
+          class="grid grid-cols-2 md:grid-cols-5 border-y border-hairline"
+          :style="{ '--preview-font': previewFamily }"
+        >
+          <div
+            v-for="key in FONT_WEIGHT_KEYS"
+            :key="key"
+            class="min-w-0 grid content-start gap-2 px-3 py-2.5 md:p-2.5 even:border-l even:border-hairline md:even:border-l-0 md:[&:nth-child(n+2)]:border-l md:[&:nth-child(n+2)]:border-hairline [&:nth-child(n+3)]:border-t [&:nth-child(n+3)]:border-hairline md:[&:nth-child(n+3)]:border-t-0"
+          >
+            <span
+              class="font-sans font-ui-medium text-[13px]/[1.5] tabular-nums text-metadata [&>span]:block [&>span]:wrap-anywhere"
+            >
               <span>{{ t(locale, `fontWeight_${key}`) }}</span>
               <span>{{ activeFont ? draftWeights[key] : DEFAULT_FONT_WEIGHTS[key] }}</span>
             </span>
             <p
+              class="text-[15px] md:text-[17px] leading-[1.45] wrap-anywhere [font-family:var(--preview-font)] [font-weight:var(--sample-weight)] [font-synthesis:weight_style] [&>span]:block"
               :style="{
                 '--sample-weight': String(
                   activeFont ? draftWeights[key] : DEFAULT_FONT_WEIGHTS[key],

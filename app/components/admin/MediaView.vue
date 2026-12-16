@@ -197,12 +197,16 @@ function returnFocusAfterDelete() {
   <section
     aria-labelledby="admin-media-heading"
     :data-dragging="dragging ? '' : undefined"
+    class="rounded-[2px] transition-colors duration-[180ms] ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"
     @drop.prevent="onDrop"
   >
-    <div class="page-head desk-heading">
-      <h1 id="admin-media-heading" class="page-title">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
+      <h1
+        id="admin-media-heading"
+        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
+      >
         {{ t(locale, "adminMediaTitle") }}
       </h1>
       <template v-if="loadState !== 'unauthorized'">
@@ -242,14 +246,13 @@ function returnFocusAfterDelete() {
         "
       />
 
-      <div v-if="uploadError" style="margin-block-start: 12px;">
+      <div v-if="uploadError" class="mt-3">
         <FeedbackNote tone="error">{{ uploadError }}</FeedbackNote>
       </div>
 
       <div
         v-if="outsideFilterUpload"
-        class="surface-inset form-stack"
-        style="margin-block-start: 12px;"
+        class="mt-3 bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
       >
         <FeedbackNote tone="info">
           {{
@@ -258,20 +261,20 @@ function returnFocusAfterDelete() {
             })
           }}
         </FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="handleViewOutsideUpload">
             {{ t(locale, "adminMediaViewUploaded") }}
           </Button>
         </div>
       </div>
 
-      <div v-if="inUseNotice" style="margin-block-start: 12px;">
+      <div v-if="inUseNotice" class="mt-3">
         <FeedbackNote tone="warning">{{ inUseNotice }}</FeedbackNote>
       </div>
 
-      <div v-if="loadState === 'error'" class="form-stack" style="padding-block: 20px;">
+      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
         <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="loadMedia">
             <Icon :icon="RefreshCw" :size="14" />
             {{ t(locale, "retry") }}
@@ -279,53 +282,92 @@ function returnFocusAfterDelete() {
         </div>
       </div>
 
-      <ul v-else class="desk-list desk-panel" style="margin-block-start: 12px;">
-        <li v-if="loadState === 'loading'" class="empty">{{ t(locale, "loading") }}</li>
-        <li v-else-if="filtered.length === 0" class="empty">{{ t(locale, "adminMediaEmpty") }}</li>
+      <p v-else-if="loadState === 'loading'" class="text-metadata py-5">
+        {{ t(locale, "loading") }}
+      </p>
+      <p v-else-if="filtered.length === 0" class="text-metadata py-5">
+        {{ t(locale, "adminMediaEmpty") }}
+      </p>
+
+      <ul
+        v-else
+        class="list-none m-0 p-0 mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+      >
         <li
           v-for="(item, idx) in filtered"
-          v-else
           :key="item.id"
-          class="desk-row media-row"
+          class="flex flex-col border border-hairline rounded-[2px] bg-paper transition-colors duration-[180ms] ease-out min-w-0"
           :data-media-row="item.id"
         >
-          <div class="od-field">
-            <div class="od-cluster media-detail">
-              <button type="button" class="quiet admin-note-title" @click="previewItem = item">
+          <button
+            type="button"
+            class="block w-full p-0 border-0 border-b border-hairline bg-inset text-start overflow-hidden hover:opacity-90 transition-opacity duration-[160ms] ease-ink"
+            @click="previewItem = item"
+          >
+            <img
+              v-if="item.mimeType.startsWith('image/')"
+              :src="item.url"
+              :alt="item.originalName"
+              loading="lazy"
+              class="block w-full aspect-[4/3] object-cover"
+            >
+            <span
+              v-else
+              class="flex w-full aspect-[4/3] items-center justify-center px-3 font-mono text-[12px] uppercase tracking-wider text-metadata"
+            >
+              {{ item.mimeType.split("/")[1] || item.mimeType }}
+            </span>
+          </button>
+
+          <div class="p-3 flex flex-col gap-2 flex-1 min-w-0">
+            <div class="flex items-start justify-between gap-2 min-w-0">
+              <button
+                type="button"
+                class="min-w-0 flex-1 p-0 border-0 bg-transparent text-start font-sans font-ui-semibold text-[14px]/[1.4] text-ink wrap-anywhere hover:underline"
+                @click="previewItem = item"
+              >
                 {{ item.originalName }}
               </button>
-              <SemanticStamp :tone="item.visibility === 'public' ? 'success' : undefined">
+              <SemanticStamp
+                class="shrink-0"
+                :tone="item.visibility === 'public' ? 'success' : undefined"
+              >
                 {{
                   t(locale, item.visibility === "public" ? "adminMediaPublic" : "adminMediaPrivate")
                 }}
               </SemanticStamp>
             </div>
-            <span class="meta">{{ mediaDetail(item) }}</span>
-          </div>
 
-          <div class="desk-row-actions">
-            <Button @click="handleCopyUrl(item.url)">
-              <Icon :icon="Copy" :size="14" />
-              {{ t(locale, "adminMediaCopyUrl") }}
-            </Button>
-            <ActionMenu
-              :label="t(locale, 'moreActions')"
-              :disabled="busy"
-              :items="[
-                {
-                  id: 'delete',
-                  label: t(locale, 'delete'),
-                  icon: Trash2,
-                  tone: 'error',
-                  onSelect: () => {
-                    deleteTarget = {
-                      item,
-                      nextFocusId: filtered[idx + 1]?.id ?? filtered[idx - 1]?.id ?? null,
-                    };
+            <span class="text-[12px]/[1.55] font-sans text-metadata tabular-nums wrap-anywhere">
+              {{ mediaDetail(item) }}
+            </span>
+
+            <div
+              class="mt-auto pt-2 border-t border-hairline flex flex-wrap items-center justify-between gap-1.5"
+            >
+              <Button @click="handleCopyUrl(item.url)">
+                <Icon :icon="Copy" :size="14" />
+                {{ t(locale, "adminMediaCopyUrl") }}
+              </Button>
+              <ActionMenu
+                :label="t(locale, 'moreActions')"
+                :disabled="busy"
+                :items="[
+                  {
+                    id: 'delete',
+                    label: t(locale, 'delete'),
+                    icon: Trash2,
+                    tone: 'error',
+                    onSelect: () => {
+                      deleteTarget = {
+                        item,
+                        nextFocusId: filtered[idx + 1]?.id ?? filtered[idx - 1]?.id ?? null,
+                      };
+                    },
                   },
-                },
-              ]"
-            />
+                ]"
+              />
+            </div>
           </div>
         </li>
       </ul>
@@ -336,15 +378,19 @@ function returnFocusAfterDelete() {
       :title="previewItem?.originalName ?? ''"
       @close="previewItem = null"
     >
-      <div v-if="previewItem" class="form-stack">
-        <p class="meta">{{ previewItem.mimeType }} · {{ formatByteSize(previewItem.sizeBytes) }}</p>
+      <div v-if="previewItem" class="grid gap-4 content-start">
+        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ previewItem.mimeType }} · {{ formatByteSize(previewItem.sizeBytes) }}
+        </p>
         <img
           v-if="previewItem.mimeType.startsWith('image/')"
           :src="previewItem.url"
           :alt="previewItem.originalName"
-          style="max-width: 100%; height: auto;"
+          class="max-w-full max-h-[65dvh] w-auto h-auto mx-auto object-contain rounded-[2px]"
         >
-        <p v-else class="meta">{{ t(locale, "adminMediaNoPreview") }}</p>
+        <p v-else class="text-[13px]/[1.65] font-sans text-metadata">
+          {{ t(locale, "adminMediaNoPreview") }}
+        </p>
       </div>
     </Dialog>
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import "~/assets/css/desk.css";
 import "~/assets/css/editor.css";
 
 import type { Editor } from "@tiptap/core";
@@ -23,6 +22,7 @@ import {
   ALLOWED_AUDIO_MIME,
   ALLOWED_IMAGE_MIME,
   ALLOWED_VIDEO_MIME,
+  EDITOR_UI,
   getRichNodeLabels,
   useEditorLocale,
   useEditorToast,
@@ -297,35 +297,43 @@ function handleMarkdownImport(doc: TiptapDoc) {
 
 <template>
   <div>
-    <div class="desk editorbar">
-      <div class="editor-top">
-        <div class="od-cluster">
-          <a class="quiet" href="/admin/pages">
-            <ArrowLeft :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+    <div :class="[EDITOR_UI.desk, 'pb-2 md:pb-3 border-b border-hairline mb-6 md:mb-8']">
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <a :class="EDITOR_UI.quiet" href="/admin/pages">
+            <ArrowLeft :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "navPages") }}
           </a>
-          <span class="meta" role="status">{{ statusLabel }}</span>
+          <span :class="EDITOR_UI.meta" role="status">{{ statusLabel }}</span>
         </div>
 
-        <fieldset class="od-fieldset od-cluster editor-actions" :disabled="busy">
-          <button type="button" class="button" @click="settingsOpen = true">
-            <SlidersHorizontal :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <fieldset
+          class="border-0 m-0 p-0 min-w-0 flex flex-wrap items-center gap-1.5"
+          :disabled="busy"
+        >
+          <button type="button" :class="EDITOR_UI.actionButton" @click="settingsOpen = true">
+            <SlidersHorizontal
+              :size="15"
+              :stroke-width="1.65"
+              class="shrink-0"
+              aria-hidden="true"
+            />
             {{ t(locale, "pageSettings") }}
           </button>
 
-          <button type="button" class="button" @click="markdownOpen = true">
-            <FileCode2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <button type="button" :class="EDITOR_UI.actionButton" @click="markdownOpen = true">
+            <FileCode2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             Markdown
           </button>
 
-          <button type="button" class="button" @click="previewOpen = true">
-            <Eye :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+          <button type="button" :class="EDITOR_UI.actionButton" @click="previewOpen = true">
+            <Eye :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "editorActionPreview") }}
           </button>
 
           <button
             type="button"
-            class="button"
+            :class="EDITOR_UI.actionButton"
             :disabled="!title.trim()"
             @click="void save('draft')"
           >
@@ -334,7 +342,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
 
           <button
             type="button"
-            class="button primary"
+            :class="EDITOR_UI.actionButtonPrimary"
             :disabled="!title.trim()"
             @click="void save('published')"
           >
@@ -353,17 +361,17 @@ function handleMarkdownImport(doc: TiptapDoc) {
       />
     </div>
 
-    <div class="prose-column editor-area">
-      <div v-if="sessionExpired" class="editor-banner-gap">
+    <div class="prose-column">
+      <div v-if="sessionExpired" class="mb-5">
         <EditorSessionNotice :locale="locale" new-tab />
       </div>
 
-      <p v-if="error" class="feedback-note editor-banner-gap" role="alert" data-tone="error">
+      <p v-if="error" :class="[EDITOR_UI.feedbackError, 'mb-5']" role="alert" data-tone="error">
         {{ error }}
       </p>
 
       <input
-        class="article-title editor-title"
+        :class="EDITOR_UI.titleInput"
         :disabled="busy"
         maxlength="200"
         :placeholder="t(locale, 'pageTitle')"
@@ -381,17 +389,22 @@ function handleMarkdownImport(doc: TiptapDoc) {
         "
       >
 
-      <div class="od-cluster page-meta-bar">
-        <button type="button" class="quiet" @click="settingsOpen = true">
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <button type="button" :class="EDITOR_UI.quiet" @click="settingsOpen = true">
           /{{ slug || t(locale, "editorMetaSlug") }}
         </button>
-        <button type="button" class="quiet" :disabled="busy" @click="openMediaPicker('image')">
-          <ImagePlus :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <button
+          type="button"
+          :class="EDITOR_UI.quiet"
+          :disabled="busy"
+          @click="openMediaPicker('image')"
+        >
+          <ImagePlus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorToolImage") }}
         </button>
       </div>
 
-      <div class="editor-body">
+      <div class="min-h-[45vh]">
         <ClientOnly>
           <LazyPenriaEditor
             :key="editorKey"
@@ -420,7 +433,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
           <template #fallback>
-            <p class="meta">{{ t(locale, "loading") }}</p>
+            <p :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
           </template>
         </ClientOnly>
       </div>
@@ -468,12 +481,18 @@ function handleMarkdownImport(doc: TiptapDoc) {
       initial-focus-selector="#page-slug-input"
       @close="settingsOpen = false"
     >
-      <fieldset class="od-fieldset form-stack" :disabled="busy" @change="dirty = true">
-        <div class="field">
-          <label for="page-slug-input">{{ t(locale, "editorMetaSlug") }}</label>
+      <fieldset
+        class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start"
+        :disabled="busy"
+        @change="dirty = true"
+      >
+        <div :class="EDITOR_UI.field">
+          <label :class="EDITOR_UI.fieldLabel" for="page-slug-input">{{
+            t(locale, "editorMetaSlug")
+          }}</label>
           <input
             id="page-slug-input"
-            class="slug"
+            :class="[EDITOR_UI.input, 'font-mono']"
             autocomplete="off"
             maxlength="120"
             :value="slug"
@@ -484,35 +503,40 @@ function handleMarkdownImport(doc: TiptapDoc) {
             "
           >
         </div>
-        <p v-if="invalidSlug" class="meta" role="status">
+        <p v-if="invalidSlug" :class="EDITOR_UI.meta" role="status">
           {{ t(locale, RESERVED_PAGE_SLUGS.has(slug) ? "slugReserved" : "slugInvalid") }}
         </p>
 
-        <label class="checkline" for="show-nav">
+        <label :class="EDITOR_UI.checkline" for="show-nav">
           <input
             id="show-nav"
             type="checkbox"
+            :class="EDITOR_UI.checkbox"
             :checked="showInNav"
             @change="showInNav = ($event.target as HTMLInputElement).checked"
           >
           <span>{{ t(locale, "showInNav") }}</span>
         </label>
 
-        <div v-if="showInNav" class="field">
-          <label for="page-nav-order">{{ t(locale, "navOrder") }}</label>
+        <div v-if="showInNav" :class="EDITOR_UI.field">
+          <label :class="EDITOR_UI.fieldLabel" for="page-nav-order">{{
+            t(locale, "navOrder")
+          }}</label>
           <input
             id="page-nav-order"
             type="number"
+            :class="EDITOR_UI.input"
             step="1"
             :value="navOrder"
             @input="navOrder = Math.trunc(Number(($event.target as HTMLInputElement).value) || 0)"
           >
         </div>
 
-        <label class="checkline" for="page-comments">
+        <label :class="EDITOR_UI.checkline" for="page-comments">
           <input
             id="page-comments"
             type="checkbox"
+            :class="EDITOR_UI.checkbox"
             :checked="allowComments"
             @change="allowComments = ($event.target as HTMLInputElement).checked"
           >
@@ -522,7 +546,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
         <div>
           <button
             type="button"
-            class="button primary"
+            :class="EDITOR_UI.buttonPrimary"
             :disabled="invalidSlug"
             @click="settingsOpen = false"
           >
@@ -547,7 +571,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
 
     <div
       v-if="toastState"
-      class="toast"
+      :class="EDITOR_UI.toast"
       :data-tone="toastState.tone"
       role="status"
       aria-live="polite"
@@ -556,13 +580,3 @@ function handleMarkdownImport(doc: TiptapDoc) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.editor-banner-gap {
-  margin-block-end: 20px;
-}
-
-.page-meta-bar {
-  margin-block-end: 12px;
-}
-</style>

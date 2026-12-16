@@ -572,79 +572,107 @@ const totpDialogTitle = computed(() =>
 <template>
   <section
     id="account-security"
-    class="settings-section"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-[180ms] ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-security-heading"
   >
-    <h2 id="settings-security-heading" class="section-title">
+    <h2
+      id="settings-security-heading"
+      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
+    >
       {{ t(locale, "settingsGroupSecurity") }}
     </h2>
 
-    <div class="security-unit">
-      <h3>{{ t(locale, "securityPasswordTitle") }}</h3>
-      <div class="settings-row">
-        <span class="meta">{{ sessionState.data?.user.email ?? "—" }}</span>
+    <div class="py-3.5 border-b border-hairline">
+      <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+        {{ t(locale, "securityPasswordTitle") }}
+      </h3>
+      <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
+        <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ sessionState.data?.user.email ?? "—" }}
+        </span>
         <Button @click="openPasswordDialog">{{ t(locale, "securityChangePassword") }}</Button>
       </div>
     </div>
 
-    <div class="security-unit">
-      <h3>{{ t(locale, "securitySessionsTitle") }}</h3>
+    <div class="py-3.5 border-b border-hairline">
+      <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+        {{ t(locale, "securitySessionsTitle") }}
+      </h3>
       <p
         v-if="sessionsState.status === 'loading' && sessionsState.sessions.length === 0"
-        class="meta"
+        class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
       >
         {{ t(locale, "loading") }}
       </p>
       <FeedbackNote v-else-if="sessionsState.status === 'fresh_required'" tone="info">
         {{ t(locale, "securityFreshSessionRequired") }}
       </FeedbackNote>
-      <div v-else-if="sessionsState.status === 'error'" class="form-stack">
+      <div v-else-if="sessionsState.status === 'error'" class="grid gap-4 content-start">
         <FeedbackNote tone="error">{{ sessionsState.message }}</FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="loadSessions">
             <Icon :icon="RefreshCw" :size="14" />
             <span>{{ t(locale, "retry") }}</span>
           </Button>
         </div>
       </div>
-      <template v-else>
-        <div v-for="item in sessionsState.sessions" :key="item.id" class="settings-row">
+      <div v-else class="divide-y divide-hairline">
+        <div
+          v-for="item in sessionsState.sessions"
+          :key="item.id"
+          class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+        >
           <div>
             <div>{{ summarizeUserAgent(item.userAgent, locale) }}</div>
-            <div class="meta">{{ formatLocalDateTime(item.createdAt, locale) }}</div>
+            <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              {{ formatLocalDateTime(item.createdAt, locale) }}
+            </div>
           </div>
           <SemanticStamp v-if="item.current" tone="success">
             {{ t(locale, "securityCurrentDevice") }}
           </SemanticStamp>
-          <span v-else class="meta">{{ t(locale, "securityOtherDevice") }}</span>
+          <span v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+            {{ t(locale, "securityOtherDevice") }}
+          </span>
         </div>
-        <div class="settings-row">
-          <span class="meta">
+        <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
+          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             {{ otherSessionCount === 0 ? t(locale, "securityNoOtherSessions") : "" }}
           </span>
           <Button v-if="otherSessionCount > 0" tone="error" @click="confirmRevokeSessions = true">
             {{ t(locale, "securitySignOutOthers") }}
           </Button>
         </div>
-      </template>
+      </div>
     </div>
 
-    <div class="security-unit">
-      <h3>{{ t(locale, "securityTotpTitle") }}</h3>
-      <p v-if="overviewState.status === 'loading' && !overview" class="meta">
+    <div class="py-3.5 border-b border-hairline">
+      <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+        {{ t(locale, "securityTotpTitle") }}
+      </h3>
+      <p
+        v-if="overviewState.status === 'loading' && !overview"
+        class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+      >
         {{ t(locale, "loading") }}
       </p>
-      <div v-else-if="overviewState.status === 'error' && !overview" class="form-stack">
+      <div
+        v-else-if="overviewState.status === 'error' && !overview"
+        class="grid gap-4 content-start"
+      >
         <FeedbackNote tone="error">{{ overviewState.message }}</FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="loadOverview">
             <Icon :icon="RefreshCw" :size="14" />
             <span>{{ t(locale, "retry") }}</span>
           </Button>
         </div>
       </div>
-      <div v-else-if="overview?.twoFactorEnabled" class="settings-row">
+      <div
+        v-else-if="overview?.twoFactorEnabled"
+        class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+      >
         <SemanticStamp tone="success">
           {{
             overview.backupCodeCount > 0
@@ -652,14 +680,14 @@ const totpDialogTitle = computed(() =>
               : t(locale, "securityTotpEnabledSimple")
           }}
         </SemanticStamp>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="openResetBackup">{{ t(locale, "securityTotpResetRecovery") }}</Button>
           <Button tone="error" @click="openDisableTotp">
             {{ t(locale, "securityTotpDisable") }}
           </Button>
         </div>
       </div>
-      <div v-else class="settings-row">
+      <div v-else class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
         <SemanticStamp tone="info">{{ t(locale, "securityTotpDisabled") }}</SemanticStamp>
         <Button variant="primary" @click="openTotpSetup">
           <Icon :icon="ShieldCheck" :size="14" />
@@ -668,26 +696,38 @@ const totpDialogTitle = computed(() =>
       </div>
     </div>
 
-    <div class="security-unit">
-      <h3>{{ t(locale, "securityPasskeysTitle") }}</h3>
-      <p v-if="overviewState.status === 'loading' && !overview" class="meta">
+    <div class="py-3.5 border-b border-hairline">
+      <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+        {{ t(locale, "securityPasskeysTitle") }}
+      </h3>
+      <p
+        v-if="overviewState.status === 'loading' && !overview"
+        class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+      >
         {{ t(locale, "loading") }}
       </p>
-      <div v-else-if="overviewState.status === 'error' && !overview" class="form-stack">
+      <div
+        v-else-if="overviewState.status === 'error' && !overview"
+        class="grid gap-4 content-start"
+      >
         <FeedbackNote tone="error">{{ t(locale, "securityPasskeyLoadFailed") }}</FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="loadOverview">
             <Icon :icon="RefreshCw" :size="14" />
             <span>{{ t(locale, "retry") }}</span>
           </Button>
         </div>
       </div>
-      <template v-else>
+      <div v-else class="divide-y divide-hairline">
         <template v-if="overview && overview.passkeys.length > 0">
-          <div v-for="pk in overview.passkeys" :key="pk.id" class="settings-row">
+          <div
+            v-for="pk in overview.passkeys"
+            :key="pk.id"
+            class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+          >
             <div>
               <div>{{ pk.name || t(locale, "securityPasskeyDefaultName") }}</div>
-              <div class="meta">
+              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
                 {{ pk.deviceType }}{{ pk.backedUp ? " · synced" : "" }}{{
                   pk.createdAt ? ` · ${formatLocalDateTime(pk.createdAt, locale)}` : ""
                 }}
@@ -699,22 +739,31 @@ const totpDialogTitle = computed(() =>
             </Button>
           </div>
         </template>
-        <p v-else class="meta">{{ t(locale, "securityPasskeysEmpty") }}</p>
-        <div class="settings-row">
+        <p v-else class="py-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityPasskeysEmpty") }}
+        </p>
+        <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
           <span />
           <Button @click="openAddPasskey">
             <Icon :icon="KeyRound" :size="14" />
             <span>{{ t(locale, "securityAddPasskey") }}</span>
           </Button>
         </div>
-      </template>
+      </div>
     </div>
 
-    <div class="security-unit">
-      <h3>{{ t(locale, "securityApiKeysTitle") }}</h3>
-      <p class="meta">{{ t(locale, "securityApiKeysDesc") }}</p>
+    <div class="py-3.5">
+      <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+        {{ t(locale, "securityApiKeysTitle") }}
+      </h3>
+      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        {{ t(locale, "securityApiKeysDesc") }}
+      </p>
 
-      <div v-if="apiKeysState.stale" class="settings-row">
+      <div
+        v-if="apiKeysState.stale"
+        class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+      >
         <FeedbackNote tone="warning">{{ apiKeysState.message }}</FeedbackNote>
         <Button @click="loadApiKeys">
           <Icon :icon="RefreshCw" :size="14" />
@@ -722,28 +771,37 @@ const totpDialogTitle = computed(() =>
         </Button>
       </div>
 
-      <p v-if="apiKeysState.status === 'loading'" class="meta">{{ t(locale, "loading") }}</p>
-      <div v-else-if="apiKeysState.status === 'error'" class="form-stack">
+      <p
+        v-if="apiKeysState.status === 'loading'"
+        class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+      >
+        {{ t(locale, "loading") }}
+      </p>
+      <div v-else-if="apiKeysState.status === 'error'" class="grid gap-4 content-start mt-2">
         <FeedbackNote tone="error">{{ apiKeysState.message }}</FeedbackNote>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="loadApiKeys">
             <Icon :icon="RefreshCw" :size="14" />
             <span>{{ t(locale, "retry") }}</span>
           </Button>
         </div>
       </div>
-      <template v-else>
+      <div v-else class="divide-y divide-hairline">
         <template v-if="apiKeysState.keys.length > 0">
-          <div v-for="item in apiKeysState.keys" :key="item.id" class="settings-row">
+          <div
+            v-for="item in apiKeysState.keys"
+            :key="item.id"
+            class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+          >
             <div>
               <div>
                 <strong>{{ item.name }}</strong>
                 {{ " " }}
-                <span class="meta">
+                <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
                   <code>{{ item.prefix }}{{ item.start }}…</code>
                 </span>
               </div>
-              <div class="meta">
+              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
                 {{ formatPermissions(item.permissions) }} ·
                 {{ formatLocalDateTime(item.createdAt, locale) }}{{
                   item.expiresAt ? ` · exp ${formatLocalDateTime(item.expiresAt, locale)}` : ""
@@ -755,15 +813,17 @@ const totpDialogTitle = computed(() =>
             </Button>
           </div>
         </template>
-        <p v-else class="meta">{{ t(locale, "securityApiKeysEmpty") }}</p>
-        <div class="settings-row">
+        <p v-else class="py-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityApiKeysEmpty") }}
+        </p>
+        <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
           <span />
           <Button @click="openCreateKey">
             <Icon :icon="Plus" :size="14" />
             <span>{{ t(locale, "securityCreateApiKey") }}</span>
           </Button>
         </div>
-      </template>
+      </div>
     </div>
 
     <Dialog
@@ -773,7 +833,7 @@ const totpDialogTitle = computed(() =>
       :title="t(locale, 'securityChangePassword')"
       @close="!passwordBusy && (passwordOpen = false)"
     >
-      <form class="form-stack" novalidate @submit.prevent="handleChangePassword">
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleChangePassword">
         <FeedbackNote v-if="passwordError" tone="error">{{ passwordError }}</FeedbackNote>
         <Field :label="t(locale, 'securityCurrentPassword')" html-for="pw-current" required>
           <input
@@ -813,7 +873,7 @@ const totpDialogTitle = computed(() =>
           :label="t(locale, 'securityRevokeOthers')"
           :disabled="passwordBusy"
         />
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="passwordBusy">
             {{ passwordBusy ? t(locale, "saving") : t(locale, "securitySavePassword") }}
           </Button>
@@ -844,11 +904,13 @@ const totpDialogTitle = computed(() =>
     >
       <form
         v-if="totpStep === 'password'"
-        class="form-stack"
+        class="grid gap-4 content-start"
         novalidate
         @submit.prevent="handleTotpEnableStart"
       >
-        <p class="meta">{{ t(locale, "securityTotpConfirmPasswordHint") }}</p>
+        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityTotpConfirmPasswordHint") }}
+        </p>
         <Field
           :label="t(locale, 'authPassword')"
           html-for="totp-enable-pw"
@@ -867,7 +929,7 @@ const totpDialogTitle = computed(() =>
             @input="totpError && (totpError = '')"
           >
         </Field>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="totpBusy">
             {{ totpBusy ? t(locale, "authVerifying") : t(locale, "confirm") }}
           </Button>
@@ -879,16 +941,24 @@ const totpDialogTitle = computed(() =>
 
       <form
         v-else-if="totpStep === 'verify'"
-        class="form-stack"
+        class="grid gap-4 content-start"
         novalidate
         @submit.prevent="handleTotpVerify"
       >
-        <p class="meta">{{ t(locale, "securityTotpQrHint") }}</p>
+        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityTotpQrHint") }}
+        </p>
         <QrCode :value="totpUri" :label="t(locale, 'securityTotpTitle')" />
         <details v-if="totpSecret">
-          <summary class="quiet meta">{{ t(locale, "securityTotpManualKeyToggle") }}</summary>
-          <div class="od-cluster" style="margin-block-start: 8px;">
-            <code class="recovery-code">{{ totpSecret }}</code>
+          <summary
+            class="inline-flex items-center gap-1.5 min-h-[30px] text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-[160ms] ease-ink"
+          >
+            {{ t(locale, "securityTotpManualKeyToggle") }}
+          </summary>
+          <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2">
+            <code class="font-mono font-normal text-[14px]/[1.55] select-all">
+              {{ totpSecret }}
+            </code>
             <Button type="button" @click="handleCopyText(totpSecret)">
               <Icon :icon="Copy" :size="14" />
               <span>{{ t(locale, "copy") }}</span>
@@ -918,7 +988,7 @@ const totpDialogTitle = computed(() =>
             @input="totpError && (totpError = '')"
           >
         </Field>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="totpBusy">
             {{ totpBusy ? t(locale, "authVerifying") : t(locale, "securityTotpConfirmBtn") }}
           </Button>
@@ -928,13 +998,21 @@ const totpDialogTitle = computed(() =>
         </div>
       </form>
 
-      <div v-else class="form-stack">
+      <div v-else class="grid gap-4 content-start">
         <FeedbackNote tone="warning">{{ t(locale, "securityRecoveryDesc") }}</FeedbackNote>
-        <div class="surface-inset form-grid">
-          <code v-for="code in recoveryCodes" :key="code" class="recovery-code">{{ code }}</code>
+        <div
+          class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start"
+        >
+          <code
+            v-for="code in recoveryCodes"
+            :key="code"
+            class="font-mono font-normal text-[14px]/[1.55] select-all"
+          >
+            {{ code }}
+          </code>
         </div>
         <Checkline v-model="recoveryAck" :label="t(locale, 'securityRecoveryAckLabel')" />
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="handleCopyText(recoveryCodes.join('\n'))">
             <Icon :icon="Copy" :size="14" />
             <span>{{ t(locale, "securityCopyAllRecovery") }}</span>
@@ -962,11 +1040,13 @@ const totpDialogTitle = computed(() =>
     >
       <form
         v-if="resetBackupStep === 'password'"
-        class="form-stack"
+        class="grid gap-4 content-start"
         novalidate
         @submit.prevent="handleResetBackupCodes"
       >
-        <p class="meta">{{ t(locale, "securityTotpResetRecoveryConfirm") }}</p>
+        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityTotpResetRecoveryConfirm") }}
+        </p>
         <Field
           :label="t(locale, 'authPassword')"
           html-for="totp-reset-pw"
@@ -986,7 +1066,7 @@ const totpDialogTitle = computed(() =>
             @input="resetBackupError && (resetBackupError = '')"
           >
         </Field>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="resetBackupBusy">
             {{ resetBackupBusy ? t(locale, "saving") : t(locale, "confirm") }}
           </Button>
@@ -996,13 +1076,21 @@ const totpDialogTitle = computed(() =>
         </div>
       </form>
 
-      <div v-else class="form-stack">
+      <div v-else class="grid gap-4 content-start">
         <FeedbackNote tone="warning">{{ t(locale, "securityRecoveryDesc") }}</FeedbackNote>
-        <div class="surface-inset form-grid">
-          <code v-for="code in recoveryCodes" :key="code" class="recovery-code">{{ code }}</code>
+        <div
+          class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start"
+        >
+          <code
+            v-for="code in recoveryCodes"
+            :key="code"
+            class="font-mono font-normal text-[14px]/[1.55] select-all"
+          >
+            {{ code }}
+          </code>
         </div>
         <Checkline v-model="resetBackupAck" :label="t(locale, 'securityRecoveryAckLabel')" />
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button @click="handleCopyText(recoveryCodes.join('\n'))">
             <Icon :icon="Copy" :size="14" />
             <span>{{ t(locale, "securityCopyAllRecovery") }}</span>
@@ -1021,8 +1109,10 @@ const totpDialogTitle = computed(() =>
       :title="t(locale, 'securityTotpDisable')"
       @close="!disableTotpBusy && (disableTotpOpen = false)"
     >
-      <form class="form-stack" novalidate @submit.prevent="handleDisableTotp">
-        <p class="meta">{{ t(locale, "securityTotpDisableConfirm") }}</p>
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleDisableTotp">
+        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityTotpDisableConfirm") }}
+        </p>
         <Field
           :label="t(locale, 'authPassword')"
           html-for="totp-disable-pw"
@@ -1042,7 +1132,7 @@ const totpDialogTitle = computed(() =>
             @input="disableTotpError && (disableTotpError = '')"
           >
         </Field>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" tone="error" :disabled="disableTotpBusy">
             {{ disableTotpBusy ? t(locale, "saving") : t(locale, "securityTotpDisable") }}
           </Button>
@@ -1061,7 +1151,7 @@ const totpDialogTitle = computed(() =>
       :title="t(locale, 'securityAddPasskey')"
       @close="!passkeyBusy && (addPasskeyOpen = false)"
     >
-      <form class="form-stack" novalidate @submit.prevent="handleAddPasskey">
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleAddPasskey">
         <FeedbackNote v-if="passkeyNotice" :tone="passkeyNotice.tone">
           {{ passkeyNotice.message }}
         </FeedbackNote>
@@ -1076,7 +1166,7 @@ const totpDialogTitle = computed(() =>
             @input="passkeyNotice && (passkeyNotice = null)"
           >
         </Field>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="passkeyBusy">
             {{
               passkeyBusy ? t(locale, "authPasskeyPending") : t(locale, "securityPasskeyConfirmAdd")
@@ -1107,7 +1197,7 @@ const totpDialogTitle = computed(() =>
       :title="t(locale, 'securityCreateApiKey')"
       @close="!createKeyBusy && (createKeyOpen = false)"
     >
-      <form class="form-stack" novalidate @submit.prevent="handleCreateApiKey">
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleCreateApiKey">
         <FeedbackNote v-if="createKeyError" tone="error">{{ createKeyError }}</FeedbackNote>
         <Field :label="t(locale, 'securityApiKeyName')" html-for="apikey-name" required>
           <input
@@ -1118,9 +1208,13 @@ const totpDialogTitle = computed(() =>
             :disabled="createKeyBusy"
           >
         </Field>
-        <fieldset class="tag-options">
-          <legend class="field-label">{{ t(locale, "securityApiKeyScopes") }}</legend>
-          <div class="form-stack">
+        <fieldset class="px-3 py-2.5 border border-hairline rounded-[2px] m-0 min-w-0">
+          <legend class="px-1 inline-flex items-center text-[14px] text-secondary font-ui-medium">
+            {{ t(locale, "securityApiKeyScopes") }}
+          </legend>
+          <div
+            class="grid gap-2.5 content-start mt-1 [&_label]:min-h-[30px] [&_label]:pr-2 [&_label]:wrap-anywhere"
+          >
             <Checkline
               v-for="scope in ALL_API_KEY_SCOPES"
               :key="scope"
@@ -1142,7 +1236,7 @@ const totpDialogTitle = computed(() =>
             :disabled="createKeyBusy"
           >
         </Field>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button type="submit" variant="primary" :disabled="createKeyBusy">
             {{ createKeyBusy ? t(locale, "saving") : t(locale, "securityApiKeyGenerate") }}
           </Button>
@@ -1159,7 +1253,7 @@ const totpDialogTitle = computed(() =>
       :title="t(locale, 'securityApiKeyCreatedTitle')"
       @close="createdKey = null"
     >
-      <div v-if="createdKey" class="form-stack">
+      <div v-if="createdKey" class="grid gap-4 content-start">
         <FeedbackNote tone="warning">{{ t(locale, "securityApiKeyCreatedNotice") }}</FeedbackNote>
         <Field :label="t(locale, 'textToCopy')" html-for="created-apikey-value">
           <input
@@ -1167,11 +1261,11 @@ const totpDialogTitle = computed(() =>
             type="text"
             readonly
             :value="createdKey.key"
-            class="recovery-code"
+            class="font-mono font-normal text-[14px]/[1.55] select-all"
             @focus="($event.target as HTMLInputElement).select()"
           >
         </Field>
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button variant="primary" @click="handleCopyText(createdKey.key)">
             <Icon :icon="Copy" :size="14" />
             <span>{{ t(locale, "securityApiKeyCopy") }}</span>

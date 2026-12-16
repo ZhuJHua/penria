@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { type Locale, t } from "#shared/i18n";
 import EditorDialog from "./EditorDialog.vue";
+import { EDITOR_UI } from "./editor-helpers";
 
 withDefaults(
   defineProps<{
@@ -33,15 +34,15 @@ const emit = defineEmits<{
     :dismissible="!busy"
     @close="!busy && emit('close')"
   >
-    <div class="form-stack">
+    <div class="grid gap-4 content-start">
       <p>{{ message }}</p>
-      <div class="od-cluster">
-        <button type="button" class="button" :disabled="busy" @click="emit('close')">
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" :class="EDITOR_UI.button" :disabled="busy" @click="emit('close')">
           {{ t(locale, "cancel") }}
         </button>
         <button
           type="button"
-          class="button primary"
+          :class="destructive ? EDITOR_UI.buttonDangerPrimary : EDITOR_UI.buttonPrimary"
           :data-tone="destructive ? 'error' : undefined"
           :disabled="busy"
           @click="emit('confirm')"

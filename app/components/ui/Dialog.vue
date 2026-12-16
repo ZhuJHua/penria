@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { cva } from "class-variance-authority";
+import type { ClassValue } from "clsx";
 import { X } from "lucide-vue-next";
 import { nextTick, ref, useId, watch } from "vue";
 import { t } from "#shared/i18n";
 import { useAdminLocale } from "~/composables/useAdminLocale";
+import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
+import { cn } from "./utils";
 
 const FOCUSABLE_SELECTOR = [
   'input:not([type="hidden"]):not(:disabled)',
@@ -13,6 +17,32 @@ const FOCUSABLE_SELECTOR = [
   "a[href]",
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
+
+const dialogVariants = cva("dialog p-0 bg-paper text-ink border border-hairline max-w-none", {
+  variants: {
+    variant: {
+      dialog:
+        "m-auto rounded-[3px] w-[min(560px,calc(100%-24px))] sm:w-[min(560px,calc(100%-40px))] max-h-[min(86dvh,720px)]",
+      drawer: "m-0 ms-auto h-dvh max-h-dvh w-[min(440px,100%)] rounded-none",
+    },
+  },
+  defaultVariants: {
+    variant: "dialog",
+  },
+});
+
+const dialogInnerVariants = cva("min-w-0", {
+  variants: {
+    variant: {
+      dialog: "pt-5 px-4 pb-6 md:px-6",
+      drawer:
+        "pt-5 ps-4 md:ps-6 pe-[max(24px,env(safe-area-inset-right))] pb-[calc(24px+env(safe-area-inset-bottom))]",
+    },
+  },
+  defaultVariants: {
+    variant: "dialog",
+  },
+});
 
 export type FocusReturnTarget = HTMLElement | null | (() => HTMLElement | null);
 
@@ -25,6 +55,7 @@ const props = withDefaults(
     initialFocusSelector?: string;
     dismissible?: boolean;
     returnFocusTo?: FocusReturnTarget;
+    class?: ClassValue;
   }>(),
   {
     variant: "dialog",
@@ -103,22 +134,27 @@ function handleCancel(event: Event) {
     ref="dialogRef"
     :id="props.id"
     :aria-labelledby="titleId"
-    :class="['dialog', props.variant === 'drawer' && 'drawer']"
+    :class="cn(dialogVariants({ variant: props.variant }), props.class)"
     @pointerdown="handlePointerDown"
     @cancel="handleCancel"
   >
-    <div v-if="props.open" class="dialog-inner">
-      <div class="dialog-head">
-        <h2 :id="titleId">{{ props.title }}</h2>
+    <div v-if="props.open" :class="dialogInnerVariants({ variant: props.variant })">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2
+          :id="titleId"
+          class="font-serif text-[26px] leading-[1.4] font-reading-semibold text-ink"
+        >
+          {{ props.title }}
+        </h2>
         <button
           type="button"
-          class="quiet icon-button"
+          :class="buttonVariants({ variant: 'icon' })"
           data-dialog-close=""
           :aria-label="t(locale, 'close')"
           :disabled="!props.dismissible"
           @click="props.dismissible && emit('close')"
         >
-          <Icon :icon="X" />
+          <Icon :icon="X" :size="16" />
         </button>
       </div>
       <div ref="bodyRef" data-dialog-body="">

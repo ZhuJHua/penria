@@ -34,7 +34,7 @@ import { type Component, computed, onBeforeUnmount, ref, watch } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
 import EditorDialog from "./EditorDialog.vue";
-import { isSafeLinkUrl } from "./editor-helpers";
+import { EDITOR_UI, isSafeLinkUrl } from "./editor-helpers";
 
 export interface EditorMenusHandle {
   scheduleUpdate: () => void;
@@ -455,86 +455,86 @@ defineExpose<EditorMenusHandle>({
   <div>
     <div
       v-if="bubble && editor"
-      class="editor-popover od-cluster editor-tools"
+      class="fixed z-[16] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-[0_6px_20px_rgb(25_25_23/10%)] flex flex-wrap items-center gap-1"
       :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
       role="toolbar"
       :aria-label="t(locale, 'editorToolLink')"
     >
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolBold')"
         :aria-pressed="isMarkActive('bold')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleBold().run()"
       >
-        <Bold :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Bold :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolItalic')"
         :aria-pressed="isMarkActive('italic')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleItalic().run()"
       >
-        <Italic :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Italic :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.bubbleButton"
         :aria-label="isZh ? '下划线' : 'Underline'"
         :aria-pressed="isMarkActive('underline')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleUnderline().run()"
       >
-        <Underline :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Underline :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolStrike')"
         :aria-pressed="isMarkActive('strike')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleStrike().run()"
       >
-        <Strikethrough :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Strikethrough :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.bubbleButton"
         :aria-label="isZh ? '高亮' : 'Highlight'"
         :aria-pressed="isMarkActive('highlight')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleHighlight().run()"
       >
-        <Highlighter :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Highlighter :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolCode')"
         :aria-pressed="isMarkActive('code')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleCode().run()"
       >
-        <Code :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Code :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
       <button
         type="button"
-        class="button"
+        :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolLink')"
         :aria-pressed="isMarkActive('link')"
         @mousedown.prevent
         @click="openLinkDialog"
       >
-        <Link2 :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+        <Link2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
       </button>
     </div>
 
     <div
       v-if="slash && filteredSlashItems.length > 0"
-      class="editor-popover slash-menu"
+      class="fixed z-[16] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-[0_6px_20px_rgb(25_25_23/10%)] grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
       :style="{ left: `${slash.left}px`, top: `${slash.top}px` }"
       role="listbox"
       :aria-label="t(locale, 'editorBodyPlaceholder')"
@@ -544,7 +544,7 @@ defineExpose<EditorMenusHandle>({
         :key="item.id"
         type="button"
         role="option"
-        class="slash-item"
+        class="flex items-center gap-2 px-2.5 py-1.5 border-0 rounded-[2px] text-start text-ink font-sans font-ui-regular text-[14px] leading-[1.45] hover:bg-inset aria-selected:bg-inset"
         :aria-selected="idx === slashIndex % filteredSlashItems.length"
         @mousedown.prevent
         @mouseenter="slashIndex = idx"
@@ -554,7 +554,7 @@ defineExpose<EditorMenusHandle>({
           :is="item.icon"
           :size="15"
           :stroke-width="1.65"
-          class="od-icon"
+          class="shrink-0"
           aria-hidden="true"
         />
         <span>{{ item.label }}</span>
@@ -568,31 +568,36 @@ defineExpose<EditorMenusHandle>({
       initial-focus-selector="#editor-link-url"
       @close="linkOpen = false"
     >
-      <form class="form-stack" novalidate @submit.prevent="handleSaveLink">
-        <div class="field">
-          <label for="editor-link-url">{{ t(locale, "editorToolLink") }}</label>
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveLink">
+        <div :class="EDITOR_UI.field">
+          <label :class="EDITOR_UI.fieldLabel" for="editor-link-url">{{
+            t(locale, "editorToolLink")
+          }}</label>
           <input
             id="editor-link-url"
             v-model="linkUrl"
             type="url"
+            :class="EDITOR_UI.input"
             placeholder="https://example.com"
             :aria-invalid="linkError ? 'true' : undefined"
             @input="linkError = null"
           >
         </div>
-        <p v-if="linkError" class="field-error" data-tone="error" role="alert">{{ linkError }}</p>
-        <div class="od-cluster">
-          <button type="submit" class="button primary">{{ t(locale, "save") }}</button>
+        <p v-if="linkError" :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+          {{ linkError }}
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="submit" :class="EDITOR_UI.buttonPrimary">{{ t(locale, "save") }}</button>
           <button
             v-if="isMarkActive('link')"
             type="button"
-            class="button"
+            :class="EDITOR_UI.buttonDanger"
             data-tone="error"
             @click="handleRemoveLink"
           >
             {{ t(locale, "remove") }}
           </button>
-          <button type="button" class="button" @click="linkOpen = false">
+          <button type="button" :class="EDITOR_UI.button" @click="linkOpen = false">
             {{ t(locale, "cancel") }}
           </button>
         </div>

@@ -1,2 +1,0 @@
-/* Astro can emit route CSS before the shared stylesheet. */
-@layer theme, base, od-layout, components, views, utilities;

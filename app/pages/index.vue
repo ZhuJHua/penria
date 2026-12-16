@@ -55,29 +55,43 @@ usePublicHead(() => ({
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else class="home-layout home-width">
-    <section class="home-feed">
+  <div
+    v-else
+    class="mx-auto grid min-w-0 max-w-[var(--stream)] grid-cols-1 items-start gap-6 lg:max-w-[var(--home-measure)] lg:grid-cols-[minmax(0,var(--stream))_var(--bookmark-rail)] lg:justify-between lg:gap-5"
+  >
+    <section class="min-w-0">
       <h1 class="sr-only">{{ tf(locale, "homeHeading", { site: site.title }) }}</h1>
-      <p v-if="site.description.trim()" class="site-tagline meta">{{ site.description }}</p>
+      <p
+        v-if="site.description.trim()"
+        class="mb-6 pb-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [overflow-wrap:anywhere]"
+      >
+        {{ site.description }}
+      </p>
       <PostStream :posts="posts" :locale="locale" :show-pins="current === 1" />
-      <nav v-if="totalPages > 1" class="pagination" :aria-label="t(locale, 'navArticles')">
+      <nav
+        v-if="totalPages > 1"
+        class="mt-6 flex items-center justify-between gap-4 border-t border-hairline pt-4"
+        :aria-label="t(locale, 'navArticles')"
+      >
         <span>
           <NuxtLink
             v-if="current > 1"
-            class="quiet"
+            class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
             rel="prev"
             :to="current === 2 ? '/' : `/?page=${current - 1}`"
           >
             {{ t(locale, "paginationPrev") }}
           </NuxtLink>
         </span>
-        <span class="meta">
+        <span
+          class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+        >
           {{ tf(locale, "paginationPage", { page: current, total: totalPages }) }}
         </span>
         <span>
           <NuxtLink
             v-if="current < totalPages"
-            class="quiet"
+            class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
             rel="next"
             :to="`/?page=${current + 1}`"
           >
@@ -86,15 +100,20 @@ usePublicHead(() => ({
         </span>
       </nav>
     </section>
-    <aside class="home-index" :aria-label="t(locale, 'bookmarkIndex')">
+    <aside
+      class="min-w-0 lg:sticky lg:top-[calc(var(--header-height)+24px)] lg:max-h-[calc(100dvh-var(--header-height)-40px)] lg:overflow-y-auto lg:overscroll-contain lg:py-0.5 lg:no-scrollbar"
+      :aria-label="t(locale, 'bookmarkIndex')"
+    >
       <SiteCaption :site="site" :locale="locale" />
-      <details class="home-bookmarks-mobile">
-        <summary>
+      <details class="group border-y border-hairline lg:hidden">
+        <summary
+          class="flex min-h-11 list-none items-center gap-2 font-sans font-ui-medium text-[14px] leading-normal text-secondary [&::-webkit-details-marker]:hidden"
+        >
           {{ t(locale, "browseBookmarks") }}
           <ChevronDown
             :size="16"
             :stroke-width="1.65"
-            class="od-icon toc-chevron"
+            class="ml-auto size-4 shrink-0 transition-transform duration-160 ease-ink group-open:rotate-180"
             aria-hidden="true"
           />
         </summary>
@@ -104,9 +123,10 @@ usePublicHead(() => ({
           :tags="taxonomy.tags"
           :stats="siteInfo"
           compact
+          mobile
         />
       </details>
-      <div class="home-index-desktop">
+      <div class="hidden lg:block">
         <BookmarkDirectory
           :locale="locale"
           :category-tree="taxonomy.categoryTree"

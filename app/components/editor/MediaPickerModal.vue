@@ -9,6 +9,7 @@ import {
   ALLOWED_IMAGE_MIME,
   ALLOWED_VIDEO_MIME,
   AUDIO_ACCEPT,
+  EDITOR_UI,
   formatByteSize,
   IMAGE_ACCEPT,
   VIDEO_ACCEPT,
@@ -161,26 +162,26 @@ function chooseItem(item: AdminMediaItem) {
     :dismissible="!uploading"
     @close="!uploading && emit('close')"
   >
-    <div class="form-stack">
+    <div class="grid gap-4 content-start">
       <section
         :aria-label="t(locale, 'adminMediaUploadLabel')"
-        class="cover-drop media-picker-drop"
+        class="px-3 py-2.5 border border-dashed border-secondary rounded-[2px] data-[over]:bg-inset"
         :data-over="dragOver ? '' : undefined"
         @dragover.prevent="dragOver = true"
         @dragleave="dragOver = false"
         @drop.prevent="handleDrop"
       >
-        <div class="od-cluster">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="button primary"
+            :class="EDITOR_UI.buttonPrimary"
             :disabled="uploading"
             @click="fileInputRef?.click()"
           >
-            <Upload :size="15" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+            <Upload :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
           </button>
-          <span class="meta">
+          <span :class="EDITOR_UI.meta">
             {{ isZh ? "或将文件拖拽到此处上传" : "Or drop a file here to upload" }}
           </span>
         </div>
@@ -194,137 +195,77 @@ function chooseItem(item: AdminMediaItem) {
         >
       </section>
 
-      <p v-if="error" class="feedback-note" data-tone="error" role="alert">{{ error }}</p>
+      <p v-if="error" :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+        {{ error }}
+      </p>
 
-      <div class="field">
-        <label for="media-picker-search">
-          <Search :size="14" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
+      <div :class="EDITOR_UI.field">
+        <label :class="EDITOR_UI.fieldLabel" for="media-picker-search">
+          <Search :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorMetaCoverChoose") }}
         </label>
         <input
           id="media-picker-search"
           v-model="query"
           type="search"
+          :class="EDITOR_UI.input"
           :placeholder="isZh ? '按文件名筛选…' : 'Filter by filename…'"
         >
       </div>
 
-      <p v-if="loading" class="meta">{{ t(locale, "loading") }}</p>
-      <p v-else-if="filteredItems.length === 0" class="empty">
+      <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+      <p v-else-if="filteredItems.length === 0" class="text-metadata py-5">
         {{ t(locale, "adminMediaEmpty") }}
       </p>
 
-      <div v-else-if="kind === 'image'" class="media-picker-grid">
+      <div
+        v-else-if="kind === 'image'"
+        class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2.5 max-h-[320px] overflow-y-auto"
+      >
         <button
           v-for="item in filteredItems"
           :key="item.id"
           type="button"
-          class="media-picker-card"
+          class="grid gap-1.5 p-1.5 border border-hairline rounded-[2px] bg-paper text-start transition-colors duration-[var(--ink-fast)] ease-ink hover:bg-inset"
           @click="chooseItem(item)"
         >
-          <img :src="item.url" :alt="item.originalName" loading="lazy">
-          <span class="media-picker-name">{{ item.originalName }}</span>
+          <img
+            :src="item.url"
+            :alt="item.originalName"
+            loading="lazy"
+            class="block w-full h-[84px] object-cover rounded-[2px]"
+          >
+          <span class="text-[12px] text-secondary truncate">{{ item.originalName }}</span>
         </button>
       </div>
 
-      <ul v-else class="desk-list media-picker-list">
+      <ul v-else class="list-none m-0 p-0 max-h-[320px] overflow-y-auto border-t border-hairline">
         <li v-for="item in filteredItems" :key="item.id">
-          <button type="button" class="media-picker-row" @click="chooseItem(item)">
+          <button
+            type="button"
+            class="flex items-center gap-2.5 w-full px-1.5 py-2.5 border-0 border-b border-hairline text-start hover:bg-inset"
+            @click="chooseItem(item)"
+          >
             <Music
               v-if="kind === 'audio'"
               :size="16"
               :stroke-width="1.65"
-              class="od-icon"
+              class="shrink-0"
               aria-hidden="true"
             />
             <Film
               v-else-if="kind === 'video'"
               :size="16"
               :stroke-width="1.65"
-              class="od-icon"
+              class="shrink-0"
               aria-hidden="true"
             />
-            <ImageIcon v-else :size="16" :stroke-width="1.65" class="od-icon" aria-hidden="true" />
-            <span class="media-picker-row-name">{{ item.originalName }}</span>
-            <span class="meta">{{ formatByteSize(item.sizeBytes) }}</span>
+            <ImageIcon v-else :size="16" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <span class="flex-1 min-w-0 truncate text-[14px]">{{ item.originalName }}</span>
+            <span :class="EDITOR_UI.meta">{{ formatByteSize(item.sizeBytes) }}</span>
           </button>
         </li>
       </ul>
     </div>
   </EditorDialog>
 </template>
-
-<style scoped>
-.media-picker-drop {
-  border-radius: 2px;
-}
-
-.media-picker-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 10px;
-  max-block-size: 320px;
-  overflow-y: auto;
-}
-
-.media-picker-card {
-  display: grid;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--hairline);
-  border-radius: 2px;
-  background: var(--paper);
-  text-align: start;
-  transition: background-color var(--ink-fast) var(--ink-ease);
-}
-
-.media-picker-card:hover {
-  background: var(--inset);
-}
-
-.media-picker-card img {
-  display: block;
-  inline-size: 100%;
-  block-size: 84px;
-  object-fit: cover;
-  border-radius: 2px;
-}
-
-.media-picker-name {
-  font-size: 12px;
-  color: var(--secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.media-picker-list {
-  max-block-size: 320px;
-  overflow-y: auto;
-  border-block-start: 1px solid var(--hairline);
-}
-
-.media-picker-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  inline-size: 100%;
-  padding: 10px 6px;
-  border: 0;
-  border-block-end: 1px solid var(--hairline);
-  text-align: start;
-}
-
-.media-picker-row:hover {
-  background: var(--inset);
-}
-
-.media-picker-row-name {
-  flex: 1 1 0;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-}
-</style>

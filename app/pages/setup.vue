@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import "~/assets/css/setup.css";
 import { t } from "#shared/i18n";
 import type { SetupStateResponse } from "#shared/schema";
 import SetupWizard from "~/components/admin/SetupWizard.vue";
@@ -29,5 +28,7 @@ if (setupState.value && !setupState.value.setupRequired) {
 <template>
   <SetupWizard v-if="setupState?.setupRequired" :initial-state="setupState" />
   <FeedbackNote v-else-if="error" tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-  <p v-else class="meta">{{ t(locale, "loading") }}</p>
+  <p v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+    {{ t(locale, "loading") }}
+  </p>
 </template>
