@@ -50,7 +50,6 @@ const openRead = vi.fn(
     };
   },
 );
-const verifyApiKey = vi.fn();
 const listPublic = vi.fn(async () => []);
 const published = {
   id: "id",
@@ -112,7 +111,6 @@ vi.mock("./runtime", async (importOriginal) => ({
     fonts: { updateWeights, remove },
     auth: {
       api: {
-        verifyApiKey,
         getSession,
       },
     },
@@ -414,14 +412,10 @@ describe("CSRF", () => {
     }
   });
 
-  it("exempts only cookie-free Penria Bearer requests from admin CSRF", async () => {
+  it("rejects Bearer-only requests without same-origin headers for admin CSRF", async () => {
     const authorization = "Bearer penria_test-123";
-    expect(await checkAdminWriteCsrf(write({ authorization }))).toBeNull();
+    expect((await checkAdminWriteCsrf(write({ authorization })))?.status).toBe(403);
     expect((await checkSameOriginWriteCsrf(write({ authorization })))?.status).toBe(403);
-    expect((await checkAdminWriteCsrf(write({ authorization, cookie: "" })))?.status).toBe(403);
-    expect((await checkAdminWriteCsrf(write({ authorization: "Bearer random" })))?.status).toBe(
-      403,
-    );
   });
 
   it("rejects malformed Redis URLs before probing or completing setup", async () => {
@@ -840,37 +834,23 @@ describe("reader access", () => {
     expect(res.status).toBe(416);
     expect(res.headers.get("content-range")).toBe("bytes */5");
   });
-  it("authorizes private Bearer media before storage for full and Range reads", async () => {
+  it("authorizes private admin session media for full and Range reads", async () => {
     for (const range of [false, true]) {
       const request = new Request(baseUrl, {
-        headers: {
-          authorization: "Bearer penria_testing",
-          ...(range ? { range: "bytes=0-1" } : {}),
-        },
+        headers: range ? { range: "bytes=0-1" } : {},
       });
       storageGet.mockClear().mockResolvedValue(Buffer.from("hello"));
-      for (const [code, status] of [
-        ["INVALID_API_KEY", 401],
-        ["INSUFFICIENT_API_KEY_PERMISSIONS", 403],
-        ["RATE_LIMITED", 429],
-      ] as const) {
-        verifyApiKey.mockResolvedValueOnce({
-          valid: false,
-          error: { code, details: { tryAgainIn: 2100 } },
-        });
-        const response = await readMedia(request, "media");
-        expect(response.status).toBe(status);
-        expect(response.headers.get("retry-after")).toBe(status === 429 ? "3" : null);
-        expect(response.headers.has("content-type")).toBe(false);
-        expect(response.headers.has("content-range")).toBe(false);
-        expect(response.headers.get("cache-control")).toBe("private, no-store");
-      }
+      getSession.mockResolvedValueOnce({ headers: new Headers(), response: null });
+      const unauthorized = await readMedia(request, "media");
+      expect(unauthorized.status).toBe(404);
+      expect(unauthorized.headers.get("cache-control")).toBe("private, no-store");
       expect(storageGet).not.toHaveBeenCalled();
-      verifyApiKey.mockResolvedValueOnce({ valid: true, key: { referenceId: "admin" } });
-      const response = await readMedia(request, "media");
-      expect(verifyApiKey).toHaveBeenLastCalledWith({
-        body: { key: "penria_testing", permissions: { media: ["write"] } },
+
+      getSession.mockResolvedValueOnce({
+        headers: new Headers(),
+        response: { user: { id: "admin", role: "admin" } },
       });
+      const response = await readMedia(request, "media");
       expect(response.status).toBe(range ? 206 : 200);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(await response.text()).toBe(range ? "he" : "hello");

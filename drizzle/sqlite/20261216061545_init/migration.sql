@@ -15,33 +15,6 @@ CREATE TABLE `accounts` (
 	CONSTRAINT `fk_accounts_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
-CREATE TABLE `api_keys` (
-	`id` text PRIMARY KEY,
-	`config_id` text DEFAULT 'default' NOT NULL,
-	`name` text,
-	`start` text,
-	`reference_id` text NOT NULL,
-	`prefix` text,
-	`key` text NOT NULL UNIQUE,
-	`refill_interval` integer,
-	`refill_amount` integer,
-	`last_refill_at` integer,
-	`enabled` integer DEFAULT true,
-	`rate_limit_enabled` integer DEFAULT true,
-	`rate_limit_time_window` integer,
-	`rate_limit_max` integer,
-	`request_count` integer DEFAULT 0,
-	`remaining` integer,
-	`last_request` integer,
-	`expires_at` integer,
-	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL,
-	`permissions` text,
-	`metadata` text,
-	`allowed_sources` text,
-	CONSTRAINT `fk_api_keys_reference_id_users_id_fk` FOREIGN KEY (`reference_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
-);
---> statement-breakpoint
 CREATE TABLE `categories` (
 	`id` text PRIMARY KEY,
 	`slug` text NOT NULL UNIQUE,
@@ -100,7 +73,6 @@ CREATE TABLE `media` (
 	`size_bytes` integer NOT NULL,
 	`width` integer,
 	`height` integer,
-	`poster_key` text,
 	`uploaded_by` text,
 	`created_at` integer NOT NULL,
 	CONSTRAINT `fk_media_uploaded_by_users_id_fk` FOREIGN KEY (`uploaded_by`) REFERENCES `users`(`id`) ON DELETE SET NULL
@@ -177,14 +149,6 @@ CREATE TABLE `post_likes` (
 	CONSTRAINT `fk_post_likes_post_id_posts_id_fk` FOREIGN KEY (`post_id`) REFERENCES `posts`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
-CREATE TABLE `post_references` (
-	`source_post_id` text NOT NULL,
-	`target_source_type` text NOT NULL,
-	`target_source_id` text NOT NULL,
-	CONSTRAINT `post_references_pk` PRIMARY KEY(`source_post_id`, `target_source_type`, `target_source_id`),
-	CONSTRAINT `fk_post_references_source_post_id_posts_id_fk` FOREIGN KEY (`source_post_id`) REFERENCES `posts`(`id`) ON DELETE CASCADE
-);
---> statement-breakpoint
 CREATE TABLE `post_tags` (
 	`post_id` text NOT NULL,
 	`tag_id` text NOT NULL,
@@ -202,13 +166,11 @@ CREATE TABLE `posts` (
 	`draft_password_hash` text,
 	`excerpt` text DEFAULT '' NOT NULL,
 	`cover_media_id` text,
-	`content_version` integer DEFAULT 3 NOT NULL,
 	`renderer_version` text DEFAULT 'v1' NOT NULL,
 	`content_json` text NOT NULL,
 	`content_html` text DEFAULT '' NOT NULL,
 	`content_text` text DEFAULT '' NOT NULL,
 	`toc_json` text DEFAULT '[]' NOT NULL,
-	`source_media_map_json` text,
 	`draft_snapshot_json` text,
 	`draft_version` integer DEFAULT 0 NOT NULL,
 	`draft_base_version` integer,
@@ -220,10 +182,7 @@ CREATE TABLE `posts` (
 	`allow_comments` integer DEFAULT true NOT NULL,
 	`category_id` text,
 	`author_id` text NOT NULL,
-	`source_type` text DEFAULT 'web' NOT NULL,
-	`source_id` text,
 	`version` integer DEFAULT 1 NOT NULL,
-	`meta_json` text,
 	`view_count` integer DEFAULT 0 NOT NULL,
 	`like_count` integer DEFAULT 0 NOT NULL,
 	`published_at` integer,
@@ -296,8 +255,6 @@ CREATE TABLE `verifications` (
 --> statement-breakpoint
 CREATE INDEX `idx_accounts_user` ON `accounts` (`user_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `idx_accounts_provider` ON `accounts` (`provider_id`,`account_id`);--> statement-breakpoint
-CREATE INDEX `idx_api_keys_config` ON `api_keys` (`config_id`);--> statement-breakpoint
-CREATE INDEX `idx_api_keys_reference` ON `api_keys` (`reference_id`);--> statement-breakpoint
 CREATE INDEX `idx_categories_parent` ON `categories` (`parent_id`);--> statement-breakpoint
 CREATE INDEX `idx_comments_page_status` ON `comments` (`page_id`,`status`,`root_id`,`created_at`);--> statement-breakpoint
 CREATE INDEX `idx_comments_post_status` ON `comments` (`post_id`,`status`,`root_id`,`created_at`);--> statement-breakpoint
@@ -306,11 +263,8 @@ CREATE INDEX `idx_moments_timeline` ON `moments` (`visibility`,"pinned" desc,"cr
 CREATE INDEX `idx_pages_nav` ON `pages` (`status`,`show_in_nav`,`nav_order`,`id`);--> statement-breakpoint
 CREATE INDEX `idx_passkeys_user` ON `passkeys` (`user_id`);--> statement-breakpoint
 CREATE INDEX `idx_passkeys_credential` ON `passkeys` (`credential_id`);--> statement-breakpoint
-CREATE INDEX `idx_post_refs_target` ON `post_references` (`target_source_type`,`target_source_id`);--> statement-breakpoint
 CREATE INDEX `idx_posts_discovery` ON `posts` (`status`,`visibility`,"pinned" desc,"published_at" desc);--> statement-breakpoint
-CREATE UNIQUE INDEX `idx_posts_source` ON `posts` (`source_type`,`source_id`) WHERE "posts"."source_id" is not null;--> statement-breakpoint
 CREATE INDEX `idx_posts_status_published` ON `posts` (`status`,"pinned" desc,"published_at" desc);--> statement-breakpoint
-CREATE INDEX `idx_posts_sync_cursor` ON `posts` (`updated_at`,`id`);--> statement-breakpoint
 CREATE INDEX `idx_posts_category` ON `posts` (`category_id`);--> statement-breakpoint
 CREATE INDEX `idx_sessions_user` ON `sessions` (`user_id`);--> statement-breakpoint
 CREATE INDEX `idx_two_factors_user` ON `two_factors` (`user_id`);--> statement-breakpoint

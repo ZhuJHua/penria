@@ -1130,9 +1130,4 @@
     flex: 1 1 0;
     border-block-start: 1px solid var(--hairline);
   }
-
-  .penria-prose span[data-diary-link="unpublished"] {
-    font: var(--interface-weight-regular) 14px / 1.5 var(--sans);
-    color: var(--metadata);
-  }
 }

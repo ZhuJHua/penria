@@ -20,7 +20,6 @@ export function walk(
 export function plainText(node: TiptapNode): string {
   if (node.type === "text") return node.text!;
   if (node.type === "hardBreak") return "\n";
-  if (node.type === "diaryLink") return node.attrs.label;
   if (node.type === "image") return node.attrs.caption ?? "";
   if (node.type === "video") return node.attrs.caption ?? "";
   if (node.type === "audio") {
@@ -47,13 +46,6 @@ export function countTextWords(text: string): number {
 export function extractLeadHeading(doc: TiptapDoc) {
   const first = doc.content[0];
   return first?.type === "heading" && first.attrs.level === 1 ? plainText(first).trim() : undefined;
-}
-export function extractDiaryLinkIds(doc: TiptapDoc) {
-  const ids = new Set<string>();
-  walk(doc, (n) => {
-    if (n.type === "diaryLink") ids.add(n.attrs.id);
-  });
-  return [...ids];
 }
 const LOCAL_MEDIA_PATH = /^\/api\/media\/([^/?#]+)\/?$/;
 
@@ -124,38 +116,4 @@ export function extractReferencedMediaIds(doc: TiptapDoc, baseOrigin?: string): 
     }
   });
   return ids;
-}
-
-export function extractMediaIds(doc: TiptapDoc, baseOrigin?: string) {
-  return [...extractReferencedMediaIds(doc, baseOrigin)];
-}
-export function rewriteMediaSources(input: TiptapDoc, mediaMap: Readonly<Record<string, string>>) {
-  const doc = structuredClone(input),
-    missing: { path: string; src: string }[] = [];
-  walk(doc, (node, path) => {
-    if (!isMedia(node)) return;
-    const { src } = node.attrs;
-    if (Object.hasOwn(mediaMap, src)) {
-      const id = mediaMap[src]!;
-      node.attrs.mediaId = id;
-      node.attrs.src = `/api/media/${encodeURIComponent(id)}`;
-    } else if (
-      !/^https?:\/\//i.test(src) &&
-      !(node.attrs.mediaId && src === `/api/media/${encodeURIComponent(node.attrs.mediaId)}`)
-    ) {
-      missing.push({ path, src });
-    }
-    const rewriteSecondary = (field: "poster" | "cover", value: string | null | undefined) => {
-      if (!value) return;
-      if (Object.hasOwn(mediaMap, value)) {
-        const id = mediaMap[value]!;
-        (node.attrs as Record<string, unknown>)[field] = `/api/media/${encodeURIComponent(id)}`;
-      } else if (!/^https?:\/\//i.test(value) && !extractLocalMediaId(value)) {
-        missing.push({ path: `${path}.attrs.${field}`, src: value });
-      }
-    };
-    if (node.type === "video") rewriteSecondary("poster", node.attrs.poster);
-    if (node.type === "audio") rewriteSecondary("cover", node.attrs.cover);
-  });
-  return { doc, missing };
 }

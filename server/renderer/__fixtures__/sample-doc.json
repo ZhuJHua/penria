@@ -251,18 +251,6 @@
         "src": "https://example.com/a.png",
         "alt": "旧 alt"
       }
-    },
-    {
-      "type": "paragraph",
-      "content": [
-        {
-          "type": "diaryLink",
-          "attrs": {
-            "id": "target-9",
-            "label": "那天"
-          }
-        }
-      ]
     }
   ]
 }

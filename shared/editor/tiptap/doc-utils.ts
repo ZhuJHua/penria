@@ -363,8 +363,7 @@ function normalizeNode(raw: unknown): TiptapNode | null {
     }
     case "column":
       return { type: "column", content: ensureBlockChildren(children) };
-    case "attachment":
-    case "diaryLink": {
+    case "attachment": {
       return raw as TiptapNode;
     }
     default:

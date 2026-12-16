@@ -1,5 +1,4 @@
 import { isSafeAdminRedirect } from "../../shared/lib/site";
-import { isPenriaBearer } from "../core";
 import { getAdmin } from "./access";
 import { getHost, getServerConfig } from "./runtime";
 import { checkSetupWriteRequest } from "./setup-guard";
@@ -26,8 +25,6 @@ export async function checkSameOriginWriteCsrf(request: Request): Promise<Respon
 }
 
 export async function checkAdminWriteCsrf(request: Request) {
-  const { headers } = request;
-  if (!headers.has("cookie") && isPenriaBearer(headers.get("authorization"))) return null;
   return checkSameOriginWriteCsrf(request);
 }
 

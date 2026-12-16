@@ -57,13 +57,11 @@ export interface Post {
   title: string;
   excerpt: string;
   coverMediaId: string | null;
-  contentVersion: number;
   rendererVersion: string;
   contentJson: TiptapDoc;
   contentHtml: string;
   contentText: string;
   tocJson: TocItem[];
-  sourceMediaMapJson: Record<string, string> | null;
   draftSnapshotJson: DraftSnapshot | null;
   draftVersion: number;
   draftBaseVersion: number | null;
@@ -75,10 +73,7 @@ export interface Post {
   allowComments: boolean;
   categoryId: string | null;
   authorId: string;
-  sourceType: string;
-  sourceId: string | null;
   version: number;
-  metaJson: Record<string, JsonValue> | null;
   viewCount: number;
   likeCount: number;
   publishedAt: Date | null;
@@ -97,8 +92,6 @@ export type PostSummary = Omit<
   | "contentText"
   | "tocJson"
   | "draftSnapshotJson"
-  | "sourceMediaMapJson"
-  | "metaJson"
 > & { passwordProtected: boolean };
 
 export type PostSearchSummary = PostSummary & { contentText: string };
@@ -113,13 +106,11 @@ export interface NewPost {
   title: string;
   excerpt?: string;
   coverMediaId?: string | null;
-  contentVersion?: number;
   rendererVersion?: string;
   contentJson: TiptapDoc;
   contentHtml?: string;
   contentText?: string;
   tocJson?: TocItem[];
-  sourceMediaMapJson?: Record<string, string> | null;
   draftSnapshotJson?: DraftSnapshot | null;
   draftVersion?: number;
   draftBaseVersion?: number | null;
@@ -131,10 +122,7 @@ export interface NewPost {
   allowComments?: boolean;
   categoryId?: string | null;
   authorId: string;
-  sourceType?: string;
-  sourceId?: string | null;
   version?: number;
-  metaJson?: Record<string, JsonValue> | null;
   viewCount?: number;
   likeCount?: number;
   publishedAt?: Date | null;
@@ -156,11 +144,6 @@ export type PublishedPatch = Partial<
   >
 >;
 
-export interface Reference {
-  targetSourceType: string;
-  targetSourceId: string;
-}
-
 export interface Media {
   id: string;
   sha256: string;
@@ -173,7 +156,6 @@ export interface Media {
   sizeBytes: number;
   width: number | null;
   height: number | null;
-  posterKey: string | null;
   uploadedBy: string | null;
   createdAt: Date;
 }
@@ -188,7 +170,6 @@ export interface NewMedia {
   sizeBytes: number;
   width?: number | null;
   height?: number | null;
-  posterKey?: string | null;
   uploadedBy?: string | null;
   createdAt?: Date;
 }
@@ -451,12 +432,6 @@ export interface PostRepository {
   findById(id: string): Promise<Post | undefined>;
   findBySlug(slug: string): Promise<Post | undefined>;
   findPublishedBySlug(slug: string, now?: Date): Promise<Post | undefined>;
-  findBySource(type: string, id: string): Promise<Post | undefined>;
-  findPublishedSlugsBySource(
-    sourceType: string,
-    sourceIds: readonly string[],
-    now?: Date,
-  ): Promise<Map<string, string>>;
   count(): Promise<number>;
   getPublishedStats(now?: Date): Promise<{ totalPosts: number; latestPublishedAt: Date | null }>;
   listPublished(now?: Date): Promise<PublishedPost[]>;
@@ -498,8 +473,6 @@ export interface PostRepository {
     canRead?: (post: Post) => boolean,
   ): Promise<{ liked: boolean; likeCount: number } | null>;
   hasLiked(postId: string, visitorHash: string): Promise<boolean>;
-  replaceReferences(id: string, targets: Reference[]): Promise<void>;
-  listReferencingPosts(sourceType: string, sourceId: string): Promise<PublishedPost[]>;
   // Coarse-grained atomic multi-step operations (100% sync tx on SQLite; async tx on Postgres)
   createAtomic(params: CreatePostAtomicInput): Promise<CreatePostAtomicResult>;
   saveDraftAtomic(params: SaveDraftAtomicInput): Promise<Post>;

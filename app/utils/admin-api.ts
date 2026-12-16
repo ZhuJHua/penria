@@ -1,6 +1,5 @@
 import { isSafeAdminRedirect } from "#shared/lib/site";
 import type {
-  ApiKeyScope,
   CreateCategoryInput,
   CreateMomentInput,
   CreatePageInput,
@@ -226,29 +225,6 @@ export interface AdminSecurityOverview {
   twoFactorEnabled: boolean;
   backupCodeCount: number;
   passkeys: AdminPasskeyItem[];
-}
-
-export interface AdminApiKeyItem {
-  id: string;
-  name: string;
-  prefix: string;
-  start: string;
-  enabled: boolean;
-  permissions: Record<string, string[]> | null;
-  expiresAt: string | null;
-  lastRequest: string | null;
-  createdAt: string;
-}
-
-export interface CreatedApiKeyItem {
-  id: string;
-  name: string;
-  key: string;
-  prefix: string;
-  start: string;
-  permissions: Record<string, string[]> | null;
-  expiresAt: string | null;
-  createdAt: string;
 }
 
 export interface PreviewResponse {
@@ -612,17 +588,4 @@ export const adminApi = {
 
   revokeOtherSessions: () =>
     requestJson<{ ok: true }>("/api/admin/account/revoke-sessions", { method: "POST" }),
-
-  listApiKeys: () => requestJson<{ apiKeys: AdminApiKeyItem[] }>("/api/admin/api-keys"),
-
-  createApiKey: (body: { name: string; scopes: ApiKeyScope[]; expiresInDays?: number | null }) =>
-    requestJson<{ apiKey: CreatedApiKeyItem }>("/api/admin/api-keys", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-
-  deleteApiKey: (id: string) =>
-    requestJson<{ deleted: true }>(`/api/admin/api-keys/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    }),
 };

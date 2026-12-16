@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { Copy, KeyRound, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-vue-next";
+import { Copy, KeyRound, RefreshCw, ShieldCheck, Trash2 } from "lucide-vue-next";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n";
-import type { ApiKeyScope } from "#shared/schema";
 import {
   Button,
   Checkline,
@@ -17,12 +16,10 @@ import {
 import { useAdminLocale } from "~/composables/useAdminLocale";
 import {
   AdminApiError,
-  type AdminApiKeyItem,
   type AdminPasskeyItem,
   type AdminSecurityOverview,
   type AdminSessionItem,
   adminApi,
-  type CreatedApiKeyItem,
 } from "~/utils/admin-api";
 import { authClient } from "~/utils/auth-client";
 import {
@@ -33,25 +30,12 @@ import {
 } from "./format";
 import QrCode from "./QrCode.vue";
 
-const ALL_API_KEY_SCOPES = ["posts:read", "posts:write", "posts:force", "media:write"] as const;
-
 function extractTotpSecret(uri: string): string {
   try {
     return new URL(uri).searchParams.get("secret") ?? "";
   } catch {
     return "";
   }
-}
-
-function formatPermissions(permissions: Record<string, string[]> | null): string {
-  if (!permissions) return "—";
-  const parts: string[] = [];
-  for (const [resource, actions] of Object.entries(permissions)) {
-    for (const action of actions) {
-      parts.push(`${resource}:${action}`);
-    }
-  }
-  return parts.length > 0 ? parts.join(", ") : "—";
 }
 
 type SessionsState =
@@ -65,13 +49,6 @@ type OverviewState =
   | { status: "ready"; data: AdminSecurityOverview }
   | { status: "error"; data: AdminSecurityOverview | null; message: string };
 
-interface ApiKeysState {
-  status: "loading" | "ready" | "error";
-  stale: boolean;
-  keys: AdminApiKeyItem[];
-  message: string;
-}
-
 const emit = defineEmits<{
   unauthorized: [];
 }>();
@@ -81,8 +58,6 @@ const { locale, toast } = useAdminLocale();
 
 const sessionsState = ref<SessionsState>({ status: "loading", sessions: [] });
 const overviewState = ref<OverviewState>({ status: "loading", data: null });
-const apiKeysState = ref<ApiKeysState>({ status: "loading", stale: false, keys: [], message: "" });
-let apiKeyReqSeq = 0;
 
 const passwordOpen = ref(false);
 const currentPassword = ref("");
@@ -127,16 +102,6 @@ const passkeyNotice = ref<{ tone: "info" | "error"; message: string } | null>(nu
 const removePasskeyTarget = ref<AdminPasskeyItem | null>(null);
 const removingPasskey = ref(false);
 const passkeyNameRef = ref<HTMLInputElement | null>(null);
-
-const createKeyOpen = ref(false);
-const keyName = ref("");
-const keyScopes = ref<ApiKeyScope[]>(["posts:read", "posts:write"]);
-const keyExpiresDays = ref("");
-const createKeyBusy = ref(false);
-const createKeyError = ref("");
-const createdKey = ref<CreatedApiKeyItem | null>(null);
-const revokeKeyTarget = ref<AdminApiKeyItem | null>(null);
-const revokingKey = ref(false);
 
 watch([totpSetupOpen, totpStep, totpBusy], async ([open, step, busy]) => {
   if (!open || busy) return;
@@ -185,35 +150,8 @@ async function loadOverview() {
   }
 }
 
-async function loadApiKeys() {
-  const seq = ++apiKeyReqSeq;
-  apiKeysState.value = {
-    ...apiKeysState.value,
-    status: apiKeysState.value.keys.length > 0 ? apiKeysState.value.status : "loading",
-    message: "",
-  };
-  try {
-    const res = await adminApi.listApiKeys();
-    if (seq !== apiKeyReqSeq) return;
-    apiKeysState.value = { status: "ready", stale: false, keys: res.apiKeys, message: "" };
-  } catch (err) {
-    if (seq !== apiKeyReqSeq) return;
-    if (err instanceof AdminApiError && err.status === 401) {
-      emit("unauthorized");
-      return;
-    }
-    const message = err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric");
-    apiKeysState.value = {
-      status: apiKeysState.value.keys.length > 0 ? "ready" : "error",
-      stale: apiKeysState.value.keys.length > 0,
-      keys: apiKeysState.value.keys,
-      message,
-    };
-  }
-}
-
 onMounted(() => {
-  void Promise.allSettled([loadSessions(), loadOverview(), loadApiKeys()]);
+  void Promise.allSettled([loadSessions(), loadOverview()]);
 });
 
 function openPasswordDialog() {
@@ -476,83 +414,6 @@ async function handleRemovePasskey() {
   }
 }
 
-function openCreateKey() {
-  keyName.value = "";
-  keyScopes.value = ["posts:read", "posts:write"];
-  keyExpiresDays.value = "";
-  createKeyError.value = "";
-  createKeyOpen.value = true;
-}
-
-function toggleScope(scope: ApiKeyScope, checked: boolean) {
-  keyScopes.value = checked
-    ? [...new Set([...keyScopes.value, scope])]
-    : keyScopes.value.filter((item) => item !== scope);
-}
-
-async function handleCreateApiKey() {
-  createKeyError.value = "";
-  const trimmedName = keyName.value.trim();
-  if (!trimmedName || trimmedName.length > 32) {
-    createKeyError.value = t(locale.value, "keyNameError");
-    return;
-  }
-  if (keyScopes.value.length === 0) {
-    createKeyError.value = t(locale.value, "keyScopesError");
-    return;
-  }
-  const parsedDays = keyExpiresDays.value.trim() ? Number(keyExpiresDays.value.trim()) : null;
-  if (
-    parsedDays !== null &&
-    (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > 365)
-  ) {
-    createKeyError.value = t(locale.value, "keyDaysError");
-    return;
-  }
-
-  createKeyBusy.value = true;
-  try {
-    const res = await adminApi.createApiKey({
-      name: trimmedName,
-      scopes: keyScopes.value,
-      expiresInDays: parsedDays,
-    });
-    createKeyOpen.value = false;
-    createdKey.value = res.apiKey;
-    void loadApiKeys();
-  } catch (err) {
-    if (err instanceof AdminApiError && err.status === 401) {
-      createKeyOpen.value = false;
-      emit("unauthorized");
-      return;
-    }
-    createKeyError.value =
-      err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric");
-  } finally {
-    createKeyBusy.value = false;
-  }
-}
-
-async function handleRevokeApiKey() {
-  if (!revokeKeyTarget.value) return;
-  revokingKey.value = true;
-  try {
-    await adminApi.deleteApiKey(revokeKeyTarget.value.id);
-    revokeKeyTarget.value = null;
-    toast(t(locale.value, "securityApiKeyRevoked"), "success");
-    await loadApiKeys();
-  } catch (err) {
-    if (err instanceof AdminApiError && err.status === 401) {
-      revokeKeyTarget.value = null;
-      emit("unauthorized");
-      return;
-    }
-    toast(err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"), "error");
-  } finally {
-    revokingKey.value = false;
-  }
-}
-
 async function handleCopyText(text: string) {
   const ok = await copyToClipboard(text);
   toast(ok ? t(locale.value, "copied") : t(locale.value, "copyFailed"), ok ? "success" : "warning");
@@ -747,80 +608,6 @@ const totpDialogTitle = computed(() =>
           <Button @click="openAddPasskey">
             <Icon :icon="KeyRound" :size="14" />
             <span>{{ t(locale, "securityAddPasskey") }}</span>
-          </Button>
-        </div>
-      </div>
-    </div>
-
-    <div class="py-3.5">
-      <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
-        {{ t(locale, "securityApiKeysTitle") }}
-      </h3>
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-        {{ t(locale, "securityApiKeysDesc") }}
-      </p>
-
-      <div
-        v-if="apiKeysState.stale"
-        class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
-      >
-        <FeedbackNote tone="warning">{{ apiKeysState.message }}</FeedbackNote>
-        <Button @click="loadApiKeys">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-
-      <p
-        v-if="apiKeysState.status === 'loading'"
-        class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-      >
-        {{ t(locale, "loading") }}
-      </p>
-      <div v-else-if="apiKeysState.status === 'error'" class="grid gap-4 content-start mt-2">
-        <FeedbackNote tone="error">{{ apiKeysState.message }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadApiKeys">
-            <Icon :icon="RefreshCw" :size="14" />
-            <span>{{ t(locale, "retry") }}</span>
-          </Button>
-        </div>
-      </div>
-      <div v-else class="divide-y divide-hairline">
-        <template v-if="apiKeysState.keys.length > 0">
-          <div
-            v-for="item in apiKeysState.keys"
-            :key="item.id"
-            class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
-          >
-            <div>
-              <div>
-                <strong>{{ item.name }}</strong>
-                {{ " " }}
-                <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-                  <code>{{ item.prefix }}{{ item.start }}…</code>
-                </span>
-              </div>
-              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-                {{ formatPermissions(item.permissions) }} ·
-                {{ formatLocalDateTime(item.createdAt, locale) }}{{
-                  item.expiresAt ? ` · exp ${formatLocalDateTime(item.expiresAt, locale)}` : ""
-                }}
-              </div>
-            </div>
-            <Button tone="error" @click="revokeKeyTarget = item">
-              {{ t(locale, "securityApiKeyRevoke") }}
-            </Button>
-          </div>
-        </template>
-        <p v-else class="py-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-          {{ t(locale, "securityApiKeysEmpty") }}
-        </p>
-        <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
-          <span />
-          <Button @click="openCreateKey">
-            <Icon :icon="Plus" :size="14" />
-            <span>{{ t(locale, "securityCreateApiKey") }}</span>
           </Button>
         </div>
       </div>
@@ -1188,102 +975,6 @@ const totpDialogTitle = computed(() =>
       :busy="removingPasskey"
       @close="removePasskeyTarget = null"
       @confirm="handleRemovePasskey"
-    />
-
-    <Dialog
-      id="dialog-create-api-key"
-      :open="createKeyOpen"
-      :dismissible="!createKeyBusy"
-      :title="t(locale, 'securityCreateApiKey')"
-      @close="!createKeyBusy && (createKeyOpen = false)"
-    >
-      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleCreateApiKey">
-        <FeedbackNote v-if="createKeyError" tone="error">{{ createKeyError }}</FeedbackNote>
-        <Field :label="t(locale, 'securityApiKeyName')" html-for="apikey-name" required>
-          <input
-            id="apikey-name"
-            v-model="keyName"
-            type="text"
-            maxlength="32"
-            :disabled="createKeyBusy"
-          >
-        </Field>
-        <fieldset class="px-3 py-2.5 border border-hairline rounded-[2px] m-0 min-w-0">
-          <legend class="px-1 inline-flex items-center text-[14px] text-secondary font-ui-medium">
-            {{ t(locale, "securityApiKeyScopes") }}
-          </legend>
-          <div
-            class="grid gap-2.5 content-start mt-1 [&_label]:min-h-[30px] [&_label]:pr-2 [&_label]:wrap-anywhere"
-          >
-            <Checkline
-              v-for="scope in ALL_API_KEY_SCOPES"
-              :key="scope"
-              :label="`${t(locale, `scope_${scope}`)} (${scope})`"
-              :model-value="keyScopes.includes(scope)"
-              :disabled="createKeyBusy"
-              @update:model-value="(checked) => toggleScope(scope, checked)"
-            />
-          </div>
-        </fieldset>
-        <Field :label="t(locale, 'securityApiKeyExpires')" html-for="apikey-expires">
-          <input
-            id="apikey-expires"
-            v-model="keyExpiresDays"
-            type="number"
-            min="1"
-            max="365"
-            step="1"
-            :disabled="createKeyBusy"
-          >
-        </Field>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button type="submit" variant="primary" :disabled="createKeyBusy">
-            {{ createKeyBusy ? t(locale, "saving") : t(locale, "securityApiKeyGenerate") }}
-          </Button>
-          <Button type="button" :disabled="createKeyBusy" @click="createKeyOpen = false">
-            {{ t(locale, "cancel") }}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-
-    <Dialog
-      id="dialog-created-api-key"
-      :open="createdKey !== null"
-      :title="t(locale, 'securityApiKeyCreatedTitle')"
-      @close="createdKey = null"
-    >
-      <div v-if="createdKey" class="grid gap-4 content-start">
-        <FeedbackNote tone="warning">{{ t(locale, "securityApiKeyCreatedNotice") }}</FeedbackNote>
-        <Field :label="t(locale, 'textToCopy')" html-for="created-apikey-value">
-          <input
-            id="created-apikey-value"
-            type="text"
-            readonly
-            :value="createdKey.key"
-            class="font-mono font-normal text-[14px]/[1.55] select-all"
-            @focus="($event.target as HTMLInputElement).select()"
-          >
-        </Field>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button variant="primary" @click="handleCopyText(createdKey.key)">
-            <Icon :icon="Copy" :size="14" />
-            <span>{{ t(locale, "securityApiKeyCopy") }}</span>
-          </Button>
-          <Button @click="createdKey = null">{{ t(locale, "close") }}</Button>
-        </div>
-      </div>
-    </Dialog>
-
-    <ConfirmDialog
-      :open="revokeKeyTarget !== null"
-      :title="t(locale, 'securityApiKeyRevoke')"
-      :message="tf(locale, 'securityApiKeyRevokeConfirm', { name: revokeKeyTarget?.name ?? '' })"
-      :confirm-label="t(locale, 'securityApiKeyRevoke')"
-      destructive
-      :busy="revokingKey"
-      @close="revokeKeyTarget = null"
-      @confirm="handleRevokeApiKey"
     />
   </section>
 </template>

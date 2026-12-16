@@ -25,7 +25,6 @@ import {
   MiniSearchProvider,
   openSqlite,
   runWithPasswordRotationLock,
-  verifyBearerApiKey,
 } from "./index";
 
 let dataDir: string;
@@ -138,7 +137,7 @@ it("migrates on startup and restores live WAL data into an independent database"
   }
 });
 
-it("admits one admin claim across connections, signs in, and revokes scoped API keys", async () => {
+it("admits one admin claim across connections and signs in", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const app = await start();
   const peer = await start();
@@ -177,46 +176,9 @@ it("admits one admin claim across connections, signs in, and revokes scoped API 
       .join("; "),
   });
   expect((await peer.auth.api.getSession({ headers }))?.user.id).toBe(signed.response.user.id);
-  const key = await app.auth.api.createApiKey({ headers, body: { name: "writer" } });
-  expect(key.key).toMatch(/^penria_/);
-  const bearer = `Bearer ${key.key}`;
-  for (let i = 0; i < 12; i++) {
-    expect(await verifyBearerApiKey(peer.auth, bearer, { posts: ["write"] })).toMatchObject({
-      ok: true,
-      key: { id: key.id },
-    });
-  }
-  expect(await verifyBearerApiKey(peer.auth, bearer, { posts: ["force"] })).toEqual({
-    ok: false,
-    status: 401,
-  });
-
-  const limited = await app.auth.api.createApiKey({
-    body: {
-      name: "tight",
-      userId: key.referenceId,
-      rateLimitEnabled: true,
-      rateLimitMax: 1,
-      rateLimitTimeWindow: 60_000,
-    },
-  });
-  expect(
-    await verifyBearerApiKey(peer.auth, `Bearer ${limited.key}`, { posts: ["write"] }),
-  ).toMatchObject({ ok: true, key: { id: limited.id } });
-  const throttled = await verifyBearerApiKey(peer.auth, `Bearer ${limited.key}`, {
-    posts: ["write"],
-  });
-  expect(throttled).toMatchObject({ ok: false, status: 429 });
-  if (!throttled.ok && throttled.status === 429) expect(throttled.retryAfter).toBeGreaterThan(0);
-
-  await app.auth.api.deleteApiKey({ headers, body: { keyId: key.id } });
-  expect(await verifyBearerApiKey(peer.auth, bearer, { posts: ["write"] })).toEqual({
-    ok: false,
-    status: 401,
-  });
 });
 
-it("conditionally updates the live version while preserving the saved draft and reference edges", async () => {
+it("conditionally updates the live version while preserving the saved draft and taxonomy edges", async () => {
   const app = await start(headless);
   const peer = await start();
   const posts = app.repositories.posts;
@@ -224,8 +186,6 @@ it("conditionally updates the live version while preserving the saved draft and 
   const post = await posts.create({
     title: "Hello",
     slug: "hello",
-    sourceType: "moodiary",
-    sourceId: "diary",
     contentJson,
     authorId,
     status: "published",
@@ -247,18 +207,11 @@ it("conditionally updates the live version while preserving the saved draft and 
     ),
   );
   expect(results.sort()).toEqual([false, true]);
-  expect(await posts.findBySource("moodiary", "diary")).toMatchObject({
+  expect(await posts.findById(post.id)).toMatchObject({
     version: 2,
     draftSnapshotJson: draft,
     draftVersion: 1,
   });
-  const target = { targetSourceType: "moodiary", targetSourceId: "future" };
-  await posts.replaceReferences(post.id, [target, target]);
-  expect(await posts.listReferencingPosts("moodiary", "future")).toEqual(
-    await posts.listPublished(),
-  );
-  await posts.replaceReferences(post.id, []);
-  expect(await posts.listReferencingPosts("moodiary", "future")).toEqual([]);
   const taxonomy = app.repositories.taxonomy;
   const tags = await taxonomy.ensureTags(["博客", "架构", "博客"]);
   expect(await taxonomy.listTags()).toHaveLength(2);

@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "c99df984-e4e8-49c1-bfea-afc4b06e9755",
+  "id": "9dd87d5e-80bd-4177-aa79-1a587fad9bc5",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -21,26 +21,6 @@
         "n|rel|public.accounts",
         "n|type|public.accounts",
         "n|rel|public.accounts_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "api_keys"
-      ],
-      "writes": [
-        "s|tbl|public.api_keys",
-        "n|tbl|public.api_keys",
-        "e|tbl|public.api_keys",
-        "n|rel|public.api_keys",
-        "n|type|public.api_keys",
-        "n|rel|public.api_keys_pkey",
-        "n|rel|public.api_keys_key_key"
       ],
       "reads": [
         "n|sch|public"
@@ -215,25 +195,6 @@
         "n|rel|public.post_likes",
         "n|type|public.post_likes",
         "n|rel|public.post_likes_pkey"
-      ],
-      "reads": [
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "post_references"
-      ],
-      "writes": [
-        "s|tbl|public.post_references",
-        "n|tbl|public.post_references",
-        "e|tbl|public.post_references",
-        "n|rel|public.post_references",
-        "n|type|public.post_references",
-        "n|rel|public.post_references_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -441,46 +402,6 @@
       "statementTarget": [
         "index",
         "public",
-        "api_keys",
-        "idx_api_keys_config"
-      ],
-      "writes": [
-        "s|idx|public.idx_api_keys_config",
-        "n|idx|public.idx_api_keys_config",
-        "e|idx|public.idx_api_keys_config",
-        "n|rel|public.idx_api_keys_config"
-      ],
-      "reads": [
-        "n|tbl|public.api_keys",
-        "n|sch|public",
-        "n|col|public.api_keys.config_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "api_keys",
-        "idx_api_keys_reference"
-      ],
-      "writes": [
-        "s|idx|public.idx_api_keys_reference",
-        "n|idx|public.idx_api_keys_reference",
-        "e|idx|public.idx_api_keys_reference",
-        "n|rel|public.idx_api_keys_reference"
-      ],
-      "reads": [
-        "n|tbl|public.api_keys",
-        "n|sch|public",
-        "n|col|public.api_keys.reference_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
         "categories",
         "idx_categories_parent"
       ],
@@ -651,27 +572,6 @@
       "statementTarget": [
         "index",
         "public",
-        "post_references",
-        "idx_post_refs_target"
-      ],
-      "writes": [
-        "s|idx|public.idx_post_refs_target",
-        "n|idx|public.idx_post_refs_target",
-        "e|idx|public.idx_post_refs_target",
-        "n|rel|public.idx_post_refs_target"
-      ],
-      "reads": [
-        "n|tbl|public.post_references",
-        "n|sch|public",
-        "n|col|public.post_references.target_source_type",
-        "n|col|public.post_references.target_source_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
         "posts",
         "idx_posts_discovery"
       ],
@@ -694,27 +594,6 @@
         "index",
         "public",
         "posts",
-        "idx_posts_source"
-      ],
-      "writes": [
-        "s|idx|public.idx_posts_source",
-        "n|idx|public.idx_posts_source",
-        "e|idx|public.idx_posts_source",
-        "n|rel|public.idx_posts_source"
-      ],
-      "reads": [
-        "n|tbl|public.posts",
-        "n|sch|public",
-        "n|col|public.posts.source_type",
-        "n|col|public.posts.source_id"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "posts",
         "idx_posts_status_published"
       ],
       "writes": [
@@ -727,27 +606,6 @@
         "n|tbl|public.posts",
         "n|sch|public",
         "n|col|public.posts.status"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "posts",
-        "idx_posts_sync_cursor"
-      ],
-      "writes": [
-        "s|idx|public.idx_posts_sync_cursor",
-        "n|idx|public.idx_posts_sync_cursor",
-        "e|idx|public.idx_posts_sync_cursor",
-        "n|rel|public.idx_posts_sync_cursor"
-      ],
-      "reads": [
-        "n|tbl|public.posts",
-        "n|sch|public",
-        "n|col|public.posts.updated_at",
-        "n|col|public.posts.id"
       ]
     },
     {
@@ -869,29 +727,6 @@
         "n|tbl|public.users",
         "n|sch|public",
         "n|col|public.accounts.user_id",
-        "n|col|public.users.id",
-        "e|uniqueness|public.users.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "api_keys"
-      ],
-      "writes": [
-        "s|fk|public.api_keys.api_keys_reference_id_users_id_fkey",
-        "n|fk|public.api_keys.api_keys_reference_id_users_id_fkey",
-        "e|fk|public.api_keys.api_keys_reference_id_users_id_fkey",
-        "n|con|public.api_keys.api_keys_reference_id_users_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.api_keys",
-        "n|sch|public",
-        "n|tbl|public.users",
-        "n|sch|public",
-        "n|col|public.api_keys.reference_id",
         "n|col|public.users.id",
         "e|uniqueness|public.users.id"
       ]
@@ -1177,29 +1012,6 @@
       "statementTarget": [
         "table",
         "public",
-        "post_references"
-      ],
-      "writes": [
-        "s|fk|public.post_references.post_references_source_post_id_posts_id_fkey",
-        "n|fk|public.post_references.post_references_source_post_id_posts_id_fkey",
-        "e|fk|public.post_references.post_references_source_post_id_posts_id_fkey",
-        "n|con|public.post_references.post_references_source_post_id_posts_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.post_references",
-        "n|sch|public",
-        "n|tbl|public.posts",
-        "n|sch|public",
-        "n|col|public.post_references.source_post_id",
-        "n|col|public.posts.id",
-        "e|uniqueness|public.posts.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
         "post_tags"
       ],
       "writes": [
@@ -1366,12 +1178,6 @@
     },
     {
       "schema": "public",
-      "name": "api_keys",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
       "name": "categories",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -1421,12 +1227,6 @@
     {
       "schema": "public",
       "name": "post_likes",
-      "isRlsEnabled": false,
-      "entityType": "tables"
-    },
-    {
-      "schema": "public",
-      "name": "post_references",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -1641,305 +1441,6 @@
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "config_id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'default'",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "name",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "start",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "reference_id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "prefix",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "key",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "refill_interval",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "refill_amount",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "last_refill_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "enabled",
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": "true",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "rate_limit_enabled",
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": "true",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "rate_limit_time_window",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "rate_limit_max",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "request_count",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": "0",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "remaining",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "last_request",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "expires_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "created_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "updated_at",
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "permissions",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "metadata",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "allowed_sources",
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -2471,19 +1972,6 @@
       "table": "media",
       "name": "height",
       "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "media",
-      "name": "poster_key",
-      "type": "text",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -3144,45 +2632,6 @@
     },
     {
       "schema": "public",
-      "table": "post_references",
-      "name": "source_post_id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "post_references",
-      "name": "target_source_type",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "post_references",
-      "name": "target_source_id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
       "table": "post_tags",
       "name": "post_id",
       "type": "text",
@@ -3314,19 +2763,6 @@
     {
       "schema": "public",
       "table": "posts",
-      "name": "content_version",
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "3",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "posts",
       "name": "renderer_version",
       "type": "text",
       "typeSchema": null,
@@ -3385,19 +2821,6 @@
       "notNull": true,
       "dimensions": 0,
       "default": "'[]'",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "posts",
-      "name": "source_media_map_json",
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -3548,51 +2971,12 @@
     {
       "schema": "public",
       "table": "posts",
-      "name": "source_type",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'web'",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "posts",
-      "name": "source_id",
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "posts",
       "name": "version",
       "type": "integer",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
       "default": "1",
-      "generated": null,
-      "identity": null,
-      "entityType": "columns"
-    },
-    {
-      "schema": "public",
-      "table": "posts",
-      "name": "meta_json",
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -4205,46 +3589,6 @@
     },
     {
       "schema": "public",
-      "table": "api_keys",
-      "name": "idx_api_keys_config",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "config_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "idx_api_keys_reference",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "reference_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
       "table": "categories",
       "name": "idx_categories_parent",
       "nameExplicit": true,
@@ -4496,33 +3840,6 @@
     },
     {
       "schema": "public",
-      "table": "post_references",
-      "name": "idx_post_refs_target",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "target_source_type",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "target_source_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
       "table": "posts",
       "name": "idx_posts_discovery",
       "nameExplicit": true,
@@ -4565,33 +3882,6 @@
     {
       "schema": "public",
       "table": "posts",
-      "name": "idx_posts_source",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "source_type",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "source_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "\"source_id\" is not null",
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "posts",
       "name": "idx_posts_status_published",
       "nameExplicit": true,
       "columns": [
@@ -4612,33 +3902,6 @@
         {
           "value": "\"published_at\" desc",
           "isExpression": true,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "entityType": "indexes"
-    },
-    {
-      "schema": "public",
-      "table": "posts",
-      "name": "idx_posts_sync_cursor",
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "updated_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "id",
-          "isExpression": false,
           "asc": true,
           "nullsFirst": false,
           "opclass": null
@@ -4757,23 +4020,6 @@
       "nameExplicit": false,
       "columns": [
         "user_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "api_keys_reference_id_users_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "reference_id"
       ],
       "schemaTo": "public",
       "tableTo": "users",
@@ -4990,23 +4236,6 @@
     },
     {
       "schema": "public",
-      "table": "post_references",
-      "name": "post_references_source_post_id_posts_id_fkey",
-      "nameExplicit": false,
-      "columns": [
-        "source_post_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "posts",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "entityType": "fks"
-    },
-    {
-      "schema": "public",
       "table": "post_tags",
       "name": "post_tags_post_id_posts_id_fkey",
       "nameExplicit": false,
@@ -5137,18 +4366,6 @@
     },
     {
       "schema": "public",
-      "table": "post_references",
-      "name": "post_references_pkey",
-      "columns": [
-        "source_post_id",
-        "target_source_type",
-        "target_source_id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
       "table": "post_tags",
       "name": "post_tags_pkey",
       "columns": [
@@ -5162,16 +4379,6 @@
       "schema": "public",
       "table": "accounts",
       "name": "accounts_pkey",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "api_keys_pkey",
       "columns": [
         "id"
       ],
@@ -5327,17 +4534,6 @@
       ],
       "nameExplicit": false,
       "entityType": "pks"
-    },
-    {
-      "schema": "public",
-      "table": "api_keys",
-      "name": "api_keys_key_key",
-      "nameExplicit": false,
-      "columns": [
-        "key"
-      ],
-      "nullsNotDistinct": false,
-      "entityType": "uniques"
     },
     {
       "schema": "public",

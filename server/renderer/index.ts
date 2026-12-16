@@ -12,11 +12,7 @@ import {
 } from "shiki/dist/core.mjs";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { type BundledLanguage, bundledLanguages } from "shiki/langs";
-import {
-  createPenriaSchemaExtensions,
-  extractDiaryLinkIds,
-  extractLeadHeading,
-} from "../../shared/editor/schema";
+import { createPenriaSchemaExtensions, extractLeadHeading } from "../../shared/editor/schema";
 import {
   countTextWords,
   extractLocalMediaId,
@@ -35,7 +31,6 @@ export const RENDERER_VERSION = "v5";
 
 interface RenderOptions {
   stripLeadingH1Title?: string;
-  resolveDiaryLink?: (id: string) => string | null | undefined | Promise<string | null | undefined>;
   resolveMediaUrl?: (mediaId: string) => string | undefined;
 }
 
@@ -137,20 +132,11 @@ const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
       " ",
     ),
   allowedAttributes: {
-    a: [
-      "href",
-      "rel",
-      "class",
-      "data-diary-link",
-      "data-media",
-      "data-reader-anchor",
-      "download",
-      "aria-label",
-    ],
+    a: ["href", "rel", "class", "data-media", "data-reader-anchor", "download", "aria-label"],
     ...Object.fromEntries(
       ["h1", "h2", "h3", "h4", "h5", "h6"].map((h) => [h, ["id", "class", "tabindex"]]),
     ),
-    span: ["style", "class", "data-diary-link"],
+    span: ["style", "class"],
     div: [
       "class",
       "role",
@@ -250,13 +236,6 @@ export async function renderDocument(input: TiptapDoc, options: RenderOptions = 
       }
     });
   }
-  const links = new Map(
-    await Promise.all(
-      extractDiaryLinkIds(doc).map(
-        async (id) => [id, await options.resolveDiaryLink?.(id)] as const,
-      ),
-    ),
-  );
   const text = plainText(doc).trim();
   const math = createMathRenderer(doc);
   const content = proseMirrorSchema.nodeFromJSON(doc);
@@ -285,16 +264,6 @@ export async function renderDocument(input: TiptapDoc, options: RenderOptions = 
     content,
     options: {
       nodeMapping: {
-        diaryLink: ({
-          node: {
-            attrs: { id, label },
-          },
-        }) => {
-          const slug = links.get(id);
-          return slug
-            ? `<a data-diary-link${attributes({ href: `/posts/${encodeURIComponent(slug)}` })}>${escapeHtml(label)}</a>`
-            : `<span data-diary-link="unpublished">${escapeHtml(label)}</span>`;
-        },
         codeBlock: ({ node }) => code.get(node)!,
         heading: ({ node, children }) => {
           const level = node.attrs.level;

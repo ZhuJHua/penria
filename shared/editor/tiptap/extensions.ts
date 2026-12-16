@@ -10,7 +10,6 @@ import {
   PenriaAttachment,
   PenriaCallout,
   PenriaCodeBlock,
-  PenriaDiaryLink,
   PenriaDocument,
   PenriaHorizontalRule,
   PenriaImage,
@@ -448,7 +447,6 @@ export function createPenriaEditorExtensions(options: PenriaEditorExtensionOptio
       onPickMediaAsset: options.onPickMediaAsset,
     }),
     PenriaAttachment,
-    PenriaDiaryLink,
     InteractiveCallout,
     createPlaceholderExtension(placeholder),
   ];

@@ -1,11 +1,5 @@
 import { MediaConflictError, MediaUploadError } from "../core";
-import {
-  authenticateMedia,
-  authFailureResponse,
-  jsonError,
-  noStoreJson,
-  withAdmin,
-} from "./access";
+import { getAdmin, jsonError, noStoreJson, withAdmin } from "./access";
 import { unlockToken } from "./post-access";
 import { getRuntime } from "./runtime";
 
@@ -31,10 +25,9 @@ export async function readMedia(request: Request, id: string) {
     "Content-Security-Policy": "sandbox; default-src 'none'",
   });
   if (media.visibility === "private") {
-    const auth = await authenticateMedia(request, { media: ["write"] });
-    if (!auth.ok && request.headers.has("authorization")) return authFailureResponse(auth);
+    const admin = await getAdmin(request.headers);
     if (
-      !auth.ok &&
+      !admin &&
       !(await runtime.postAccess.canReadMedia(id, (postId) => ({
         unlockToken: unlockToken(request, postId),
       })))
@@ -128,29 +121,28 @@ export function listMedia(request: Request) {
   );
 }
 
-export async function uploadMedia(request: Request) {
-  const runtime = await getRuntime();
-  const auth = await authenticateMedia(request, { media: ["write"] });
-  if (!auth.ok) return authFailureResponse(auth);
-  const maxBytes = runtime.config.storage.maxUploadSizeMb * 1024 * 1024;
-  const form = await request.formData().catch(() => null);
-  const file = form?.get("file");
-  if (!(file instanceof File)) return jsonError("file_required", 400);
-  if (file.size > maxBytes) return jsonError("file_too_large", 413);
-  try {
-    const media = await runtime.media.upload({
-      buffer: Buffer.from(await file.arrayBuffer()),
-      originalName: file.name,
-      mimeType: file.type || "application/octet-stream",
-      uploadedBy: auth.userId,
-    });
-    return noStoreJson(serializeMedia(media, runtime.storage.getPublicUrl(media.id)), 201);
-  } catch (error) {
-    if (error instanceof MediaUploadError) {
-      return jsonError(error.code, error.status);
+export function uploadMedia(request: Request) {
+  return withAdmin(request, async ({ admin, runtime }) => {
+    const maxBytes = runtime.config.storage.maxUploadSizeMb * 1024 * 1024;
+    const form = await request.formData().catch(() => null);
+    const file = form?.get("file");
+    if (!(file instanceof File)) return jsonError("file_required", 400);
+    if (file.size > maxBytes) return jsonError("file_too_large", 413);
+    try {
+      const media = await runtime.media.upload({
+        buffer: Buffer.from(await file.arrayBuffer()),
+        originalName: file.name,
+        mimeType: file.type || "application/octet-stream",
+        uploadedBy: admin.id,
+      });
+      return noStoreJson(serializeMedia(media, runtime.storage.getPublicUrl(media.id)), 201);
+    } catch (error) {
+      if (error instanceof MediaUploadError) {
+        return jsonError(error.code, error.status);
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
 }
 
 export function deleteMedia(request: Request, id: string) {

@@ -17,11 +17,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import {
-  extractDiaryLinkIds,
-  extractReferencedMediaIds,
-  plainText,
-} from "../../../../shared/editor/schema";
+import { extractReferencedMediaIds, plainText } from "../../../../shared/editor/schema";
 import { type DraftSnapshot, slugSchema, type TiptapDoc } from "../../../../shared/schema";
 import { extractMomentMediaIds } from "../../../renderer";
 import {
@@ -82,7 +78,6 @@ import {
   outboxEvents,
   pages,
   postLikes,
-  postReferences,
   posts,
   postTags,
   sessions,
@@ -111,7 +106,6 @@ const postSummaryColumns = {
   coverMediaId: sql<
     string | null
   >`case when ${posts.passwordHash} is null then ${posts.coverMediaId} else null end`,
-  contentVersion: posts.contentVersion,
   rendererVersion: posts.rendererVersion,
   draftVersion: posts.draftVersion,
   draftBaseVersion: posts.draftBaseVersion,
@@ -129,8 +123,6 @@ const postSummaryColumns = {
   allowComments: posts.allowComments,
   categoryId: posts.categoryId,
   authorId: posts.authorId,
-  sourceType: posts.sourceType,
-  sourceId: posts.sourceId,
   version: posts.version,
   viewCount:
     sql<number>`case when ${posts.passwordHash} is null then ${posts.viewCount} else 0 end`.mapWith(
@@ -388,20 +380,6 @@ function setPostTagsTx(tx: SqliteExecutor, postId: string, tagIds: readonly stri
   if (tagIds.length) {
     tx.insert(postTags)
       .values([...new Set(tagIds)].map((tagId) => ({ postId, tagId })))
-      .run();
-  }
-}
-
-function syncReferencesTx(tx: SqliteExecutor, postId: string, doc: TiptapDoc): void {
-  const targets = extractDiaryLinkIds(doc).map((targetSourceId) => ({
-    targetSourceType: "moodiary",
-    targetSourceId,
-  }));
-  tx.delete(postReferences).where(eq(postReferences.sourcePostId, postId)).run();
-  if (targets.length) {
-    tx.insert(postReferences)
-      .values(targets.map((target) => ({ ...target, sourcePostId: postId })))
-      .onConflictDoNothing()
       .run();
   }
 }
@@ -797,31 +775,6 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
           .from(posts)
           .where(and(eq(posts.slug, slug), live(now)))
           .get(),
-      findBySource: async (type, id) =>
-        db
-          .select()
-          .from(posts)
-          .where(and(eq(posts.sourceType, type), eq(posts.sourceId, id)))
-          .get(),
-      findPublishedSlugsBySource: async (sourceType, sourceIds, now = new Date()) => {
-        const result = new Map<string, string>();
-        if (!sourceIds.length) return result;
-        const rows = db
-          .select({ sourceId: posts.sourceId, slug: posts.slug })
-          .from(posts)
-          .where(
-            and(
-              eq(posts.sourceType, sourceType),
-              inArray(posts.sourceId, [...new Set(sourceIds)]),
-              discoverable(now),
-            ),
-          )
-          .all();
-        for (const row of rows) {
-          if (row.sourceId) result.set(row.sourceId, row.slug);
-        }
-        return result;
-      },
       count: async () =>
         db.select({ total: count() }).from(posts).where(ne(posts.status, "deleted")).get()!.total,
       getPublishedStats: async (now = new Date()) => {
@@ -1009,30 +962,6 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
             .where(and(eq(postLikes.postId, postId), eq(postLikes.visitorHash, visitorHash)))
             .get(),
         ),
-      replaceReferences: async (id, targets) => {
-        runTx((tx) => {
-          tx.delete(postReferences).where(eq(postReferences.sourcePostId, id)).run();
-          if (targets.length) {
-            tx.insert(postReferences)
-              .values(targets.map((target) => ({ ...target, sourcePostId: id })))
-              .onConflictDoNothing()
-              .run();
-          }
-        });
-      },
-      listReferencingPosts: async (sourceType, sourceId) =>
-        db
-          .select(publishedColumns)
-          .from(postReferences)
-          .innerJoin(posts, eq(posts.id, postReferences.sourcePostId))
-          .where(
-            and(
-              eq(postReferences.targetSourceType, sourceType),
-              eq(postReferences.targetSourceId, sourceId),
-              indexable(),
-            ),
-          )
-          .all(),
       createAtomic: async (params: CreatePostAtomicInput): Promise<CreatePostAtomicResult> =>
         runTx((tx) => {
           const now = params.now ?? new Date();
@@ -1075,7 +1004,6 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
               .returning()
               .get();
             setPostTagsTx(tx, post.id, tagIds);
-            syncReferencesTx(tx, post.id, params.contentJson);
             enqueueSearchTx(tx, post.id);
             reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
             if (params.idempotency) {
@@ -1413,7 +1341,6 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
           }
 
           setPostTagsTx(tx, post.id, tagIds);
-          syncReferencesTx(tx, post.id, params.candidateDoc);
           enqueueSearchTx(tx, post.id);
           reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
 

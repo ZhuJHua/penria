@@ -24,7 +24,6 @@
     "schema:generate": "node --input-type=module -e \"import { generateConfigJsonSchema } from './shared/schema/config.ts'; console.log(JSON.stringify(generateConfigJsonSchema(), null, 2))\" > penria.config.schema.json && biome format --write penria.config.schema.json"
   },
   "dependencies": {
-    "@better-auth/api-key": "^1.7.29",
     "@better-auth/drizzle-adapter": "^1.7.29",
     "@better-auth/passkey": "^1.7.29",
     "@tailwindcss/vite": "^4.3.5",

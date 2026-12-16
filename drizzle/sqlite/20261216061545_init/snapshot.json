@@ -1,17 +1,13 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "c5112446-8a12-4ce2-ac79-55f5d5639331",
+  "id": "650e0c49-d01b-4fba-a107-5907ceaeb87d",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
   "ddl": [
     {
       "name": "accounts",
-      "entityType": "tables"
-    },
-    {
-      "name": "api_keys",
       "entityType": "tables"
     },
     {
@@ -48,10 +44,6 @@
     },
     {
       "name": "post_likes",
-      "entityType": "tables"
-    },
-    {
-      "name": "post_references",
       "entityType": "tables"
     },
     {
@@ -211,236 +203,6 @@
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "config_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'default'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "name",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "start",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "reference_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "prefix",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "key",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "refill_interval",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "refill_amount",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "last_refill_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "enabled",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": "true",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "rate_limit_enabled",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": "true",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "rate_limit_time_window",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "rate_limit_max",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "request_count",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": "0",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "remaining",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "last_request",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "expires_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "permissions",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "metadata",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "api_keys",
-      "name": "allowed_sources",
-      "type": "text",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -850,16 +612,6 @@
       "table": "media",
       "name": "height",
       "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "media",
-      "name": "poster_key",
-      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -1367,36 +1119,6 @@
       "entityType": "columns"
     },
     {
-      "table": "post_references",
-      "name": "source_post_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "post_references",
-      "name": "target_source_type",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "post_references",
-      "name": "target_source_id",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "post_tags",
       "name": "post_id",
       "type": "text",
@@ -1498,16 +1220,6 @@
     },
     {
       "table": "posts",
-      "name": "content_version",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "3",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "posts",
       "name": "renderer_version",
       "type": "text",
       "notNull": true,
@@ -1553,16 +1265,6 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'[]'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "posts",
-      "name": "source_media_map_json",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -1678,41 +1380,11 @@
     },
     {
       "table": "posts",
-      "name": "source_type",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'web'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "posts",
-      "name": "source_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "posts",
       "name": "version",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
       "default": "1",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "posts",
-      "name": "meta_json",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -2179,34 +1851,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "api_keys",
-      "name": "idx_api_keys_config",
-      "columns": [
-        {
-          "value": "config_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "api_keys",
-      "name": "idx_api_keys_reference",
-      "columns": [
-        {
-          "value": "reference_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "categories",
       "name": "idx_categories_parent",
       "columns": [
@@ -2371,24 +2015,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "post_references",
-      "name": "idx_post_refs_target",
-      "columns": [
-        {
-          "value": "target_source_type",
-          "isExpression": false
-        },
-        {
-          "value": "target_source_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "posts",
       "name": "idx_posts_discovery",
       "columns": [
@@ -2416,24 +2042,6 @@
     },
     {
       "table": "posts",
-      "name": "idx_posts_source",
-      "columns": [
-        {
-          "value": "source_type",
-          "isExpression": false
-        },
-        {
-          "value": "source_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "\"posts\".\"source_id\" is not null",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "posts",
       "name": "idx_posts_status_published",
       "columns": [
         {
@@ -2447,24 +2055,6 @@
         {
           "value": "\"published_at\" desc",
           "isExpression": true
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "posts",
-      "name": "idx_posts_sync_cursor",
-      "columns": [
-        {
-          "value": "updated_at",
-          "isExpression": false
-        },
-        {
-          "value": "id",
-          "isExpression": false
         }
       ],
       "isUnique": false,
@@ -2547,21 +2137,6 @@
       "name": "fk_accounts_user_id_users_id_fk",
       "columns": [
         "user_id"
-      ],
-      "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
-      "table": "api_keys",
-      "name": "fk_api_keys_reference_id_users_id_fk",
-      "columns": [
-        "reference_id"
       ],
       "tableTo": "users",
       "columnsTo": [
@@ -2753,21 +2328,6 @@
       "entityType": "fks"
     },
     {
-      "table": "post_references",
-      "name": "fk_post_references_source_post_id_posts_id_fk",
-      "columns": [
-        "source_post_id"
-      ],
-      "tableTo": "posts",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "post_tags",
       "name": "fk_post_tags_post_id_posts_id_fk",
       "columns": [
@@ -2883,17 +2443,6 @@
       "entityType": "pks"
     },
     {
-      "table": "post_references",
-      "name": "post_references_pk",
-      "columns": [
-        "source_post_id",
-        "target_source_type",
-        "target_source_id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "post_tags",
       "name": "post_tags_pk",
       "columns": [
@@ -2906,15 +2455,6 @@
     {
       "table": "accounts",
       "name": "accounts_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "api_keys",
-      "name": "api_keys_pk",
       "columns": [
         "id"
       ],
@@ -3055,15 +2595,6 @@
       ],
       "nameExplicit": false,
       "entityType": "pks"
-    },
-    {
-      "table": "api_keys",
-      "name": "api_keys_key_unique",
-      "columns": [
-        "key"
-      ],
-      "nameExplicit": false,
-      "entityType": "uniques"
     },
     {
       "table": "categories",

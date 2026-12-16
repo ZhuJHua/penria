@@ -17,11 +17,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import {
-  extractDiaryLinkIds,
-  extractReferencedMediaIds,
-  plainText,
-} from "../../../../shared/editor/schema";
+import { extractReferencedMediaIds, plainText } from "../../../../shared/editor/schema";
 import { type DraftSnapshot, slugSchema, type TiptapDoc } from "../../../../shared/schema";
 import { extractMomentMediaIds } from "../../../renderer";
 import {
@@ -82,7 +78,6 @@ import {
   outboxEvents,
   pages,
   postLikes,
-  postReferences,
   posts,
   postTags,
   sessions,
@@ -119,7 +114,6 @@ const postSummaryColumns = {
   coverMediaId: sql<
     string | null
   >`case when ${posts.passwordHash} is null then ${posts.coverMediaId} else null end`,
-  contentVersion: posts.contentVersion,
   rendererVersion: posts.rendererVersion,
   draftVersion: posts.draftVersion,
   draftBaseVersion: posts.draftBaseVersion,
@@ -137,8 +131,6 @@ const postSummaryColumns = {
   allowComments: posts.allowComments,
   categoryId: posts.categoryId,
   authorId: posts.authorId,
-  sourceType: posts.sourceType,
-  sourceId: posts.sourceId,
   version: posts.version,
   viewCount:
     sql<number>`case when ${posts.passwordHash} is null then ${posts.viewCount} else 0 end`.mapWith(
@@ -420,20 +412,6 @@ async function setPostTagsTx(
   await tx.delete(postTags).where(eq(postTags.postId, postId));
   if (tagIds.length) {
     await tx.insert(postTags).values([...new Set(tagIds)].map((tagId) => ({ postId, tagId })));
-  }
-}
-
-async function syncReferencesTx(tx: PgExecutor, postId: string, doc: TiptapDoc): Promise<void> {
-  const targets = extractDiaryLinkIds(doc).map((targetSourceId) => ({
-    targetSourceType: "moodiary",
-    targetSourceId,
-  }));
-  await tx.delete(postReferences).where(eq(postReferences.sourcePostId, postId));
-  if (targets.length) {
-    await tx
-      .insert(postReferences)
-      .values(targets.map((target) => ({ ...target, sourcePostId: postId })))
-      .onConflictDoNothing();
   }
 }
 
@@ -833,32 +811,6 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
           .limit(1);
         return row;
       },
-      findBySource: async (type, id) => {
-        const [row] = await db
-          .select()
-          .from(posts)
-          .where(and(eq(posts.sourceType, type), eq(posts.sourceId, id)))
-          .limit(1);
-        return row;
-      },
-      findPublishedSlugsBySource: async (sourceType, sourceIds, now = new Date()) => {
-        const result = new Map<string, string>();
-        if (!sourceIds.length) return result;
-        const rows = await db
-          .select({ sourceId: posts.sourceId, slug: posts.slug })
-          .from(posts)
-          .where(
-            and(
-              eq(posts.sourceType, sourceType),
-              inArray(posts.sourceId, [...new Set(sourceIds)]),
-              discoverable(now),
-            ),
-          );
-        for (const row of rows) {
-          if (row.sourceId) result.set(row.sourceId, row.slug);
-        }
-        return result;
-      },
       count: async () => {
         const [row] = await db
           .select({ total: count() })
@@ -1052,29 +1004,6 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
           .limit(1);
         return Boolean(row);
       },
-      replaceReferences: async (id, targets) => {
-        await db.transaction(async (tx) => {
-          await tx.delete(postReferences).where(eq(postReferences.sourcePostId, id));
-          if (targets.length) {
-            await tx
-              .insert(postReferences)
-              .values(targets.map((target) => ({ ...target, sourcePostId: id })))
-              .onConflictDoNothing();
-          }
-        });
-      },
-      listReferencingPosts: (sourceType, sourceId) =>
-        db
-          .select(publishedColumns)
-          .from(postReferences)
-          .innerJoin(posts, eq(posts.id, postReferences.sourcePostId))
-          .where(
-            and(
-              eq(postReferences.targetSourceType, sourceType),
-              eq(postReferences.targetSourceId, sourceId),
-              indexable(),
-            ),
-          ),
       createAtomic: (params: CreatePostAtomicInput): Promise<CreatePostAtomicResult> =>
         db.transaction(async (tx) => {
           const now = params.now ?? new Date();
@@ -1132,7 +1061,6 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
               mapSlugError(error);
             }
             await setPostTagsTx(tx, post.id, tagIds);
-            await syncReferencesTx(tx, post.id, params.contentJson);
             await enqueueSearchTx(tx, post.id);
             await reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
             if (params.idempotency) {
@@ -1488,7 +1416,6 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
           }
 
           await setPostTagsTx(tx, post.id, tagIds);
-          await syncReferencesTx(tx, post.id, params.candidateDoc);
           await enqueueSearchTx(tx, post.id);
           await reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
 

@@ -10,7 +10,7 @@ Single-repository Nuxt 4 (Vue 3 + Nitro v3 + Vite 8 + Tailwind CSS v4) applicati
   - `shared/i18n/` & `shared/lib/`: isomorphic pure helpers and locale dictionaries.
 - `server/` (Nitro v3 server runtime, never imported by `app/`):
   - `server/renderer/`: Shiki + KaTeX + sanitize-html server-only rendering pipeline.
-  - `server/core/`: Drizzle SQLite + PostgreSQL dual drivers, Better Auth (2FA + Passkey + API Key), cache/search/storage providers, domain services, SSRF-safe setup host & probes. Database access goes through `Repository` interfaces.
+  - `server/core/`: Drizzle SQLite + PostgreSQL dual drivers, Better Auth (2FA + Passkey), cache/search/storage providers, domain services, SSRF-safe setup host & probes. Database access goes through `Repository` interfaces.
   - `server/http/`, `server/middleware/`, `server/plugins/`, `server/api/`, `server/routes/`: Web-standard `Request`/`Response` HTTP handlers, security middleware (trusted IP, bounded body limits, default-enforced CSRF, redirects, security/cache headers), CSP nonce `render:html` plugin, and API/feed routes.
 - `app/` (Vue 3 + Nuxt 4 UI):
   - Never imports `server/`. Data flows through Nitro `/api/*` endpoints (`useFetch` / `useAsyncData` / `$fetch`).

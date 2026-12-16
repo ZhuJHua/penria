@@ -1,10 +1,7 @@
 export {
-  type ApiKeyVerification,
   CLIENT_IP_HEADER,
   createPenriaAuth,
-  isPenriaBearer,
   runWithPasswordRotationLock,
-  verifyBearerApiKey,
 } from "./auth";
 export {
   type BootstrapOptions,

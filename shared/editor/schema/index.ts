@@ -6,16 +6,12 @@ import TaskItem from "@tiptap/extension-task-item";
 import TaskList from "@tiptap/extension-task-list";
 import StarterKit from "@tiptap/starter-kit";
 
-export { PENRIA_SCHEMA_VERSION as TIPTAP_DOC_VERSION } from "../../schema";
 export {
   countTextWords,
-  extractDiaryLinkIds,
   extractLeadHeading,
   extractLocalMediaId,
-  extractMediaIds,
   extractReferencedMediaIds,
   plainText,
-  rewriteMediaSources,
 } from "./ast";
 
 const fields = (...keys: string[]) => Object.fromEntries(keys.map((k) => [k, { default: null }]));
@@ -101,14 +97,6 @@ export const PenriaAttachment = mediaNode("attachment", ["mime", "size"], (a) =>
   { "data-media": "attachment", href: a.src, download: "" },
   a.name ?? "Attachment",
 ]);
-export const PenriaDiaryLink = Node.create({
-  name: "diaryLink",
-  inline: true,
-  group: "inline",
-  atom: true,
-  addAttributes: () => fields("id", "label"),
-  renderHTML: ({ node }) => ["span", { "data-diary-link": "unpublished" }, node.attrs.label],
-});
 export const PenriaCallout = Node.create({
   name: "callout",
   group: "block",
@@ -231,7 +219,6 @@ export function createPenriaSchemaExtensions() {
     PenriaVideo,
     PenriaAudio,
     PenriaAttachment,
-    PenriaDiaryLink,
     PenriaCallout,
     PenriaDetails,
     PenriaDetailsSummary,

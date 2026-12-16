@@ -103,8 +103,6 @@ export function docToMarkdown(
         return "  \n";
       case "heading":
         return `${"#".repeat(n.attrs.level)} ${inline()}`;
-      case "diaryLink":
-        return escapeMarkdown(n.attrs.label);
       case "horizontalRule":
         return n.attrs?.variant === "text" && n.attrs.label
           ? `---\n\n${escapeMarkdown(n.attrs.label)}\n\n---`

@@ -70,7 +70,6 @@ const attrs = {
     cover: safeReference.nullish(),
   }),
   attachment: z.strictObject({ ...media, mime: string, size: z.int().nonnegative().nullish() }),
-  diaryLink: z.strictObject({ id: z.string().min(1), label: z.string() }),
   callout: z.strictObject({ variant: z.enum(["info", "tip", "warning", "danger"]), title: string }),
   details: z.strictObject({ open: z.boolean().optional() }),
   detailsSummary: empty,
@@ -130,7 +129,7 @@ const blocks: Kind[] = [
   "tabs",
   "columns",
 ];
-const inline: Kind[] = ["text", "hardBreak", "diaryLink"];
+const inline: Kind[] = ["text", "hardBreak"];
 const children: Partial<Record<Kind, Kind[]>> = {
   doc: blocks,
   callout: blocks,

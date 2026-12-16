@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { extractDiaryLinkIds, extractLeadHeading, plainText } from "../../../shared/editor/schema";
+import { extractLeadHeading, plainText } from "../../../shared/editor/schema";
 import {
   type CreatePostInput,
   createPostSchema,
@@ -309,14 +309,9 @@ export class PostService {
   }
 
   private async renderForStorage(doc: TiptapDoc, title: string) {
-    const diaryIds = extractDiaryLinkIds(doc);
-    const diarySlugMap = diaryIds.length
-      ? await this.repositories.posts.findPublishedSlugsBySource("moodiary", diaryIds)
-      : new Map<string, string>();
     return renderDocument(doc, {
       stripLeadingH1Title: title,
       resolveMediaUrl: (mediaId) => this.storage.getPublicUrl(mediaId),
-      resolveDiaryLink: (sourceId) => diarySlugMap.get(sourceId) ?? null,
     });
   }
 

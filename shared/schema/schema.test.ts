@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
 import {
-  createApiKeySchema,
   createCategorySchema,
   createCommentSchema,
   createMomentSchema,
@@ -14,7 +13,6 @@ import {
   draftSnapshotSchema,
   fontSlotSchema,
   generateConfigJsonSchema,
-  mediaCheckRequestSchema,
   meilisearchUrlSchema,
   pageSlugSchema,
   penriaConfigSchema,
@@ -39,7 +37,6 @@ import {
   updatePostDraftSchema,
   updateSiteSettingsSchema,
   updateTagSchema,
-  upsertBySourcePostSchema,
   validateTiptapDoc,
 } from "./index";
 
@@ -82,9 +79,15 @@ test("returns a valid v3 document losslessly and reports unknown types at their 
   expect(validateTiptapDoc(invalid)).toMatchObject({
     error: { path: "$.content[0].content[0].marks[0]" },
   });
-  expect(
-    upsertBySourcePostSchema.safeParse({ contentJson: invalid }).error?.issues[0]?.path,
-  ).toEqual(["contentJson", "content", 0, "content", 0, "marks", 0]);
+  expect(createPostSchema.safeParse({ contentJson: invalid }).error?.issues[0]?.path).toEqual([
+    "contentJson",
+    "content",
+    0,
+    "content",
+    0,
+    "marks",
+    0,
+  ]);
 });
 
 test("enforces depth, node count and UTF-8 byte limits inclusively", () => {
@@ -117,15 +120,13 @@ test("rejects invalid spans, overlong code, incompatible marks and unsafe URLs",
     expect(validateTiptapDoc({ ...doc, content: [node] }, { maxCodeLength: 2 }).success).toBe(
       false,
     );
-  expect(mediaCheckRequestSchema.safeParse({ hashes: ["invalid"] }).success).toBe(false);
-
   let deep: Record<string, unknown> = { type: "paragraph" };
   for (let i = 0; i < 80; i++) deep = { type: "blockquote", content: [deep] };
   const deepDoc = { type: "doc", attrs: { v: 3 }, content: [deep] };
-  expect(upsertBySourcePostSchema.safeParse({ contentJson: deepDoc }).success).toBe(false);
+  expect(createPostSchema.safeParse({ contentJson: deepDoc }).success).toBe(false);
 });
 
-test("validates drafts, comments, API keys, and site settings boundaries", () => {
+test("validates drafts, comments, and site settings boundaries", () => {
   const snap = draftSnapshotSchema.parse({
     title: "Draft title",
     slug: "draft-slug",
@@ -210,15 +211,6 @@ test("validates drafts, comments, API keys, and site settings boundaries", () =>
   ).toMatchObject({ description: longDescription, title: longTitle });
   expect(updateSiteSettingsSchema.safeParse({ description: longDescription }).success).toBe(false);
   expect(updateSiteSettingsSchema.safeParse({ title: longTitle }).success).toBe(false);
-
-  expect(createApiKeySchema.safeParse({ name: "a".repeat(32), expiresInDays: 365 }).success).toBe(
-    true,
-  );
-  expect(createApiKeySchema.safeParse({ name: "a".repeat(33) }).success).toBe(false);
-  expect(createApiKeySchema.safeParse({ name: "cli", expiresInDays: 366 }).success).toBe(false);
-  expect(createApiKeySchema.safeParse({ name: "cli", allowedSources: ["moodiary"] }).success).toBe(
-    false,
-  );
 
   expect(
     updateSiteSettingsSchema.safeParse({

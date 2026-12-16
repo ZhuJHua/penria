@@ -97,39 +97,6 @@ export const verifications = pgTable(
   },
   (t) => [index("idx_verifications_identifier").on(t.identifier)],
 );
-export const apikeys = pgTable(
-  "api_keys",
-  {
-    id: id(),
-    configId: text("config_id").notNull().default("default"),
-    name: text("name"),
-    start: text("start"),
-    referenceId: text("reference_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    prefix: text("prefix"),
-    key: text("key").notNull().unique(),
-    refillInterval: integer("refill_interval"),
-    refillAmount: integer("refill_amount"),
-    lastRefillAt: time("last_refill_at"),
-    enabled: flag("enabled").default(true),
-    rateLimitEnabled: flag("rate_limit_enabled").default(true),
-    rateLimitTimeWindow: integer("rate_limit_time_window"),
-    rateLimitMax: integer("rate_limit_max"),
-    requestCount: integer("request_count").default(0),
-    remaining: integer("remaining"),
-    lastRequest: time("last_request"),
-    expiresAt: time("expires_at"),
-    ...timestamps(),
-    permissions: text("permissions"),
-    metadata: text("metadata"),
-    allowedSources: json<string[]>("allowed_sources"),
-  },
-  (t) => [
-    index("idx_api_keys_config").on(t.configId),
-    index("idx_api_keys_reference").on(t.referenceId),
-  ],
-);
 export const twoFactors = pgTable(
   "two_factors",
   {
@@ -201,7 +168,6 @@ export const media = pgTable("media", {
   sizeBytes: integer("size_bytes").notNull(),
   width: integer("width"),
   height: integer("height"),
-  posterKey: text("poster_key"),
   uploadedBy: text("uploaded_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: now("created_at"),
 });
@@ -261,13 +227,11 @@ export const posts = pgTable(
     draftPasswordHash: text("draft_password_hash"),
     excerpt: text("excerpt").notNull().default(""),
     coverMediaId: text("cover_media_id").references(() => media.id, { onDelete: "set null" }),
-    contentVersion: integer("content_version").notNull().default(3),
     rendererVersion: text("renderer_version").notNull().default("v1"),
     contentJson: json<TiptapDoc>("content_json").notNull(),
     contentHtml: text("content_html").notNull().default(""),
     contentText: text("content_text").notNull().default(""),
     tocJson: json<z.infer<typeof tocItemSchema>[]>("toc_json").notNull().default([]),
-    sourceMediaMapJson: json<Record<string, string>>("source_media_map_json"),
     draftSnapshotJson: json<z.infer<typeof draftSnapshotSchema>>("draft_snapshot_json"),
     draftVersion: integer("draft_version").notNull().default(0),
     draftBaseVersion: integer("draft_base_version"),
@@ -281,10 +245,7 @@ export const posts = pgTable(
     authorId: text("author_id")
       .notNull()
       .references(() => users.id),
-    sourceType: text("source_type").notNull().default("web"),
-    sourceId: text("source_id"),
     version: integer("version").notNull().default(1),
-    metaJson: json<Record<string, z.core.util.JSONType>>("meta_json"),
     viewCount: integer("view_count").notNull().default(0),
     likeCount: integer("like_count").notNull().default(0),
     publishedAt: time("published_at"),
@@ -294,11 +255,7 @@ export const posts = pgTable(
     check("posts_visibility", sql`${t.visibility} in ('public','unlisted','private')`),
     check("posts_private_password", sql`${t.visibility} <> 'private' or ${t.passwordHash} is null`),
     index("idx_posts_discovery").on(t.status, t.visibility, desc(t.pinned), desc(t.publishedAt)),
-    uniqueIndex("idx_posts_source")
-      .on(t.sourceType, t.sourceId)
-      .where(sql`${t.sourceId} is not null`),
     index("idx_posts_status_published").on(t.status, desc(t.pinned), desc(t.publishedAt)),
-    index("idx_posts_sync_cursor").on(t.updatedAt, t.id),
     index("idx_posts_category").on(t.categoryId),
   ],
 );
@@ -306,18 +263,6 @@ const postId = (name = "post_id") =>
   text(name)
     .notNull()
     .references(() => posts.id, { onDelete: "cascade" });
-export const postReferences = pgTable(
-  "post_references",
-  {
-    sourcePostId: postId("source_post_id"),
-    targetSourceType: text("target_source_type").notNull(),
-    targetSourceId: text("target_source_id").notNull(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.sourcePostId, t.targetSourceType, t.targetSourceId] }),
-    index("idx_post_refs_target").on(t.targetSourceType, t.targetSourceId),
-  ],
-);
 export const outboxEvents = pgTable("outbox_events", {
   id: id(),
   eventType: text("event_type", {

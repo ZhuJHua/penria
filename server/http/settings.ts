@@ -1,9 +1,4 @@
-import {
-  type ApiKeyScope,
-  changePasswordSchema,
-  createApiKeySchema,
-  updateSiteSettingsSchema,
-} from "../../shared/schema";
+import { changePasswordSchema, updateSiteSettingsSchema } from "../../shared/schema";
 import { CLIENT_IP_HEADER } from "../core";
 import {
   jsonError,
@@ -174,84 +169,5 @@ export function handleAdminGetSecurityOverview(request: Request): Promise<Respon
         createdAt: key.createdAt ? new Date(key.createdAt).toISOString() : null,
       })),
     });
-  });
-}
-
-function scopesToPermissions(scopes: ApiKeyScope[]): Record<string, string[]> {
-  const perms: Record<string, string[]> = {};
-  for (const scope of scopes) {
-    const [resource, action] = scope.split(":") as [string, string];
-    const list = perms[resource] ?? [];
-    if (!list.includes(action)) list.push(action);
-    perms[resource] = list;
-  }
-  return perms;
-}
-
-export function handleAdminListApiKeys(request: Request): Promise<Response> {
-  return withAdmin(request, async ({ runtime }) => {
-    const result = await runtime.auth.api
-      .listApiKeys({ returnHeaders: true, headers: request.headers })
-      .then(withAuthCookies);
-    const keys = Array.isArray(result) ? result : result.apiKeys;
-    return noStoreJson({
-      apiKeys: keys.map((k) => ({
-        id: k.id,
-        name: k.name ?? "",
-        prefix: k.prefix ?? "penria_",
-        start: k.start ?? "",
-        enabled: k.enabled ?? true,
-        permissions: k.permissions ?? null,
-        expiresAt: k.expiresAt ? new Date(k.expiresAt).toISOString() : null,
-        lastRequest: k.lastRequest ? new Date(k.lastRequest).toISOString() : null,
-        createdAt: new Date(k.createdAt).toISOString(),
-      })),
-    });
-  });
-}
-
-export function handleAdminCreateApiKey(request: Request): Promise<Response> {
-  return withAdmin(request, async ({ admin, runtime }) => {
-    const body = await parseJsonBody(request, createApiKeySchema);
-    if (!body.ok) return body.response;
-    const created = await runtime.auth.api
-      .createApiKey({
-        returnHeaders: true,
-        body: {
-          userId: admin.id,
-          name: body.data.name,
-          expiresIn: body.data.expiresInDays ? body.data.expiresInDays * 86_400 : undefined,
-          permissions: scopesToPermissions(body.data.scopes),
-        },
-      })
-      .then(withAuthCookies);
-    return noStoreJson(
-      {
-        apiKey: {
-          id: created.id,
-          name: created.name ?? body.data.name,
-          key: created.key,
-          prefix: created.prefix ?? "penria_",
-          start: created.start ?? "",
-          permissions: created.permissions ?? null,
-          expiresAt: created.expiresAt ? new Date(created.expiresAt).toISOString() : null,
-          createdAt: new Date(created.createdAt).toISOString(),
-        },
-      },
-      201,
-    );
-  });
-}
-
-export function handleAdminDeleteApiKey(request: Request, id: string): Promise<Response> {
-  return withAdmin(request, async ({ runtime }) => {
-    try {
-      await runtime.auth.api
-        .deleteApiKey({ returnHeaders: true, headers: request.headers, body: { keyId: id } })
-        .then(withAuthCookies);
-      return noStoreJson({ deleted: true });
-    } catch {
-      return jsonError("not_found", 404, "API key not found");
-    }
   });
 }

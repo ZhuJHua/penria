@@ -3,12 +3,9 @@ import { expect, test } from "vitest";
 import { docToMarkdown, markdownToPenriaDoc } from "../../shared/editor/markdown";
 import {
   createPenriaSchemaExtensions,
-  extractDiaryLinkIds,
   extractLeadHeading,
   extractLocalMediaId,
-  extractMediaIds,
   extractReferencedMediaIds,
-  rewriteMediaSources,
 } from "../../shared/editor/schema";
 import { normalizePenriaDoc } from "../../shared/editor/tiptap/doc-utils";
 import {
@@ -17,7 +14,7 @@ import {
   type TiptapNode,
   validateTiptapDoc,
 } from "../../shared/schema";
-import fixture from "./__fixtures__/moodiary-v3.json";
+import fixture from "./__fixtures__/sample-doc.json";
 import {
   countCommentLinks,
   extractMomentMediaIds,
@@ -61,7 +58,6 @@ const sample = doc(
   {
     type: "paragraph",
     content: [
-      { type: "diaryLink", attrs: { id: "private-id", label: "未公开" } },
       ...(["bold", "italic", "strike", "underline", "code"] as const).map((type) => ({
         ...text(type),
         marks: [{ type }],
@@ -72,20 +68,14 @@ const sample = doc(
   },
 );
 
-test("Moodiary v3 survives the editor schema and renders its semantic nodes and marks", async () => {
+test("Penria document survives the editor schema and renders its semantic nodes and marks", async () => {
   const schema = getSchema(createPenriaSchemaExtensions());
   const pm = schema.nodeFromJSON(sample);
   pm.check();
   expect(validateTiptapDoc(pm.toJSON()).success).toBe(true);
   expect(pm.toJSON()).toMatchObject(sample);
-  expect(extractDiaryLinkIds(sample)).toEqual(["target-9", "private-id"]);
-  const { html, text: plain } = await renderDocument(sample, {
-    resolveDiaryLink: async (id) => (id === "target-9" ? "published" : null),
-  });
+  const { html } = await renderDocument(sample);
   for (const fragment of [
-    "<a data-diary-link",
-    'href="/posts/published">那天</a>',
-    '<span data-diary-link="unpublished">未公开</span>',
     "<br",
     'class="table-wrap article-table"',
     "<thead>",
@@ -114,9 +104,6 @@ test("Moodiary v3 survives the editor schema and renders its semantic nodes and 
     ...ruleVariants.map((v) => `data-variant="${v}"`),
   ])
     expect(html).toContain(fragment);
-  expect(html).not.toContain("private-id");
-  expect(plain).not.toContain("private-id");
-  expect(plain).toContain("未公开");
 });
 
 test("headings, duplicate anchors and mixed-script reading statistics", async () => {
@@ -185,21 +172,6 @@ test("unknown and oversized code falls back to escaped text", async () => {
   }
 });
 
-test("rewrites a copy and identifies nested missing local media by node path", () => {
-  const input = doc({
-    type: "blockquote",
-    content: [
-      { type: "image", attrs: { src: "cover.webp" } },
-      { type: "audio", attrs: { src: "voice.m4a" } },
-      { type: "video", attrs: { src: "https://example.com/a.mp4" } },
-    ],
-  });
-  const result = rewriteMediaSources(input, { "cover.webp": "saved" });
-  expect(extractMediaIds(result.doc)).toEqual(["saved"]);
-  expect(extractMediaIds(input)).toEqual([]);
-  expect(result.missing).toEqual([{ src: "voice.m4a", path: "$.content[0].content[1]" }]);
-});
-
 test("exports portable media links, nested lists, callouts and fenced code", () => {
   const md = docToMarkdown(sample, { mediaPath: (n) => `./media/${n.attrs.src}` });
   for (const fragment of [
@@ -213,7 +185,6 @@ test("exports portable media links, nested lists, callouts and fenced code", () 
     "上  \n下",
   ])
     expect(md).toContain(fragment);
-  expect(md).not.toContain("private-id");
 });
 
 test("renders restricted comment Markdown without raw HTML or external images", () => {

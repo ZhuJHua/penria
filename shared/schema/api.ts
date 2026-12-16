@@ -48,13 +48,6 @@ export const effectivePostStatusSchema = z.enum([
 export type EffectivePostStatus = z.infer<typeof effectivePostStatusSchema>;
 export const commentStatusSchema = z.enum(["pending", "approved", "spam", "deleted"]);
 export type CommentStatus = z.infer<typeof commentStatusSchema>;
-export const apiKeyScopeSchema = z.enum([
-  "posts:read",
-  "posts:write",
-  "posts:force",
-  "media:write",
-]);
-export type ApiKeyScope = z.infer<typeof apiKeyScopeSchema>;
 export const tocItemSchema = z.object({
   id: z.string(),
   level: z.int().min(2).max(4),
@@ -75,27 +68,6 @@ export const draftSnapshotSchema = z.strictObject({
   contentJson,
 });
 export type DraftSnapshot = z.infer<typeof draftSnapshotSchema>;
-export const mediaCheckRequestSchema = z.strictObject({
-  hashes: z
-    .array(z.string().regex(/^[0-9a-f]{64}$/i))
-    .min(1)
-    .max(100),
-});
-export const upsertBySourcePostSchema = z.strictObject({
-  title: z.string().optional(),
-  slug: slugSchema.optional(),
-  excerpt: z.string().optional(),
-  status: postStatusSchema.exclude(["deleted"]).default("draft"),
-  publishedAt: z.iso.datetime({ offset: true }).optional(),
-  category: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  coverMediaId: id.nullish(),
-  contentJson,
-  mediaMap: z.record(z.string(), id).optional(),
-  meta: z.record(z.string(), z.json()).optional(),
-  expectedVersion: z.int().nonnegative().optional(),
-  force: z.boolean().default(false),
-});
 export const createPostSchema = z
   .strictObject({
     visibility: postVisibilitySchema,
@@ -241,12 +213,6 @@ export const adminReplyCommentSchema = z.strictObject({
 });
 export type AdminReplyCommentInput = z.infer<typeof adminReplyCommentSchema>;
 export const setLikeSchema = z.strictObject({ liked: z.boolean() });
-export const createApiKeySchema = z.strictObject({
-  name: z.string().trim().min(1).max(32),
-  scopes: z.array(apiKeyScopeSchema).min(1).default(["posts:read", "posts:write", "media:write"]),
-  expiresInDays: z.int().min(1).max(365).nullable().optional(),
-});
-export type CreateApiKeyInput = z.infer<typeof createApiKeySchema>;
 export const changePasswordSchema = z.strictObject({
   currentPassword: z.string().min(1).max(128),
   newPassword: z.string().min(8).max(128),

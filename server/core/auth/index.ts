@@ -1,4 +1,3 @@
-import { apiKey } from "@better-auth/api-key";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { passkey } from "@better-auth/passkey";
 import { type BetterAuthPlugin, betterAuth } from "better-auth";
@@ -9,13 +8,7 @@ import * as pgAuthSchema from "../db/postgres/schema";
 import type { PenriaDatabase } from "../db/sqlite/client";
 import * as sqliteAuthSchema from "../db/sqlite/schema";
 
-const BEARER_PATTERN = /^Bearer\s+(penria_[A-Za-z0-9_-]+)$/i;
-
 export const CLIENT_IP_HEADER = "x-penria-client-ip";
-
-export function isPenriaBearer(authorization: string | null): boolean {
-  return authorization !== null && BEARER_PATTERN.test(authorization);
-}
 
 export function createPenriaAuth({
   db,
@@ -41,7 +34,6 @@ export function createPenriaAuth({
     accounts: authSchema.accounts,
     sessions: authSchema.sessions,
     verifications: authSchema.verifications,
-    apikeys: authSchema.apikeys,
     twoFactors: authSchema.twoFactors,
     passkeys: authSchema.passkeys,
   };
@@ -68,11 +60,6 @@ export function createPenriaAuth({
     emailAndPassword: { enabled: true, disableSignUp: true },
     rateLimit: { enabled: true },
     plugins: [
-      apiKey({
-        defaultPrefix: "penria_",
-        rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 300 },
-        permissions: { defaultPermissions: { posts: ["read", "write"], media: ["write"] } },
-      }),
       twoFactor({
         issuer: rpName,
       }),
@@ -87,33 +74,6 @@ export function createPenriaAuth({
       ...extraPlugins,
     ],
   });
-}
-
-type VerifiedKey = NonNullable<
-  Awaited<ReturnType<ReturnType<typeof createPenriaAuth>["api"]["verifyApiKey"]>>["key"]
->;
-
-export type ApiKeyVerification =
-  | { ok: true; key: VerifiedKey }
-  | { ok: false; status: 401 | 403 }
-  | { ok: false; status: 429; retryAfter: number };
-
-export async function verifyBearerApiKey(
-  auth: ReturnType<typeof createPenriaAuth>,
-  authorization: string | null,
-  permissions?: Record<string, string[]>,
-): Promise<ApiKeyVerification> {
-  const key = authorization?.match(BEARER_PATTERN)?.[1];
-  if (!key) return { ok: false, status: 401 };
-  const result = await auth.api.verifyApiKey({ body: { key, permissions } });
-  if (result.valid && result.key) return { ok: true, key: result.key };
-  if (result.error?.code === "INSUFFICIENT_API_KEY_PERMISSIONS") return { ok: false, status: 403 };
-  if (result.error?.code === "RATE_LIMITED") {
-    const details = (result.error as { details?: { tryAgainIn?: number } }).details;
-    const retryAfter = Math.max(1, Math.ceil((details?.tryAgainIn ?? 1000) / 1000));
-    return { ok: false, status: 429, retryAfter };
-  }
-  return { ok: false, status: 401 };
 }
 
 const activePasswordRotations = new Set<string>();

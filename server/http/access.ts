@@ -1,10 +1,4 @@
-import {
-  CLIENT_IP_HEADER,
-  isPenriaBearer,
-  type PenriaRuntime,
-  runWithPasswordRotationLock,
-  verifyBearerApiKey,
-} from "../core";
+import { CLIENT_IP_HEADER, type PenriaRuntime, runWithPasswordRotationLock } from "../core";
 import { getRuntime, withAuthCookies } from "./runtime";
 
 interface SchemaParser<T> {
@@ -158,39 +152,4 @@ export async function parseJsonBody<T>(
     };
   }
   return { ok: true, data: parsed.data };
-}
-
-type MediaAuthResult =
-  | { ok: true; userId: string }
-  | { ok: false; status: 401 | 403 }
-  | { ok: false; status: 429; retryAfter: number };
-
-export function authFailureResponse(auth: Exclude<MediaAuthResult, { ok: true }>): Response {
-  const headers: Record<string, string> = { "Cache-Control": "private, no-store" };
-  if (auth.status === 429) headers["Retry-After"] = String(auth.retryAfter);
-  return new Response(null, { status: auth.status, headers });
-}
-
-export async function authenticateMedia(
-  request: Request,
-  permissions?: Record<string, string[]>,
-): Promise<MediaAuthResult> {
-  const { auth } = await getRuntime();
-  const authorization = request.headers.get("authorization");
-
-  // Pure Bearer callers (without Cookie) bypass CSRF and must never fall back to session auth.
-  if (!request.headers.has("cookie") && isPenriaBearer(authorization)) {
-    const verified = await verifyBearerApiKey(auth, authorization, permissions);
-    return verified.ok ? { ok: true, userId: verified.key.referenceId } : verified;
-  }
-
-  const admin = await getAdmin(request.headers);
-  if (admin) return { ok: true, userId: admin.id };
-
-  if (authorization) {
-    const verified = await verifyBearerApiKey(auth, authorization, permissions);
-    return verified.ok ? { ok: true, userId: verified.key.referenceId } : verified;
-  }
-
-  return { ok: false, status: 401 };
 }
