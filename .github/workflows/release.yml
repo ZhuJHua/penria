@@ -57,10 +57,10 @@ jobs:
         run: |
           REPO_LOWER=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
           VER="${TAG#v}"
-          TAGS="ghcr.io/${REPO_LOWER}:${VER},ghcr.io/${REPO_LOWER}:${TAG},ghcr.io/${REPO_LOWER}:latest"
+          TAGS="ghcr.io/${REPO_LOWER}:${VER},ghcr.io/${REPO_LOWER}:latest"
           if [ "$HAS_DOCKERHUB" = "true" ]; then
             HUB_LOWER=$(echo "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')
-            TAGS="${TAGS},${HUB_LOWER}/penria:${VER},${HUB_LOWER}/penria:${TAG},${HUB_LOWER}/penria:latest"
+            TAGS="${TAGS},${HUB_LOWER}/penria:${VER},${HUB_LOWER}/penria:latest"
           fi
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
 

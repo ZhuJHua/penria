@@ -5,6 +5,12 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild koffi sharp
 COPY . .
 RUN pnpm exec nuxt prepare && pnpm build
+RUN set -eu; \
+  dir=.output/server/node_modules/koffi/build/koffi; \
+  target="linux_$(node -p 'process.arch')"; \
+  test -f "$dir/$target/koffi.node"; \
+  find "$dir" -mindepth 1 -maxdepth 1 ! -name "$target" -exec rm -rf {} +; \
+  (cd .output/server && node -e "require('koffi')")
 
 FROM node:24.15-bookworm-slim AS runner
 WORKDIR /app
