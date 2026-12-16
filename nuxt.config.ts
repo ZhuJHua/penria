@@ -5,6 +5,9 @@ export default defineNuxtConfig({
   compatibilityDate: "2026-12-15",
   devtools: { enabled: false },
   telemetry: false,
+  features: {
+    inlineStyles: false,
+  },
   app: {
     head: {
       charset: "utf-8",

@@ -3,7 +3,7 @@ import type { PublicTagDetailResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
 import PostStream from "~/components/public/PostStream.vue";
 
-definePageMeta({ layout: "public" });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
 const { ready, locale } = usePublicSite();
@@ -17,7 +17,10 @@ const [, { data, error }] = await Promise.all([
     () => `public-tag-${slug.value}`,
     () =>
       requestFetch<PublicTagDetailResponse>(`/api/public/tags/${encodeURIComponent(slug.value)}`),
-    { watch: [slug] },
+    {
+      watch: [slug],
+      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+    },
   ),
 ]);
 
@@ -46,7 +49,7 @@ usePublicHead(() => ({ title: title.value }));
 </script>
 
 <template>
-  <div v-if="data" class="mx-auto min-w-0 max-w-(--stream)">
+  <div v-if="data" class="min-w-0">
     <header class="mb-8">
       <h1
         :class="[
@@ -58,12 +61,6 @@ usePublicHead(() => ({ title: title.value }));
       >
         {{ title }}
       </h1>
-      <NuxtLink
-        class="mt-1.5 inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"
-        to="/categories"
-      >
-        {{ t(locale, "browseAll") }}
-      </NuxtLink>
     </header>
     <PostStream :posts="data.posts" :locale="locale" />
   </div>

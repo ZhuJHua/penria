@@ -84,10 +84,15 @@ vi.mock("./runtime", async (importOriginal) => ({
   getServerConfig: async () => config,
   getRuntime: async () => ({
     config,
+    getPublicTaxonomy: async () => ({ categories: [], categoryTree: [], tags: [] }),
     posts: {
       resolveBySlug,
       withdraw,
       reconcileScheduledIfDue: async () => false,
+      getPublishedStats: async () => ({ totalPosts: 0, latestPublishedAt: null }),
+    },
+    moments: {
+      getLatestPublicAt: async () => null,
     },
     rateLimit: limiter,
     postAccess: {
@@ -99,7 +104,10 @@ vi.mock("./runtime", async (importOriginal) => ({
       canReadMedia,
     },
     storage: { get: storageGet, openRead },
-    comments: { listPublic },
+    comments: {
+      listPublic,
+      getPublicApprovedStats: async () => ({ totalComments: 0, latestCommentAt: null }),
+    },
     repositories: {
       posts: { findById },
       pages: {

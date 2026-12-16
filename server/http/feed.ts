@@ -120,8 +120,6 @@ export async function sitemap(request: Request) {
   const urls: { loc: string; lastmod?: string }[] = [
     { loc: new URL("/", baseUrl).href, lastmod: latestUpdated },
     { loc: new URL("/archives", baseUrl).href },
-    { loc: new URL("/categories", baseUrl).href },
-    { loc: new URL("/about", baseUrl).href },
     ...(hasMoments ? [{ loc: new URL("/moments", baseUrl).href }] : []),
     ...pages.map((page) => ({
       loc: new URL(`/${page.slug}`, baseUrl).href,

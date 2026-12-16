@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const http = z.httpUrl();
+const https = z.url({ protocol: /^https$/ });
 export const redisUrlSchema = z.url({ protocol: /^rediss?$/, hostname: /.+/ });
 const serviceHttp = z.url({ protocol: /^https?$/ });
 export const meilisearchUrlSchema = serviceHttp.refine(
@@ -8,6 +9,12 @@ export const meilisearchUrlSchema = serviceHttp.refine(
   "Meilisearch URL must not contain credentials, query parameters, or fragments",
 );
 const key = z.string().min(1);
+export const siteAnalyticsSchema = z.strictObject({
+  scriptUrl: https,
+  websiteId: z.string().trim().min(1).max(200).optional(),
+  domains: z.string().trim().min(1).max(500).optional(),
+});
+export type SiteAnalytics = z.infer<typeof siteAnalyticsSchema>;
 export const siteHeadSchema = z.strictObject({
   favicon: z.union([http, z.string().regex(/^\/(?!\/)[^\\\s]*$/)]).optional(),
   meta: z
@@ -20,6 +27,7 @@ export const siteHeadSchema = z.strictObject({
   verification: z
     .strictObject({ google: key.optional(), bing: key.optional(), baidu: key.optional() })
     .optional(),
+  analytics: siteAnalyticsSchema.optional(),
 });
 const head = siteHeadSchema;
 
@@ -114,6 +122,9 @@ export type CommentSettings = z.infer<typeof commentSettingsSchema>;
 export const slugStrategySchema = z.enum(["short-id", "sequence"]);
 export type SlugStrategy = z.infer<typeof slugStrategySchema>;
 
+export const codeThemeSchema = z.enum(["vitesse", "github", "catppuccin", "one", "monochrome"]);
+export type CodeTheme = z.infer<typeof codeThemeSchema>;
+
 export const captionCategorySchema = z.enum([
   "",
   "a",
@@ -133,6 +144,7 @@ export const captionCategorySchema = z.enum([
 const clearableFavicon = z
   .union([http, z.string().regex(/^\/(?!\/)[^\\\s]*$/), z.literal(""), z.null()])
   .optional();
+const clearableHttps = z.union([https, z.literal(""), z.null()]).optional();
 const clearableKey = z.union([key, z.literal(""), z.null()]).optional();
 const clearableText = z.string().nullable().optional();
 
@@ -151,6 +163,14 @@ export const updateSiteHeadSchema = z.strictObject({
       google: clearableKey,
       bing: clearableKey,
       baidu: clearableKey,
+    })
+    .nullable()
+    .optional(),
+  analytics: z
+    .strictObject({
+      scriptUrl: clearableHttps,
+      websiteId: clearableKey,
+      domains: clearableKey,
     })
     .nullable()
     .optional(),
@@ -206,6 +226,7 @@ export const siteSettingsSchema = z.strictObject({
   description: z.string().default(""),
   defaultLocale: z.enum(["zh-CN", "en"]).default("zh-CN"),
   defaultTheme: z.enum(["system", "light", "dark"]).default("system"),
+  codeTheme: codeThemeSchema.default("vitesse"),
   slugStrategy: slugStrategySchema.default("short-id"),
   captionMode: z.enum(["fixed", "random", "hitokoto"]).default("fixed"),
   captionLines: z.string().max(6000).default(""),
@@ -213,7 +234,6 @@ export const siteSettingsSchema = z.strictObject({
   captionFallback: z.string().max(200).default(""),
   author: z.string().max(100).default(""),
   startedAt: z.union([z.literal(""), z.iso.date()]).default(""),
-  about: z.string().max(5000).default(""),
   footerHtml: z.string().max(8000).default(""),
   rssFullText: z.boolean().default(false),
   head: siteHeadSchema.prefault({}),
@@ -227,6 +247,7 @@ export const updateSiteSettingsSchema = z.strictObject({
   description: z.string().max(300).optional(),
   defaultLocale: z.enum(["zh-CN", "en"]).optional(),
   defaultTheme: z.enum(["system", "light", "dark"]).optional(),
+  codeTheme: codeThemeSchema.optional(),
   slugStrategy: slugStrategySchema.optional(),
   captionMode: z.enum(["fixed", "random", "hitokoto"]).optional(),
   captionLines: z.string().max(6000).optional(),
@@ -234,7 +255,6 @@ export const updateSiteSettingsSchema = z.strictObject({
   captionFallback: z.string().max(200).optional(),
   author: z.string().max(100).optional(),
   startedAt: z.union([z.literal(""), z.iso.date()]).optional(),
-  about: z.string().max(5000).optional(),
   footerHtml: z.string().max(4000).optional(),
   rssFullText: z.boolean().optional(),
   head: updateSiteHeadSchema.optional(),

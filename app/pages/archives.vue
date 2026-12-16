@@ -6,15 +6,19 @@ import { formatArchiveMonth, formatMonthDay, t } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
 import { checkListingError } from "~/utils/listing";
 
-definePageMeta({ layout: "public" });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const { ready, locale } = usePublicSite();
 const requestFetch = useRequestFetch();
 
 const [, { data, error, refresh }] = await Promise.all([
   ready,
-  useAsyncData<PublicArchivesResponse>("public-archives", () =>
-    requestFetch<PublicArchivesResponse>("/api/public/archives"),
+  useAsyncData<PublicArchivesResponse>(
+    "public-archives",
+    () => requestFetch<PublicArchivesResponse>("/api/public/archives"),
+    {
+      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+    },
   ),
 ]);
 checkListingError(error.value);
@@ -36,7 +40,7 @@ usePublicHead(() => ({ title: title.value }));
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else class="mx-auto min-w-0 max-w-(--stream)">
+  <div v-else class="min-w-0">
     <header class="mb-8">
       <h1
         :class="[

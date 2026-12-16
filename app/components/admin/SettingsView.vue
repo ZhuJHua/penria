@@ -25,7 +25,7 @@ const SETTINGS_SECTIONS: readonly { id: SectionId; labelKey: MessageKey }[] = [
 
 const VALID_SECTION_IDS = new Set<string>(SETTINGS_SECTIONS.map((s) => s.id));
 
-const { locale, setSiteFonts } = useSiteState();
+const { locale, setSiteFonts, setCodeTheme } = useSiteState();
 const settings = ref<SiteSettings | null>(null);
 const locked = ref(false);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
@@ -74,7 +74,9 @@ onMounted(() => {
 });
 
 watch(settings, (next) => {
-  if (next) setSiteFonts(next.fonts);
+  if (!next) return;
+  setSiteFonts(next.fonts);
+  setCodeTheme(next.codeTheme);
 });
 
 watch(settings, async (next) => {

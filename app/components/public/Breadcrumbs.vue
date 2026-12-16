@@ -15,9 +15,9 @@ defineProps<{
   >
     <NuxtLink
       class="no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
-      to="/categories"
+      to="/"
     >
-      {{ t(locale, "navCategories") }}
+      {{ t(locale, "navArticles") }}
     </NuxtLink>
     <template v-for="item in items" :key="item.id">
       <span aria-hidden="true">/</span>

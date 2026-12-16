@@ -2,11 +2,15 @@
 import { ChevronDown } from "lucide-vue-next";
 import { type Locale, t } from "#shared/i18n";
 import type { TocItem } from "#shared/schema";
+import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import TocContents from "~/components/public/TocContents.vue";
+import { useSiteState } from "~/composables/useSiteState";
 import { copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 import { enhanceRichBlocks, revealHashTarget } from "~/utils/rich-blocks";
+
+const { theme, cycleTheme, toggleLocale } = useSiteState();
 
 const props = defineProps<{
   contentHtml: string;
@@ -261,11 +265,22 @@ onBeforeUnmount(() => {
       </article>
       <nav
         v-if="hasToc"
-        class="sticky top-[calc(var(--header-height)+24px)] hidden max-h-[calc(100dvh-var(--header-height)-40px)] overflow-auto overscroll-contain border-l border-hairline py-1 pl-[15px] font-sans font-ui-regular text-[14px] leading-[1.55] transition-[border-color] duration-180 ease-out [scrollbar-width:thin] lg:col-start-2 lg:block"
+        class="sticky top-8 hidden max-h-[calc(100dvh-56px)] overflow-auto overscroll-contain py-1 font-sans font-ui-regular text-[13.5px] leading-[1.55] [scrollbar-width:thin] lg:col-start-2 lg:block"
         :aria-label="tocTitle"
       >
-        <p class="font-ui-semibold">{{ tocTitle }}</p>
+        <p class="mb-2 font-ui-medium text-[11.5px] tracking-[0.04em] text-sand-10">
+          {{ tocTitle }}
+        </p>
         <TocContents :items="toc" :locale="locale" :active-id="activeHeadingId" />
+        <div class="mt-5 pt-3">
+          <PublicUtilityDock
+            :locale="locale"
+            :theme="theme"
+            :show-search="false"
+            @cycle-theme="cycleTheme"
+            @toggle-locale="toggleLocale"
+          />
+        </div>
       </nav>
     </div>
   </div>

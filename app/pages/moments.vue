@@ -7,7 +7,7 @@ import ListingError from "~/components/public/ListingError.vue";
 import { checkListingError } from "~/utils/listing";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 
-definePageMeta({ layout: "public" });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
 const { ready, locale } = usePublicSite();
@@ -23,9 +23,12 @@ const queryParams = computed(() => {
 const [, { data, error, refresh }] = await Promise.all([
   ready,
   useAsyncData<PublicMomentsResponse>(
-    "public-moments",
+    () => `public-moments-${queryParams.value.tag ?? ""}-${queryParams.value.page ?? "1"}`,
     () => requestFetch<PublicMomentsResponse>("/api/public/moments", { query: queryParams.value }),
-    { watch: [queryParams] },
+    {
+      watch: [queryParams],
+      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+    },
   ),
 ]);
 checkListingError(error.value);
@@ -73,7 +76,7 @@ usePublicHead(() => ({
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else ref="streamRef" class="mx-auto min-w-0 max-w-(--stream)">
+  <div v-else ref="streamRef" class="min-w-0">
     <header class="mb-8">
       <h1
         :class="[

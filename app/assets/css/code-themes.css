@@ -1,0 +1,130 @@
+/* Built-in Shiki CSS-variable syntax themes (light & dark), calibrated against --inset (#f1f0ef / #222221). */
+
+:root,
+:root[data-code-theme="vitesse"] {
+  --shiki-foreground: var(--ink);
+  --shiki-background: var(--inset);
+  --shiki-token-comment: #767c72;
+  --shiki-token-punctuation: #6e6c65;
+  --shiki-token-keyword: #1c6b48;
+  --shiki-token-string: #9e5638;
+  --shiki-token-string-expression: #9e5638;
+  --shiki-token-constant: #246864;
+  --shiki-token-function: #586c22;
+  --shiki-token-parameter: #8f4e22;
+  --shiki-token-link: #1c6b48;
+  --shiki-token-inserted: var(--jade11);
+  --shiki-token-deleted: var(--red11);
+  --shiki-token-changed: var(--amber11);
+}
+
+:root[data-theme="dark"],
+:root.dark,
+:root[data-theme="dark"][data-code-theme="vitesse"],
+:root.dark[data-code-theme="vitesse"] {
+  --shiki-foreground: var(--ink);
+  --shiki-background: var(--inset);
+  --shiki-token-comment: #858d81;
+  --shiki-token-punctuation: #99978e;
+  --shiki-token-keyword: #60b892;
+  --shiki-token-string: #d6967a;
+  --shiki-token-string-expression: #d6967a;
+  --shiki-token-constant: #6cc4b8;
+  --shiki-token-function: #98b878;
+  --shiki-token-parameter: #d9a86c;
+  --shiki-token-link: #60b892;
+  --shiki-token-inserted: var(--jade11);
+  --shiki-token-deleted: var(--red11);
+  --shiki-token-changed: var(--amber11);
+}
+
+:root[data-code-theme="github"] {
+  --shiki-token-comment: #6a737d;
+  --shiki-token-punctuation: #57606a;
+  --shiki-token-keyword: #cf222e;
+  --shiki-token-string: #0a3069;
+  --shiki-token-string-expression: #0a3069;
+  --shiki-token-constant: #0550ae;
+  --shiki-token-function: #6639ba;
+  --shiki-token-parameter: #953800;
+  --shiki-token-link: #0550ae;
+}
+
+:root[data-theme="dark"][data-code-theme="github"],
+:root.dark[data-code-theme="github"] {
+  --shiki-token-comment: #8b949e;
+  --shiki-token-punctuation: #9ea7b3;
+  --shiki-token-keyword: #ff7b72;
+  --shiki-token-string: #a5d6ff;
+  --shiki-token-string-expression: #a5d6ff;
+  --shiki-token-constant: #79c0ff;
+  --shiki-token-function: #d2a8ff;
+  --shiki-token-parameter: #ffa657;
+  --shiki-token-link: #79c0ff;
+}
+
+:root[data-code-theme="catppuccin"] {
+  --shiki-token-comment: #6c6f85;
+  --shiki-token-punctuation: #5c5f77;
+  --shiki-token-keyword: #7a28b8;
+  --shiki-token-string: #2c7822;
+  --shiki-token-string-expression: #2c7822;
+  --shiki-token-constant: #b84e00;
+  --shiki-token-function: #1e57c8;
+  --shiki-token-parameter: #b02242;
+  --shiki-token-link: #1e57c8;
+}
+
+:root[data-theme="dark"][data-code-theme="catppuccin"],
+:root.dark[data-code-theme="catppuccin"] {
+  --shiki-token-comment: #9399b2;
+  --shiki-token-punctuation: #a6adc8;
+  --shiki-token-keyword: #cba6f7;
+  --shiki-token-string: #a6e3a1;
+  --shiki-token-string-expression: #a6e3a1;
+  --shiki-token-constant: #fab387;
+  --shiki-token-function: #89b4fa;
+  --shiki-token-parameter: #eba0ac;
+  --shiki-token-link: #89b4fa;
+}
+
+:root[data-code-theme="one"] {
+  --shiki-token-comment: #696c77;
+  --shiki-token-punctuation: #5e616c;
+  --shiki-token-keyword: #8d2290;
+  --shiki-token-string: #3b7a38;
+  --shiki-token-string-expression: #3b7a38;
+  --shiki-token-constant: #8f5600;
+  --shiki-token-function: #2b64b8;
+  --shiki-token-parameter: #b8332a;
+  --shiki-token-link: #2b64b8;
+}
+
+:root[data-theme="dark"][data-code-theme="one"],
+:root.dark[data-code-theme="one"] {
+  --shiki-token-comment: #858c9b;
+  --shiki-token-punctuation: #9da5b4;
+  --shiki-token-keyword: #c678dd;
+  --shiki-token-string: #98c379;
+  --shiki-token-string-expression: #98c379;
+  --shiki-token-constant: #d19a66;
+  --shiki-token-function: #61afef;
+  --shiki-token-parameter: #e06c75;
+  --shiki-token-link: #61afef;
+}
+
+:root[data-code-theme="monochrome"],
+:root[data-theme="dark"][data-code-theme="monochrome"],
+:root.dark[data-code-theme="monochrome"] {
+  --shiki-foreground: var(--ink);
+  --shiki-background: var(--inset);
+  --shiki-token-comment: var(--metadata);
+  --shiki-token-punctuation: var(--metadata);
+  --shiki-token-keyword: var(--ink);
+  --shiki-token-string: var(--secondary);
+  --shiki-token-string-expression: var(--secondary);
+  --shiki-token-constant: var(--secondary);
+  --shiki-token-function: var(--ink);
+  --shiki-token-parameter: var(--secondary);
+  --shiki-token-link: var(--ink);
+}

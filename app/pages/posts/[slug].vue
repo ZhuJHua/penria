@@ -27,7 +27,11 @@ const [, { data, error, refresh }] = await Promise.all([
       requestFetch<PublicPostResponse>(`/api/public/posts/${encodeURIComponent(slug.value)}`, {
         query: previewMode.value ? { preview: previewMode.value } : undefined,
       }),
-    { watch: [slug, previewMode] },
+    {
+      watch: [slug, previewMode],
+      getCachedData: (key, app) =>
+        previewMode.value ? undefined : (app.payload.data[key] ?? app.static.data[key]),
+    },
   ),
 ]);
 

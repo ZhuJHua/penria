@@ -47,19 +47,23 @@ const author = ref(props.settings.author);
 const startedAt = ref(props.settings.startedAt);
 const defaultLocale = ref<SiteSettings["defaultLocale"]>(props.settings.defaultLocale);
 const defaultTheme = ref<SiteSettings["defaultTheme"]>(props.settings.defaultTheme);
+const codeTheme = ref<SiteSettings["codeTheme"]>(props.settings.codeTheme);
 const slugStrategy = ref<SiteSettings["slugStrategy"]>(props.settings.slugStrategy);
 const captionMode = ref<SiteSettings["captionMode"]>(props.settings.captionMode);
 const captionLines = ref(props.settings.captionLines);
 const captionCategory = ref<SiteSettings["captionCategory"]>(props.settings.captionCategory);
 const captionFallback = ref(props.settings.captionFallback);
-const about = ref(props.settings.about);
 const footerHtml = ref(props.settings.footerHtml);
 const favicon = ref(props.settings.head.favicon ?? "");
+const analyticsScriptUrl = ref(props.settings.head.analytics?.scriptUrl ?? "");
+const analyticsWebsiteId = ref(props.settings.head.analytics?.websiteId ?? "");
+const analyticsDomains = ref(props.settings.head.analytics?.domains ?? "");
 const rssFullText = ref(props.settings.rssFullText);
 
 const saving = ref(false);
 const error = ref("");
 const faviconError = ref("");
+const analyticsUrlError = ref("");
 
 function applyDraftFrom(source: SiteSettings) {
   title.value = source.title;
@@ -68,22 +72,39 @@ function applyDraftFrom(source: SiteSettings) {
   startedAt.value = source.startedAt;
   defaultLocale.value = source.defaultLocale;
   defaultTheme.value = source.defaultTheme;
+  codeTheme.value = source.codeTheme;
   slugStrategy.value = source.slugStrategy;
   captionMode.value = source.captionMode;
   captionLines.value = source.captionLines;
   captionCategory.value = source.captionCategory;
   captionFallback.value = source.captionFallback;
-  about.value = source.about;
   footerHtml.value = source.footerHtml;
   favicon.value = source.head.favicon ?? "";
+  analyticsScriptUrl.value = source.head.analytics?.scriptUrl ?? "";
+  analyticsWebsiteId.value = source.head.analytics?.websiteId ?? "";
+  analyticsDomains.value = source.head.analytics?.domains ?? "";
   rssFullText.value = source.rssFullText;
   error.value = "";
   faviconError.value = "";
+  analyticsUrlError.value = "";
 }
 
 const initialFavicon = computed(() => baseline.value.head.favicon ?? "");
+const initialAnalyticsUrl = computed(() => baseline.value.head.analytics?.scriptUrl ?? "");
+const initialAnalyticsWebsiteId = computed(() => baseline.value.head.analytics?.websiteId ?? "");
+const initialAnalyticsDomains = computed(() => baseline.value.head.analytics?.domains ?? "");
 const trimmedTitle = computed(() => title.value.trim());
 const trimmedFavicon = computed(() => favicon.value.trim());
+const trimmedAnalyticsUrl = computed(() => analyticsScriptUrl.value.trim());
+const trimmedAnalyticsWebsiteId = computed(() => analyticsWebsiteId.value.trim());
+const trimmedAnalyticsDomains = computed(() => analyticsDomains.value.trim());
+
+const analyticsDirty = computed(
+  () =>
+    trimmedAnalyticsUrl.value !== initialAnalyticsUrl.value ||
+    trimmedAnalyticsWebsiteId.value !== initialAnalyticsWebsiteId.value ||
+    trimmedAnalyticsDomains.value !== initialAnalyticsDomains.value,
+);
 
 const dirty = computed(
   () =>
@@ -91,16 +112,17 @@ const dirty = computed(
       (trimmedTitle.value !== baseline.value.title ||
         description.value !== baseline.value.description ||
         defaultLocale.value !== baseline.value.defaultLocale ||
-        trimmedFavicon.value !== initialFavicon.value)) ||
+        trimmedFavicon.value !== initialFavicon.value ||
+        analyticsDirty.value)) ||
     author.value !== baseline.value.author ||
     startedAt.value !== baseline.value.startedAt ||
     defaultTheme.value !== baseline.value.defaultTheme ||
+    codeTheme.value !== baseline.value.codeTheme ||
     slugStrategy.value !== baseline.value.slugStrategy ||
     captionMode.value !== baseline.value.captionMode ||
     captionLines.value !== baseline.value.captionLines ||
     captionCategory.value !== baseline.value.captionCategory ||
     captionFallback.value !== baseline.value.captionFallback ||
-    about.value !== baseline.value.about ||
     footerHtml.value !== baseline.value.footerHtml ||
     rssFullText.value !== baseline.value.rssFullText,
 );
@@ -122,6 +144,7 @@ function isValidFavicon(value: string): boolean {
 async function handleSubmit() {
   error.value = "";
   faviconError.value = "";
+  analyticsUrlError.value = "";
 
   if (!props.locked && !trimmedTitle.value) {
     error.value = t(locale.value, "setupErrorSiteName");
@@ -135,6 +158,14 @@ async function handleSubmit() {
     faviconError.value = t(locale.value, "letterWebsiteInvalid");
     return;
   }
+  if (
+    !props.locked &&
+    trimmedAnalyticsUrl.value &&
+    !isValidSchemeUrl(trimmedAnalyticsUrl.value, ["https:"])
+  ) {
+    analyticsUrlError.value = t(locale.value, "settingsAnalyticsUrlInvalid");
+    return;
+  }
 
   const patch: UpdateSiteSettingsInput = {};
   if (!props.locked) {
@@ -142,13 +173,27 @@ async function handleSubmit() {
     if (description.value !== baseline.value.description) patch.description = description.value;
     if (defaultLocale.value !== baseline.value.defaultLocale)
       patch.defaultLocale = defaultLocale.value;
+    const headPatch: NonNullable<UpdateSiteSettingsInput["head"]> = {};
     if (trimmedFavicon.value !== initialFavicon.value) {
-      patch.head = { favicon: trimmedFavicon.value };
+      headPatch.favicon = trimmedFavicon.value;
+    }
+    if (analyticsDirty.value) {
+      headPatch.analytics = trimmedAnalyticsUrl.value
+        ? {
+            scriptUrl: trimmedAnalyticsUrl.value,
+            websiteId: trimmedAnalyticsWebsiteId.value || null,
+            domains: trimmedAnalyticsDomains.value || null,
+          }
+        : null;
+    }
+    if (Object.keys(headPatch).length > 0) {
+      patch.head = headPatch;
     }
   }
   if (author.value !== baseline.value.author) patch.author = author.value;
   if (startedAt.value !== baseline.value.startedAt) patch.startedAt = startedAt.value;
   if (defaultTheme.value !== baseline.value.defaultTheme) patch.defaultTheme = defaultTheme.value;
+  if (codeTheme.value !== baseline.value.codeTheme) patch.codeTheme = codeTheme.value;
   if (slugStrategy.value !== baseline.value.slugStrategy) patch.slugStrategy = slugStrategy.value;
   if (captionMode.value !== baseline.value.captionMode) patch.captionMode = captionMode.value;
   if (captionLines.value !== baseline.value.captionLines) patch.captionLines = captionLines.value;
@@ -156,7 +201,6 @@ async function handleSubmit() {
     patch.captionCategory = captionCategory.value;
   if (captionFallback.value !== baseline.value.captionFallback)
     patch.captionFallback = captionFallback.value;
-  if (about.value !== baseline.value.about) patch.about = about.value;
   if (footerHtml.value !== baseline.value.footerHtml) patch.footerHtml = footerHtml.value;
   if (rssFullText.value !== baseline.value.rssFullText) patch.rssFullText = rssFullText.value;
 
@@ -285,6 +329,16 @@ const lockedHint = computed(() =>
             </select>
           </Field>
 
+          <Field :label="t(locale, 'settingsCodeTheme')" html-for="settings-code-theme">
+            <select id="settings-code-theme" v-model="codeTheme">
+              <option value="vitesse">{{ t(locale, "codeThemeVitesse") }}</option>
+              <option value="github">{{ t(locale, "codeThemeGithub") }}</option>
+              <option value="catppuccin">{{ t(locale, "codeThemeCatppuccin") }}</option>
+              <option value="one">{{ t(locale, "codeThemeOne") }}</option>
+              <option value="monochrome">{{ t(locale, "codeThemeMonochrome") }}</option>
+            </select>
+          </Field>
+
           <Field :label="t(locale, 'settingsSlugStrategy')" html-for="settings-slug-strategy">
             <select id="settings-slug-strategy" v-model="slugStrategy">
               <option value="short-id">{{ t(locale, "settingsSlugShortId") }}</option>
@@ -365,18 +419,58 @@ const lockedHint = computed(() =>
           </Field>
 
           <Field
-            :label="t(locale, 'settingsAbout')"
-            html-for="settings-about"
-            :hint="t(locale, 'settingsAboutHint')"
+            :label="t(locale, 'settingsAnalyticsUrl')"
+            html-for="settings-analytics-url"
+            :hint="lockedHint || t(locale, 'settingsAnalyticsUrlHint')"
+            :error="analyticsUrlError || undefined"
             span-all
           >
-            <textarea
-              id="settings-about"
-              v-model="about"
-              rows="5"
-              maxlength="5000"
-              :aria-describedby="getFieldDescribedBy('settings-about', { hint: true })"
-            />
+            <input
+              id="settings-analytics-url"
+              v-model="analyticsScriptUrl"
+              type="url"
+              :disabled="props.locked"
+              placeholder="https://stats.example.com/script.js"
+              :aria-invalid="analyticsUrlError ? 'true' : undefined"
+              :aria-describedby="
+                getFieldDescribedBy('settings-analytics-url', {
+                  hint: true,
+                  error: Boolean(analyticsUrlError),
+                })
+              "
+              @input="analyticsUrlError && (analyticsUrlError = '')"
+            >
+          </Field>
+
+          <Field
+            v-if="trimmedAnalyticsUrl"
+            :label="t(locale, 'settingsAnalyticsWebsiteId')"
+            html-for="settings-analytics-id"
+            :hint="lockedHint"
+          >
+            <input
+              id="settings-analytics-id"
+              v-model="analyticsWebsiteId"
+              type="text"
+              maxlength="200"
+              :disabled="props.locked"
+            >
+          </Field>
+
+          <Field
+            v-if="trimmedAnalyticsUrl"
+            :label="t(locale, 'settingsAnalyticsDomains')"
+            html-for="settings-analytics-domains"
+            :hint="lockedHint"
+          >
+            <input
+              id="settings-analytics-domains"
+              v-model="analyticsDomains"
+              type="text"
+              maxlength="500"
+              :disabled="props.locked"
+              placeholder="example.com"
+            >
           </Field>
 
           <Field

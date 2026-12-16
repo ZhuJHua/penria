@@ -4,7 +4,7 @@ import { t } from "#shared/i18n";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import PostStream from "~/components/public/PostStream.vue";
 
-definePageMeta({ layout: "public" });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
 const { ready, locale } = usePublicSite();
@@ -20,7 +20,10 @@ const [, { data, error }] = await Promise.all([
       requestFetch<PublicCategoryDetailResponse>(
         `/api/public/categories/${encodeURIComponent(slug.value)}`,
       ),
-    { watch: [slug] },
+    {
+      watch: [slug],
+      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+    },
   ),
 ]);
 
@@ -51,7 +54,7 @@ usePublicHead(() => ({
 </script>
 
 <template>
-  <div v-if="data" class="mx-auto min-w-0 max-w-(--stream)">
+  <div v-if="data" class="min-w-0">
     <header class="mb-8">
       <Breadcrumbs :locale="locale" :items="data.ancestors" />
       <h1
@@ -73,13 +76,7 @@ usePublicHead(() => ({
       >
         {{ data.category.description }}
       </p>
-      <nav class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <NuxtLink
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
-          to="/categories"
-        >
-          {{ t(locale, "browseAll") }}
-        </NuxtLink>
+      <nav v-if="data.children.length > 0" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <NuxtLink
           v-for="child in data.children"
           :key="child.id"

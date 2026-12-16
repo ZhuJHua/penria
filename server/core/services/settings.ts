@@ -47,6 +47,18 @@ function mergeSiteHead(
   if (meta) next.meta = meta;
   const verification = mergeStringRecord(current.verification, patch.verification);
   if (verification) next.verification = verification;
+  if (patch.analytics === undefined) {
+    if (current.analytics) next.analytics = current.analytics;
+  } else if (patch.analytics !== null) {
+    const mergedAnalytics = mergeStringRecord(current.analytics, patch.analytics);
+    if (mergedAnalytics?.scriptUrl) {
+      next.analytics = {
+        scriptUrl: mergedAnalytics.scriptUrl,
+        ...(mergedAnalytics.websiteId ? { websiteId: mergedAnalytics.websiteId } : {}),
+        ...(mergedAnalytics.domains ? { domains: mergedAnalytics.domains } : {}),
+      };
+    }
+  }
   return next;
 }
 
@@ -109,13 +121,13 @@ export class SettingsService {
       description: all.description,
       defaultLocale: all.defaultLocale,
       defaultTheme: all.defaultTheme,
+      codeTheme: all.codeTheme,
       captionMode: all.captionMode,
       captionLines: all.captionLines,
       captionCategory: all.captionCategory,
       captionFallback: all.captionFallback,
       author: all.author,
       startedAt: all.startedAt,
-      about: all.about,
       footerHtml: all.footerHtml,
       rssFullText: all.rssFullText,
       head: all.head,

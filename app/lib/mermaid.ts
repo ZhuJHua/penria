@@ -125,7 +125,10 @@ export function mountDiagrams(root: HTMLElement, options?: DiagramEnhanceOptions
 
     for (const { pre, view, toggle, expand, figure, showSource } of diagrams) {
       const sourceText = pre.textContent ?? "";
-      if (sourceText.length > maxTextSize) continue;
+      if (sourceText.length > maxTextSize) {
+        figure.dataset.diagramError = "true";
+        continue;
+      }
       try {
         const { svg } = await mermaid.render(`penria-diagram-${++sequence}`, sourceText);
         if (current !== generation) return;
@@ -146,9 +149,13 @@ export function mountDiagrams(root: HTMLElement, options?: DiagramEnhanceOptions
         const tools = figure.querySelector(".code-tools");
         if (tools && !toggle.isConnected) tools.prepend(toggle, expand);
         if (!view.isConnected) pre.before(view);
+        delete figure.dataset.diagramError;
+        figure.dataset.diagramReady = "true";
         showSource(source);
       } catch {
         if (current !== generation) return;
+        delete figure.dataset.diagramReady;
+        figure.dataset.diagramError = "true";
         pre.hidden = false;
         view.remove();
         toggle.remove();

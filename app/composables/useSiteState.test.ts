@@ -220,4 +220,49 @@ describe("useSiteState & useSiteHead", () => {
     expect(siteState.systemDark.value).toBe(true);
     expect(siteState.resolvedTheme.value).toBe("dark");
   });
+
+  it("emits data-code-theme and public analytics script without leaking analytics into admin", () => {
+    stubNuxtState();
+    const head = vi.fn();
+    vi.stubGlobal("useHead", head);
+
+    const state = useSiteState();
+    state.hydrate({
+      site: {
+        ...DEFAULT_PUBLIC_SITE,
+        codeTheme: "github",
+        head: {
+          analytics: {
+            scriptUrl: "https://stats.example.com/script.js",
+            websiteId: "site-123",
+            domains: "blog.example.com",
+          },
+        },
+      },
+      locale: "zh-CN",
+      theme: "light",
+      setupRequired: false,
+      baseUrl: "https://blog.example.com",
+    });
+
+    useSiteHead({ mode: "public" });
+    const publicHead = head.mock.calls[0]![0]();
+    expect(publicHead.htmlAttrs["data-code-theme"]).toBe("github");
+    expect(publicHead.script).toEqual([
+      {
+        key: "penria-analytics",
+        src: "https://stats.example.com/script.js",
+        defer: true,
+        "data-website-id": "site-123",
+        "data-domains": "blog.example.com",
+      },
+    ]);
+
+    state.setCodeTheme("catppuccin");
+    expect(head.mock.calls[0]![0]().htmlAttrs["data-code-theme"]).toBe("catppuccin");
+
+    useSiteHead({ mode: "admin" });
+    const adminHead = head.mock.calls[1]![0]();
+    expect("script" in adminHead).toBe(false);
+  });
 });

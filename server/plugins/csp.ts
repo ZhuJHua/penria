@@ -14,6 +14,7 @@ export interface CspOptions {
   nonce: string;
   allowHitokoto?: boolean;
   allowTurnstile?: boolean;
+  analyticsOrigin?: string;
   dev?: boolean;
 }
 
@@ -21,13 +22,16 @@ export function buildDocumentCsp({
   nonce,
   allowHitokoto = false,
   allowTurnstile = false,
+  analyticsOrigin,
   dev = false,
 }: CspOptions): string {
   const scriptSrc = ["'self'", `'nonce-${nonce}'`];
   if (allowTurnstile) scriptSrc.push("https://challenges.cloudflare.com");
+  if (analyticsOrigin) scriptSrc.push(analyticsOrigin);
 
   const connectSrc = ["'self'"];
   if (allowHitokoto) connectSrc.push("https://v1.hitokoto.cn");
+  if (analyticsOrigin) connectSrc.push(analyticsOrigin);
   if (dev) connectSrc.push("ws:", "wss:");
 
   const directives = [
@@ -78,13 +82,24 @@ export default definePlugin((nitroApp) => {
     const allowTurnstile = Boolean(runtime?.config.auth.turnstile?.siteKey);
     const pathname = event.url.pathname;
     let allowHitokoto = false;
+    let analyticsOrigin: string | undefined;
     if (runtime && isPublicDocument(pathname)) {
       const settings = await runtime.settings.getPublic();
       allowHitokoto = settings.captionMode === "hitokoto";
+      const scriptUrl = settings.head.analytics?.scriptUrl;
+      if (scriptUrl) {
+        try {
+          const parsed = new URL(scriptUrl);
+          if (parsed.protocol === "https:") analyticsOrigin = parsed.origin;
+        } catch {
+          analyticsOrigin = undefined;
+        }
+      }
     }
     applyCspNonceToHtml(html, event, {
       allowHitokoto,
       allowTurnstile,
+      analyticsOrigin,
       dev: import.meta.dev,
     });
   });

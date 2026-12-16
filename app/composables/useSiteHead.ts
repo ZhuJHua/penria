@@ -100,11 +100,30 @@ export function useSiteHead(options: SiteHeadOptions = {}) {
       );
     }
 
+    const script: Array<{
+      key: string;
+      src: string;
+      defer: boolean;
+      "data-website-id"?: string;
+      "data-domains"?: string;
+    }> = [];
+    const analytics = head.analytics;
+    if (isPublic && !setupRequired.value && analytics?.scriptUrl) {
+      script.push({
+        key: "penria-analytics",
+        src: analytics.scriptUrl,
+        defer: true,
+        ...(analytics.websiteId ? { "data-website-id": analytics.websiteId } : {}),
+        ...(analytics.domains ? { "data-domains": analytics.domains } : {}),
+      });
+    }
+
     return {
       htmlAttrs: {
         lang: locale.value,
         "data-theme-pref": theme.value,
         "data-theme": resolvedTheme.value,
+        "data-code-theme": s.codeTheme,
         class: resolvedTheme.value === "dark" ? "dark" : undefined,
         style: styleString || undefined,
       },
@@ -116,6 +135,7 @@ export function useSiteHead(options: SiteHeadOptions = {}) {
         : undefined,
       meta,
       link,
+      ...(script.length > 0 ? { script } : {}),
     };
   });
 }

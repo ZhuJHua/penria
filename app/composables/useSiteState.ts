@@ -5,6 +5,7 @@ import {
   LOCALE_COOKIE,
   type PageData,
   type PublicNavigation,
+  type PublicSidebarSummary,
   type PublicSiteSummary,
 } from "#shared/lib/site";
 import {
@@ -16,7 +17,7 @@ import {
   THEME_COOKIE,
   type ThemePreference,
 } from "#shared/lib/theme";
-import type { CustomFontsSettings } from "#shared/schema";
+import type { CodeTheme, CustomFontsSettings } from "#shared/schema";
 import {
   applyFontsToDocument,
   applyThemeToDocument,
@@ -44,9 +45,20 @@ export function setSsrResponseHeaders(headers: Record<string, string>) {
   }
 }
 
+const DEFAULT_SIDEBAR: PublicSidebarSummary = {
+  categoryTree: [],
+  tags: [],
+  stats: {
+    totalPosts: 0,
+    totalComments: 0,
+    latestActivityAt: null,
+  },
+};
+
 export function useSiteState() {
   const site = useState<PublicSiteSummary>("penria:site", () => ({ ...DEFAULT_PUBLIC_SITE }));
   const navigation = useState<PublicNavigation>("penria:navigation", () => ({ ...DEFAULT_NAV }));
+  const sidebar = useState<PublicSidebarSummary>("penria:sidebar", () => ({ ...DEFAULT_SIDEBAR }));
   const localeState = useState<Locale | null>("penria:locale", () => null);
   const themeState = useState<ThemePreference | null>("penria:theme", () => null);
   const systemDark = useState<boolean>("penria:systemDark", readSystemDark);
@@ -68,6 +80,9 @@ export function useSiteState() {
     site.value = page.site;
     if (page.navigation !== undefined) {
       navigation.value = page.navigation;
+    }
+    if (page.sidebar !== undefined) {
+      sidebar.value = page.sidebar;
     }
     if (localeState.value === null) {
       localeState.value = parseLocale(page.locale, page.site.defaultLocale);
@@ -110,6 +125,13 @@ export function useSiteState() {
     applyFontsToDocument(fonts);
   }
 
+  function setCodeTheme(codeTheme: CodeTheme) {
+    site.value = { ...site.value, codeTheme };
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.codeTheme = codeTheme;
+    }
+  }
+
   function bindSystemTheme() {
     if (typeof window === "undefined") return () => {};
     const media = window.matchMedia(DARK_MEDIA_QUERY);
@@ -125,6 +147,7 @@ export function useSiteState() {
   return {
     site,
     navigation,
+    sidebar,
     locale,
     theme,
     systemDark,
@@ -137,6 +160,7 @@ export function useSiteState() {
     setTheme,
     cycleTheme,
     setSiteFonts,
+    setCodeTheme,
     bindSystemTheme,
   };
 }

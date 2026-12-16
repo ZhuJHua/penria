@@ -468,7 +468,6 @@ export const RESERVED_PAGE_SLUGS: ReadonlySet<string> = new Set([
   "categories",
   "tags",
   "archives",
-  "about",
   "rss",
   "moments",
   "admin",
