@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { t } from "#shared/i18n";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 import Button from "./Button.vue";
 import Dialog, { type FocusReturnTarget } from "./Dialog.vue";
 import FeedbackNote from "./FeedbackNote.vue";
@@ -21,6 +21,7 @@ const props = withDefaults(
   {
     destructive: false,
     busy: false,
+    dismissible: undefined,
   },
 );
 
@@ -29,7 +30,7 @@ const emit = defineEmits<{
   confirm: [];
 }>();
 
-const { locale } = useAdminLocale();
+const { locale } = useSiteState();
 const canDismiss = computed(() => props.dismissible ?? !props.busy);
 </script>
 

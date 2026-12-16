@@ -2,6 +2,8 @@
 @import "tailwindcss" source(none);
 @import "./tokens.css";
 
+@source "../../app.vue";
+@source "../../error.vue";
 @source "../../layouts";
 @source "../../pages";
 @source "../../components";
@@ -194,8 +196,7 @@
 
   code,
   pre,
-  kbd,
-  .slug {
+  kbd {
     font-family: var(--mono);
   }
 
@@ -243,7 +244,7 @@ dialog:not([open]) {
     transition-duration: 0.01ms;
   }
 
-  :is([data-paper-enter], [data-ink-stagger], [data-ink-update], .toast, .dialog),
+  :is(.toast, .dialog),
   .dialog::backdrop {
     animation: none;
   }
@@ -300,62 +301,6 @@ dialog:not([open]) {
     backdrop-filter: blur(1px);
   }
 
-  [data-paper-enter] {
-    animation: paper-enter var(--ink-page) var(--ink-ease) both;
-  }
-
-  [data-paper-enter="next"],
-  [data-paper-enter="back"] {
-    animation-name: paper-step;
-  }
-
-  [data-paper-enter="back"] {
-    --ink-step-offset: -10px;
-  }
-
-  [data-paper-enter="next"] {
-    --ink-step-offset: 10px;
-  }
-
-  [data-ink-stagger] {
-    animation: ink-row var(--ink-fast) var(--ink-ease) var(--ink-delay, 0ms) both;
-  }
-
-  [data-ink-update] {
-    animation: ink-update var(--ink-theme) var(--ink-ease) both;
-  }
-
-  [data-ink-flowing] {
-    overflow: clip;
-  }
-
-  @keyframes paper-enter {
-    from {
-      opacity: 0.72;
-      transform: translateY(6px);
-    }
-  }
-
-  @keyframes paper-step {
-    from {
-      opacity: 0.65;
-      transform: translateX(var(--ink-step-offset));
-    }
-  }
-
-  @keyframes ink-row {
-    from {
-      opacity: 0.7;
-    }
-  }
-
-  @keyframes ink-update {
-    from {
-      opacity: 0.55;
-      transform: translateY(2px);
-    }
-  }
-
   @keyframes ink-toast-in {
     from {
       opacity: 0;
@@ -377,21 +322,8 @@ dialog:not([open]) {
     }
   }
 
-  @keyframes ink-dialog-out {
-    to {
-      opacity: 0;
-      transform: translateY(4px) scale(0.985);
-    }
-  }
-
   @keyframes ink-backdrop-in {
     from {
-      opacity: 0;
-    }
-  }
-
-  @keyframes ink-backdrop-out {
-    to {
       opacity: 0;
     }
   }
@@ -450,14 +382,6 @@ dialog:not([open]) {
 
     .dialog[open]::backdrop {
       animation: ink-backdrop-in var(--ink-page) var(--ink-ease) both;
-    }
-
-    .dialog[open][data-motion-leaving] {
-      animation: ink-dialog-out var(--ink-fast) var(--ink-exit) both;
-    }
-
-    .dialog[open][data-motion-leaving]::backdrop {
-      animation: ink-backdrop-out var(--ink-fast) var(--ink-exit) both;
     }
   }
 }

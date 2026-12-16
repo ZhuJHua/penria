@@ -1,14 +1,42 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { passkey } from "@better-auth/passkey";
-import { type BetterAuthPlugin, betterAuth } from "better-auth";
+import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
 import { ulid } from "ulid";
 import type { PenriaPostgresDatabase } from "../db/postgres/client";
 import * as pgAuthSchema from "../db/postgres/schema";
 import type { PenriaDatabase } from "../db/sqlite/client";
 import * as sqliteAuthSchema from "../db/sqlite/schema";
+import type { CacheProvider } from "../providers/cache/types";
 
 export const CLIENT_IP_HEADER = "x-penria-client-ip";
+const AUTH_STORAGE_PREFIX = "auth:";
+
+export function createAuthSecondaryStorage(
+  cache: CacheProvider,
+): NonNullable<BetterAuthOptions["secondaryStorage"]> {
+  return {
+    async get(key) {
+      return (await cache.get<string>(`${AUTH_STORAGE_PREFIX}${key}`)) ?? null;
+    },
+    async getAndDelete(key) {
+      return (await cache.getAndDelete<string>(`${AUTH_STORAGE_PREFIX}${key}`)) ?? null;
+    },
+    async increment(key, ttl) {
+      return cache.incr(`${AUTH_STORAGE_PREFIX}${key}`, 1, Math.max(1, ttl) * 1000);
+    },
+    async set(key, value, ttl) {
+      await cache.set(
+        `${AUTH_STORAGE_PREFIX}${key}`,
+        value,
+        ttl !== undefined ? Math.max(1, ttl) * 1000 : undefined,
+      );
+    },
+    async delete(key) {
+      await cache.del(`${AUTH_STORAGE_PREFIX}${key}`);
+    },
+  };
+}
 
 export function createPenriaAuth({
   db,
@@ -17,6 +45,7 @@ export function createPenriaAuth({
   baseUrl,
   appName = "Penria",
   extraPlugins = [],
+  secondaryStorage,
 }: {
   db: PenriaDatabase | PenriaPostgresDatabase;
   dialect?: "sqlite" | "postgres";
@@ -24,6 +53,7 @@ export function createPenriaAuth({
   baseUrl: string;
   appName?: string;
   extraPlugins?: BetterAuthPlugin[];
+  secondaryStorage?: BetterAuthOptions["secondaryStorage"];
 }) {
   const parsedBase = new URL(baseUrl);
   const rpID = parsedBase.hostname;
@@ -54,11 +84,11 @@ export function createPenriaAuth({
     user: {
       additionalFields: {
         role: { type: "string", input: false, defaultValue: "user" },
-        preferredLocale: { type: "string", input: false, defaultValue: "zh-CN" },
       },
     },
     emailAndPassword: { enabled: true, disableSignUp: true },
     rateLimit: { enabled: true },
+    ...(secondaryStorage ? { secondaryStorage } : {}),
     plugins: [
       twoFactor({
         issuer: rpName,

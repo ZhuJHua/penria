@@ -1,9 +1,17 @@
 import tailwindcss from "@tailwindcss/vite";
+import { THEME_BOOT_SCRIPT } from "./shared/lib/theme";
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-15",
   devtools: { enabled: false },
   telemetry: false,
+  app: {
+    head: {
+      charset: "utf-8",
+      viewport: "width=device-width, initial-scale=1, viewport-fit=cover",
+      script: [{ key: "penria-theme-boot", innerHTML: THEME_BOOT_SCRIPT }],
+    },
+  },
   css: ["~/assets/css/app.css"],
   vite: {
     plugins: [tailwindcss()],

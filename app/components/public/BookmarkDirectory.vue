@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CategoryTreeNode, TagWithCount } from "#shared/contracts";
 import {
   formatIsoDate,
   formatRelativeActivity,
@@ -7,7 +8,6 @@ import {
   t,
   tf,
 } from "#shared/i18n";
-import type { CategoryTreeNode, TagWithCount } from "#shared/lib/reader-types";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 
 export interface SiteInfoStats {

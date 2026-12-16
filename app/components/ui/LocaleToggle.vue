@@ -3,7 +3,7 @@ import type { ClassValue } from "clsx";
 import { Globe } from "lucide-vue-next";
 import { computed } from "vue";
 import { t } from "#shared/i18n";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
 import { cn } from "./utils";
@@ -12,7 +12,7 @@ const props = defineProps<{
   class?: ClassValue;
 }>();
 
-const { locale, toggleLocale } = useAdminLocale();
+const { locale, toggleLocale } = useSiteState();
 
 const isZh = computed(() => locale.value === "zh-CN");
 const ariaLabel = computed(() =>

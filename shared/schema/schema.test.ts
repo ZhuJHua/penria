@@ -59,7 +59,13 @@ test("nested defaults and structured head are JSON Schema compatible", () => {
     site: { defaultLocale: "zh-CN" },
   });
   expect(penriaConfigSchema.parse(defaultPenriaConfig)).toEqual(defaultPenriaConfig);
-  expect(generateConfigJsonSchema()).toEqual(z.toJSONSchema(penriaConfigSchema));
+  const jsonSchema = generateConfigJsonSchema();
+  expect(jsonSchema).toEqual(z.toJSONSchema(penriaConfigSchema, { io: "input" }));
+  expect(jsonSchema.required).toBeUndefined();
+  expect(
+    penriaConfigSchema.parse({ cache: { driver: "redis", keyPrefix: "blog-a:" } }).cache.keyPrefix,
+  ).toBe("blog-a:");
+  expect(penriaConfigSchema.safeParse({ storage: { driver: "s3" } }).success).toBe(false);
   expect(penriaConfigSchema.safeParse({ site: { head: { script: "anything" } } }).success).toBe(
     false,
   );

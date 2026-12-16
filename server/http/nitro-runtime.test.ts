@@ -110,8 +110,15 @@ describe("Nitro v3 / srvx media streaming backpressure & abort cleanup", () => {
       const nodeRes = new PausedServerResponse();
       const streaming = nodeHandler(makeNodeReq(), nodeRes as unknown as ServerResponse);
 
-      // Give the event loop a few ticks while socket is paused (write() returns false).
-      await new Promise((resolve) => setTimeout(resolve, 40));
+      // Wait deterministically for the first chunk while socket is paused (write() returns false).
+      await vi.waitFor(
+        () => {
+          expect(nodeRes.chunks.length).toBe(1);
+        },
+        { timeout: 3_000, interval: 10 },
+      );
+      // Confirm backpressure holds across subsequent turns without advancing further.
+      await new Promise((resolve) => setImmediate(resolve));
       expect(nodeRes.chunks.length).toBe(1);
       expect(nodeRes.writableEnded).toBe(false);
 
@@ -157,8 +164,12 @@ describe("Nitro v3 / srvx media streaming backpressure & abort cleanup", () => {
     const nodeRes = new PausedServerResponse();
     const streaming = nodeHandler(makeNodeReq(), nodeRes as unknown as ServerResponse);
 
-    await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(nodeRes.chunks.length).toBe(1);
+    await vi.waitFor(
+      () => {
+        expect(nodeRes.chunks.length).toBe(1);
+      },
+      { timeout: 3_000, interval: 10 },
+    );
     const pullsBeforeAbort = pulls;
 
     nodeRes.abortClient();

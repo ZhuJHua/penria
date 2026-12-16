@@ -216,7 +216,7 @@ onBeforeUnmount(() => {
     </div>
     <div
       :class="[
-        'mx-auto w-full min-w-0 max-w-[var(--stream)]',
+        'mx-auto w-full min-w-0 max-w-(--stream)',
         hasToc &&
           'lg:grid lg:max-w-[calc(var(--stream)+var(--reading-rail)+32px)] lg:grid-cols-[minmax(0,var(--stream))_var(--reading-rail)] lg:items-start lg:gap-8 xl:max-w-[calc(var(--stream)+var(--reading-rail)+40px)] xl:gap-10',
       ]"
@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
         <details
           v-if="hasToc"
           ref="mobileTocRef"
-          class="toc-inline group sticky top-[var(--header-height)] z-20 mb-6 block border-y border-hairline bg-paper font-sans font-ui-regular text-[14px] leading-[1.55] lg:hidden"
+          class="toc-inline group sticky top-(--header-height) z-20 mb-6 block border-y border-hairline bg-paper font-sans font-ui-regular text-[14px] leading-[1.55] lg:hidden"
         >
           <summary
             ref="mobileTocSummaryRef"

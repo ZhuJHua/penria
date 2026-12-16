@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import type { ClassValue } from "clsx";
 import { ref } from "vue";
-import { useInkIndicator } from "./ink-motion";
+import { useInkIndicator } from "~/composables/useInkIndicator";
 import type { SegmentedOption } from "./SegmentedControl.vue";
 import { cn } from "./utils";
 
@@ -36,7 +36,7 @@ useInkIndicator(groupRef, () => props.modelValue, "underline");
         cn(
           'relative isolate group/ink flex flex-wrap items-center gap-2 min-w-0',
           props.bordered &&
-            'pb-4 border-b border-hairline transition-[border-color] duration-[180ms] ease-out',
+            'pb-4 border-b border-hairline transition-[border-color] duration-180 ease-out',
         )
       "
       :data-ink-group="props.groupId"

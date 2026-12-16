@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
     class="sticky top-0 z-30 border-b border-hairline bg-paper/95 pl-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-left))] pr-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-right))] backdrop-blur-sm transition-[background-color,border-color] duration-180 ease-out md:pl-[max(32px,env(safe-area-inset-left))] md:pr-[max(32px,env(safe-area-inset-right))]"
   >
     <div
-      class="mx-auto flex min-w-0 max-w-[var(--stream)] flex-wrap items-center gap-x-3 gap-y-0 md:min-h-[54px] md:flex-nowrap md:gap-x-[18px] lg:min-h-14 lg:max-w-[var(--home-measure)] lg:gap-x-7"
+      class="mx-auto flex min-w-0 max-w-(--stream) flex-wrap items-center gap-x-3 gap-y-0 md:min-h-[54px] md:flex-nowrap md:gap-x-[18px] lg:min-h-14 lg:max-w-(--home-measure) lg:gap-x-7"
     >
       <NuxtLink
         class="order-1 inline-flex min-h-10 min-w-0 flex-1 items-center gap-x-2 no-underline md:order-none md:min-h-0 md:flex-none md:items-baseline"

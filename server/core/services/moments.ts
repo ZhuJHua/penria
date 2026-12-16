@@ -11,6 +11,7 @@ import {
 import { renderMomentMarkdown } from "../../renderer";
 import type { MomentRepository, MomentRow } from "../db/repositories/types";
 import type { PublicReadCache } from "../providers/cache/read-cache";
+import { parseSchemaOnce } from "../validation";
 
 function dto(row: MomentRow): Moment {
   return { ...row, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
@@ -57,16 +58,16 @@ export class MomentService {
     return this.moments.listDistinctPublicTags();
   }
   async create(authorId: string, raw: CreateMomentInput) {
-    const input = createMomentSchema.parse(raw);
+    const input = parseSchemaOnce(createMomentSchema, raw);
     const row = await this.moments.create(
       { ...input, authorId, contentHtml: renderMomentMarkdown(input.contentMd) },
       this.baseOrigin,
     );
-    await this.cache.invalidate("moments", "navigation");
+    await this.cache.invalidate("moments");
     return dto(row);
   }
   async update(id: string, raw: UpdateMomentInput) {
-    const { expectedUpdatedAt, ...input } = updateMomentSchema.parse(raw);
+    const { expectedUpdatedAt, ...input } = parseSchemaOnce(updateMomentSchema, raw);
     const row = await this.moments.update(
       id,
       {
@@ -77,12 +78,12 @@ export class MomentService {
       this.baseOrigin,
     );
     if (!row) return null;
-    await this.cache.invalidate("moments", "navigation");
+    await this.cache.invalidate("moments");
     return dto(row);
   }
   async delete(id: string) {
     const deleted = await this.moments.delete(id, this.baseOrigin);
-    if (deleted) await this.cache.invalidate("moments", "navigation");
+    if (deleted) await this.cache.invalidate("moments");
     return deleted;
   }
 }

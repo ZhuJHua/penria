@@ -3,8 +3,9 @@ import { RefreshCw } from "lucide-vue-next";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n";
 import type { CustomFontSlotConfig, FontSlot, SiteSettings } from "#shared/schema";
-import { Button, FeedbackNote, Icon, useInkIndicator } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { Button, FeedbackNote, Icon } from "~/components/ui";
+import { useInkIndicator } from "~/composables/useInkIndicator";
+import { useSiteState } from "~/composables/useSiteState";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { prefersReducedMotion } from "./format";
 import SessionNotice from "./SessionNotice.vue";
@@ -24,7 +25,7 @@ const SETTINGS_SECTIONS: readonly { id: SectionId; labelKey: MessageKey }[] = [
 
 const VALID_SECTION_IDS = new Set<string>(SETTINGS_SECTIONS.map((s) => s.id));
 
-const { locale, setSiteFonts } = useAdminLocale();
+const { locale, setSiteFonts } = useSiteState();
 const settings = ref<SiteSettings | null>(null);
 const locked = ref(false);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
@@ -231,7 +232,7 @@ function jumpToSection(id: SectionId) {
       >
         <nav
           ref="navRef"
-          class="group/snav sticky isolate z-20 top-[var(--header-height)] lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -mx-[max(var(--gutter),env(safe-area-inset-left))] px-[max(var(--gutter),env(safe-area-inset-left))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-[180ms] ease-out"
+          class="group/snav sticky isolate z-20 top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -mx-[max(var(--gutter),env(safe-area-inset-left))] px-[max(var(--gutter),env(safe-area-inset-left))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-180 ease-out"
           data-ink-group="settings"
           data-ink-scrollable=""
           :aria-label="t(locale, 'adminSettingsGroups')"
@@ -240,7 +241,7 @@ function jumpToSection(id: SectionId) {
             v-for="section in SETTINGS_SECTIONS"
             :key="section.id"
             :href="`#${section.id}`"
-            class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] lg:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-[160ms] ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
+            class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] lg:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
             :data-ink-item="section.id"
             :aria-current="activeSection === section.id ? 'location' : undefined"
             @click.prevent="jumpToSection(section.id)"

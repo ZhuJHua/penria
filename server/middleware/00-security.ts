@@ -1,5 +1,4 @@
 import { defineMiddleware, type H3Event, toResponse } from "nitro/h3";
-import { getClientIp } from "../http/access";
 import { prepareBoundedRequest } from "../http/request";
 import { duringRequest, getHost } from "../http/runtime";
 import { checkApiWriteCsrf, pageRedirect, secureResponse } from "../http/security";
@@ -37,9 +36,6 @@ export const securityMiddleware = defineMiddleware(async (event, next) => {
     if (bounded instanceof Response) return bounded;
 
     event.context.boundedRequest = bounded.request;
-    event.context.bodyLimitExceeded = bounded.isExceeded;
-    event.context.clientIp = getClientIp(bounded.request);
-    event.context.setupRequired = host.isSetupRequired();
 
     const blocked = await checkApiWriteCsrf(bounded.request, pathname);
     if (blocked) return blocked;
@@ -48,7 +44,7 @@ export const securityMiddleware = defineMiddleware(async (event, next) => {
       bounded.request,
       event.url,
       pathname,
-      event.context.setupRequired,
+      host.isSetupRequired(),
     );
     if (location) {
       return new Response(null, {

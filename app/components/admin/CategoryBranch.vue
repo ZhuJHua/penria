@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "lucide-vue-next";
+import type { CategoryTreeNode } from "#shared/contracts";
 import { t, tf } from "#shared/i18n";
 import { ActionMenu, Button, Icon } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
-import type { CategoryTreeNode } from "~/utils/admin-api";
+import { useSiteState } from "~/composables/useSiteState";
 
 const props = withDefaults(
   defineProps<{
@@ -25,7 +25,7 @@ const emit = defineEmits<{
   delete: [payload: { cat: CategoryTreeNode; nextFocusId: string | null }];
 }>();
 
-const { locale } = useAdminLocale();
+const { locale } = useSiteState();
 
 function nextFocusFor(id: string) {
   const flatIdx = props.flatCategoryIds.indexOf(id);
@@ -52,7 +52,7 @@ function branchCountText(node: CategoryTreeNode) {
   >
     <li v-for="node in props.nodes" :key="node.id" :data-category-row="node.id">
       <div
-        class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-start border-b border-hairline py-3 transition-colors duration-[180ms] ease-out"
+        class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-start border-b border-hairline py-3 transition-colors duration-180 ease-out"
       >
         <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
           <div class="flex flex-wrap items-center gap-2 min-w-0">

@@ -11,7 +11,7 @@ usePublicHead(() => ({ title: title.value }));
 </script>
 
 <template>
-  <div class="mx-auto grid min-w-0 max-w-[var(--stream)] content-start gap-8">
+  <div class="mx-auto grid min-w-0 max-w-(--stream) content-start gap-8">
     <h1
       :class="[
         'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',

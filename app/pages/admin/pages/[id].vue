@@ -3,9 +3,10 @@ import { RefreshCw } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
 import { t } from "#shared/i18n";
 import type { PageDto } from "#shared/schema";
-import EditorSessionNotice from "~/components/editor/EditorSessionNotice.vue";
+import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { EDITOR_UI, useEditorLocale } from "~/components/editor/editor-helpers";
 import PageEditorWorkspace from "~/components/editor/PageEditorWorkspace.vue";
+import { Button, FeedbackNote, LinkButton } from "~/components/ui";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 
 definePageMeta({
@@ -71,21 +72,21 @@ watch(pageId, () => {
   </div>
 
   <div v-else-if="state.status === 'unauthorized'" :class="EDITOR_UI.desk">
-    <EditorSessionNotice :locale="locale" />
+    <SessionNotice />
   </div>
 
   <div v-else-if="state.status === 'error'" :class="[EDITOR_UI.desk, 'grid gap-4 content-start']">
-    <p :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+    <FeedbackNote tone="error" role="alert">
       {{ t(locale, "loadFailed") }}
-    </p>
+    </FeedbackNote>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" :class="EDITOR_UI.button" @click="void loadPage()">
+      <Button @click="void loadPage()">
         <RefreshCw :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "retry") }}
-      </button>
-      <a :class="EDITOR_UI.button" href="/admin/pages">
+      </Button>
+      <LinkButton href="/admin/pages">
         {{ t(locale, "navPages") }}
-      </a>
+      </LinkButton>
     </div>
   </div>
 
@@ -95,9 +96,9 @@ watch(pageId, () => {
   >
     <h1 :class="EDITOR_UI.pageTitle">{{ t(locale, "notFoundTitle") }}</h1>
     <div>
-      <a :class="EDITOR_UI.button" href="/admin/pages">
+      <LinkButton href="/admin/pages">
         {{ t(locale, "navPages") }}
-      </a>
+      </LinkButton>
     </div>
   </div>
 

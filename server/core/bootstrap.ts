@@ -1,10 +1,10 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import type { BetterAuthPlugin } from "better-auth";
 import { z } from "zod";
-import { createPenriaAuth } from "./auth";
+import { createAuthSecondaryStorage, createPenriaAuth } from "./auth";
 import { loadConfig, resolveDataDir } from "./config";
 import {
   defaultPostgresMigrationsFolder,
@@ -30,6 +30,7 @@ import { MiniSearchProvider } from "./providers/search/minisearch";
 import type { SearchProvider } from "./providers/search/types";
 import { LocalStorageProvider } from "./providers/storage/local";
 import { CommentService, type TurnstileVerifier } from "./services/comments";
+import { createDocumentRenderer } from "./services/documents";
 import { EngagementService } from "./services/engagement";
 import { FontService } from "./services/fonts";
 import { MediaService } from "./services/media";
@@ -38,6 +39,13 @@ import { PageService } from "./services/pages";
 import { PostAccessService } from "./services/post-access";
 import { PostService } from "./services/posts";
 import { SettingsService } from "./services/settings";
+
+export function resolveRedisKeyPrefix(baseUrl: string, configured?: string): string {
+  const explicit = configured?.trim();
+  if (explicit) return explicit.endsWith(":") ? explicit : `${explicit}:`;
+  const digest = createHash("sha256").update(baseUrl).digest("hex").slice(0, 12);
+  return `penria:${digest}:`;
+}
 
 export function ensureSecretFile(path: string, onCreate?: (value: string) => void) {
   const value = randomBytes(32).toString("base64url");
@@ -84,9 +92,6 @@ export async function bootstrapPenria({
   mkdirSync(join(dataDir, "backups"), { recursive: true });
   const config = loadConfig(dataDir, env);
 
-  if (config.storage.driver !== "local") {
-    throw new Error("S3 storage driver is not implemented yet; configure storage.driver = local");
-  }
   if (config.database.driver === "postgres" && !config.database.url) {
     throw new Error("PostgreSQL driver requires database.url");
   }
@@ -126,7 +131,21 @@ export async function bootstrapPenria({
 
     await repositories.settings.seedIfEmpty(config.site);
 
+    const baseOrigin = new URL(config.server.baseUrl).origin;
+    let readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE;
+    if (config.cache.driver === "redis") {
+      cache = await createRedisCacheProvider(config.cache.url!, {
+        keyPrefix: resolveRedisKeyPrefix(config.server.baseUrl, config.cache.keyPrefix),
+      });
+      readCache = createRedisReadCache(cache);
+    } else {
+      cache = new MemoryCacheProvider();
+    }
+
     if (env.PENRIA_RESET_2FA === "true") {
+      if (config.cache.driver === "redis") {
+        await cache.deleteByPrefix("auth:");
+      }
       const cleared = await repositories.admins.resetAllTwoFactor();
       console.warn(
         `[Penria] PENRIA_RESET_2FA=true active: cleared two-factor authentication (${cleared} record(s)). Remove PENRIA_RESET_2FA after signing back in.`,
@@ -140,6 +159,8 @@ export async function bootstrapPenria({
       baseUrl: config.server.baseUrl,
       appName: config.site.title,
       extraPlugins,
+      secondaryStorage:
+        config.cache.driver === "redis" ? createAuthSecondaryStorage(cache) : undefined,
     });
     const authContext = await auth.$context;
 
@@ -199,15 +220,6 @@ export async function bootstrapPenria({
       }
     }
 
-    const baseOrigin = new URL(config.server.baseUrl).origin;
-    let readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE;
-    if (config.cache.driver === "redis") {
-      cache = await createRedisCacheProvider(config.cache.url!);
-      readCache = createRedisReadCache(cache);
-    } else {
-      cache = new MemoryCacheProvider();
-    }
-
     const rateLimit = createRateLimiter(config.cache.driver === "redis" ? cache : undefined);
     const storage = new LocalStorageProvider(uploads);
     search =
@@ -234,7 +246,7 @@ export async function bootstrapPenria({
       postAccess,
     );
     const moments = new MomentService(repositories.moments, readCache, baseOrigin);
-    const pages = new PageService(repositories.pages, posts, readCache, baseOrigin);
+    const pages = new PageService(repositories.pages, createDocumentRenderer(storage), baseOrigin);
     await posts.rerenderOutdatedDocuments();
     const comments = new CommentService(repositories, settings, rateLimit, secret, {
       turnstileSecretKey: config.auth.turnstile?.secretKey,

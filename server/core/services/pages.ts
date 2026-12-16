@@ -8,8 +8,8 @@ import {
 } from "../../../shared/schema";
 import type { PageRepository, PageRow } from "../db/repositories/types";
 import { PostError } from "../errors";
-import type { PublicReadCache } from "../providers/cache/read-cache";
-import type { PostService } from "./posts";
+import { parseSchemaOnce } from "../validation";
+import type { DocumentRenderer } from "./documents";
 
 function dto(row: PageRow): PageDto {
   return {
@@ -22,8 +22,7 @@ function dto(row: PageRow): PageDto {
 export class PageService {
   constructor(
     private readonly pages: PageRepository,
-    private readonly renderer: Pick<PostService, "renderPreview">,
-    private readonly cache: PublicReadCache,
+    private readonly renderer: DocumentRenderer,
     private readonly baseOrigin: string,
   ) {}
   async listAdmin() {
@@ -50,7 +49,7 @@ export class PageService {
     return { contentHtml: html, tocJson: toc, rendererVersion };
   }
   async create(authorId: string, raw: CreatePageInput) {
-    const input = createPageSchema.parse(raw);
+    const input = parseSchemaOnce(createPageSchema, raw);
     const row = await this.pages.create(
       {
         ...input,
@@ -60,11 +59,10 @@ export class PageService {
       },
       this.baseOrigin,
     );
-    await this.cache.invalidate("pages", "navigation");
     return dto(row);
   }
   async update(id: string, raw: UpdatePageInput) {
-    const { expectedVersion, ...patch } = updatePageSchema.parse(raw);
+    const { expectedVersion, ...patch } = parseSchemaOnce(updatePageSchema, raw);
     const current = await this.pages.getById(id);
     if (!current) return null;
     const status = patch.status ?? current.status;
@@ -79,12 +77,9 @@ export class PageService {
       this.baseOrigin,
     );
     if (!row) throw new PostError("version_conflict", 409, "Page was modified concurrently");
-    await this.cache.invalidate("pages", "navigation");
     return dto(row);
   }
   async delete(id: string) {
-    const deleted = await this.pages.delete(id, this.baseOrigin);
-    if (deleted) await this.cache.invalidate("pages", "navigation");
-    return deleted;
+    return this.pages.delete(id, this.baseOrigin);
   }
 }

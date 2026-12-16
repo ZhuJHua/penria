@@ -4,12 +4,12 @@ import { onMounted, ref, watch } from "vue";
 import { formatIsoDate, t } from "#shared/i18n";
 import type { Moment } from "#shared/schema";
 import { Button, ConfirmDialog, Icon } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import MomentComposer from "./MomentComposer.vue";
 import SessionNotice from "./SessionNotice.vue";
 
-const { locale } = useAdminLocale();
+const { locale } = useSiteState();
 const items = ref<Moment[]>([]);
 const editing = ref<Moment | null>(null);
 const conflict = ref(false);
@@ -134,7 +134,7 @@ async function confirmDeleteMoment() {
         <li
           v-for="item in items"
           :key="item.id"
-          class="py-6 border-t border-hairline wrap-anywhere transition-colors duration-[180ms] ease-out"
+          class="py-6 border-t border-hairline wrap-anywhere transition-colors duration-180 ease-out"
         >
           <MomentComposer
             v-if="editing?.id === item.id"

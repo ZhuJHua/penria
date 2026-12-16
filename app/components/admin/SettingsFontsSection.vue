@@ -25,7 +25,8 @@ import {
   SegmentedControl,
   SemanticStamp,
 } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { formatByteSize } from "./format";
 
@@ -87,7 +88,8 @@ const emit = defineEmits<{
   unauthorized: [];
 }>();
 
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 const slot = ref<FontSlot>("reading");
 
 const weightInputsBySlot = ref<Record<FontSlot, WeightStrings>>({
@@ -348,7 +350,7 @@ async function handleRestoreDefault() {
 <template>
   <section
     id="typography-fonts"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-[180ms] ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-fonts-heading"
   >
@@ -485,7 +487,7 @@ async function handleRestoreDefault() {
 
       <details v-if="activeFont?.isVariable" class="border-t border-hairline pt-2.5">
         <summary
-          class="inline-flex items-center gap-1.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink font-sans font-ui-medium text-[14px]/[1.5] transition-colors duration-[160ms] ease-ink"
+          class="inline-flex items-center gap-1.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink font-sans font-ui-medium text-[14px]/[1.5] transition-colors duration-160 ease-ink"
         >
           <Icon :icon="SlidersHorizontal" :size="14" />
           <span>{{ t(locale, "fontsFineTuneSummary") }}</span>

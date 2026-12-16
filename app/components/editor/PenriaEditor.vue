@@ -2,14 +2,13 @@
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/vue-3";
 import { onBeforeUnmount, watch } from "vue";
+import { EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
+import type { TiptapDoc } from "#shared/schema";
 import {
   createPenriaEditorExtensions,
-  EMPTY_PENRIA_DOC,
-  normalizePenriaDoc,
   type RichMediaAsset,
   type RichNodeLabels,
-} from "#shared/editor/tiptap";
-import type { TiptapDoc } from "#shared/schema";
+} from "~/lib/editor/extensions";
 
 const props = withDefaults(
   defineProps<{

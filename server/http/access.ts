@@ -1,4 +1,9 @@
-import { CLIENT_IP_HEADER, type PenriaRuntime, runWithPasswordRotationLock } from "../core";
+import {
+  CLIENT_IP_HEADER,
+  markSchemaParsed,
+  type PenriaRuntime,
+  runWithPasswordRotationLock,
+} from "../core";
 import { getRuntime, withAuthCookies } from "./runtime";
 
 interface SchemaParser<T> {
@@ -151,5 +156,5 @@ export async function parseJsonBody<T>(
       ),
     };
   }
-  return { ok: true, data: parsed.data };
+  return { ok: true, data: markSchemaParsed(schema, parsed.data) };
 }

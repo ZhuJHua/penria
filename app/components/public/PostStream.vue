@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Lock } from "lucide-vue-next";
+import type { PublicPostSummary } from "#shared/contracts";
 import { detectTextLang, formatIsoDate, type Locale, t } from "#shared/i18n";
-import type { PublicPostSummary } from "#shared/lib/reader-types";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 
 defineProps<{

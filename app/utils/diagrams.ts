@@ -8,7 +8,7 @@ export function enhanceDiagrams(root: HTMLElement, options?: DiagramEnhanceOptio
   if (!root.querySelector('figure[data-code-block][data-language="mermaid"]')) return;
   let cancelled = false;
   let dispose: (() => void) | undefined;
-  void import("./public-mermaid")
+  void import("~/lib/mermaid")
     .then(({ mountDiagrams }) => {
       if (!cancelled) dispose = mountDiagrams(root, options);
     })

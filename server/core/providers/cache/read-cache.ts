@@ -1,12 +1,13 @@
 import type { CacheProvider } from "./types";
 
-export type PublicCacheNamespace =
-  | "settings"
-  | "taxonomy"
-  | "posts"
-  | "pages"
-  | "moments"
-  | "navigation";
+export type PublicCacheNamespace = "settings" | "taxonomy" | "posts" | "moments";
+
+const STARTUP_INVALIDATION_NAMESPACES: readonly PublicCacheNamespace[] = [
+  "settings",
+  "taxonomy",
+  "posts",
+  "moments",
+];
 
 export interface PublicReadCache {
   readonly enabled: boolean;
@@ -31,7 +32,7 @@ export function createRedisReadCache(
   cache: CacheProvider,
   defaultTtlMs = DEFAULT_READ_CACHE_TTL_MS,
 ): PublicReadCache {
-  const pendingInvalidations = new Set<PublicCacheNamespace>(["settings", "taxonomy", "posts"]);
+  const pendingInvalidations = new Set<PublicCacheNamespace>(STARTUP_INVALIDATION_NAMESPACES);
 
   async function bumpVersion(namespace: PublicCacheNamespace) {
     try {

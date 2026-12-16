@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { t } from "#shared/i18n";
-import { LocaleToggle, ThemeToggle, useStickyHeaderMetrics } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { LocaleToggle, ThemeToggle } from "~/components/ui";
+import { useStickyHeaderMetrics } from "~/composables/useInkIndicator";
+import { useSiteState } from "~/composables/useSiteState";
 
 const props = withDefaults(
   defineProps<{
@@ -17,7 +18,7 @@ const props = withDefaults(
   },
 );
 
-const { site, locale } = useAdminLocale();
+const { site, locale } = useSiteState();
 useStickyHeaderMetrics();
 
 const isSetup = computed(() => props.variant === "setup");
@@ -48,7 +49,7 @@ const year = new Date().getFullYear();
 
   <header
     id="site-header"
-    class="sticky top-0 z-10 bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-[180ms] ease-out"
+    class="sticky top-0 z-10 bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
   >
     <div :class="measureClass">
       <div
@@ -100,7 +101,7 @@ const year = new Date().getFullYear();
           <LocaleToggle v-if="!resolvedHideLocaleToggle" />
           <a
             v-if="resolvedShowSiteLink"
-            class="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-[160ms] ease-ink"
+            class="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink"
             href="/"
           >
             {{ t(locale, "viewSite") }}
@@ -112,7 +113,7 @@ const year = new Date().getFullYear();
 
   <main
     id="main"
-    class="flex-1 pt-[var(--top-gap)] pb-14 md:pb-[72px] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))]"
+    class="flex-1 pt-(--top-gap) pb-14 md:pb-[72px] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))]"
     tabindex="-1"
   >
     <div :class="bodyClass">
@@ -121,7 +122,7 @@ const year = new Date().getFullYear();
   </main>
 
   <footer
-    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-[180ms] ease-out"
+    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
   >
     <div
       :class="[
@@ -135,7 +136,7 @@ const year = new Date().getFullYear();
       </p>
       <a
         v-if="resolvedShowSiteLink"
-        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-[13px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-[160ms] ease-ink"
+        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-[13px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
         href="/"
       >
         {{ t(locale, "viewSite") }}

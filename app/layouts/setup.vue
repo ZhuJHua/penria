@@ -2,16 +2,17 @@
 import { computed } from "vue";
 import AuthShell from "~/components/admin/AuthShell.vue";
 import { ToastViewport } from "~/components/ui";
-import { useSyncDocumentPreferences } from "~/composables/useAdminLocale";
-import { useAdminShellBootstrap } from "~/composables/useAdminSession";
+import { useSiteHead } from "~/composables/useSiteHead";
+import { useSiteData, useSystemThemeSync } from "~/composables/useSiteState";
 
-useSyncDocumentPreferences();
+useSiteHead({ mode: "admin" });
+useSystemThemeSync();
 
 const route = useRoute();
 const variant = computed<"auth" | "setup">(() =>
   route.path.toLowerCase().replace(/\/$/, "") === "/admin/login" ? "auth" : "setup",
 );
-await useAdminShellBootstrap();
+await useSiteData({ nav: false }).ready;
 </script>
 
 <template>

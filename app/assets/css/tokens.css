@@ -79,12 +79,9 @@
   --top-gap: 56px;
   --header-height: 96px;
 
-  --prose-measure-zh: var(--stream);
-  --prose-measure-en: var(--stream);
-  --prose-size-zh: 18px;
-  --prose-size-en: 18px;
-  --prose-lh-zh: 1.9;
-  --prose-lh-en: 1.9;
+  --prose-measure: var(--stream);
+  --prose-size: 18px;
+  --prose-lh: 1.9;
   --prose-para-gap: 22px;
   --prose-h2-top: 48px;
   --prose-list-indent: 1.5em;
@@ -200,9 +197,7 @@
   :root {
     --gutter: 24px;
     --top-gap: 36px;
-    --prose-size-zh: 17px;
-    --prose-size-en: 17px;
-    --prose-lh-zh: 1.85;
-    --prose-lh-en: 1.85;
+    --prose-size: 17px;
+    --prose-lh: 1.85;
   }
 }

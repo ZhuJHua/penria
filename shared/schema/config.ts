@@ -51,6 +51,7 @@ export const penriaConfigSchema = z.strictObject({
     .strictObject({
       driver: z.enum(["memory", "redis"]).default("memory"),
       url: redisUrlSchema.optional(),
+      keyPrefix: key.optional(),
     })
     .prefault({}),
   search: z
@@ -63,19 +64,9 @@ export const penriaConfigSchema = z.strictObject({
     .prefault({}),
   storage: z
     .strictObject({
-      driver: z.enum(["local", "s3"]).default("local"),
+      driver: z.enum(["local"]).default("local"),
       maxUploadSizeMb: z.int().positive().default(25),
       maxImagePixels: z.int().positive().default(40_000_000),
-      s3: z
-        .strictObject({
-          endpoint: serviceHttp,
-          region: key.default("auto"),
-          bucket: key,
-          accessKeyId: key,
-          secretAccessKey: key,
-          publicBaseUrl: http.optional(),
-        })
-        .optional(),
     })
     .prefault({}),
   auth: z
@@ -96,7 +87,7 @@ export const penriaConfigSchema = z.strictObject({
 });
 export type PenriaConfig = z.infer<typeof penriaConfigSchema>;
 export const defaultPenriaConfig = penriaConfigSchema.parse({});
-export const generateConfigJsonSchema = () => z.toJSONSchema(penriaConfigSchema);
+export const generateConfigJsonSchema = () => z.toJSONSchema(penriaConfigSchema, { io: "input" });
 
 export const commentModerationPolicySchema = z.enum(["first-time", "all", "none"]);
 export type CommentModerationPolicy = z.infer<typeof commentModerationPolicySchema>;
@@ -223,7 +214,7 @@ export const siteSettingsSchema = z.strictObject({
   author: z.string().max(100).default(""),
   startedAt: z.union([z.literal(""), z.iso.date()]).default(""),
   about: z.string().max(5000).default(""),
-  footerHtml: z.string().max(4000).default(""),
+  footerHtml: z.string().max(8000).default(""),
   rssFullText: z.boolean().default(false),
   head: siteHeadSchema.prefault({}),
   comments: commentSettingsSchema.prefault({}),

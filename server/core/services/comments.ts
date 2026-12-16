@@ -1,5 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import type { CommentTarget, CommentTargetDto } from "../../../shared/schema";
+import type {
+  AdminCommentDTO,
+  AdminCommentsListResponse,
+  PublicCommentItem,
+} from "../../../shared/contracts";
+import type { CommentTarget } from "../../../shared/schema";
 import {
   type AdminReplyCommentInput,
   adminReplyCommentSchema,
@@ -8,11 +13,12 @@ import {
   type ModerateCommentInput,
   moderateCommentSchema,
 } from "../../../shared/schema";
-import { countCommentLinks, renderCommentMarkdown } from "../../renderer";
+import { renderCommentMarkdown, renderCommentMarkdownWithMeta } from "../../renderer";
 import type { Comment, Repositories } from "../db/repositories/types";
 import { CommentError } from "../errors";
 import type { RateLimiter } from "../providers/cache/rate-limit";
 import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../providers/cache/read-cache";
+import { parseSchemaOnce } from "../validation";
 import { type PostViewer, resolveAccess } from "./post-access";
 import type { SettingsService } from "./settings";
 
@@ -41,38 +47,8 @@ const MODERATION_STATUS = {
   delete: "deleted",
 } as const satisfies Record<ModerateCommentInput["action"], Comment["status"]>;
 
-export interface PublicCommentDTO extends Omit<CommentTargetDto, "targetTitle" | "targetSlug"> {
-  id: string;
-  rootId: string | null;
-  replyToId: string | null;
-  replyToAuthorName: string | null;
-  isAuthor: boolean;
-  authorName: string;
-  authorUrl: string | null;
-  avatarHash: string | null;
-  contentHtml: string;
-  status: "approved" | "pending";
-  createdAt: string;
-}
-
-export interface AdminCommentDTO extends CommentTargetDto {
-  id: string;
-  postTitle: string;
-  postSlug: string;
-  postStatus: string;
-  rootId: string | null;
-  replyToId: string | null;
-  replyToAuthorName: string | null;
-  isAuthor: boolean;
-  authorName: string;
-  authorUrl: string | null;
-  emailMask: string;
-  websiteMask: string;
-  contentMd: string;
-  contentHtml: string;
-  status: "pending" | "approved" | "spam";
-  createdAt: string;
-}
+export type { AdminCommentDTO };
+export type PublicCommentDTO = PublicCommentItem;
 
 export type TurnstileVerifier = (token: string, clientIp: string) => Promise<boolean>;
 
@@ -329,7 +305,7 @@ export class CommentService {
       nowMs?: number;
     },
   ): Promise<{ comment: PublicCommentDTO; pending: boolean }> {
-    const data = createCommentSchema.parse(params.input);
+    const data = parseSchemaOnce(createCommentSchema, params.input);
     const target = params.target ?? asTarget(params.postId);
     const viewer = { isAdmin: Boolean(params.adminUser), unlockToken: params.unlockToken };
     const preNow = new Date(params.nowMs ?? Date.now());
@@ -419,8 +395,10 @@ export class CommentService {
       }
     }
 
-    const linkCount = isAdmin ? 0 : countCommentLinks(data.contentMd) + (data.authorUrl ? 1 : 0);
-    const renderedHtml = renderCommentMarkdown(data.contentMd);
+    const { html: renderedHtml, linkCount: bodyLinks } = renderCommentMarkdownWithMeta(
+      data.contentMd,
+    );
+    const linkCount = isAdmin ? 0 : bodyLinks + (data.authorUrl ? 1 : 0);
     const email = isAdmin ? params.adminUser!.email : (data.authorEmail ?? null);
     const authorEmailHash = email
       ? createHash("sha256").update(email.trim().toLowerCase()).digest("hex")
@@ -450,7 +428,7 @@ export class CommentService {
     });
 
     if (created.comment.status === "approved") {
-      await this.readCache.invalidate("posts", "pages");
+      await this.readCache.invalidate("posts");
     }
 
     const authorLookup = new Map<string, string>();
@@ -466,10 +444,7 @@ export class CommentService {
 
   async listAdmin(
     filter: { status?: "pending" | "approved" | "spam"; postId?: string; pageId?: string } = {},
-  ): Promise<{
-    comments: AdminCommentDTO[];
-    counts: { pending: number; approved: number; spam: number };
-  }> {
+  ): Promise<AdminCommentsListResponse> {
     const [counts, rows, allActive] = await Promise.all([
       this.repositories.comments.countByStatus(),
       this.repositories.comments.listAdmin(filter),
@@ -507,13 +482,13 @@ export class CommentService {
   }
 
   async moderate(id: string, rawInput: ModerateCommentInput): Promise<Comment> {
-    const { action } = moderateCommentSchema.parse(rawInput);
+    const { action } = parseSchemaOnce(moderateCommentSchema, rawInput);
     const existing = await this.repositories.comments.findById(id);
     if (!existing || existing.status === "deleted") {
       throw new CommentError("comment_not_found", 404, "Comment not found");
     }
     const updated = (await this.repositories.comments.updateStatus(id, MODERATION_STATUS[action]))!;
-    await this.readCache.invalidate("posts", "pages");
+    await this.readCache.invalidate("posts");
     return updated;
   }
 
@@ -522,7 +497,7 @@ export class CommentService {
     adminUser: { id: string; name: string; email: string },
     rawInput: AdminReplyCommentInput,
   ): Promise<{ reply: Comment; parentApproved: boolean }> {
-    const { contentMd } = adminReplyCommentSchema.parse(rawInput);
+    const { contentMd } = parseSchemaOnce(adminReplyCommentSchema, rawInput);
     const authorEmailHash = createHash("sha256")
       .update(adminUser.email.trim().toLowerCase())
       .digest("hex");
@@ -542,7 +517,7 @@ export class CommentService {
     if (!result) {
       throw new CommentError("comment_not_found", 404, "Parent comment not found");
     }
-    await this.readCache.invalidate("posts", "pages");
+    await this.readCache.invalidate("posts");
     return result;
   }
 }

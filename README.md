@@ -9,8 +9,8 @@ Penria is a modern, minimalist, self-hosted personal blog built with Nuxt 4, Vue
 - **Posts, Moments & Custom Pages**: Long-form articles with nested categories and tags, short-form moments stream, standalone custom pages, plus RSS, Atom, and sitemap feeds.
 - **Visibility & password protection**: Public, unlisted, private, and password-protected posts with per-post unlock cookies.
 - **KaTeX & Mermaid**: Native math typesetting and diagram rendering out of the box.
-- **Zero-config to scale**: Boots immediately with Node 24 native SQLite, in-memory cache, and MiniSearch; optionally connect PostgreSQL, Redis / Valkey, and Meilisearch via the `/setup` wizard (and S3-compatible storage via config or environment variables).
-- **Account security**: Built on Better Auth with TOTP two-factor authentication, Passkeys, scoped API keys, and optional Cloudflare Turnstile comment protection.
+- **Zero-config to scale**: Boots immediately with Node 24 native SQLite, in-memory cache, and MiniSearch; optionally connect PostgreSQL, Redis / Valkey, and Meilisearch via the `/setup` wizard.
+- **Account security**: Built on Better Auth with TOTP two-factor authentication, Passkeys, and optional Cloudflare Turnstile comment protection.
 - **Custom font subsetting**: Upload custom fonts in admin settings with automatic subsetting (`cn-font-split`) for fast CJK and Latin typography.
 
 ## Quick Start
@@ -43,9 +43,10 @@ Then visit `http://localhost:3000/setup` to complete initial configuration.
 ## Project Layout
 
 ```text
-shared/   Zod 4 schemas, Tiptap doc schema & Markdown converter, i18n, and isomorphic helpers
+shared/   Zod 4 schemas, shared wire contracts, Tiptap doc schema & Markdown converter, i18n, and isomorphic helpers
 server/   Nitro v3 API/feed routes, security middleware, Shiki/KaTeX renderer, Drizzle repositories (SQLite / PostgreSQL), auth, and domain services
 app/      Nuxt 4 / Vue 3 public reader, admin dashboard, @tiptap/vue-3 writing desk, and /setup wizard
+tests/    Architecture boundary, built-bundle isolation, and live Nitro SSR runtime tests
 drizzle/  SQLite and PostgreSQL database migrations
 docker/   Multi-stage production Dockerfile (.output/) and Compose setup
 ```

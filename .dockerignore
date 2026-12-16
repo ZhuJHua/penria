@@ -1,7 +1,11 @@
 **/node_modules
-**/.astro
+**/.nuxt
+**/.nitro
+**/.output
+**/.data
+**/.vite
+**/.pnpm-store
 **/dist
-**/.turbo
 .git
 .idea
 .vscode

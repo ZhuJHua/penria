@@ -11,11 +11,13 @@ import {
   getFieldDescribedBy,
   Icon,
 } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
 import { isSafeAdminRedirect } from "~/utils/admin-api";
 import { authClient } from "~/utils/auth-client";
 
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 
 const email = ref("");
 const password = ref("");

@@ -10,6 +10,9 @@ import {
   assertSafeSetupTarget,
   bootstrapPenria,
   buildPgClientConfig,
+  buildPgPoolConfig,
+  createAuthSecondaryStorage,
+  createPenriaAuth,
   createPenriaHost,
   createRedisCacheProvider,
   createSqliteRepositories,
@@ -20,12 +23,14 @@ import {
   LocalStorageProvider,
   loadConfig,
   MeilisearchProvider,
+  MemoryCacheProvider,
   openSqlite,
   type PenriaHost,
   PostService,
   parsePostgresUrl,
   probeMeilisearch,
   resolvePgSslConfig,
+  resolveRedisKeyPrefix,
   SearchUnavailableError,
   SetupError,
   writeSetupConfigYaml,
@@ -403,7 +408,7 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
     sqlite.migrate(defaultMigrationsFolder());
     sqlite.sqlite
       .prepare(
-        "INSERT INTO users (id, name, email, email_verified, role, preferred_locale, created_at, updated_at) VALUES ('u1', 'Bob', 'bob@example.com', 1, 'user', 'zh-CN', 1, 1)",
+        "INSERT INTO users (id, name, email, email_verified, role, created_at, updated_at) VALUES ('u1', 'Bob', 'bob@example.com', 1, 'user', 1, 1)",
       )
       .run();
     await sqlite.close();
@@ -1029,6 +1034,17 @@ describe("PostgreSQL URL security, SSL modes, and bounded Redis connect", () => 
     };
     expect(verifyCa.rejectUnauthorized).toBe(true);
     expect(verifyCa.checkServerIdentity?.()).toBeUndefined();
+
+    expect(
+      buildPgPoolConfig("postgresql://penria:pass@db.internal:5432/penria", undefined, {
+        searchPath: "penria_test_abc123",
+      }).options,
+    ).toBe("-c search_path=penria_test_abc123");
+    expect(() =>
+      buildPgPoolConfig("postgresql://penria:pass@db.internal:5432/penria", undefined, {
+        searchPath: "public; DROP SCHEMA public CASCADE",
+      }),
+    ).toThrow(SetupError);
   });
 
   it("rejects cleanly within bounded timeout when initial Redis connect fails", async () => {
@@ -1111,6 +1127,302 @@ describe("PostgreSQL URL security, SSL modes, and bounded Redis connect", () => 
     await cache.close?.();
     expect(performance.now() - closeStart).toBeLessThan(1_000);
   });
+
+  it("isolates Redis keys with explicit or baseUrl-derived keyPrefix and backs Better Auth secondaryStorage", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "penria-redis-prefix-"));
+    const recordedCommands: string[][] = [];
+    const fakeRedis = createServer((socket) => {
+      let buffer = "";
+      socket.on("data", (chunk) => {
+        buffer += chunk.toString("utf8");
+        while (buffer.startsWith("*")) {
+          const lines = buffer.split("\r\n");
+          const argc = Number(lines[0]?.slice(1));
+          if (!Number.isInteger(argc) || lines.length < argc * 2 + 2) break;
+          const args: string[] = [];
+          for (let i = 0; i < argc; i++) args.push(lines[i * 2 + 2] ?? "");
+          buffer = lines.slice(argc * 2 + 1).join("\r\n");
+          const cmd = (args[0] ?? "").toUpperCase();
+          recordedCommands.push([cmd, ...args.slice(1)]);
+          if (cmd === "PING") socket.write("+PONG\r\n");
+          else if (cmd === "GET") socket.write("$-1\r\n");
+          else if (cmd === "EVAL") socket.write(":1\r\n");
+          else socket.write("+OK\r\n");
+        }
+      });
+    });
+
+    try {
+      await new Promise<void>((resolve) => fakeRedis.listen(0, "127.0.0.1", resolve));
+      const port = (fakeRedis.address() as { port: number }).port;
+
+      const prefixA = resolveRedisKeyPrefix("https://a.example.com");
+      const prefixB = resolveRedisKeyPrefix("https://b.example.com");
+      expect(prefixA).toMatch(/^penria:[0-9a-f]{12}:$/);
+      expect(prefixA).not.toBe(prefixB);
+      expect(resolveRedisKeyPrefix("https://a.example.com", "custom-site")).toBe("custom-site:");
+
+      const cfg = loadConfig(dir, { PENRIA_REDIS_KEY_PREFIX: "tenant-x" });
+      expect(cfg.cache.keyPrefix).toBe("tenant-x");
+
+      const cache = await createRedisCacheProvider(`redis://127.0.0.1:${port}`, {
+        connectTimeoutMs: 1_000,
+        keyPrefix: "tenant-x",
+      });
+      await cache.set("k1", { ok: true }, 5_000);
+      await cache.get("k1");
+      await cache.del("k1");
+      await cache.close?.();
+
+      expect(recordedCommands.find((c) => c[0] === "SET")?.[1]).toBe("tenant-x:k1");
+      expect(recordedCommands.find((c) => c[0] === "GET")?.[1]).toBe("tenant-x:k1");
+      expect(recordedCommands.find((c) => c[0] === "DEL")?.[1]).toBe("tenant-x:k1");
+
+      // Better Auth secondaryStorage adapter prefixes keys with auth: and converts seconds -> ms.
+      const backing = new MemoryCacheProvider();
+      const secondary = createAuthSecondaryStorage(backing);
+      await secondary.set("session-1", "payload", 60);
+      expect(await backing.get("auth:session-1")).toBe("payload");
+      expect(await secondary.get("session-1")).toBe("payload");
+      expect(await secondary.getAndDelete("session-1")).toBe("payload");
+      expect(await secondary.get("session-1")).toBeNull();
+      expect(await secondary.increment("rl:ip", 30)).toBe(1);
+      expect(await secondary.increment("rl:ip", 30)).toBe(2);
+      await secondary.delete("rl:ip");
+      expect(await backing.get("auth:rl:ip")).toBeUndefined();
+
+      const sqlite = openSqlite(":memory:");
+      try {
+        sqlite.migrate();
+        const auth = createPenriaAuth({
+          db: sqlite.db,
+          secret: "a-sufficiently-long-test-secret-for-better-auth",
+          baseUrl: "http://localhost:3000",
+          secondaryStorage: secondary,
+        });
+        const ctx = await auth.$context;
+        expect(ctx.rateLimit.storage).toBe("secondary-storage");
+      } finally {
+        await sqlite.close();
+      }
+    } finally {
+      await new Promise<void>((resolve) => fakeRedis.close(() => resolve()));
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("invalidates Redis-backed Better Auth sessions on PENRIA_RESET_2FA=true and preserves YAML cache.keyPrefix on setup", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const store = new Map<string, string>();
+    let failScan = false;
+
+    const encodeBulk = (val: string) => `$${Buffer.byteLength(val)}\r\n${val}\r\n`;
+    const globToRegExp = (pattern: string) => {
+      let re = "^";
+      for (let i = 0; i < pattern.length; i++) {
+        const ch = pattern[i]!;
+        if (ch === "\\" && i + 1 < pattern.length) {
+          re += pattern[++i]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        } else if (ch === "*") {
+          re += ".*";
+        } else if (ch === "?") {
+          re += ".";
+        } else {
+          re += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        }
+      }
+      return new RegExp(`${re}$`);
+    };
+
+    const fakeRedis = createServer((socket) => {
+      let buf = Buffer.alloc(0);
+      socket.on("data", (chunk) => {
+        buf = Buffer.concat([buf, chunk]);
+        while (buf.length > 0 && buf[0] === 0x2a) {
+          const firstCrLf = buf.indexOf("\r\n");
+          if (firstCrLf === -1) break;
+          const argc = Number(buf.subarray(1, firstCrLf).toString("utf8"));
+          let offset = firstCrLf + 2;
+          const args: string[] = [];
+          let complete = true;
+          for (let i = 0; i < argc; i++) {
+            const lenEnd = buf.indexOf("\r\n", offset);
+            if (lenEnd === -1) {
+              complete = false;
+              break;
+            }
+            const len = Number(buf.subarray(offset + 1, lenEnd).toString("utf8"));
+            offset = lenEnd + 2;
+            if (buf.length < offset + len + 2) {
+              complete = false;
+              break;
+            }
+            args.push(buf.subarray(offset, offset + len).toString("utf8"));
+            offset += len + 2;
+          }
+          if (!complete) break;
+          buf = buf.subarray(offset);
+
+          const cmd = (args[0] ?? "").toUpperCase();
+          if (cmd === "PING") {
+            socket.write("+PONG\r\n");
+          } else if (cmd === "SET") {
+            store.set(args[1]!, args[2]!);
+            socket.write("+OK\r\n");
+          } else if (cmd === "GET") {
+            const val = store.get(args[1]!);
+            socket.write(val === undefined ? "$-1\r\n" : encodeBulk(val));
+          } else if (cmd === "DEL") {
+            let deleted = 0;
+            for (const key of args.slice(1)) {
+              if (store.delete(key)) deleted++;
+            }
+            socket.write(`:${deleted}\r\n`);
+          } else if (cmd === "SCAN") {
+            if (failScan) {
+              socket.write("-ERR scan unavailable\r\n");
+            } else {
+              const matchIdx = args.findIndex((a) => a.toUpperCase() === "MATCH");
+              const re = matchIdx !== -1 ? globToRegExp(args[matchIdx + 1]!) : /.*/;
+              const matched = [...store.keys()].filter((k) => re.test(k));
+              socket.write(
+                `*2\r\n$1\r\n0\r\n*${matched.length}\r\n${matched.map(encodeBulk).join("")}`,
+              );
+            }
+          } else if (cmd === "EVAL") {
+            socket.write(":1\r\n");
+          } else {
+            socket.write("+OK\r\n");
+          }
+        }
+      });
+    });
+
+    const resetDir = mkdtempSync(join(tmpdir(), "penria-reset-2fa-redis-"));
+    const setupDir = mkdtempSync(join(tmpdir(), "penria-redis-prefix-setup-"));
+    try {
+      await new Promise<void>((resolve) => fakeRedis.listen(0, "127.0.0.1", resolve));
+      const port = (fakeRedis.address() as { port: number }).port;
+      const redisUrl = `redis://127.0.0.1:${port}/0`;
+
+      // 1. Existing Redis-backed Better Auth session is invalidated on PENRIA_RESET_2FA=true.
+      const rt = await bootstrapPenria({
+        dataDir: resetDir,
+        env: {
+          PENRIA_ADMIN_EMAIL: "redis2fa@example.com",
+          PENRIA_ADMIN_PASSWORD: "strong-password-123",
+          PENRIA_BASE_URL: "http://localhost:3000",
+          PENRIA_CACHE_URL: redisUrl,
+          PENRIA_REDIS_KEY_PREFIX: "blog-reset",
+        },
+      });
+      const signInRes = await rt.auth.handler(
+        new Request("http://localhost:3000/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+          body: JSON.stringify({ email: "redis2fa@example.com", password: "strong-password-123" }),
+        }),
+      );
+      expect(signInRes.status).toBe(200);
+      const cookie = signInRes.headers
+        .getSetCookie()
+        .map((c) => c.split(";")[0])
+        .join("; ");
+      const headers = new Headers({ cookie, origin: "http://localhost:3000" });
+      expect((await rt.auth.api.getSession({ headers }))?.user.email).toBe("redis2fa@example.com");
+      await rt.cache.set("pub:keep", "preserved");
+      expect([...store.keys()].some((k) => k.startsWith("blog-reset:auth:"))).toBe(true);
+      await rt.shutdown();
+
+      // Failing Redis invalidation aborts startup instead of silently leaving sessions active.
+      failScan = true;
+      await expect(
+        bootstrapPenria({
+          dataDir: resetDir,
+          env: {
+            PENRIA_RESET_2FA: "true",
+            PENRIA_BASE_URL: "http://localhost:3000",
+            PENRIA_CACHE_URL: redisUrl,
+            PENRIA_REDIS_KEY_PREFIX: "blog-reset",
+          },
+        }),
+      ).rejects.toThrow(/scan unavailable/i);
+      failScan = false;
+
+      // Successful PENRIA_RESET_2FA=true clears auth:* keys in Redis while keeping non-auth keys.
+      const recovered = await bootstrapPenria({
+        dataDir: resetDir,
+        env: {
+          PENRIA_RESET_2FA: "true",
+          PENRIA_BASE_URL: "http://localhost:3000",
+          PENRIA_CACHE_URL: redisUrl,
+          PENRIA_REDIS_KEY_PREFIX: "blog-reset",
+        },
+      });
+      try {
+        expect(await recovered.auth.api.getSession({ headers })).toBeNull();
+        expect([...store.keys()].some((k) => k.startsWith("blog-reset:auth:"))).toBe(false);
+        expect(await recovered.cache.get("pub:keep")).toBe("preserved");
+      } finally {
+        await recovered.shutdown();
+      }
+
+      // 2. Explicit YAML cache.keyPrefix survives setup completion, while env-only prefix is not written to YAML.
+      writeFileSync(
+        join(setupDir, "penria.config.yaml"),
+        `cache:\n  driver: redis\n  url: ${redisUrl}\n  keyPrefix: yaml-kept-prefix\n`,
+        { mode: 0o600 },
+      );
+      const host = await createPenriaHost({ dataDir: setupDir, env: {} });
+      try {
+        const token = readFileSync(host.tokenPath, "utf8").trim();
+        const { runtime } = await host.completeSetup({
+          token,
+          infrastructure: {
+            database: { driver: "sqlite" },
+            cache: { driver: "redis", url: redisUrl },
+            search: { driver: "minisearch" },
+          },
+          site: {
+            title: "Prefix Site",
+            defaultLocale: "en",
+            baseUrl: "http://localhost:3000",
+          },
+          admin: {
+            name: "Admin",
+            email: "prefix@example.com",
+            password: "strong-password-456",
+          },
+        });
+        expect(runtime.config.cache.keyPrefix).toBe("yaml-kept-prefix");
+        expect(readFileSync(join(setupDir, "penria.config.yaml"), "utf8")).toContain(
+          "keyPrefix: yaml-kept-prefix",
+        );
+      } finally {
+        await host.shutdown();
+      }
+
+      // Env-only PENRIA_REDIS_KEY_PREFIX must not leak into penria.config.yaml.
+      const envPrefixDir = mkdtempSync(join(tmpdir(), "penria-env-prefix-yaml-"));
+      try {
+        writeSetupConfigYaml(
+          envPrefixDir,
+          { cache: { driver: "redis", url: redisUrl } },
+          { PENRIA_REDIS_KEY_PREFIX: "env-only-prefix" },
+        );
+        expect(readFileSync(join(envPrefixDir, "penria.config.yaml"), "utf8")).not.toContain(
+          "env-only-prefix",
+        );
+      } finally {
+        rmSync(envPrefixDir, { recursive: true, force: true });
+      }
+    } finally {
+      await new Promise<void>((resolve) => fakeRedis.close(() => resolve()));
+      rmSync(resetDir, { recursive: true, force: true });
+      rmSync(setupDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("Meilisearch probe, provider, and live DB search hydration", () => {
@@ -1185,6 +1497,9 @@ describe("Meilisearch probe, provider, and live DB search hydration", () => {
       if (method === "POST" && url.endsWith("/indexes")) {
         return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
       }
+      if (method === "POST" && url.endsWith("/swap-indexes")) {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
       if (method === "PATCH" && url.includes("/settings")) {
         return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
       }
@@ -1194,6 +1509,9 @@ describe("Meilisearch probe, provider, and live DB search hydration", () => {
         return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
       }
       if (method === "DELETE" && url.endsWith("/documents")) {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "DELETE" && /\/indexes\/[^/]+$/.test(url)) {
         return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
       }
       if (method === "POST" && url.includes("/documents")) {
@@ -1358,5 +1676,194 @@ describe("Meilisearch probe, provider, and live DB search hydration", () => {
     expect(uploadedDocIds).toContain(scheduledPost.post.id);
 
     await sqlite.close();
+  });
+
+  it("uses atomic temporary-index swap in MeilisearchProvider.reindexAll and preserves live index on failure", async () => {
+    let nextTaskUid = 1;
+    const calls: { method: string; path: string; body?: unknown }[] = [];
+    let failDocumentUpload = false;
+
+    vi.spyOn(meiliHttp, "requestMeili").mockImplementation(async (input, init) => {
+      const method = init?.method ?? "GET";
+      const path = `${input.pathname}${input.search}`;
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ method, path, body });
+
+      if (method === "POST" && input.pathname === "/indexes") {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "PATCH" && input.pathname.endsWith("/settings")) {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "POST" && input.pathname.endsWith("/documents")) {
+        if (failDocumentUpload) {
+          return new Response("batch error", { status: 500 });
+        }
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "POST" && input.pathname === "/swap-indexes") {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "DELETE" && /^\/indexes\/[^/]+$/.test(input.pathname)) {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "GET" && input.pathname.startsWith("/tasks/")) {
+        return Response.json({ status: "succeeded" }, { status: 200 });
+      }
+      if (method === "POST" && input.pathname === "/indexes/penria_posts/search") {
+        return Response.json({ hits: [{ id: "live-existing" }] }, { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const meili = new MeilisearchProvider({
+      url: "http://meili:7700",
+      apiKey: "master-key",
+      indexName: "penria_posts",
+    });
+
+    // Happy path: temp index created, configured, populated, live index ensured, swapped, temp deleted.
+    await meili.reindexAll([{ id: "doc-1", title: "Hello", excerpt: "", contentText: "World" }]);
+    expect(meili.status()).toBe("ready");
+
+    const swapCall = calls.find((c) => c.method === "POST" && c.path === "/swap-indexes");
+    expect(swapCall).toBeDefined();
+    const swappedPair = (swapCall!.body as [{ indexes: [string, string] }])[0].indexes;
+    expect(swappedPair[0]).toBe("penria_posts");
+    const tempUid = swappedPair[1];
+    expect(tempUid).toMatch(/^penria_posts_reindex_/);
+
+    // Live index documents were never wiped in-place.
+    expect(calls.some((c) => c.method === "DELETE" && c.path.endsWith("/documents"))).toBe(false);
+    // Documents and settings were written to the temp index before swap.
+    expect(
+      calls.some((c) => c.method === "PATCH" && c.path === `/indexes/${tempUid}/settings`),
+    ).toBe(true);
+    expect(
+      calls.some(
+        (c) => c.method === "POST" && c.path === `/indexes/${tempUid}/documents?primaryKey=id`,
+      ),
+    ).toBe(true);
+    // Temp index was deleted after swap.
+    expect(calls.some((c) => c.method === "DELETE" && c.path === `/indexes/${tempUid}`)).toBe(true);
+
+    // Failure path: batch upload fails -> swap is never called, temp index is cleaned up, live index still searchable.
+    calls.length = 0;
+    failDocumentUpload = true;
+    await expect(
+      meili.reindexAll([{ id: "doc-2", title: "Broken", excerpt: "", contentText: "" }]),
+    ).rejects.toThrow(/batch upsert failed/i);
+    expect(meili.status()).toBe("failed");
+
+    expect(calls.some((c) => c.method === "POST" && c.path === "/swap-indexes")).toBe(false);
+    expect(calls.some((c) => c.method === "DELETE" && c.path.endsWith("/documents"))).toBe(false);
+    const createdTemp = calls.find(
+      (c) =>
+        c.method === "POST" &&
+        c.path === "/indexes" &&
+        String((c.body as { uid?: string })?.uid).startsWith("penria_posts_reindex_"),
+    );
+    const failedTempUid = (createdTemp?.body as { uid?: string } | undefined)?.uid;
+    expect(failedTempUid).toMatch(/^penria_posts_reindex_/);
+    expect(calls.some((c) => c.method === "DELETE" && c.path === `/indexes/${failedTempUid}`)).toBe(
+      true,
+    );
+    expect(await meili.search("existing")).toEqual(["live-existing"]);
+  });
+
+  it("falls back to in-place reindex when Meilisearch API key is scoped to the configured index (403 on temp index)", async () => {
+    let nextTaskUid = 1;
+    const calls: { method: string; path: string }[] = [];
+
+    vi.spyOn(meiliHttp, "requestMeili").mockImplementation(async (input, init) => {
+      const method = init?.method ?? "GET";
+      const path = `${input.pathname}${input.search}`;
+      calls.push({ method, path });
+
+      if (method === "POST" && input.pathname === "/indexes") {
+        const body = init?.body ? (JSON.parse(String(init.body)) as { uid?: string }) : {};
+        if (body.uid !== "penria_posts") {
+          return Response.json({ message: "forbidden", code: "invalid_api_key" }, { status: 403 });
+        }
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (
+        (method === "PATCH" && input.pathname === "/indexes/penria_posts/settings") ||
+        (method === "DELETE" && input.pathname === "/indexes/penria_posts/documents") ||
+        (method === "POST" && input.pathname === "/indexes/penria_posts/documents")
+      ) {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "DELETE" && /^\/indexes\/penria_posts_reindex_/.test(input.pathname)) {
+        return Response.json({ message: "forbidden" }, { status: 403 });
+      }
+      if (method === "GET" && input.pathname.startsWith("/tasks/")) {
+        return Response.json({ status: "succeeded" }, { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const meili = new MeilisearchProvider({
+      url: "http://meili:7700",
+      apiKey: "scoped-key",
+      indexName: "penria_posts",
+    });
+
+    await meili.reindexAll([{ id: "doc-1", title: "Scoped", excerpt: "", contentText: "Body" }]);
+    expect(meili.status()).toBe("ready");
+    expect(
+      calls.some((c) => c.method === "DELETE" && c.path === "/indexes/penria_posts/documents"),
+    ).toBe(true);
+    expect(
+      calls.some(
+        (c) => c.method === "POST" && c.path === "/indexes/penria_posts/documents?primaryKey=id",
+      ),
+    ).toBe(true);
+  });
+
+  it("does not fall back to in-place wipe when temp-index document upload returns 403", async () => {
+    let nextTaskUid = 1;
+    const calls: { method: string; path: string }[] = [];
+
+    vi.spyOn(meiliHttp, "requestMeili").mockImplementation(async (input, init) => {
+      const method = init?.method ?? "GET";
+      const path = `${input.pathname}${input.search}`;
+      calls.push({ method, path });
+
+      if (method === "POST" && input.pathname === "/indexes") {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "PATCH" && input.pathname.endsWith("/settings")) {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "POST" && input.pathname.endsWith("/documents")) {
+        return Response.json({ message: "forbidden", code: "invalid_api_key" }, { status: 403 });
+      }
+      if (method === "DELETE" && /^\/indexes\/[^/]+$/.test(input.pathname)) {
+        return Response.json({ taskUid: nextTaskUid++ }, { status: 202 });
+      }
+      if (method === "GET" && input.pathname.startsWith("/tasks/")) {
+        return Response.json({ status: "succeeded" }, { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const meili = new MeilisearchProvider({
+      url: "http://meili:7700",
+      apiKey: "no-doc-write-key",
+      indexName: "penria_posts",
+    });
+
+    await expect(
+      meili.reindexAll([{ id: "doc-1", title: "Hello", excerpt: "", contentText: "Body" }]),
+    ).rejects.toThrow(/batch upsert failed \(403\)/i);
+    expect(meili.status()).toBe("failed");
+    expect(
+      calls.some((c) => c.method === "DELETE" && c.path === "/indexes/penria_posts/documents"),
+    ).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path === "/swap-indexes")).toBe(false);
+    expect(
+      calls.some((c) => c.method === "DELETE" && /^\/indexes\/penria_posts_reindex_/.test(c.path)),
+    ).toBe(true);
   });
 });

@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { Film, Image as ImageIcon, Music, Search, Upload } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
+import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
-import { AdminApiError, type AdminMediaItem, adminApi, type MediaSummary } from "~/utils/admin-api";
-import EditorDialog from "./EditorDialog.vue";
+import { Button, Dialog, FeedbackNote, Field } from "~/components/ui";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_AUDIO_MIME,
   ALLOWED_IMAGE_MIME,
   ALLOWED_VIDEO_MIME,
   AUDIO_ACCEPT,
-  EDITOR_UI,
   formatByteSize,
   IMAGE_ACCEPT,
   VIDEO_ACCEPT,
-} from "./editor-helpers";
+} from "~/utils/format";
+import { EDITOR_UI } from "./editor-helpers";
 
 const props = defineProps<{
   open: boolean;
@@ -155,10 +156,9 @@ function chooseItem(item: AdminMediaItem) {
 </script>
 
 <template>
-  <EditorDialog
+  <Dialog
     :open="open"
     :title="modalTitle"
-    :locale="locale"
     :dismissible="!uploading"
     @close="!uploading && emit('close')"
   >
@@ -172,15 +172,10 @@ function chooseItem(item: AdminMediaItem) {
         @drop.prevent="handleDrop"
       >
         <div class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            :class="EDITOR_UI.buttonPrimary"
-            :disabled="uploading"
-            @click="fileInputRef?.click()"
-          >
+          <Button variant="primary" :disabled="uploading" @click="fileInputRef?.click()">
             <Upload :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
-          </button>
+          </Button>
           <span :class="EDITOR_UI.meta">
             {{ isZh ? "或将文件拖拽到此处上传" : "Or drop a file here to upload" }}
           </span>
@@ -195,23 +190,22 @@ function chooseItem(item: AdminMediaItem) {
         >
       </section>
 
-      <p v-if="error" :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+      <FeedbackNote v-if="error" tone="error" role="alert">
         {{ error }}
-      </p>
+      </FeedbackNote>
 
-      <div :class="EDITOR_UI.field">
-        <label :class="EDITOR_UI.fieldLabel" for="media-picker-search">
+      <Field html-for="media-picker-search">
+        <template #label>
           <Search :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorMetaCoverChoose") }}
-        </label>
+        </template>
         <input
           id="media-picker-search"
           v-model="query"
           type="search"
-          :class="EDITOR_UI.input"
           :placeholder="isZh ? '按文件名筛选…' : 'Filter by filename…'"
         >
-      </div>
+      </Field>
 
       <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
       <p v-else-if="filteredItems.length === 0" class="text-metadata py-5">
@@ -226,7 +220,7 @@ function chooseItem(item: AdminMediaItem) {
           v-for="item in filteredItems"
           :key="item.id"
           type="button"
-          class="grid gap-1.5 p-1.5 border border-hairline rounded-[2px] bg-paper text-start transition-colors duration-[var(--ink-fast)] ease-ink hover:bg-inset"
+          class="grid gap-1.5 p-1.5 border border-hairline rounded-[2px] bg-paper text-start transition-colors duration-(--ink-fast) ease-ink hover:bg-inset"
           @click="chooseItem(item)"
         >
           <img
@@ -267,5 +261,5 @@ function chooseItem(item: AdminMediaItem) {
         </li>
       </ul>
     </div>
-  </EditorDialog>
+  </Dialog>
 </template>

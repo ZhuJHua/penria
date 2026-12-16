@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from "lucide-vue-next";
+import type { SearchResultItem } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
-import type { SearchResultItem } from "#shared/lib/reader-types";
 
 const props = defineProps<{
   locale: Locale;

@@ -2,7 +2,7 @@
 import type { ClassValue } from "clsx";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-vue-next";
 import { type Component, computed } from "vue";
-import type { FeedbackTone } from "~/composables/useAdminLocale";
+import type { FeedbackTone } from "~/composables/useToast";
 import Icon from "./Icon.vue";
 
 const TONE_ICONS: Record<FeedbackTone, Component> = {

@@ -15,7 +15,7 @@ export const EMPTY_CUSTOM_FONTS: CustomFontsSettings = {
   ui: null,
 };
 
-const SLOT_META: Readonly<
+export const FONT_SLOT_META: Readonly<
   Record<FontSlot, { cssSlot: "reading" | "interface"; fallback: string }>
 > = {
   reading: { cssSlot: "reading", fallback: "var(--default-serif)" },
@@ -50,7 +50,7 @@ export function buildFontCssVars(
   for (const slot of ["reading", "ui"] as const) {
     const config = fonts[slot];
     if (!config) continue;
-    const { cssSlot, fallback } = SLOT_META[slot];
+    const { cssSlot, fallback } = FONT_SLOT_META[slot];
     vars[`--custom-${cssSlot}`] = `"${escapeCssFamily(config.fontFamily)}", ${fallback}`;
 
     if (config.isVariable) {
@@ -102,43 +102,7 @@ export function getSlotPreviewFontFamily(
   slot: FontSlot,
   config: CustomFontSlotConfig | null | undefined,
 ): string {
-  const { fallback } = SLOT_META[slot];
+  const { fallback } = FONT_SLOT_META[slot];
   if (!config) return fallback;
   return `"${escapeCssFamily(config.fontFamily)}", ${fallback}`;
-}
-
-export function applyFontsToDocument(fonts: CustomFontsSettings | null | undefined): void {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-
-  for (const slot of ["reading", "ui"] as const) {
-    const { cssSlot } = SLOT_META[slot];
-    root.style.removeProperty(`--custom-${cssSlot}`);
-    for (const key of FONT_WEIGHT_KEYS) {
-      root.style.removeProperty(`--${cssSlot}-weight-${key}`);
-    }
-
-    const config = fonts?.[slot] ?? null;
-    const selector = `link[data-penria-font-slot="${slot}"]`;
-    const existingLinks = [...document.head.querySelectorAll<HTMLLinkElement>(selector)];
-    if (!config) {
-      for (const link of existingLinks) link.remove();
-    } else if (existingLinks.length > 0) {
-      const [primary, ...duplicates] = existingLinks;
-      for (const dup of duplicates) dup.remove();
-      if (primary!.getAttribute("href") !== config.cssUrl) {
-        primary!.setAttribute("href", config.cssUrl);
-      }
-    } else {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = config.cssUrl;
-      link.dataset.penriaFontSlot = slot;
-      document.head.append(link);
-    }
-  }
-
-  for (const [prop, value] of Object.entries(buildFontCssVars(fonts))) {
-    root.style.setProperty(prop, value);
-  }
 }

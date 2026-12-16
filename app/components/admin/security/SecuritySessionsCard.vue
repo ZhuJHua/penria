@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import { RefreshCw } from "lucide-vue-next";
+import { computed, ref } from "vue";
+import { t } from "#shared/i18n";
+import { Button, ConfirmDialog, FeedbackNote, Icon, SemanticStamp } from "~/components/ui";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
+import { formatLocalDateTime, summarizeUserAgent } from "../format";
+import type { SessionsState } from "./types";
+
+const props = defineProps<{
+  state: SessionsState;
+  reloadSessions: () => Promise<void>;
+}>();
+
+const emit = defineEmits<{
+  unauthorized: [];
+}>();
+
+const { locale } = useSiteState();
+const { toast } = useToast();
+
+const confirmRevokeSessions = ref(false);
+const revokingSessions = ref(false);
+
+const otherSessionCount = computed(() => props.state.sessions.filter((s) => !s.current).length);
+
+async function handleRevokeOtherSessions() {
+  revokingSessions.value = true;
+  try {
+    await adminApi.revokeOtherSessions();
+    confirmRevokeSessions.value = false;
+    toast(t(locale.value, "saved"), "success");
+    await props.reloadSessions();
+  } catch (err) {
+    if (err instanceof AdminApiError && err.status === 401) {
+      confirmRevokeSessions.value = false;
+      emit("unauthorized");
+      return;
+    }
+    toast(err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"), "error");
+  } finally {
+    revokingSessions.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="py-3.5 border-b border-hairline">
+    <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+      {{ t(locale, "securitySessionsTitle") }}
+    </h3>
+    <p
+      v-if="props.state.status === 'loading' && props.state.sessions.length === 0"
+      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+    >
+      {{ t(locale, "loading") }}
+    </p>
+    <FeedbackNote v-else-if="props.state.status === 'fresh_required'" tone="info">
+      {{ t(locale, "securityFreshSessionRequired") }}
+    </FeedbackNote>
+    <div v-else-if="props.state.status === 'error'" class="grid gap-4 content-start">
+      <FeedbackNote tone="error">{{ props.state.message }}</FeedbackNote>
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <Button @click="props.reloadSessions()">
+          <Icon :icon="RefreshCw" :size="14" />
+          <span>{{ t(locale, "retry") }}</span>
+        </Button>
+      </div>
+    </div>
+    <div v-else class="divide-y divide-hairline">
+      <div
+        v-for="item in props.state.sessions"
+        :key="item.id"
+        class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+      >
+        <div>
+          <div>{{ summarizeUserAgent(item.userAgent, locale) }}</div>
+          <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+            {{ formatLocalDateTime(item.createdAt, locale) }}
+          </div>
+        </div>
+        <SemanticStamp v-if="item.current" tone="success">
+          {{ t(locale, "securityCurrentDevice") }}
+        </SemanticStamp>
+        <span v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityOtherDevice") }}
+        </span>
+      </div>
+      <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
+        <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ otherSessionCount === 0 ? t(locale, "securityNoOtherSessions") : "" }}
+        </span>
+        <Button v-if="otherSessionCount > 0" tone="error" @click="confirmRevokeSessions = true">
+          {{ t(locale, "securitySignOutOthers") }}
+        </Button>
+      </div>
+    </div>
+  </div>
+
+  <ConfirmDialog
+    :open="confirmRevokeSessions"
+    :title="t(locale, 'securitySignOutOthers')"
+    :message="t(locale, 'securitySignOutOthersConfirm')"
+    :confirm-label="t(locale, 'securitySignOutOthers')"
+    destructive
+    :busy="revokingSessions"
+    @close="confirmRevokeSessions = false"
+    @confirm="handleRevokeOtherSessions"
+  />
+</template>

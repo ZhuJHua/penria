@@ -33,8 +33,9 @@ import {
 import { type Component, computed, onBeforeUnmount, ref, watch } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
-import EditorDialog from "./EditorDialog.vue";
-import { EDITOR_UI, isSafeLinkUrl } from "./editor-helpers";
+import { Button, Dialog, Field } from "~/components/ui";
+import { isSafeLinkUrl } from "~/utils/format";
+import { EDITOR_UI } from "./editor-helpers";
 
 export interface EditorMenusHandle {
   scheduleUpdate: () => void;
@@ -561,47 +562,33 @@ defineExpose<EditorMenusHandle>({
       </button>
     </div>
 
-    <EditorDialog
+    <Dialog
       :open="linkOpen"
       :title="t(locale, 'editorToolLink')"
-      :locale="locale"
       initial-focus-selector="#editor-link-url"
       @close="linkOpen = false"
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveLink">
-        <div :class="EDITOR_UI.field">
-          <label :class="EDITOR_UI.fieldLabel" for="editor-link-url">{{
-            t(locale, "editorToolLink")
-          }}</label>
+        <Field :label="t(locale, 'editorToolLink')" html-for="editor-link-url" :error="linkError">
           <input
             id="editor-link-url"
             v-model="linkUrl"
             type="url"
-            :class="EDITOR_UI.input"
             placeholder="https://example.com"
             :aria-invalid="linkError ? 'true' : undefined"
             @input="linkError = null"
           >
-        </div>
-        <p v-if="linkError" :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
-          {{ linkError }}
-        </p>
+        </Field>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="submit" :class="EDITOR_UI.buttonPrimary">{{ t(locale, "save") }}</button>
-          <button
-            v-if="isMarkActive('link')"
-            type="button"
-            :class="EDITOR_UI.buttonDanger"
-            data-tone="error"
-            @click="handleRemoveLink"
-          >
+          <Button type="submit" variant="primary">{{ t(locale, "save") }}</Button>
+          <Button v-if="isMarkActive('link')" tone="error" @click="handleRemoveLink">
             {{ t(locale, "remove") }}
-          </button>
-          <button type="button" :class="EDITOR_UI.button" @click="linkOpen = false">
+          </Button>
+          <Button @click="linkOpen = false">
             {{ t(locale, "cancel") }}
-          </button>
+          </Button>
         </div>
       </form>
-    </EditorDialog>
+    </Dialog>
   </div>
 </template>

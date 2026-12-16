@@ -1,3 +1,4 @@
+import type { PreviewResponse, PublicSiteStats } from "../../shared/contracts";
 import {
   createPostSchema,
   discardDraftSchema,
@@ -32,12 +33,6 @@ export async function getFrontPageData(page: number) {
   return runtime.posts.getFrontPage({ page, pageSize: 6 });
 }
 
-interface PublicSiteStats {
-  totalPosts: number;
-  totalComments: number;
-  latestActivityAt: string | null;
-}
-
 export async function getPublicSiteStats(): Promise<PublicSiteStats> {
   const runtime = await getRuntime();
   const [postStats, commentStats, latestMomentAt] = await Promise.all([
@@ -60,21 +55,7 @@ export async function getPublicSiteStats(): Promise<PublicSiteStats> {
 
 export async function getArchiveData() {
   const runtime = await getRuntime();
-  await runtime.posts.reconcileScheduledIfDue();
-  const rows = await runtime.repositories.posts.listPublishedSummaries({
-    includeLocked: true,
-    orderBy: "chronological",
-  });
-  const grouped = Map.groupBy(
-    rows.map(({ slug, title, passwordProtected, publishedAt, createdAt }) => ({
-      slug,
-      title,
-      passwordProtected,
-      publishedAt: (publishedAt ?? createdAt).toISOString(),
-    })),
-    (post) => post.publishedAt.slice(0, 7),
-  );
-  return { groups: Array.from(grouped, ([month, posts]) => ({ month, posts })) };
+  return runtime.posts.getPublicArchives();
 }
 
 export async function getCategoryPageData(slug: string) {
@@ -234,6 +215,6 @@ export function handleAdminPreviewPost(request: Request): Promise<Response> {
       toc: rendered.toc,
       wordCount: rendered.wordCount,
       readingTimeMinutes: rendered.readingTimeMinutes,
-    });
+    } satisfies PreviewResponse);
   });
 }

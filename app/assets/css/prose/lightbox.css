@@ -1,0 +1,180 @@
+@layer components {
+  body:has(dialog.media-lightbox[open]) {
+    overflow: hidden;
+  }
+
+  dialog.media-lightbox {
+    position: fixed;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  dialog.media-lightbox:not([open]) {
+    display: none;
+  }
+
+  dialog.media-lightbox::backdrop {
+    background: color-mix(in srgb, var(--paper) 92%, var(--ink) 8%);
+    backdrop-filter: blur(6px);
+  }
+
+  :root[data-theme="dark"] dialog.media-lightbox::backdrop,
+  :root.dark dialog.media-lightbox::backdrop {
+    background: rgb(16 16 14 / 88%);
+  }
+
+  .media-lightbox-shell {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    inline-size: 100%;
+    block-size: 100dvh;
+  }
+
+  .media-lightbox-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px
+      max(16px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    border-block-end: 1px solid var(--hairline);
+  }
+
+  .media-lightbox-caption {
+    margin: 0;
+    margin-inline-end: auto;
+    min-inline-size: 0;
+    color: var(--secondary);
+    font: var(--interface-weight-regular) 13px / 1.45 var(--sans);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .media-lightbox-caption[hidden] {
+    display: none;
+  }
+
+  .media-lightbox-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+  }
+
+  .media-lightbox-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 32px;
+    min-block-size: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    background: var(--paper);
+    color: var(--ink);
+    font: var(--interface-weight-medium) 14px / 1 var(--sans);
+    cursor: pointer;
+    transition:
+      background-color var(--ink-fast) var(--ink-ease),
+      color var(--ink-fast) var(--ink-ease),
+      border-color var(--ink-fast) var(--ink-ease);
+  }
+
+  .media-lightbox-zoom {
+    min-inline-size: 56px;
+    font: var(--interface-weight-medium) 12.5px / 1 var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .media-lightbox-close {
+    margin-inline-start: 4px;
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .media-lightbox-btn:disabled {
+    color: var(--metadata);
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .media-lightbox-stage {
+    display: grid;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .media-lightbox-content {
+    margin: auto;
+    cursor: zoom-in;
+  }
+
+  .media-lightbox-content[data-zoom-state="zoomed"] {
+    cursor: zoom-out;
+  }
+
+  dialog.media-lightbox[data-media-kind="svg"] .media-lightbox-content {
+    background: var(--paper);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    padding: 16px;
+  }
+
+  .media-lightbox-media {
+    display: block;
+    max-inline-size: none;
+    max-block-size: none;
+  }
+
+  dialog.media-lightbox[data-media-kind="image"] .media-lightbox-media {
+    border-radius: 2px;
+    border: 1px solid var(--hairline);
+  }
+
+  @media (hover: hover) {
+    .media-lightbox-btn:hover:not(:disabled) {
+      background: var(--inset);
+      border-color: var(--secondary);
+    }
+  }
+
+  @media (width < 48rem) {
+    .media-lightbox-bar {
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px
+        max(12px, env(safe-area-inset-left));
+    }
+
+    .media-lightbox-btn {
+      min-inline-size: 36px;
+      min-block-size: 36px;
+    }
+
+    .media-lightbox-stage {
+      padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+    }
+
+    dialog.media-lightbox[data-media-kind="svg"] .media-lightbox-content {
+      padding: 10px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .media-lightbox-btn {
+      transition: none;
+    }
+  }
+}

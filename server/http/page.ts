@@ -6,16 +6,20 @@ import {
   type PublicNavigation,
 } from "../../shared/lib/site";
 import { parseThemePreference, THEME_COOKIE } from "../../shared/lib/theme";
+import type { PenriaRuntime } from "../core";
 import { getAdmin, readCookie } from "./access";
 import { getHost } from "./runtime";
 
 export async function getPageData(request: Request): Promise<PageData> {
   const host = await getHost();
+  const runtime = host.getRuntime();
   // Await navigation before rendering the layout so CSP directives precede streaming.
-  const adminRoute = /^\/(?:admin|setup)(?:\/|$)/i.test(new URL(request.url).pathname);
+  const url = new URL(request.url);
+  const skipNavigation =
+    url.searchParams.get("nav") === "0" || /^\/(?:admin|setup)(?:\/|$)/i.test(url.pathname);
   const [settings, navigation] = await Promise.all([
-    host.getRuntime()?.settings.getPublic(),
-    adminRoute ? undefined : getNavigation(request),
+    runtime?.settings.getPublic(),
+    skipNavigation ? undefined : getNavigation(request, runtime),
   ]);
   const site = settings ?? DEFAULT_PUBLIC_SITE;
   return {
@@ -28,8 +32,10 @@ export async function getPageData(request: Request): Promise<PageData> {
   };
 }
 
-async function getNavigation(request: Request): Promise<PublicNavigation> {
-  const runtime = (await getHost()).getRuntime();
+async function getNavigation(
+  request: Request,
+  runtime: PenriaRuntime | null,
+): Promise<PublicNavigation> {
   if (!runtime) return { admin: false, moments: false, pages: [] };
   const [pages, hasPublic, admin] = await Promise.all([
     runtime.pages.listNavPages(),

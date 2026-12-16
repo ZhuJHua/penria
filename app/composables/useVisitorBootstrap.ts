@@ -1,5 +1,5 @@
 import type { MaybeRefOrGetter, Ref } from "vue";
-import type { PublicCommentItem } from "#shared/lib/reader-types";
+import type { PublicCommentItem } from "#shared/contracts";
 import { fetchVisitor, type MinePayload } from "~/utils/visitor";
 
 const TOKEN_REFRESH_AGE_MS = 5 * 60 * 60 * 1000;

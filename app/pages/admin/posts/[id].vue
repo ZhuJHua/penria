@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { RefreshCw } from "lucide-vue-next";
 import { computed, onMounted, ref, watch } from "vue";
+import type {
+  AdminPostDetail,
+  CategorySummary,
+  CategoryTreeNode,
+  TagSummary,
+} from "#shared/contracts";
 import { t } from "#shared/i18n";
-import EditorSessionNotice from "~/components/editor/EditorSessionNotice.vue";
+import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { EDITOR_UI, useEditorLocale } from "~/components/editor/editor-helpers";
 import PostEditorWorkspace from "~/components/editor/PostEditorWorkspace.vue";
-import {
-  AdminApiError,
-  type AdminPostDetail,
-  adminApi,
-  type CategoryRecord,
-  type CategoryTreeNode,
-  type TagRecord,
-} from "~/utils/admin-api";
+import { Button, FeedbackNote, LinkButton } from "~/components/ui";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 
 definePageMeta({
   layout: "admin",
@@ -44,9 +44,9 @@ type LoadState =
   | {
       status: "ready";
       post: AdminPostDetail | null;
-      categories: CategoryRecord[];
+      categories: CategorySummary[];
       categoryTree: CategoryTreeNode[];
-      tags: TagRecord[];
+      tags: TagSummary[];
     };
 
 const state = ref<LoadState>({ status: "loading" });
@@ -112,21 +112,21 @@ watch(postId, (id) => {
   </div>
 
   <div v-else-if="state.status === 'unauthorized'" :class="EDITOR_UI.desk">
-    <EditorSessionNotice :locale="locale" />
+    <SessionNotice />
   </div>
 
   <div v-else-if="state.status === 'error'" :class="[EDITOR_UI.desk, 'grid gap-4 content-start']">
-    <p :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+    <FeedbackNote tone="error" role="alert">
       {{ t(locale, "loadFailed") }}
-    </p>
+    </FeedbackNote>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" :class="EDITOR_UI.button" @click="void loadPost()">
+      <Button @click="void loadPost()">
         <RefreshCw :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "retry") }}
-      </button>
-      <a :class="EDITOR_UI.button" href="/admin">
+      </Button>
+      <LinkButton href="/admin">
         {{ t(locale, "navArticles") }}
-      </a>
+      </LinkButton>
     </div>
   </div>
 
@@ -136,9 +136,9 @@ watch(postId, (id) => {
   >
     <h1 :class="EDITOR_UI.pageTitle">{{ t(locale, "draftNotFound") }}</h1>
     <div>
-      <a :class="EDITOR_UI.button" href="/admin">
+      <LinkButton href="/admin">
         {{ t(locale, "navArticles") }}
-      </a>
+      </LinkButton>
     </div>
   </div>
 

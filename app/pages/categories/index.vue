@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { PublicCategoriesResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
-import type { PublicCategoriesResponse } from "#shared/lib/public-types";
 import BookmarkDirectory from "~/components/public/BookmarkDirectory.vue";
 import ListingError from "~/components/public/ListingError.vue";
 import PostStream from "~/components/public/PostStream.vue";
@@ -30,7 +30,7 @@ usePublicHead(() => ({ title: title.value }));
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else class="mx-auto min-w-0 max-w-[var(--stream)]">
+  <div v-else class="mx-auto min-w-0 max-w-(--stream)">
     <header class="mb-8">
       <h1
         :class="[

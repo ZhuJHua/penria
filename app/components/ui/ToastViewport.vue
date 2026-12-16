@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { cva } from "class-variance-authority";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useToast } from "~/composables/useToast";
 import SemanticIcon from "./SemanticIcon.vue";
 
 const toastVariants = cva(
   [
-    "toast fixed z-[24] bottom-6 end-[var(--gutter)] max-w-[calc(100%-2*var(--gutter))]",
+    "toast fixed z-[24] bottom-6 end-(--gutter) max-w-[calc(100%-2*var(--gutter))]",
     "text-[14px] wrap-anywhere",
     "animate-[ink-toast-in_var(--ink-page)_var(--ink-ease)_both]",
     "data-[motion-leaving]:animate-[ink-toast-out_var(--ink-fast)_var(--ink-exit)_both]",
@@ -24,7 +24,7 @@ const toastVariants = cva(
   },
 );
 
-const { toastItem } = useAdminLocale();
+const { toastItem } = useToast();
 </script>
 
 <template>

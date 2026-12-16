@@ -1,24 +1,26 @@
 <script setup lang="ts">
 import { Image as ImageIcon, Plus, RefreshCw } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
+import type { AdminMediaItem, CategoryTreeNode, MediaSummary, TagSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
 import type { PostVisibility } from "#shared/schema";
 import {
-  type AdminMediaItem,
-  adminApi,
-  type CategoryTreeNode,
-  type MediaSummary,
-  type TagRecord,
-} from "~/utils/admin-api";
-import EditorDialog from "./EditorDialog.vue";
+  Button,
+  Checkline,
+  Dialog,
+  FeedbackNote,
+  Field,
+  FieldLine,
+  getFieldDescribedBy,
+} from "~/components/ui";
+import { adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_IMAGE_MIME,
-  EDITOR_UI,
   flattenCategoryTree,
   generateShortIdSlug,
-  getFieldDescribedBy,
   IMAGE_ACCEPT,
-} from "./editor-helpers";
+} from "~/utils/format";
+import { EDITOR_UI } from "./editor-helpers";
 
 export interface PostSettingsValues {
   visibility: PostVisibility;
@@ -27,7 +29,7 @@ export interface PostSettingsValues {
   excerpt: string;
   cover: MediaSummary | null;
   categoryId: string | null;
-  tags: TagRecord[];
+  tags: TagSummary[];
   publishAt: string;
   allowComments: boolean;
   pinned: boolean;
@@ -42,7 +44,7 @@ const props = withDefaults(
     confirmProtection?: boolean;
     values: PostSettingsValues;
     categoryTree: CategoryTreeNode[];
-    availableTags: TagRecord[];
+    availableTags: TagSummary[];
     slugError: string | null;
   }>(),
   {
@@ -55,7 +57,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   close: [];
   change: [patch: Partial<PostSettingsValues> & { accessPassword?: string | null }];
-  tagCreated: [tag: TagRecord];
+  tagCreated: [tag: TagSummary];
   confirmProtection: [];
   pickCoverFromLibrary: [];
 }>();
@@ -134,7 +136,7 @@ async function uploadCoverFile(file: File | undefined) {
   }
 }
 
-function toggleTag(tag: TagRecord) {
+function toggleTag(tag: TagSummary) {
   if (props.disabled) return;
   if (selectedTagIds.value.has(tag.id)) {
     emit("change", { tags: props.values.tags.filter((item) => item.id !== tag.id) });
@@ -221,10 +223,9 @@ defineExpose({ focusSlug });
 </script>
 
 <template>
-  <EditorDialog
+  <Dialog
     :open="open"
     :title="t(locale, 'editorMetaTitle')"
-    :locale="locale"
     variant="drawer"
     :initial-focus-selector="confirmProtection ? '#edit-visibility' : '#edit-category'"
     @close="emit('close')"
@@ -237,39 +238,36 @@ defineExpose({ focusSlug });
         >
           {{ t(locale, "visibility") }}
         </legend>
-        <p :class="EDITOR_UI.feedbackError" role="alert" data-tone="error">
+        <FeedbackNote tone="error" role="alert">
           {{ t(locale, "protectionConflict") }}
-        </p>
-        <select
-          id="edit-visibility"
-          :class="EDITOR_UI.input"
-          :aria-label="t(locale, 'visibility')"
-          :value="values.visibility"
-          @change="onVisibilityChange"
-        >
-          <option value="public">{{ t(locale, "visibilityPublic") }}</option>
-          <option value="unlisted">{{ t(locale, "visibilityUnlisted") }}</option>
-          <option value="private">{{ t(locale, "visibilityPrivate") }}</option>
-        </select>
+        </FeedbackNote>
+        <Field html-for="edit-visibility">
+          <select
+            id="edit-visibility"
+            :aria-label="t(locale, 'visibility')"
+            :value="values.visibility"
+            @change="onVisibilityChange"
+          >
+            <option value="public">{{ t(locale, "visibilityPublic") }}</option>
+            <option value="unlisted">{{ t(locale, "visibilityUnlisted") }}</option>
+            <option value="private">{{ t(locale, "visibilityPrivate") }}</option>
+          </select>
+        </Field>
         <fieldset
           class="border-0 m-0 p-0 min-w-0 grid gap-1.5 content-start"
           :disabled="values.visibility === 'private'"
         >
-          <label :class="EDITOR_UI.fieldLabel" for="new-access-conflict">{{
-            t(locale, "protectedPost")
-          }}</label>
-          <input
-            id="new-access-conflict"
-            v-model="password"
-            :class="EDITOR_UI.input"
-            autocomplete="new-password"
-            type="password"
-            maxlength="128"
-          >
+          <Field :label="t(locale, 'protectedPost')" html-for="new-access-conflict">
+            <input
+              id="new-access-conflict"
+              v-model="password"
+              autocomplete="new-password"
+              type="password"
+              maxlength="128"
+            >
+          </Field>
           <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              :class="EDITOR_UI.button"
+            <Button
               :disabled="!password.trim()"
               @click="
                 emit('change', { accessPassword: password.trim(), passwordProtected: true });
@@ -277,29 +275,23 @@ defineExpose({ focusSlug });
               "
             >
               {{ t(locale, values.passwordProtected ? "replaceAccess" : "setAccess") }}
-            </button>
-            <button
+            </Button>
+            <Button
               v-if="values.passwordProtected"
-              type="button"
-              :class="EDITOR_UI.quiet"
+              variant="quiet"
               @click="
                 emit('change', { accessPassword: null, passwordProtected: false });
                 password = '';
               "
             >
               {{ t(locale, "removeAccess") }}
-            </button>
+            </Button>
           </div>
         </fieldset>
         <p :class="EDITOR_UI.meta">{{ t(locale, "accessHint") }}</p>
-        <button
-          type="button"
-          :class="EDITOR_UI.buttonPrimary"
-          :disabled="Boolean(password)"
-          @click="emit('confirmProtection')"
-        >
+        <Button variant="primary" :disabled="Boolean(password)" @click="emit('confirmProtection')">
           {{ t(locale, "confirmProtection") }}
-        </button>
+        </Button>
       </fieldset>
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
@@ -309,13 +301,9 @@ defineExpose({ focusSlug });
           {{ t(locale, "editorMetaGroupTaxonomy") }}
         </legend>
 
-        <div :class="EDITOR_UI.field">
-          <label :class="EDITOR_UI.fieldLabel" for="edit-category">{{
-            t(locale, "editorMetaCategory")
-          }}</label>
+        <Field :label="t(locale, 'editorMetaCategory')" html-for="edit-category">
           <select
             id="edit-category"
-            :class="EDITOR_UI.input"
             :value="values.categoryId ?? ''"
             @change="
               emit('change', { categoryId: ($event.target as HTMLSelectElement).value || null })
@@ -326,55 +314,44 @@ defineExpose({ focusSlug });
               {{ cat.label }}
             </option>
           </select>
-        </div>
+        </Field>
 
         <fieldset class="px-3 py-2.5 border border-hairline m-0 min-w-0">
-          <legend :class="[EDITOR_UI.fieldLabel, 'px-1']">
+          <legend
+            class="inline-flex items-center gap-1.5 text-[14px] text-secondary font-ui-medium px-1"
+          >
             {{ t(locale, "editorMetaTags") }}
           </legend>
           <div class="flex flex-wrap items-center gap-2">
-            <label
+            <Checkline
               v-for="tag in availableTags"
               :key="tag.id"
-              :class="[EDITOR_UI.checkline, 'min-h-[30px] pe-2 [overflow-wrap:anywhere]']"
+              :model-value="selectedTagIds.has(tag.id)"
+              class="min-h-[30px] pe-2 [overflow-wrap:anywhere]"
+              @update:model-value="toggleTag(tag)"
             >
+              {{ tag.name }}
+            </Checkline>
+          </div>
+          <Field class="mt-2.5" :error="tagError">
+            <FieldLine>
               <input
-                type="checkbox"
-                :class="EDITOR_UI.checkbox"
-                :checked="selectedTagIds.has(tag.id)"
-                @change="toggleTag(tag)"
+                v-model="newTagName"
+                type="text"
+                maxlength="64"
+                :placeholder="t(locale, 'adminNewTag')"
+                @input="tagError = null"
+                @keydown.enter.prevent="!$event.isComposing && void handleCreateInlineTag()"
               >
-              <span>{{ tag.name }}</span>
-            </label>
-          </div>
-          <div :class="[EDITOR_UI.fieldLine, 'mt-2.5']">
-            <input
-              v-model="newTagName"
-              type="text"
-              :class="[EDITOR_UI.input, 'flex-[1_1_120px] md:flex-1']"
-              maxlength="64"
-              :placeholder="t(locale, 'adminNewTag')"
-              @input="tagError = null"
-              @keydown.enter.prevent="!$event.isComposing && void handleCreateInlineTag()"
-            >
-            <button
-              type="button"
-              :class="[EDITOR_UI.button, 'shrink-0']"
-              :disabled="tagBusy || !newTagName.trim()"
-              @click="void handleCreateInlineTag()"
-            >
-              <Plus :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-              {{ t(locale, "add") }}
-            </button>
-          </div>
-          <p
-            v-if="tagError"
-            :class="[EDITOR_UI.feedbackError, 'mt-2']"
-            data-tone="error"
-            role="alert"
-          >
-            {{ tagError }}
-          </p>
+              <Button
+                :disabled="tagBusy || !newTagName.trim()"
+                @click="void handleCreateInlineTag()"
+              >
+                <Plus :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                {{ t(locale, "add") }}
+              </Button>
+            </FieldLine>
+          </Field>
         </fieldset>
       </fieldset>
 
@@ -385,15 +362,17 @@ defineExpose({ focusSlug });
           {{ t(locale, "editorMetaGroupAppearance") }}
         </legend>
 
-        <div :class="EDITOR_UI.field">
-          <label :class="EDITOR_UI.fieldLabel" for="edit-slug">{{
-            t(locale, "editorMetaSlug")
-          }}</label>
-          <div :class="EDITOR_UI.fieldLine">
+        <Field
+          :label="t(locale, 'editorMetaSlug')"
+          html-for="edit-slug"
+          :hint="`/posts/${values.slug.trim() || 'auto'} · ${t(locale, 'editorMetaSlugHint')}`"
+          :error="slugError"
+        >
+          <FieldLine>
             <input
               id="edit-slug"
               ref="slugInputRef"
-              :class="[EDITOR_UI.input, 'font-mono flex-[1_1_120px] md:flex-1']"
+              class="font-mono"
               maxlength="120"
               spellcheck="false"
               autocomplete="off"
@@ -406,42 +385,22 @@ defineExpose({ focusSlug });
                 emit('change', { slug: ($event.target as HTMLInputElement).value.toLowerCase() })
               "
             >
-            <button
-              type="button"
-              :class="[EDITOR_UI.button, 'shrink-0']"
-              @click="emit('change', { slug: generateShortIdSlug() })"
-            >
+            <Button @click="emit('change', { slug: generateShortIdSlug() })">
               <RefreshCw :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
               {{ t(locale, "editorMetaRandomSlug") }}
-            </button>
-          </div>
-          <p id="edit-slug-hint" :class="EDITOR_UI.meta">
-            /posts/{{ values.slug.trim() || "auto" }} · {{ t(locale, "editorMetaSlugHint") }}
-          </p>
-          <p
-            v-if="slugError"
-            id="edit-slug-error"
-            :class="EDITOR_UI.feedbackError"
-            data-tone="error"
-            role="alert"
-          >
-            {{ slugError }}
-          </p>
-        </div>
+            </Button>
+          </FieldLine>
+        </Field>
 
-        <div :class="EDITOR_UI.field">
-          <label :class="EDITOR_UI.fieldLabel" for="edit-excerpt">{{
-            t(locale, "editorMetaExcerpt")
-          }}</label>
+        <Field :label="t(locale, 'editorMetaExcerpt')" html-for="edit-excerpt">
           <textarea
             id="edit-excerpt"
-            :class="EDITOR_UI.textarea"
             rows="3"
             maxlength="500"
             :value="values.excerpt"
             @input="emit('change', { excerpt: ($event.target as HTMLTextAreaElement).value })"
           />
-        </div>
+        </Field>
 
         <section
           :aria-label="t(locale, 'editorMetaCover')"
@@ -454,14 +413,10 @@ defineExpose({ focusSlug });
             void uploadCoverFile($event.dataTransfer?.files?.[0]);
           "
         >
-          <div :class="EDITOR_UI.field">
-            <label :class="EDITOR_UI.fieldLabel" for="edit-cover-select">{{
-              t(locale, "editorMetaCover")
-            }}</label>
-            <div :class="EDITOR_UI.fieldLine">
+          <Field :label="t(locale, 'editorMetaCover')" html-for="edit-cover-select">
+            <FieldLine>
               <select
                 id="edit-cover-select"
-                :class="[EDITOR_UI.input, 'flex-[1_1_120px] md:flex-1']"
                 :value="values.cover?.id ?? ''"
                 @change="onCoverSelect"
               >
@@ -470,30 +425,22 @@ defineExpose({ focusSlug });
                   {{ item.originalName }}
                 </option>
               </select>
-              <button
-                type="button"
-                :class="[EDITOR_UI.button, 'shrink-0']"
-                @click="emit('pickCoverFromLibrary')"
-              >
+              <Button @click="emit('pickCoverFromLibrary')">
                 <ImageIcon :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
                 {{ t(locale, "navMedia") }}
-              </button>
-            </div>
-          </div>
+              </Button>
+            </FieldLine>
+          </Field>
 
-          <div :class="EDITOR_UI.field">
-            <label :class="EDITOR_UI.fieldLabel" for="edit-cover-file">{{
-              t(locale, "editorMetaCoverUpload")
-            }}</label>
+          <Field :label="t(locale, 'editorMetaCoverUpload')" html-for="edit-cover-file">
             <input
               id="edit-cover-file"
               type="file"
-              :class="EDITOR_UI.input"
               :accept="IMAGE_ACCEPT"
               :disabled="coverBusy"
               @change="onCoverFileInput"
             >
-          </div>
+          </Field>
 
           <div v-if="values.cover">
             <img
@@ -503,19 +450,15 @@ defineExpose({ focusSlug });
             >
             <div class="flex flex-wrap items-center gap-2">
               <span :class="EDITOR_UI.meta">{{ values.cover.originalName }}</span>
-              <button
-                type="button"
-                :class="EDITOR_UI.quiet"
-                @click="emit('change', { cover: null })"
-              >
+              <Button variant="quiet" @click="emit('change', { cover: null })">
                 {{ t(locale, "remove") }}
-              </button>
+              </Button>
             </div>
           </div>
 
-          <p v-if="coverError" :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+          <FeedbackNote v-if="coverError" tone="error" role="alert">
             {{ coverError }}
-          </p>
+          </FeedbackNote>
         </section>
       </fieldset>
 
@@ -526,36 +469,33 @@ defineExpose({ focusSlug });
         >
           {{ t(locale, "visibility") }}
         </legend>
-        <select
-          id="edit-visibility"
-          :class="EDITOR_UI.input"
-          :aria-label="t(locale, 'visibility')"
-          :value="values.visibility"
-          @change="onVisibilityChange"
-        >
-          <option value="public">{{ t(locale, "visibilityPublic") }}</option>
-          <option value="unlisted">{{ t(locale, "visibilityUnlisted") }}</option>
-          <option value="private">{{ t(locale, "visibilityPrivate") }}</option>
-        </select>
+        <Field html-for="edit-visibility">
+          <select
+            id="edit-visibility"
+            :aria-label="t(locale, 'visibility')"
+            :value="values.visibility"
+            @change="onVisibilityChange"
+          >
+            <option value="public">{{ t(locale, "visibilityPublic") }}</option>
+            <option value="unlisted">{{ t(locale, "visibilityUnlisted") }}</option>
+            <option value="private">{{ t(locale, "visibilityPrivate") }}</option>
+          </select>
+        </Field>
         <fieldset
           class="border-0 m-0 p-0 min-w-0 grid gap-1.5 content-start"
           :disabled="values.visibility === 'private'"
         >
-          <label :class="EDITOR_UI.fieldLabel" for="new-access">{{
-            t(locale, "protectedPost")
-          }}</label>
-          <input
-            id="new-access"
-            v-model="password"
-            :class="EDITOR_UI.input"
-            autocomplete="new-password"
-            type="password"
-            maxlength="128"
-          >
+          <Field :label="t(locale, 'protectedPost')" html-for="new-access">
+            <input
+              id="new-access"
+              v-model="password"
+              autocomplete="new-password"
+              type="password"
+              maxlength="128"
+            >
+          </Field>
           <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              :class="EDITOR_UI.button"
+            <Button
               :disabled="!password.trim()"
               @click="
                 emit('change', { accessPassword: password.trim(), passwordProtected: true });
@@ -563,18 +503,17 @@ defineExpose({ focusSlug });
               "
             >
               {{ t(locale, values.passwordProtected ? "replaceAccess" : "setAccess") }}
-            </button>
-            <button
+            </Button>
+            <Button
               v-if="values.passwordProtected"
-              type="button"
-              :class="EDITOR_UI.quiet"
+              variant="quiet"
               @click="
                 emit('change', { accessPassword: null, passwordProtected: false });
                 password = '';
               "
             >
               {{ t(locale, "removeAccess") }}
-            </button>
+            </Button>
           </div>
         </fieldset>
         <p :class="EDITOR_UI.meta">{{ t(locale, "accessHint") }}</p>
@@ -586,36 +525,28 @@ defineExpose({ focusSlug });
         >
           {{ t(locale, "editorMetaGroupDiscussion") }}
         </legend>
-        <label :class="EDITOR_UI.checkline" for="edit-comments">
-          <input
-            id="edit-comments"
-            type="checkbox"
-            :class="EDITOR_UI.checkbox"
-            :checked="values.allowComments"
-            @change="emit('change', { allowComments: ($event.target as HTMLInputElement).checked })"
-          >
-          <span>{{ t(locale, "editorMetaAllowComments") }}</span>
-        </label>
-        <label :class="EDITOR_UI.checkline" for="edit-pin">
-          <input
-            id="edit-pin"
-            type="checkbox"
-            :class="EDITOR_UI.checkbox"
-            :checked="values.pinned"
-            @change="emit('change', { pinned: ($event.target as HTMLInputElement).checked })"
-          >
-          <span>{{ t(locale, "editorMetaPin") }}</span>
-        </label>
+        <Checkline
+          id="edit-comments"
+          :model-value="values.allowComments"
+          :label="t(locale, 'editorMetaAllowComments')"
+          @update:model-value="emit('change', { allowComments: $event })"
+        />
+        <Checkline
+          id="edit-pin"
+          :model-value="values.pinned"
+          :label="t(locale, 'editorMetaPin')"
+          @update:model-value="emit('change', { pinned: $event })"
+        />
       </fieldset>
 
       <div
         class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"
       >
         <span :class="EDITOR_UI.meta">{{ t(locale, "editorMetaAutoSavedHint") }}</span>
-        <button type="button" :class="EDITOR_UI.buttonPrimary" @click="emit('close')">
+        <Button variant="primary" @click="emit('close')">
           {{ t(locale, "editorMetaDone") }}
-        </button>
+        </Button>
       </div>
     </fieldset>
-  </EditorDialog>
+  </Dialog>
 </template>

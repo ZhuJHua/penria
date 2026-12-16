@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +21,25 @@ const sampleDoc: TiptapDoc = {
   content: [{ type: "paragraph", content: [{ type: "text", text: "Contract body text" }] }],
 };
 
+const resolveSettings = (stored: Record<string, unknown>): SiteSettings =>
+  siteSettingsSchema.parse(stored);
+
+function makeReplyInput(admin: { id: string; name: string; email: string }) {
+  return {
+    userId: admin.id,
+    isAuthor: true,
+    authorName: admin.name,
+    authorEmail: admin.email,
+    authorEmailHash: null,
+    authorUrl: null,
+    visitorTokenHash: null,
+    ipHash: null,
+    contentMd: "Welcome!",
+    contentHtml: "<p>Welcome!</p>",
+    status: "approved",
+  } as const;
+}
+
 interface Harness {
   repos: Repositories;
   cleanup(): Promise<void>;
@@ -37,7 +57,18 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       await harness?.cleanup();
     });
 
-    it("enforces admin claim atomicity, settings filtering, taxonomy counts, post lifecycle, media guards, and comments", async () => {
+    async function ensureAdmin() {
+      const { repos } = harness;
+      const existing = await repos.admins.findPrimaryAdmin();
+      if (existing) return existing;
+      await repos.admins.claim({ name: "Editor A", email: "a@example.com" }, "hash-a", {
+        title: "Contract Blog",
+        slugStrategy: "sequence",
+      });
+      return (await repos.admins.findPrimaryAdmin())!;
+    }
+
+    it("enforces admin claim atomicity, settings filtering, and two-factor reset", async () => {
       const { repos } = harness;
 
       expect(await repos.admins.setupRequired()).toBe(true);
@@ -69,6 +100,13 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       expect(allSettings.title).toBe("Contract Blog");
       expect(allSettings.author).toBe("Writer");
       expect("__internal_flag" in allSettings).toBe(false);
+
+      expect(await repos.admins.resetAllTwoFactor()).toBe(0);
+    });
+
+    it("enforces taxonomy hierarchy depth, cycle guards, tag uniqueness, and subtree post counts", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
 
       const cat = await repos.taxonomy.createCategory({ name: "Tech", slug: "tech" });
       const childCat = await repos.taxonomy.createCategory({
@@ -152,11 +190,21 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
           ])
         ).map((p) => p.id),
       ).toContain(subPost.post.id);
+
       await repos.posts.deleteAtomic(subPost.post.id);
       await repos.taxonomy.deleteCategory(grandChildCat.id);
       await repos.taxonomy.deleteCategory(childCat.id);
+      await repos.taxonomy.deleteCategory(cat.id);
+      for (const tag of tags) await repos.taxonomy.deleteTag(tag.id);
+    });
 
-      expect(await repos.admins.resetAllTwoFactor()).toBe(0);
+    it("manages post lifecycle, sequence slugs, idempotency, engagement, media visibility, and withdrawal", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
+      await repos.settings.setMany({ slugStrategy: "sequence" });
+
+      const cat = await repos.taxonomy.createCategory({ name: "Lifecycle", slug: "lifecycle" });
+      const tag = await repos.taxonomy.createTag({ name: "Contract", slug: "contract" });
 
       const mediaA = await repos.media.claimPending({
         sha256: "a".repeat(64),
@@ -193,7 +241,7 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
           excerpt: "Excerpt 1",
           categoryId: cat.id,
           coverMediaId: mediaA.id,
-          tagIds: [tags[0]!.id],
+          tagIds: [tag.id],
           status: "published",
           pinned: false,
           allowComments: true,
@@ -343,6 +391,40 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         futureScheduled.post.id,
       );
 
+      const { id, version, draftVersion } = created1.post;
+      for (const stale of [
+        { expectedVersion: version + 1 },
+        { expectedDraftVersion: draftVersion + 1 },
+      ]) {
+        await expect(repos.posts.withdrawAtomic(id, stale)).rejects.toMatchObject({
+          code: "conflict",
+          status: 409,
+        });
+      }
+      expect((await repos.posts.findById(id))?.status).toBe("published");
+      const withdrawn = await repos.posts.withdrawAtomic(id, {
+        expectedVersion: version,
+        expectedDraftVersion: draftVersion,
+      });
+      expect(withdrawn.post.status).toBe("draft");
+      expect((await repos.media.findById(mediaA.id))?.visibility).toBe("private");
+
+      await repos.posts.deleteAtomic(created1.post.id);
+      const deleting = await repos.media.markDeletingIfUnusedAtomic(mediaA.id);
+      expect(deleting?.id).toBe(mediaA.id);
+      expect(await repos.media.deleteById(mediaA.id)).toBe(true);
+
+      await repos.posts.deleteAtomic(createdFive.post.id);
+      await repos.posts.deleteAtomic(createdSix.post.id);
+      await repos.posts.deleteAtomic(futureScheduled.post.id);
+      await repos.taxonomy.deleteTag(tag.id);
+      await repos.taxonomy.deleteCategory(cat.id);
+    });
+
+    it("handles concurrent publish vs autosave race and stale draft version conflicts", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
+
       const scheduledIso = new Date(Date.now() + 7_200_000).toISOString();
       const raceDraft = await repos.posts.createAtomic({
         authorId: admin.id,
@@ -358,6 +440,7 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         },
       });
       if (raceDraft.kind !== "created") throw new Error("Expected created");
+
       await Promise.allSettled([
         repos.posts.publishAtomic({
           id: raceDraft.post.id,
@@ -400,10 +483,38 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         }),
       ).rejects.toMatchObject({ code: "draft_conflict", status: 409 });
 
-      const resolveSettings = (stored: Record<string, unknown>): SiteSettings =>
-        siteSettingsSchema.parse(stored);
+      await repos.posts.deleteAtomic(raceDraft.post.id);
+    });
+
+    it("enforces post comments moderation, author reply auto-approval, and approved counts", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
+
+      const postRes = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Comment Post",
+        contentJson: sampleDoc,
+        input: {
+          title: "Comment Post",
+          slug: "contract-comments-post",
+          excerpt: "",
+          status: "published",
+          pinned: false,
+          allowComments: true,
+        },
+        rendered: {
+          html: "<p>Comments</p>",
+          text: "Comments",
+          toc: [],
+          rendererVersion: "v1",
+          wordCount: 1,
+          readingTimeMinutes: 1,
+        },
+      });
+      if (postRes.kind !== "created") throw new Error("Expected created");
+
       const comment1 = await repos.comments.createAtomic({
-        target: { kind: "post", id: created1.post.id },
+        target: { kind: "post", id: postRes.post.id },
         data: { authorName: "Reader", contentMd: "Hello!" },
         visitorTokenHash: "visitor-hash-1",
         ipHash: "ip-hash-1",
@@ -416,19 +527,7 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       });
       expect(comment1.comment.status).toBe("pending");
 
-      const replyInput = {
-        userId: admin.id,
-        isAuthor: true,
-        authorName: admin.name,
-        authorEmail: admin.email,
-        authorEmailHash: null,
-        authorUrl: null,
-        visitorTokenHash: null,
-        ipHash: null,
-        contentMd: "Welcome!",
-        contentHtml: "<p>Welcome!</p>",
-        status: "approved",
-      } as const;
+      const replyInput = makeReplyInput(admin);
       await repos.comments.updateStatus(comment1.comment.id, "spam");
       await expect(
         repos.comments.replyAsAuthor(comment1.comment.id, replyInput),
@@ -438,8 +537,52 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       expect(replied?.parentApproved).toBe(true);
       expect(replied?.reply.rootId).toBe(comment1.comment.id);
       expect(
-        (await repos.comments.countApprovedForPosts([created1.post.id])).get(created1.post.id),
+        (await repos.comments.countApprovedForPosts([postRes.post.id])).get(postRes.post.id),
       ).toBe(2);
+
+      await repos.posts.deleteAtomic(postRes.post.id);
+    });
+
+    it("manages standalone pages, nav listing, page-scoped comments, and cascade delete", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
+      const replyInput = makeReplyInput(admin);
+
+      const postRes = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Cross-Target Guard Post",
+        contentJson: sampleDoc,
+        input: {
+          title: "Cross-Target Guard Post",
+          slug: "cross-target-guard",
+          excerpt: "",
+          status: "published",
+          pinned: false,
+          allowComments: true,
+        },
+        rendered: {
+          html: "<p>Cross</p>",
+          text: "Cross",
+          toc: [],
+          rendererVersion: "v1",
+          wordCount: 1,
+          readingTimeMinutes: 1,
+        },
+      });
+      if (postRes.kind !== "created") throw new Error("Expected created");
+      const postComment = await repos.comments.createAtomic({
+        target: { kind: "post", id: postRes.post.id },
+        data: { authorName: "Reader", contentMd: "Hello!" },
+        visitorTokenHash: "visitor-cross",
+        ipHash: null,
+        authorEmail: null,
+        authorEmailHash: null,
+        renderedHtml: "<p>Hello!</p>",
+        linkCount: 0,
+        resolveSettings,
+        now: new Date(),
+      });
+      const postReply = await repos.comments.replyAsAuthor(postComment.comment.id, replyInput);
 
       const page = await repos.pages.create({
         authorId: admin.id,
@@ -456,6 +599,7 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         publishedAt: new Date(),
       });
       expect(await repos.pages.listNavPages()).toMatchObject([{ id: page.id, slug: "message" }]);
+
       const target = { kind: "page" as const, id: page.id };
       const submission = {
         target,
@@ -472,15 +616,17 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       await expect(
         repos.comments.createAtomic({
           ...submission,
-          data: { ...submission.data, replyToId: replied!.reply.id },
+          data: { ...submission.data, replyToId: postReply!.reply.id },
         }),
       ).rejects.toMatchObject({ code: "parent_not_found" });
+
       const { comment } = await repos.comments.createAtomic(submission);
       expect(comment).toMatchObject({ pageId: page.id, postId: null });
       expect(await repos.comments.listPendingByVisitor(target, "visitor-page")).toHaveLength(1);
       const response = await repos.comments.replyAsAuthor(comment.id, replyInput);
       expect(response?.reply).toMatchObject({ postId: null, pageId: page.id, rootId: comment.id });
       expect(await repos.comments.listApproved(target)).toHaveLength(2);
+
       await repos.pages.update(page.id, { allowComments: false }, page.version);
       await expect(repos.comments.createAtomic(submission)).rejects.toMatchObject({
         code: "comments_closed",
@@ -490,9 +636,17 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         code: "post_not_found",
       });
       expect(await repos.pages.listNavPages()).toEqual([]);
+
       await repos.pages.delete(page.id);
       expect(await repos.comments.findById(comment.id)).toBeUndefined();
       expect(await repos.comments.findById(response!.reply.id)).toBeUndefined();
+      await repos.posts.deleteAtomic(postRes.post.id);
+    });
+
+    it("manages moments visibility, optimistic concurrency, exact tag filter, and public tag listing", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
+
       const moment = await repos.moments.create({
         authorId: admin.id,
         contentMd: "test",
@@ -518,29 +672,224 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       expect(await repos.moments.list({ tag: "早" })).toEqual([]);
       expect(await repos.moments.listDistinctPublicTags()).toContain("tag");
       await repos.moments.delete(moment.id);
+    });
 
-      const { id, version, draftVersion } = created1.post;
-      for (const stale of [
-        { expectedVersion: version + 1 },
-        { expectedDraftVersion: draftVersion + 1 },
-      ]) {
-        await expect(repos.posts.withdrawAtomic(id, stale)).rejects.toMatchObject({
-          code: "conflict",
-          status: 409,
-        });
-      }
-      expect((await repos.posts.findById(id))?.status).toBe("published");
-      const withdrawn = await repos.posts.withdrawAtomic(id, {
-        expectedVersion: version,
-        expectedDraftVersion: draftVersion,
+    it("projects and filters admin post summaries via listAdminSummaries", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
+      const summaryCat = await repos.taxonomy.createCategory({
+        name: "SummaryCat",
+        slug: "summary-cat",
       });
-      expect(withdrawn.post.status).toBe("draft");
-      expect((await repos.media.findById(mediaA.id))?.visibility).toBe("private");
+      const summaryTag = await repos.taxonomy.createTag({
+        name: "SummaryTag",
+        slug: "summary-tag",
+      });
 
-      await repos.posts.deleteAtomic(created1.post.id);
-      const deleting = await repos.media.markDeletingIfUnusedAtomic(mediaA.id);
-      expect(deleting?.id).toBe(mediaA.id);
-      expect(await repos.media.deleteById(mediaA.id)).toBe(true);
+      const pubRes = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Projected Alpha 100%",
+        contentJson: sampleDoc,
+        input: {
+          title: "Projected Alpha 100%",
+          slug: "projected-alpha",
+          excerpt: "Alpha excerpt token",
+          categoryId: summaryCat.id,
+          tagIds: [summaryTag.id],
+          status: "published",
+          visibility: "public",
+          pinned: false,
+          allowComments: true,
+        },
+        rendered: {
+          html: "<p>Heavy HTML</p>",
+          text: "Heavy body text",
+          toc: [{ id: "h1", text: "Heading", level: 2 }],
+          rendererVersion: "v1",
+          wordCount: 3,
+          readingTimeMinutes: 1,
+        },
+      });
+      const privRes = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Projected Beta Draft",
+        contentJson: sampleDoc,
+        input: {
+          title: "Projected Beta Draft",
+          slug: "projected-beta",
+          excerpt: "Beta excerpt",
+          categoryId: summaryCat.id,
+          status: "draft",
+          visibility: "private",
+          pinned: false,
+          allowComments: true,
+        },
+      });
+      const unlistedScheduledRes = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Projected Gamma Future",
+        contentJson: sampleDoc,
+        input: {
+          title: "Projected Gamma Future",
+          slug: "projected-gamma",
+          excerpt: "Gamma excerpt",
+          categoryId: summaryCat.id,
+          status: "published",
+          visibility: "unlisted",
+          publishedAt: new Date(Date.now() + 7_200_000).toISOString(),
+          pinned: false,
+          allowComments: true,
+        },
+        rendered: {
+          html: "<p>Gamma</p>",
+          text: "Gamma",
+          toc: [],
+          rendererVersion: "v1",
+          wordCount: 1,
+          readingTimeMinutes: 1,
+        },
+      });
+      if (
+        pubRes.kind !== "created" ||
+        privRes.kind !== "created" ||
+        unlistedScheduledRes.kind !== "created"
+      ) {
+        throw new Error("Expected created");
+      }
+
+      // Add a draft snapshot to the published post so lightweight draft projection and draft search are verified.
+      await repos.posts.saveDraftAtomic({
+        id: pubRes.post.id,
+        input: {
+          title: "Projected SnapshotRename",
+          slug: "projected-snapshot-slug",
+          excerpt: "Draft excerpt override",
+          allowComments: false,
+        },
+      });
+
+      const byCat = await repos.posts.listAdminSummaries({ categoryIds: [summaryCat.id] });
+      expect(byCat.total).toBe(3);
+      expect(byCat.rows).toHaveLength(3);
+      for (const row of byCat.rows) {
+        expect("contentJson" in row).toBe(false);
+        expect("contentHtml" in row).toBe(false);
+        expect("contentText" in row).toBe(false);
+        expect("tocJson" in row).toBe(false);
+        expect("draftSnapshotJson" in row).toBe(false);
+        expect(row.id).toBeTruthy();
+        expect(row.title).toBeTruthy();
+        expect(row.slug).toBeTruthy();
+      }
+      const pubRow = byCat.rows.find((r) => r.id === pubRes.post.id)!;
+      expect(pubRow).toMatchObject({
+        hasDraft: true,
+        draftTitle: "Projected SnapshotRename",
+        draftSlug: "projected-snapshot-slug",
+        draftExcerpt: "Draft excerpt override",
+        draftCategoryId: summaryCat.id,
+        draftVisibility: "public",
+        draftAllowComments: false,
+      });
+      const privRow = byCat.rows.find((r) => r.id === privRes.post.id)!;
+      expect(privRow).toMatchObject({
+        hasDraft: false,
+        draftTitle: null,
+        draftSlug: null,
+        draftExcerpt: null,
+        draftCategoryId: null,
+        draftVisibility: null,
+        draftAllowComments: null,
+      });
+
+      const statusCounts = await repos.posts.countAdminByStatus();
+      expect(statusCounts.published).toBeGreaterThanOrEqual(1);
+      expect(statusCounts.draft).toBeGreaterThanOrEqual(1);
+      expect(statusCounts.scheduled).toBeGreaterThanOrEqual(1);
+      expect(statusCounts.all).toBe(
+        statusCounts.published +
+          statusCounts.draft +
+          statusCounts.scheduled +
+          statusCounts.archived,
+      );
+
+      expect(await repos.posts.listAdminSummaries({ categoryIds: [] })).toEqual({
+        rows: [],
+        total: 0,
+      });
+
+      const publishedOnly = await repos.posts.listAdminSummaries({
+        categoryIds: [summaryCat.id],
+        status: "published",
+      });
+      expect(publishedOnly.total).toBe(1);
+      expect(publishedOnly.rows.map((r) => r.id)).toEqual([pubRes.post.id]);
+
+      const scheduledOnly = await repos.posts.listAdminSummaries({
+        categoryIds: [summaryCat.id],
+        status: "scheduled",
+      });
+      expect(scheduledOnly.total).toBe(1);
+      expect(scheduledOnly.rows.map((r) => r.id)).toEqual([unlistedScheduledRes.post.id]);
+
+      const privateOnly = await repos.posts.listAdminSummaries({
+        categoryIds: [summaryCat.id],
+        visibility: "private",
+      });
+      expect(privateOnly.total).toBe(1);
+      expect(privateOnly.rows.map((r) => r.id)).toEqual([privRes.post.id]);
+
+      const byTag = await repos.posts.listAdminSummaries({ tagId: summaryTag.id });
+      expect(byTag.total).toBe(1);
+      expect(byTag.rows.map((r) => r.id)).toEqual([pubRes.post.id]);
+
+      // Search across title (with escaped LIKE literal '%'), draft snapshot title, tag name, and category name.
+      const literalPercent = await repos.posts.listAdminSummaries({
+        categoryIds: [summaryCat.id],
+        search: "100%",
+      });
+      expect(literalPercent.total).toBe(1);
+      expect(literalPercent.rows[0]?.id).toBe(pubRes.post.id);
+
+      const snapshotSearch = await repos.posts.listAdminSummaries({
+        search: "snapshotrename summarytag",
+      });
+      expect(snapshotSearch.total).toBe(1);
+      expect(snapshotSearch.rows[0]?.id).toBe(pubRes.post.id);
+
+      const categoryNameSearch = await repos.posts.listAdminSummaries({
+        search: "summarycat beta",
+      });
+      expect(categoryNameSearch.total).toBe(1);
+      expect(categoryNameSearch.rows[0]?.id).toBe(privRes.post.id);
+
+      // Pagination: limit + offset and offset-only preserve total count.
+      const paged = await repos.posts.listAdminSummaries({
+        categoryIds: [summaryCat.id],
+        limit: 1,
+        offset: 1,
+      });
+      expect(paged.total).toBe(3);
+      expect(paged.rows).toHaveLength(1);
+      expect(paged.rows[0]?.id).toBe(byCat.rows[1]?.id);
+
+      const offsetOnly = await repos.posts.listAdminSummaries({
+        categoryIds: [summaryCat.id],
+        offset: 2,
+      });
+      expect(offsetOnly.total).toBe(3);
+      expect(offsetOnly.rows).toHaveLength(1);
+      expect(offsetOnly.rows[0]?.id).toBe(byCat.rows[2]?.id);
+
+      await repos.posts.deleteAtomic(pubRes.post.id);
+      await repos.posts.deleteAtomic(privRes.post.id);
+      await repos.posts.deleteAtomic(unlistedScheduledRes.post.id);
+      expect(await repos.posts.listAdminSummaries({ categoryIds: [summaryCat.id] })).toEqual({
+        rows: [],
+        total: 0,
+      });
+      await repos.taxonomy.deleteTag(summaryTag.id);
+      await repos.taxonomy.deleteCategory(summaryCat.id);
     });
   });
 }
@@ -561,14 +910,38 @@ registerRepositoryContractSuite("sqlite", async () => {
 const pgUrl = process.env.PENRIA_TEST_POSTGRES_URL;
 if (pgUrl) {
   registerRepositoryContractSuite("postgres", async () => {
-    const client = await openPostgres({ url: pgUrl });
-    await client.pool.query("DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;");
-    await client.pool.query("DROP SCHEMA IF EXISTS drizzle CASCADE;");
-    await client.migrate(defaultPostgresMigrationsFolder());
+    // Isolate each test run in a dedicated schema so public and drizzle schemas are never modified.
+    const schemaName = `penria_test_${randomBytes(6).toString("hex")}`;
+    const adminClient = await openPostgres({ url: pgUrl });
+    let client: Awaited<ReturnType<typeof openPostgres>> | undefined;
+    try {
+      await adminClient.pool.query(`CREATE SCHEMA "${schemaName}"`);
+      client = await openPostgres({ url: pgUrl, searchPath: schemaName });
+      await client.migrate(defaultPostgresMigrationsFolder(), { migrationsSchema: schemaName });
+    } catch (error) {
+      try {
+        await client?.close();
+      } finally {
+        try {
+          await adminClient.pool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+        } finally {
+          await adminClient.close();
+        }
+      }
+      throw error;
+    }
     return {
       repos: createPostgresRepositories(client.db),
       async cleanup() {
-        await client.close();
+        try {
+          await client.close();
+        } finally {
+          try {
+            await adminClient.pool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+          } finally {
+            await adminClient.close();
+          }
+        }
       },
     };
   });

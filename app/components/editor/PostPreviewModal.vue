@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ExternalLink } from "lucide-vue-next";
 import { ref, watch } from "vue";
+import type { MediaSummary, PreviewResponse } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
 import type { TiptapDoc } from "#shared/schema";
-import { adminApi, type MediaSummary, type PreviewResponse } from "~/utils/admin-api";
+import { Dialog, FeedbackNote, LinkButton } from "~/components/ui";
+import { adminApi } from "~/utils/admin-api";
 import { copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
+import { copyToClipboard } from "~/utils/format";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 import { enhanceRichBlocks } from "~/utils/rich-blocks";
-import EditorDialog from "./EditorDialog.vue";
-import { copyToClipboard, EDITOR_UI } from "./editor-helpers";
+import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -117,12 +119,7 @@ watch(
 </script>
 
 <template>
-  <EditorDialog
-    :open="open"
-    :title="t(locale, 'draftPreview')"
-    :locale="locale"
-    @close="emit('close')"
-  >
+  <Dialog :open="open" :title="t(locale, 'draftPreview')" @close="emit('close')">
     <div class="grid gap-4 content-start">
       <p v-if="categoryName" :class="EDITOR_UI.meta">{{ categoryName }}</p>
       <h3
@@ -142,25 +139,25 @@ watch(
       </figure>
 
       <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
-      <p v-else-if="error" :class="EDITOR_UI.feedbackError" data-tone="error" role="alert">
+      <FeedbackNote v-else-if="error" tone="error" role="alert">
         {{ error }}
-      </p>
+      </FeedbackNote>
       <template v-else-if="preview">
         <!-- eslint-disable-next-line vue/no-v-html -->
         <div ref="bodyRef" class="penria-prose" v-html="preview.html" />
       </template>
 
       <div v-if="liveSlug" class="flex flex-wrap items-center gap-2">
-        <a
-          :class="EDITOR_UI.button"
+        <LinkButton
           :href="`${isPage ? '' : '/posts'}/${encodeURIComponent(liveSlug)}`"
+          external
           target="_blank"
           rel="noopener noreferrer"
         >
           <ExternalLink :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorViewPublished") }}
-        </a>
+        </LinkButton>
       </div>
     </div>
-  </EditorDialog>
+  </Dialog>
 </template>

@@ -12,6 +12,7 @@ import {
   updateFontWeightsSchema,
 } from "../../../shared/schema";
 import { FontError } from "../errors";
+import { parseSchemaOnce } from "../validation";
 import { inspectFontBuffer } from "./font-inspect";
 import type { SettingsService } from "./settings";
 
@@ -282,7 +283,7 @@ export class FontService {
     rawInput: UpdateFontWeightsInput,
   ): Promise<{ font: CustomFontSlotConfig; fonts: CustomFontsSettings }> {
     const slot = parseFontSlot(rawSlot);
-    const input = updateFontWeightsSchema.parse(rawInput);
+    const input = parseSchemaOnce(updateFontWeightsSchema, rawInput);
 
     return this.runSettingsMutation(async () => {
       const currentSettings = await this.settings.getFresh();

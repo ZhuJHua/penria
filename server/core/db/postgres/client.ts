@@ -146,6 +146,15 @@ export function isPgSslUnsupportedError(error: unknown): boolean {
   return /does not support SSL|server does not support SSL|SSL is not supported/i.test(msg);
 }
 
+const SAFE_PG_SCHEMA_RE = /^[a-z_][a-z0-9_]{0,62}$/;
+
+function assertSafePgSchema(schema: string): string {
+  if (!SAFE_PG_SCHEMA_RE.test(schema)) {
+    throw new SetupError("invalid_config", 422, `Invalid PostgreSQL schema name: ${schema}`);
+  }
+  return schema;
+}
+
 export function buildPgClientConfig(
   rawUrl: string,
   sslMode?: SslMode,
@@ -155,12 +164,14 @@ export function buildPgClientConfig(
     query_timeout?: number;
     statement_timeout?: number;
     sslOverride?: ClientConfig["ssl"];
+    searchPath?: string;
   } = {},
 ): ClientConfig {
   const parsed = parsePostgresUrl(rawUrl, sslMode);
   const ssl =
     options.sslOverride !== undefined ? options.sslOverride : resolvePgSslConfig(parsed.sslMode);
   const host = safeSetupHost(parsed.host);
+  const searchPath = options.searchPath ? assertSafePgSchema(options.searchPath) : undefined;
   return {
     host,
     // pg calls stream.connect(port, host) and exposes no lookup option.
@@ -177,6 +188,7 @@ export function buildPgClientConfig(
     ...(parsed.password !== undefined ? { password: parsed.password } : {}),
     ...(parsed.application_name ? { application_name: parsed.application_name } : {}),
     ...(ssl !== undefined ? { ssl } : {}),
+    ...(searchPath ? { options: `-c search_path=${searchPath}` } : {}),
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? 5_000,
     ...(options.query_timeout !== undefined ? { query_timeout: options.query_timeout } : {}),
     ...(options.statement_timeout !== undefined
@@ -193,6 +205,7 @@ export function buildPgPoolConfig(
     idleTimeoutMillis?: number;
     connectionTimeoutMillis?: number;
     sslOverride?: ClientConfig["ssl"];
+    searchPath?: string;
   } = {},
 ): PoolConfig {
   const base = buildPgClientConfig(rawUrl, sslMode, options);
@@ -281,7 +294,7 @@ export interface PenriaPostgresClient {
   readonly dialect: "postgres";
   readonly pool: Pool;
   readonly db: NodePgDatabase;
-  migrate(migrationsFolder?: string): Promise<void>;
+  migrate(migrationsFolder?: string, options?: { migrationsSchema?: string }): Promise<void>;
   ping(): Promise<boolean>;
   close(): Promise<void>;
 }
@@ -292,10 +305,12 @@ export async function openPostgres({
   url,
   migrationUrl,
   sslMode,
+  searchPath,
 }: {
   url: string;
   migrationUrl?: string;
   sslMode?: SslMode;
+  searchPath?: string;
 }): Promise<PenriaPostgresClient> {
   const [{ Pool: PgPool }, { drizzle }, { migrate: runMigrate }] = await Promise.all([
     import("pg"),
@@ -304,7 +319,9 @@ export async function openPostgres({
   ]);
 
   const negotiatedSsl = await negotiatePoolSsl(url, sslMode);
-  const pool = new PgPool(buildPgPoolConfig(url, sslMode, { sslOverride: negotiatedSsl }));
+  const pool = new PgPool(
+    buildPgPoolConfig(url, sslMode, { sslOverride: negotiatedSsl, searchPath }),
+  );
   pool.on("error", (error) => {
     console.error("PostgreSQL pool error", error);
   });
@@ -314,23 +331,32 @@ export async function openPostgres({
     dialect: "postgres",
     pool,
     db,
-    async migrate(migrationsFolder = defaultPostgresMigrationsFolder()) {
+    async migrate(
+      migrationsFolder = defaultPostgresMigrationsFolder(),
+      options?: { migrationsSchema?: string },
+    ) {
+      const migrateConfig = {
+        migrationsFolder,
+        ...(options?.migrationsSchema
+          ? { migrationsSchema: assertSafePgSchema(options.migrationsSchema) }
+          : {}),
+      };
       if (migrationUrl && migrationUrl !== url) {
         const migSsl = await negotiatePoolSsl(migrationUrl, sslMode);
         const migrationPool = new PgPool(
-          buildPgPoolConfig(migrationUrl, sslMode, { max: 1, sslOverride: migSsl }),
+          buildPgPoolConfig(migrationUrl, sslMode, { max: 1, sslOverride: migSsl, searchPath }),
         );
         migrationPool.on("error", (error) => {
           console.error("PostgreSQL migration pool error", error);
         });
         try {
-          await runMigrate(drizzle({ client: migrationPool }), { migrationsFolder });
+          await runMigrate(drizzle({ client: migrationPool }), migrateConfig);
         } finally {
           await migrationPool.end();
         }
         return;
       }
-      await runMigrate(db, { migrationsFolder });
+      await runMigrate(db, migrateConfig);
     },
     async ping() {
       try {

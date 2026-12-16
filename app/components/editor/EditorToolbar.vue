@@ -33,6 +33,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
+import { Button } from "~/components/ui";
 import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
@@ -356,13 +357,17 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
           <Info :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
           <ChevronDown :size="12" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
         </button>
-        <div v-if="calloutMenuOpen" :class="[EDITOR_UI.menuPanel, 'start-0']" role="menu">
+        <div
+          v-if="calloutMenuOpen"
+          class="absolute top-[calc(100%+4px)] start-0 z-[18] min-w-[180px] max-w-[min(260px,calc(100vw-24px))] p-1 bg-paper border border-hairline rounded-[3px] shadow-[0_8px_24px_rgb(25_25_23/12%)] grid gap-0.5"
+          role="menu"
+        >
           <button
             v-for="opt in calloutOptions"
             :key="opt.variant"
             type="button"
             role="menuitem"
-            :class="EDITOR_UI.menuItem"
+            class="flex items-center gap-2 w-full min-h-[42px] md:min-h-[36px] px-2.5 py-1.5 border-0 rounded-[2px] bg-transparent text-ink font-sans font-ui-medium text-[14px] leading-[1.45] text-start no-underline transition-colors duration-(--ink-fast) ease-ink hover:not-disabled:bg-inset disabled:text-metadata disabled:opacity-65"
             @mousedown.prevent
             @click="insertCallout(opt.variant)"
           >
@@ -527,7 +532,7 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
       <input
         id="editor-code-filename"
         type="text"
-        class="w-[min(260px,100%)] min-w-0 max-w-full min-h-[32px] px-2 py-1 border border-hairline rounded-[2px] bg-paper text-ink font-mono text-[13px] transition-colors duration-[var(--ink-theme)] ease-out focus:border-secondary"
+        class="w-[min(260px,100%)] min-w-0 max-w-full min-h-[32px] px-2 py-1 border border-hairline rounded-[2px] bg-paper text-ink font-mono text-[13px] transition-colors duration-(--ink-theme) ease-out focus:border-secondary"
         :placeholder="isZh ? '可选，如 index.ts' : 'Optional, e.g. index.ts'"
         :value="codeFilename"
         :disabled="disabled"
@@ -540,52 +545,42 @@ const calloutOptions: { variant: CalloutVariant; label: string }[] = [
       class="border-0 m-0 p-0 min-w-0 flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-hairline"
       :aria-label="t(locale, 'editorToolTable')"
     >
-      <button
-        type="button"
-        :class="EDITOR_UI.button"
+      <Button
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().addRowAfter().run()"
       >
         {{ isZh ? "+ 行" : "+ Row" }}
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.button"
+      </Button>
+      <Button
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().deleteRow().run()"
       >
         {{ isZh ? "- 行" : "- Row" }}
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.button"
+      </Button>
+      <Button
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().addColumnAfter().run()"
       >
         {{ isZh ? "+ 列" : "+ Col" }}
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.button"
+      </Button>
+      <Button
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().deleteColumn().run()"
       >
         {{ isZh ? "- 列" : "- Col" }}
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.buttonDanger"
-        data-tone="error"
+      </Button>
+      <Button
+        tone="error"
         :disabled="disabled"
         @mousedown.prevent
         @click="editor.chain().focus().deleteTable().run()"
       >
         {{ isZh ? "删除表格" : "Delete table" }}
-      </button>
+      </Button>
     </fieldset>
   </div>
 </template>

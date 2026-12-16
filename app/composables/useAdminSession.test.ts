@@ -1,33 +1,36 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
-import { DEFAULT_PUBLIC_SITE } from "#shared/lib/site";
-import { useEditorLocale } from "~/components/editor/editor-helpers";
-import { useAdminLocale } from "./useAdminLocale";
-import { useAdminShellBootstrap } from "./useAdminSession";
+import { AdminApiError } from "~/utils/admin-api";
+import { useAdminSession } from "./useAdminSession";
 
-vi.mock("~/utils/auth-client", () => ({ authClient: {} }));
+vi.mock("~/utils/auth-client", () => ({ authClient: { signOut: vi.fn() } }));
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("registers head before site data resolves and shares the hydrated admin locale with editors", async () => {
-  const state = new Map();
-  vi.stubGlobal("useState", (key: string, init: () => unknown) => {
-    if (!state.has(key)) state.set(key, ref(init()));
-    return state.get(key);
-  });
-  const head = vi.fn();
-  const pending = Promise.withResolvers<unknown>();
-  vi.stubGlobal("useHead", head);
-  vi.stubGlobal("useRequestHeaders", () => ({}));
-  vi.stubGlobal("useAsyncData", () => pending.promise);
+describe("useAdminSession", () => {
+  it("tracks session expiry and detects 401 AdminApiError responses", () => {
+    const state = new Map();
+    vi.stubGlobal("useState", (key: string, init: () => unknown) => {
+      if (!state.has(key)) state.set(key, ref(init()));
+      return state.get(key);
+    });
 
-  const bootstrap = useAdminShellBootstrap();
-  expect(head).toHaveBeenCalledOnce();
-  const editorLocale = useEditorLocale();
-  pending.resolve({ data: ref({ site: DEFAULT_PUBLIC_SITE, locale: "en", theme: "system" }) });
-  await bootstrap;
-  expect(head.mock.calls[0]![0]().htmlAttrs.lang).toBe("en");
-  expect(editorLocale.value).toBe("en");
-  useAdminLocale().toggleLocale();
-  expect(editorLocale.value).toBe("zh-CN");
+    const session = useAdminSession();
+    expect(session.sessionExpired.value).toBe(false);
+
+    expect(session.handleUnauthorized(new Error("boom"))).toBe(false);
+    expect(session.handleUnauthorized(new AdminApiError(500, "err", "Server error"))).toBe(false);
+    expect(session.sessionExpired.value).toBe(false);
+
+    expect(session.handleUnauthorized(new AdminApiError(401, "unauthorized", "Expired"))).toBe(
+      true,
+    );
+    expect(session.sessionExpired.value).toBe(true);
+
+    session.clearSessionExpired();
+    expect(session.sessionExpired.value).toBe(false);
+
+    session.markSessionExpired();
+    expect(session.sessionExpired.value).toBe(true);
+  });
 });

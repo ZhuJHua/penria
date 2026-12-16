@@ -1,3 +1,4 @@
+import type { AdminMediaItem } from "../../shared/contracts";
 import { MediaConflictError, MediaUploadError } from "../core";
 import { getAdmin, jsonError, noStoreJson, withAdmin } from "./access";
 import { unlockToken } from "./post-access";
@@ -94,11 +95,11 @@ function serializeMedia(
     sizeBytes: number;
     width: number | null;
     height: number | null;
-    visibility: string;
+    visibility: "public" | "private";
     createdAt: Date;
   },
   url: string,
-) {
+): AdminMediaItem {
   return {
     id: item.id,
     sha256: item.sha256,

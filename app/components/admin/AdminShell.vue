@@ -2,14 +2,9 @@
 import { LogOut } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { t } from "#shared/i18n";
-import {
-  Icon,
-  LocaleToggle,
-  ThemeToggle,
-  useInkIndicator,
-  useStickyHeaderMetrics,
-} from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { Icon, LocaleToggle, ThemeToggle } from "~/components/ui";
+import { useInkIndicator, useStickyHeaderMetrics } from "~/composables/useInkIndicator";
+import { useSiteState } from "~/composables/useSiteState";
 
 const links = [
   ["/admin", "navArticles"],
@@ -35,7 +30,7 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const { site, locale } = useAdminLocale();
+const { site, locale } = useSiteState();
 
 const activeNavId = computed(() => {
   const pathname = route.path.replace(/\/$/, "");
@@ -61,7 +56,7 @@ const year = new Date().getFullYear();
 
   <header
     id="site-header"
-    class="sticky top-0 z-30 bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-[180ms] ease-out"
+    class="sticky top-0 z-30 bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
   >
     <div
       class="min-w-0 max-w-[920px] mx-auto flex flex-wrap md:flex-nowrap items-center gap-x-3 md:gap-x-3.5 lg:gap-x-5 md:min-h-[54px] lg:min-h-14"
@@ -93,7 +88,7 @@ const year = new Date().getFullYear();
           v-for="[ href, key ] in links"
           :key="href"
           :to="href"
-          class="flex-none whitespace-nowrap inline-flex items-center justify-center min-h-[36px] md:min-h-[54px] lg:min-h-14 p-0 border-0 text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-normal md:tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-[160ms] ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1.5px_var(--ink)] group-data-[ink-ready]/nav:aria-[current]:shadow-none"
+          class="flex-none whitespace-nowrap inline-flex items-center justify-center min-h-[36px] md:min-h-[54px] lg:min-h-14 p-0 border-0 text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-normal md:tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1.5px_var(--ink)] group-data-[ink-ready]/nav:aria-[current]:shadow-none"
           :aria-current="href === activeNavId ? 'page' : undefined"
         >
           {{ t(locale, key) }}
@@ -104,7 +99,7 @@ const year = new Date().getFullYear();
         <ThemeToggle />
         <LocaleToggle />
         <a
-          class="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[13px] md:text-[14px] leading-[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-[160ms] ease-ink"
+          class="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[13px] md:text-[14px] leading-[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink"
           href="/"
         >
           {{ t(locale, "viewSite") }}
@@ -112,7 +107,7 @@ const year = new Date().getFullYear();
 
         <button
           type="button"
-          class="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[13px] md:text-[14px] leading-[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-[transform,color] duration-[160ms] ease-ink active:scale-[0.985]"
+          class="inline-flex items-center justify-center gap-1.5 min-h-[38px] md:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[13px] md:text-[14px] leading-[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-[transform,color] duration-160 ease-ink active:scale-[0.985]"
           @click="emit('signOut')"
         >
           <Icon :icon="LogOut" :size="15" />
@@ -124,7 +119,7 @@ const year = new Date().getFullYear();
 
   <main
     id="main"
-    class="flex-1 pt-[var(--top-gap)] pb-14 md:pb-[72px] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))]"
+    class="flex-1 pt-(--top-gap) pb-14 md:pb-[72px] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))]"
     tabindex="-1"
   >
     <slot v-if="props.uncontained" />
@@ -134,7 +129,7 @@ const year = new Date().getFullYear();
   </main>
 
   <footer
-    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-[180ms] ease-out"
+    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
   >
     <div
       class="min-w-0 max-w-[920px] mx-auto border-t border-hairline flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4"
@@ -144,7 +139,7 @@ const year = new Date().getFullYear();
         <span aria-hidden="true">/</span> {{ year }}
       </p>
       <a
-        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-[13px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-[160ms] ease-ink"
+        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-[13px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
         href="/"
       >
         {{ t(locale, "viewSite") }}

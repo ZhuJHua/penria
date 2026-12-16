@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { PublicTagDetailResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
-import type { PublicTagDetailResponse } from "#shared/lib/public-types";
 import PostStream from "~/components/public/PostStream.vue";
 
 definePageMeta({ layout: "public" });
@@ -46,7 +46,7 @@ usePublicHead(() => ({ title: title.value }));
 </script>
 
 <template>
-  <div v-if="data" class="mx-auto min-w-0 max-w-[var(--stream)]">
+  <div v-if="data" class="mx-auto min-w-0 max-w-(--stream)">
     <header class="mb-8">
       <h1
         :class="[

@@ -158,7 +158,14 @@ export function writeSetupConfigYaml(
     if (patch.cache.driver === "memory") {
       document.setIn(["cache"], { driver: "memory" });
     } else {
-      document.setIn(["cache"], { driver: "redis", url: patch.cache.url });
+      const existingKeyPrefix = document.getIn(["cache", "keyPrefix"]);
+      document.setIn(["cache"], {
+        driver: "redis",
+        url: patch.cache.url,
+        ...(typeof existingKeyPrefix === "string" && existingKeyPrefix.trim()
+          ? { keyPrefix: existingKeyPrefix }
+          : {}),
+      });
     }
   }
   if (!lockedByEnv.search && patch.search) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { PublicPostResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t, tf } from "#shared/i18n";
-import type { PublicPostResponse } from "#shared/lib/public-types";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
@@ -73,31 +73,31 @@ const articleTitle = computed(() => {
   return readable.value.post.title || t(locale.value, "untitled");
 });
 
-const likeCount = ref(readable.value?.article?.post.likeCount ?? 0);
-const commentCount = ref(readable.value?.article?.post.commentCount ?? 0);
+const livePostId = computed(() =>
+  readable.value && readable.value.comments !== null ? readable.value.post.id : undefined,
+);
+
+const likeCount = ref(readable.value?.post.likeCount ?? 0);
+const commentCount = ref(readable.value?.post.commentCount ?? 0);
 
 watch(
   readable,
   (next) => {
-    likeCount.value = next?.article?.post.likeCount ?? 0;
-    commentCount.value = next?.article?.post.commentCount ?? 0;
+    likeCount.value = next?.post.likeCount ?? 0;
+    commentCount.value = next?.post.commentCount ?? 0;
   },
   { immediate: true },
 );
 
 onMounted(() => {
-  const articleId = readable.value?.article?.post.id;
-  if (articleId) void recordArticleView(articleId);
+  if (livePostId.value) void recordArticleView(livePostId.value);
 });
 
-watch(
-  () => readable.value?.article?.post.id,
-  (nextId, prevId) => {
-    if (import.meta.client && nextId && nextId !== prevId) {
-      void recordArticleView(nextId);
-    }
-  },
-);
+watch(livePostId, (nextId, prevId) => {
+  if (import.meta.client && nextId && nextId !== prevId) {
+    void recordArticleView(nextId);
+  }
+});
 
 watch(
   () => readable.value?.hasMath,
@@ -178,12 +178,10 @@ async function handleUnlocked() {
           :locale="locale"
         />
         <div
-          v-if="readable.article"
+          v-if="readable.comments !== null"
           class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [&>span]:inline-flex [&>span]:items-center [&>span]:whitespace-nowrap"
         >
-          <span>{{
-            tf(locale, "viewsCount", { count: readable.article.post.viewCount ?? 0 })
-          }}</span>
+          <span>{{ tf(locale, "viewsCount", { count: readable.post.viewCount ?? 0 }) }}</span>
           <span data-like-count>{{ tf(locale, "likesCount", { count: likeCount }) }}</span>
           <span data-comment-count>{{ tf(locale, "commentsCount", { count: commentCount }) }}</span>
         </div>
@@ -244,16 +242,16 @@ async function handleUnlocked() {
         </div>
       </nav>
       <ArticleEngagement
-        v-if="readable.article"
+        v-if="readable.comments !== null"
         :key="readable.post.id"
         :messages="engagementMessages(locale)"
         :target-id="readable.post.id"
         target-kind="post"
-        :allow-comments="Boolean(readable.article.post.allowComments)"
-        :initial-comments="readable.article.comments"
+        :allow-comments="Boolean(readable.post.allowComments)"
+        :initial-comments="readable.comments"
         :policy="site.comments"
-        :initial-likes="readable.article.post.likeCount ?? 0"
-        :initial-count="readable.article.post.commentCount ?? 0"
+        :initial-likes="readable.post.likeCount ?? 0"
+        :initial-count="readable.post.commentCount ?? 0"
         @update:like-count="likeCount = $event"
         @update:comment-count="commentCount = $event"
       />

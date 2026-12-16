@@ -17,7 +17,7 @@ const FIELD_CONTROL_CLASSES = [
   "[&_:is(input:not([type=checkbox]):not([type=radio]),textarea,select)]:bg-paper",
   "[&_:is(input:not([type=checkbox]):not([type=radio]),textarea,select)]:text-ink",
   "[&_:is(input:not([type=checkbox]):not([type=radio]),textarea,select)]:transition-colors",
-  "[&_:is(input:not([type=checkbox]):not([type=radio]),textarea,select)]:duration-[180ms]",
+  "[&_:is(input:not([type=checkbox]):not([type=radio]),textarea,select)]:duration-180",
   "[&_:is(input:not([type=checkbox]):not([type=radio]),textarea,select)]:ease-out",
   "[&_:is(input:not([type=checkbox]):not([type=radio]),textarea,select):focus]:border-secondary",
   "[&_:is(input,textarea,select)[aria-invalid=true]]:border-danger-accent",

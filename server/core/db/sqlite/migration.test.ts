@@ -1,5 +1,10 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
-import { openSqlite } from "./client";
+import { defaultMigrationsFolder, openSqlite } from "./client";
 
 it("initializes schema idempotently with foreign keys, check constraints, and cascades", async () => {
   const client = openSqlite(":memory:");
@@ -48,5 +53,105 @@ it("initializes schema idempotently with foreign keys, check constraints, and ca
     expect(db.prepare("SELECT * FROM post_likes").all()).toEqual([]);
   } finally {
     await client.close();
+  }
+});
+
+it("releases OS-managed migration lock immediately on SIGKILL and serializes concurrent child processes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "penria-sqlite-lock-"));
+  const dbPath = join(dir, "penria.db");
+  const lockPath = `${dbPath}.migrate.lock.db`;
+  const client = openSqlite(dbPath);
+  const clientUrl = pathToFileURL(join(import.meta.dirname, "client.ts")).href;
+  const migrationsFolder = defaultMigrationsFolder();
+
+  try {
+    // 1. Child process acquires the sidecar exclusive lock, blocks parent while alive,
+    //    and releases immediately when terminated via SIGKILL.
+    const holder = spawn(
+      process.execPath,
+      [
+        "-e",
+        `const { DatabaseSync } = require("node:sqlite");
+         const lock = new DatabaseSync(process.argv[1]);
+         lock.exec("PRAGMA busy_timeout = 10000");
+         lock.exec("BEGIN EXCLUSIVE");
+         process.stdout.write("LOCKED\\n");
+         setInterval(() => {}, 1000);`,
+        lockPath,
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let out = "";
+        holder.stdout.on("data", (chunk) => {
+          out += chunk.toString("utf8");
+          if (out.includes("LOCKED")) resolve();
+        });
+        holder.once("exit", (code, signal) =>
+          reject(new Error(`Holder exited early (code=${code}, signal=${signal})`)),
+        );
+      });
+
+      expect(() => client.migrate(migrationsFolder, { lockTimeoutMs: 60 })).toThrow(
+        /database is locked/i,
+      );
+
+      const exited = new Promise<void>((resolve) => holder.once("exit", () => resolve()));
+      holder.kill("SIGKILL");
+      await exited;
+    } finally {
+      if (holder.exitCode === null && holder.signalCode === null) holder.kill("SIGKILL");
+    }
+
+    // Immediately after SIGKILL, OS kernel released the lock and parent migrates cleanly.
+    client.migrate(migrationsFolder, { lockTimeoutMs: 500 });
+    expect(client.sqlite.prepare("SELECT 1 AS ok").get()?.ok).toBe(1);
+
+    // 2. Two concurrent child processes racing migration on a fresh database serialize cleanly.
+    const raceDbPath = join(dir, "race.db");
+    const runChildMigration = () =>
+      new Promise<{ code: number | null; stderr: string }>((resolve) => {
+        const child = spawn(
+          process.execPath,
+          [
+            "--input-type=module",
+            "-e",
+            `import { openSqlite } from ${JSON.stringify(clientUrl)};
+             const db = openSqlite(process.argv[1]);
+             try {
+               db.migrate(process.argv[2]);
+             } finally {
+               await db.close();
+             }`,
+            raceDbPath,
+            migrationsFolder,
+          ],
+          { stdio: ["ignore", "pipe", "pipe"] },
+        );
+        let stderr = "";
+        child.stderr.on("data", (chunk) => {
+          stderr += chunk.toString("utf8");
+        });
+        child.once("exit", (code) => resolve({ code, stderr }));
+      });
+
+    const [a, b] = await Promise.all([runChildMigration(), runChildMigration()]);
+    expect(a).toEqual({ code: 0, stderr: "" });
+    expect(b).toEqual({ code: 0, stderr: "" });
+
+    const verified = openSqlite(raceDbPath);
+    try {
+      const tables = verified.sqlite
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'posts'")
+        .all();
+      expect(tables).toHaveLength(1);
+    } finally {
+      await verified.close();
+    }
+  } finally {
+    await client.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Copy, RefreshCw, Trash2, Upload } from "lucide-vue-next";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import type { AdminMediaItem } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n";
 import {
   ActionMenu,
@@ -12,14 +13,16 @@ import {
   Icon,
   SemanticStamp,
 } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
-import { AdminApiError, type AdminMediaItem, adminApi } from "~/utils/admin-api";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { copyToClipboard, formatByteSize } from "./format";
 import SessionNotice from "./SessionNotice.vue";
 
 type MediaFilter = "all" | "public" | "private";
 
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 
 const filter = ref<MediaFilter>("all");
 const items = ref<AdminMediaItem[]>([]);
@@ -197,7 +200,7 @@ function returnFocusAfterDelete() {
   <section
     aria-labelledby="admin-media-heading"
     :data-dragging="dragging ? '' : undefined"
-    class="rounded-[2px] transition-colors duration-[180ms] ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
+    class="rounded-[2px] transition-colors duration-180 ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
     @dragover.prevent="dragging = true"
     @dragleave.self="dragging = false"
     @drop.prevent="onDrop"
@@ -296,12 +299,12 @@ function returnFocusAfterDelete() {
         <li
           v-for="(item, idx) in filtered"
           :key="item.id"
-          class="flex flex-col border border-hairline rounded-[2px] bg-paper transition-colors duration-[180ms] ease-out min-w-0"
+          class="flex flex-col border border-hairline rounded-[2px] bg-paper transition-colors duration-180 ease-out min-w-0"
           :data-media-row="item.id"
         >
           <button
             type="button"
-            class="block w-full p-0 border-0 border-b border-hairline bg-inset text-start overflow-hidden hover:opacity-90 transition-opacity duration-[160ms] ease-ink"
+            class="block w-full p-0 border-0 border-b border-hairline bg-inset text-start overflow-hidden hover:opacity-90 transition-opacity duration-160 ease-ink"
             @click="previewItem = item"
           >
             <img

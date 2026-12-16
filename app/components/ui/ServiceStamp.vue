@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
-import type { FeedbackTone } from "~/composables/useAdminLocale";
+import type { FeedbackTone } from "~/composables/useToast";
 import SemanticIcon from "./SemanticIcon.vue";
 import { cn } from "./utils";
 
 const serviceStampVariants = cva(
   [
     "inline-flex items-center gap-1 shrink-0 whitespace-nowrap border px-1 md:px-1.5 py-0.5",
-    "font-sans text-[12px] leading-[1.5] font-ui-medium transition-colors duration-[180ms] ease-out",
+    "font-sans text-[12px] leading-[1.5] font-ui-medium transition-colors duration-180 ease-out",
   ],
   {
     variants: {

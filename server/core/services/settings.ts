@@ -1,3 +1,4 @@
+import type { PublicSiteSummary as PublicSiteSettings } from "../../../shared/lib/site";
 import {
   type CustomFontsSettings,
   type PenriaConfig,
@@ -9,29 +10,9 @@ import {
 import { sanitizeFooterHtml } from "../../renderer";
 import type { Settings, SettingsRepository } from "../db/repositories/types";
 import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../providers/cache/read-cache";
+import { parseSchemaOnce } from "../validation";
 
-export interface PublicSiteSettings {
-  title: string;
-  description: string;
-  defaultLocale: SiteSettings["defaultLocale"];
-  defaultTheme: SiteSettings["defaultTheme"];
-  captionMode: SiteSettings["captionMode"];
-  captionLines: string;
-  captionCategory: SiteSettings["captionCategory"];
-  captionFallback: string;
-  author: string;
-  startedAt: string;
-  about: string;
-  footerHtml: string;
-  rssFullText: boolean;
-  head: SiteSettings["head"];
-  comments: {
-    moderation: SiteSettings["comments"]["moderation"];
-    requireEmail: boolean;
-    gravatarEnabled: boolean;
-  };
-  fonts: CustomFontsSettings;
-}
+export type { PublicSiteSettings };
 
 const LOCKED_CONFIG_KEYS = new Set(["locked", "title", "description", "defaultLocale", "head"]);
 
@@ -72,18 +53,31 @@ function mergeSiteHead(
 const DEFAULT_SITE_SETTINGS = siteSettingsSchema.parse({});
 
 export class SettingsService {
+  private lastRawFooterHtml: string | undefined;
+  private lastSanitizedFooterHtml = "";
+
   constructor(
     private readonly repo: SettingsRepository,
     private readonly configSite: PenriaConfig["site"],
     private readonly readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE,
   ) {}
 
+  private sanitizeFooter(raw: string): string {
+    if (raw === this.lastRawFooterHtml) return this.lastSanitizedFooterHtml;
+    const sanitized = sanitizeFooterHtml(raw);
+    this.lastRawFooterHtml = raw;
+    this.lastSanitizedFooterHtml = sanitized;
+    return sanitized;
+  }
+
   resolveFromRaw(stored: Settings): SiteSettings {
     const merged: Record<string, unknown> = this.configSite.locked
       ? { ...stored, ...this.configSite }
       : { ...this.configSite, ...stored };
     const parsed = siteSettingsSchema.safeParse(merged);
-    if (parsed.success) return parsed.data;
+    if (parsed.success) {
+      return { ...parsed.data, footerHtml: this.sanitizeFooter(parsed.data.footerHtml) };
+    }
     // Normalize each field individually against its schema so one legacy/oversized value
     // never throws and takes SSR offline.
     const normalized: Record<string, unknown> = { ...DEFAULT_SITE_SETTINGS };
@@ -96,7 +90,8 @@ export class SettingsService {
         if (fallback.success) normalized[key] = fallback.data;
       }
     }
-    return normalized as SiteSettings;
+    const resolved = normalized as SiteSettings;
+    return { ...resolved, footerHtml: this.sanitizeFooter(resolved.footerHtml) };
   }
 
   async getFresh(): Promise<SiteSettings> {
@@ -121,7 +116,7 @@ export class SettingsService {
       author: all.author,
       startedAt: all.startedAt,
       about: all.about,
-      footerHtml: sanitizeFooterHtml(all.footerHtml),
+      footerHtml: all.footerHtml,
       rssFullText: all.rssFullText,
       head: all.head,
       comments: {
@@ -140,7 +135,7 @@ export class SettingsService {
   }
 
   async update(input: UpdateSiteSettingsInput): Promise<SiteSettings> {
-    const patch = updateSiteSettingsSchema.parse(input);
+    const patch = parseSchemaOnce(updateSiteSettingsSchema, input);
     const current = await this.getFresh();
     const toPersist: Settings = {};
 
@@ -158,6 +153,8 @@ export class SettingsService {
           current.head,
           value as NonNullable<UpdateSiteSettingsInput["head"]>,
         ) as unknown as Settings[string];
+      } else if (key === "footerHtml") {
+        toPersist.footerHtml = this.sanitizeFooter(value as string);
       } else {
         toPersist[key] = value as Settings[string];
       }

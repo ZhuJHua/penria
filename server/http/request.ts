@@ -39,7 +39,7 @@ export async function prepareBoundedRequest(
 
   const url = new URL(request.url);
   const pathname = originPathname ?? url.pathname;
-  // Astro falls back to localhost for unconfigured hosts. Setup needs the actual direct origin.
+  // Setup needs the direct Host header origin before baseUrl is configured.
   const host = headers.get("host");
   if (
     (pathname.startsWith("/api/setup/") || pathname === "/setup" || pathname === "/setup/") &&

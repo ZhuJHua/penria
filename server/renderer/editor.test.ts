@@ -1,5 +1,5 @@
 import { getSchema } from "@tiptap/core";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { docToMarkdown, markdownToPenriaDoc } from "../../shared/editor/markdown";
 import {
   createPenriaSchemaExtensions,
@@ -22,6 +22,7 @@ import {
   hasRenderedMath,
   RENDERER_VERSION,
   renderCommentMarkdown,
+  renderCommentMarkdownWithMeta,
   renderDocument,
   renderMomentMarkdown,
   sanitizeFooterHtml,
@@ -219,6 +220,10 @@ test("renders restricted comment Markdown without raw HTML or external images", 
     "```",
   ].join("\n");
   expect(countCommentLinks(mixedLinks)).toBe(2);
+  expect(renderCommentMarkdownWithMeta(mixedLinks)).toEqual({
+    html: renderCommentMarkdown(mixedLinks),
+    linkCount: 2,
+  });
   const renderedLinks = renderCommentMarkdown("Links: [a](https://a.test) and [b](http://b.test)");
   expect(renderedLinks.match(/<a /g)?.length).toBe(
     countCommentLinks("Links: [a](https://a.test) and [b](http://b.test)"),
@@ -410,6 +415,23 @@ test("moment images are opt-in, enforce safe URLs, and preserve balanced or esca
   expect([...extractMomentMediaIds(parens, "https://blog.org")]).toEqual(["abc", "xyz"]);
   expect(renderMomentMarkdown("![](https://blog.org/a(b)")).not.toContain("<img");
   expect(renderCommentMarkdown(parens)).not.toContain("<img");
+
+  const fencedAndPrefixed = [
+    "```md",
+    "![ignored](/api/media/fenced)",
+    "```",
+    "> ![quoted](/api/media/q1)",
+    "* ![bullet](/api/media/b1) *not italic*",
+    "1. ![ordered](/api/media/o1)",
+    "![broken](/api/media/a(b ![recovered](/api/media/r1)",
+    "![creds](https://user:pass@blog.org/api/media/no)",
+  ].join("\n");
+  expect([...extractMomentMediaIds(fencedAndPrefixed, "https://blog.org")]).toEqual([
+    "q1",
+    "b1",
+    "o1",
+    "r1",
+  ]);
 });
 
 test("sanitizeFooterHtml preserves safe ICP links and strips scripts, handlers, and styles", () => {
@@ -508,8 +530,8 @@ test("rich content blocks validate, normalize, track media refs, and render clea
   ]);
 
   const { html, rendererVersion } = await renderDocument(richDoc);
-  expect(rendererVersion).toBe("v5");
-  expect(RENDERER_VERSION).toBe("v5");
+  expect(rendererVersion).toBe("v1");
+  expect(RENDERER_VERSION).toBe("v1");
   for (const fragment of [
     'class="audio-card"',
     "data-audio-player",
@@ -659,4 +681,31 @@ test("Penria Markdown directive dialect round-trips nested containers and preser
 test("malformed nested tabs and columns consume each container once", () => {
   const input = `${":::tabs\n:::columns\n".repeat(30)}orphan\n${":::\n".repeat(60)}after`;
   expect(markdownToPenriaDoc(input).content.at(-1)?.content?.[0]?.text).toBe("after");
+});
+
+test("retries Shiki highlighter initialization after a transient failure", async () => {
+  vi.resetModules();
+  const actual = await vi.importActual<typeof import("shiki/core")>("shiki/core");
+  const createHighlighterCore = vi
+    .fn(actual.createHighlighterCore)
+    .mockRejectedValueOnce(new Error("transient shiki failure"));
+  vi.doMock("shiki/core", () => ({
+    ...actual,
+    createHighlighterCore,
+  }));
+  try {
+    const { renderDocument: freshRenderDocument } = await import("./index");
+    const sampleCode = doc({
+      type: "codeBlock",
+      attrs: { language: "ts" },
+      content: [text("const x = 1;")],
+    });
+    await expect(freshRenderDocument(sampleCode)).rejects.toThrow("transient shiki failure");
+    const { html } = await freshRenderDocument(sampleCode);
+    expect(html).toContain("--shiki-");
+    expect(createHighlighterCore).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.doUnmock("shiki/core");
+    vi.resetModules();
+  }
 });

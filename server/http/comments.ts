@@ -1,3 +1,7 @@
+import type {
+  AdminModerateCommentResponse,
+  AdminReplyCommentResponse,
+} from "../../shared/contracts";
 import {
   adminReplyCommentSchema,
   createCommentSchema,
@@ -115,7 +119,10 @@ export function handleAdminModerateComment(request: Request, id: string): Promis
     if (!body.ok) return body.response;
     try {
       const updated = await runtime.comments.moderate(id, body.data);
-      return noStoreJson({ id: updated.id, status: updated.status });
+      return noStoreJson({
+        id: updated.id,
+        status: updated.status,
+      } satisfies AdminModerateCommentResponse);
     } catch (error) {
       return mapCommentError(error);
     }
@@ -148,7 +155,7 @@ export function handleAdminReplyComment(request: Request, id: string): Promise<R
             createdAt: result.reply.createdAt.toISOString(),
           },
           parentApproved: result.parentApproved,
-        },
+        } satisfies AdminReplyCommentResponse,
         201,
       );
     } catch (error) {

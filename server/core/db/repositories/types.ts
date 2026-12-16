@@ -34,7 +34,6 @@ export interface User {
   emailVerified: boolean;
   image: string | null;
   role: string;
-  preferredLocale: string;
   twoFactorEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -95,6 +94,25 @@ export type PostSummary = Omit<
 > & { passwordProtected: boolean };
 
 export type PostSearchSummary = PostSummary & { contentText: string };
+export type AdminPostSummaryRow = Omit<
+  Post,
+  "contentJson" | "contentHtml" | "contentText" | "tocJson" | "draftSnapshotJson"
+> & {
+  hasDraft: boolean;
+  draftTitle: string | null;
+  draftSlug: string | null;
+  draftExcerpt: string | null;
+  draftCategoryId: string | null;
+  draftVisibility: PostVisibility | null;
+  draftAllowComments: boolean | null;
+};
+export interface AdminPostStatusCounts {
+  all: number;
+  published: number;
+  draft: number;
+  scheduled: number;
+  archived: number;
+}
 export type PostNeighbor = Pick<Post, "id" | "slug" | "title">;
 
 export interface NewPost {
@@ -149,7 +167,7 @@ export interface Media {
   sha256: string;
   status: "pending" | "ready" | "deleting";
   visibility: "private" | "public";
-  storageDriver: "local" | "s3";
+  storageDriver: "local";
   storageKey: string;
   originalName: string;
   mimeType: string;
@@ -163,7 +181,7 @@ export interface Media {
 export interface NewMedia {
   id?: string;
   sha256: string;
-  storageDriver: "local" | "s3";
+  storageDriver: "local";
   storageKey: string;
   originalName: string;
   mimeType: string;
@@ -247,6 +265,17 @@ export type NewComment = ({ postId: string; pageId?: null } | { postId?: null; p
 };
 
 export type AdminPostFilterStatus = "all" | "published" | "draft" | "scheduled" | "archived";
+
+export interface AdminPostListFilter {
+  status?: AdminPostFilterStatus;
+  categoryIds?: readonly string[];
+  tagId?: string;
+  visibility?: PostVisibility;
+  search?: string;
+  limit?: number;
+  offset?: number;
+  now?: Date;
+}
 
 export interface IdempotencyRecord {
   scopeKey: string;
@@ -449,6 +478,10 @@ export interface PostRepository {
   ): Promise<PostSummary[]>;
   listPublishedSummariesByTag(tagId: string, now?: Date): Promise<PostSummary[]>;
   listAdmin(filter?: { status?: AdminPostFilterStatus; now?: Date }): Promise<Post[]>;
+  listAdminSummaries(
+    filter?: AdminPostListFilter,
+  ): Promise<{ rows: AdminPostSummaryRow[]; total: number }>;
+  countAdminByStatus(now?: Date): Promise<AdminPostStatusCounts>;
   listAllActive(): Promise<Post[]>;
   findNextScheduledAt(now?: Date): Promise<Date | null>;
   findNeighbors(

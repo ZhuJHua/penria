@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronDown } from "lucide-vue-next";
+import type { PublicHomeResponse } from "#shared/contracts";
 import { t, tf } from "#shared/i18n";
-import type { PublicHomeResponse } from "#shared/lib/public-types";
 import BookmarkDirectory from "~/components/public/BookmarkDirectory.vue";
 import ListingError from "~/components/public/ListingError.vue";
 import PostStream from "~/components/public/PostStream.vue";
@@ -57,7 +57,7 @@ usePublicHead(() => ({
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
   <div
     v-else
-    class="mx-auto grid min-w-0 max-w-[var(--stream)] grid-cols-1 items-start gap-6 lg:max-w-[var(--home-measure)] lg:grid-cols-[minmax(0,var(--stream))_var(--bookmark-rail)] lg:justify-between lg:gap-5"
+    class="mx-auto grid min-w-0 max-w-(--stream) grid-cols-1 items-start gap-6 lg:max-w-(--home-measure) lg:grid-cols-[minmax(0,var(--stream))_var(--bookmark-rail)] lg:justify-between lg:gap-5"
   >
     <section class="min-w-0">
       <h1 class="sr-only">{{ tf(locale, "homeHeading", { site: site.title }) }}</h1>

@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { t } from "#shared/i18n";
 import { FeedbackNote, LinkButton } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 import { buildLoginRedirectHref } from "~/utils/admin-api";
 
 const props = withDefaults(
@@ -15,7 +15,7 @@ const props = withDefaults(
   },
 );
 
-const { locale } = useAdminLocale();
+const { locale } = useSiteState();
 const href = computed(() => buildLoginRedirectHref());
 </script>
 

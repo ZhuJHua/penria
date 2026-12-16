@@ -6,7 +6,7 @@ defineEmits<{ retry: [] }>();
 </script>
 
 <template>
-  <div class="mx-auto min-w-0 max-w-[var(--stream)] space-y-4" role="alert">
+  <div class="mx-auto min-w-0 max-w-(--stream) space-y-4" role="alert">
     <p>{{ t(locale, "loadFailed") }}</p>
     <button
       type="button"

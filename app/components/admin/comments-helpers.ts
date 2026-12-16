@@ -1,7 +1,8 @@
+import type { AdminCommentDTO } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
-import { AdminApiError, type AdminCommentItem, adminApi } from "~/utils/admin-api";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 
-export type CommentStatusTab = AdminCommentItem["status"];
+export type CommentStatusTab = AdminCommentDTO["status"];
 export type ModerationAction = Parameters<typeof adminApi.moderateComment>[1];
 
 export function replyPrompt(locale: Locale, status: CommentStatusTab) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { PublicPageResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t } from "#shared/i18n";
-import type { PublicPageResponse } from "#shared/lib/public-types";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 

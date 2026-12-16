@@ -540,6 +540,67 @@ describe("Redis public read cache", () => {
 
     await sqlite.close();
   });
+
+  it("includes moments in startup pending invalidations and sanitizes footerHtml once on write/load", async () => {
+    const cache = new MemoryCacheProvider();
+    const incr = vi.spyOn(cache, "incr");
+    const readCache = createRedisReadCache(cache);
+    const loader = vi.fn(async () => "2026-01-01T00:00:00.000Z");
+
+    expect(await readCache.getOrLoad("moments", "latest-public-at", loader)).toBe(
+      "2026-01-01T00:00:00.000Z",
+    );
+    expect(await readCache.getOrLoad("moments", "latest-public-at", loader)).toBe(
+      "2026-01-01T00:00:00.000Z",
+    );
+    expect(incr).toHaveBeenCalledWith("pub:ver:moments", 1);
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    const sqlite = openSqlite(":memory:");
+    try {
+      sqlite.migrate();
+      const repos = createSqliteRepositories(sqlite.db);
+      const settingsService = new SettingsService(
+        repos.settings,
+        { locked: false, title: "Penria", description: "", defaultLocale: "zh-CN", head: {} },
+        readCache,
+      );
+
+      await settingsService.update({
+        footerHtml:
+          '<script>alert(1)</script><a href="https://example.com" target="_blank">ICP</a>',
+      });
+      const storedRaw = await repos.settings.getAll();
+      expect(storedRaw.footerHtml).toBe(
+        '<a href="https://example.com" target="_blank" rel="noopener noreferrer">ICP</a>',
+      );
+      expect((await settingsService.getPublic()).footerHtml).toBe(
+        '<a href="https://example.com" target="_blank" rel="noopener noreferrer">ICP</a>',
+      );
+
+      // Legacy or out-of-band unsanitized DB rows are still sanitized on load.
+      await repos.settings.setMany({
+        footerHtml: '<img src="https://example.com/a.png" onerror="alert(1)" />',
+      });
+      await readCache.invalidate("settings");
+      expect((await settingsService.getPublic()).footerHtml).toBe(
+        '<img src="https://example.com/a.png" loading="lazy" />',
+      );
+
+      // Near-limit raw footerHtml that expands past 4,000 chars after sanitization round-trips cleanly.
+      const nearLimitFooter = Array.from(
+        { length: 50 },
+        (_, i) =>
+          `<a href="https://example.com/${i}" target="_blank">L${i}</a><img src="/i/${i}.png" />`,
+      ).join("");
+      expect(nearLimitFooter.length).toBeLessThanOrEqual(4000);
+      const updated = await settingsService.update({ footerHtml: nearLimitFooter });
+      expect(updated.footerHtml.length).toBeGreaterThan(4000);
+      expect((await settingsService.getFresh()).footerHtml).toBe(updated.footerHtml);
+    } finally {
+      await sqlite.close();
+    }
+  });
 });
 
 describe("Custom font parsing, sharding, and delivery", () => {

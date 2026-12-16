@@ -1,4 +1,4 @@
-import type { AdminPostDetail } from "~/utils/admin-api";
+import type { AdminPostDetail } from "#shared/contracts";
 
 type Protection = Pick<
   AdminPostDetail,

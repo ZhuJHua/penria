@@ -1,0 +1,88 @@
+import { onBeforeUnmount, onMounted, type Ref } from "vue";
+import { type Locale, t } from "#shared/i18n";
+
+export interface UseWorkspaceLifecycleOptions {
+  locale: Ref<Locale>;
+  getCurrentPostId: () => string | undefined;
+  shouldBlockNavigation: () => boolean;
+  hasPendingSaveTimer: () => boolean;
+  onSaveShortcut: () => void;
+  onResize: () => void;
+  onLinkIntercept: (href: string) => void;
+  onUnmount: () => void;
+}
+
+export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
+  const canLeave = () =>
+    !options.shouldBlockNavigation() ||
+    window.confirm(t(options.locale.value, "editorLeaveConfirm"));
+
+  onBeforeRouteLeave(canLeave);
+  onBeforeRouteUpdate(
+    (to, from) =>
+      to.params.id === from.params.id || to.params.id === options.getCurrentPostId() || canLeave(),
+  );
+
+  function onGlobalKeyDown(event: KeyboardEvent) {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      options.onSaveShortcut();
+    }
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden && options.hasPendingSaveTimer()) {
+      options.onSaveShortcut();
+    }
+  }
+
+  function onBeforeUnload(event: BeforeUnloadEvent) {
+    if (options.shouldBlockNavigation()) event.preventDefault();
+  }
+
+  function onDocumentClick(event: MouseEvent) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !options.shouldBlockNavigation()
+    ) {
+      return;
+    }
+    const link =
+      event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+    if (
+      !link ||
+      link.target === "_blank" ||
+      link.hasAttribute("download") ||
+      link.getAttribute("href")?.startsWith("#") ||
+      link.isContentEditable
+    ) {
+      return;
+    }
+    event.preventDefault();
+    options.onLinkIntercept(link.href);
+  }
+
+  onMounted(() => {
+    options.onResize();
+    document.fonts?.ready.then(options.onResize);
+    window.addEventListener("resize", options.onResize);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onDocumentClick);
+    document.addEventListener("keydown", onGlobalKeyDown);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  });
+
+  onBeforeUnmount(() => {
+    window.removeEventListener("resize", options.onResize);
+    window.removeEventListener("beforeunload", onBeforeUnload);
+    document.removeEventListener("click", onDocumentClick);
+    document.removeEventListener("keydown", onGlobalKeyDown);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    options.onUnmount();
+  });
+}

@@ -1,4 +1,4 @@
-import type { PublicCommentItem } from "#shared/lib/reader-types";
+import type { PublicCommentItem } from "#shared/contracts";
 
 const LOCK_NAME = "penria:visitor-bootstrap";
 const LEASE_KEY = "penria:visitor-bootstrap:lease";

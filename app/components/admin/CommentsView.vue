@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "lucide-vue-next";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n";
 import {
   ActionMenu,
@@ -14,13 +15,9 @@ import {
   Icon,
   SemanticStamp,
 } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
-import {
-  AdminApiError,
-  type AdminCommentItem,
-  type AdminCommentsListResponse,
-  adminApi,
-} from "~/utils/admin-api";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   type CommentStatusTab,
   commentSessionNotice,
@@ -31,7 +28,8 @@ import {
 } from "./comments-helpers";
 import SessionNotice from "./SessionNotice.vue";
 
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 
 const status = ref<CommentStatusTab>("pending");
 const statusFilterRef = { current: "pending" as CommentStatusTab };
@@ -44,7 +42,7 @@ const replyText = ref("");
 const replyError = ref<string | null>(null);
 const pendingSwitchAction = ref<(() => void) | null>(null);
 const deleteTarget = ref<{
-  comment: AdminCommentItem;
+  comment: AdminCommentDTO;
   nextFocusId: string | null;
 } | null>(null);
 
@@ -161,7 +159,7 @@ function switchTab(next: CommentStatusTab) {
   });
 }
 
-function toggleReply(comment: AdminCommentItem) {
+function toggleReply(comment: AdminCommentDTO) {
   if (replyTarget.value === comment.id) {
     guardDirtyReply(() => {
       replyTarget.value = null;
@@ -177,7 +175,7 @@ function toggleReply(comment: AdminCommentItem) {
   }
 }
 
-function buildMoreItems(comment: AdminCommentItem, index: number): ActionMenuEntry[] {
+function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntry[] {
   const nextFocusId = comments.value[index + 1]?.id ?? comments.value[index - 1]?.id ?? null;
   return [
     ...(comment.status === "spam"
@@ -227,7 +225,7 @@ function buildMoreItems(comment: AdminCommentItem, index: number): ActionMenuEnt
   ];
 }
 
-function contactInfo(comment: AdminCommentItem) {
+function contactInfo(comment: AdminCommentDTO) {
   const contact = [comment.emailMask, comment.websiteMask].filter(Boolean).join(" · ");
   return contact
     ? `${contact} · ${t(locale.value, "adminLetterMasked")}`
@@ -325,7 +323,7 @@ function returnFocusAfterDelete() {
           v-for="(comment, index) in comments"
           v-else
           :key="comment.id"
-          class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-[180ms] ease-out"
+          class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-180 ease-out"
           :data-comment-row="comment.id"
           tabindex="-1"
         >
@@ -392,7 +390,7 @@ function returnFocusAfterDelete() {
 
           <details v-if="!comment.isAuthor" class="mt-1.5">
             <summary
-              class="inline-flex items-center gap-1.5 min-h-[30px] text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-[160ms] ease-ink"
+              class="inline-flex items-center gap-1.5 min-h-[30px] text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
             >
               {{ t(locale, "adminLetterContactDetails") }}
             </summary>

@@ -1,3 +1,20 @@
+import type {
+  AdminCommentsListResponse,
+  AdminMediaItem,
+  AdminModerateCommentResponse,
+  AdminPostDetail,
+  AdminPostsListResponse,
+  AdminReplyCommentResponse,
+  AdminSecurityOverview,
+  AdminSessionsResponse,
+  AdminSettingsResponse,
+  AdminTaxonomyResponse,
+  CategorySummary,
+  DiscardDraftResult,
+  HealthResponse,
+  PreviewResponse,
+  TagSummary,
+} from "#shared/contracts";
 import { isSafeAdminRedirect } from "#shared/lib/site";
 import type {
   CreateCategoryInput,
@@ -7,21 +24,17 @@ import type {
   CreateTagInput,
   CustomFontSlotConfig,
   CustomFontsSettings,
-  DraftSnapshot,
-  EffectivePostStatus,
+  DiscardDraftInput,
   FontSlot,
   Moment,
   PageDto,
-  PostVisibility,
   PublishPostInput,
   SetupCompleteInput,
   SetupCompleteResponse,
   SetupStateResponse,
   SetupTestConnectionInput,
   SetupTestConnectionResponse,
-  SiteSettings,
   TiptapDoc,
-  TocItem,
   UpdateCategoryInput,
   UpdateFontWeightsInput,
   UpdateMomentInput,
@@ -33,215 +46,6 @@ import type {
 } from "#shared/schema";
 
 export { isSafeAdminRedirect };
-
-interface HealthResponse {
-  ok?: boolean;
-  db: boolean;
-  migrationsReady: boolean;
-  search: string;
-  setupRequired: boolean;
-  mode?: "setup" | "active";
-}
-
-export interface CategoryRecord {
-  id: string;
-  name: string;
-  slug: string;
-  parentId: string | null;
-  description: string;
-  sortOrder: number;
-  createdAt?: string;
-  postCount?: number;
-  directPostCount?: number;
-  totalPostCount?: number;
-  depth?: number;
-}
-
-export interface CategoryTreeNode extends CategoryRecord {
-  postCount: number;
-  directPostCount: number;
-  totalPostCount: number;
-  depth: number;
-  children: CategoryTreeNode[];
-}
-
-export interface TagRecord {
-  id: string;
-  name: string;
-  slug: string;
-  postCount?: number;
-}
-
-export interface MediaSummary {
-  id: string;
-  url: string;
-  originalName: string;
-  mimeType: string;
-  width: number | null;
-  height: number | null;
-}
-
-export interface AdminMediaItem extends MediaSummary {
-  sha256: string;
-  sizeBytes: number;
-  visibility: "public" | "private";
-  createdAt: string;
-}
-
-export interface AdminPostSummary {
-  draftVisibility: PostVisibility;
-  draftPasswordProtected: boolean;
-  hasProtectionChanges: boolean;
-  visibility: PostVisibility;
-  passwordProtected: boolean;
-  id: string;
-  slug: string;
-  liveSlug: string | null;
-  title: string;
-  excerpt: string;
-  status: "draft" | "published" | "archived" | "deleted";
-  effectiveStatus: EffectivePostStatus;
-  hasUnpublishedChanges: boolean;
-  pinned: boolean;
-  allowComments: boolean;
-  category: CategoryRecord | null;
-  tags: TagRecord[];
-  publishedAt: string | null;
-  updatedAt: string;
-  draftUpdatedAt: string | null;
-  version: number;
-  draftVersion: number;
-  wordCount: number;
-  readingTimeMinutes: number;
-  viewCount: number;
-  likeCount: number;
-  commentCount: number;
-}
-
-export interface AdminPostDetail {
-  visibility: PostVisibility;
-  passwordProtected: boolean;
-  draftPasswordProtected: boolean;
-  id: string;
-  slug: string;
-  title: string;
-  excerpt: string;
-  status: "draft" | "published" | "archived" | "deleted";
-  effectiveStatus: EffectivePostStatus;
-  hasUnpublishedChanges: boolean;
-  draftConflict: boolean;
-  pinned: boolean;
-  allowComments: boolean;
-  coverMediaId: string | null;
-  cover: MediaSummary | null;
-  categoryId: string | null;
-  category: CategoryRecord | null;
-  tagIds: string[];
-  tags: TagRecord[];
-  contentJson: TiptapDoc;
-  contentHtml: string;
-  toc: TocItem[];
-  draftSnapshot: DraftSnapshot | null;
-  draftCover: MediaSummary | null;
-  draftTags: TagRecord[];
-  version: number;
-  draftVersion: number;
-  draftBaseVersion: number | null;
-  wordCount: number;
-  readingTimeMinutes: number;
-  viewCount: number;
-  likeCount: number;
-  publishedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  draftUpdatedAt: string | null;
-}
-
-export interface AdminPostsListResponse {
-  posts: AdminPostSummary[];
-  counts: {
-    all: number;
-    published: number;
-    draft: number;
-    scheduled: number;
-    archived: number;
-  };
-}
-
-export interface AdminCommentItem {
-  id: string;
-  postId: string | null;
-  pageId: string | null;
-  targetId: string;
-  targetKind: "post" | "page";
-  targetTitle: string;
-  targetSlug: string;
-  postStatus: string;
-  rootId: string | null;
-  replyToId: string | null;
-  replyToAuthorName: string | null;
-  isAuthor: boolean;
-  authorName: string;
-  authorUrl: string | null;
-  emailMask: string;
-  websiteMask: string;
-  contentMd: string;
-  contentHtml: string;
-  status: "pending" | "approved" | "spam";
-  createdAt: string;
-}
-
-export interface AdminCommentsListResponse {
-  comments: AdminCommentItem[];
-  counts: {
-    pending: number;
-    approved: number;
-    spam: number;
-  };
-}
-
-interface AdminSettingsResponse {
-  settings: SiteSettings;
-  locked: boolean;
-}
-
-export interface AdminSessionItem {
-  id: string;
-  current: boolean;
-  userAgent: string | null;
-  createdAt: string;
-  expiresAt: string;
-}
-
-export interface AdminPasskeyItem {
-  id: string;
-  name: string | null;
-  deviceType: string;
-  backedUp: boolean;
-  createdAt: string | null;
-}
-
-export interface AdminSecurityOverview {
-  twoFactorEnabled: boolean;
-  backupCodeCount: number;
-  passkeys: AdminPasskeyItem[];
-}
-
-export interface PreviewResponse {
-  hasMath: boolean;
-  html: string;
-  toc: TocItem[];
-  wordCount: number;
-  readingTimeMinutes: number;
-}
-
-interface DiscardDraftRequest {
-  expectedStatus?: "draft" | "published";
-  expectedVersion?: number;
-  expectedDraftVersion?: number;
-}
-
-type DiscardDraftResponse = { deleted: true } | { deleted: false; post: AdminPostDetail };
 
 interface IdempotencyMismatchResult {
   post: AdminPostDetail;
@@ -265,8 +69,8 @@ export class AdminApiError extends Error {
 export function buildLoginRedirectHref(target?: string): string {
   const candidate =
     target ??
-    (typeof window !== "undefined"
-      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+    (typeof location !== "undefined"
+      ? `${location.pathname}${location.search}${location.hash}`
       : "");
   const safe = isSafeAdminRedirect(candidate);
   return safe ? `/admin/login?redirect=${encodeURIComponent(safe)}` : "/admin/login";
@@ -426,8 +230,8 @@ export const adminApi = {
       body: JSON.stringify(body),
     }),
 
-  discardPostDraft: (id: string, body: DiscardDraftRequest = {}) =>
-    requestJson<DiscardDraftResponse>(`/api/admin/posts/${encodeURIComponent(id)}/discard-draft`, {
+  discardPostDraft: (id: string, body: DiscardDraftInput = {}) =>
+    requestJson<DiscardDraftResult>(`/api/admin/posts/${encodeURIComponent(id)}/discard-draft`, {
       method: "POST",
       body: JSON.stringify(body),
     }),
@@ -443,21 +247,16 @@ export const adminApi = {
       body: JSON.stringify(body),
     }),
 
-  getTaxonomy: () =>
-    requestJson<{
-      categories: CategoryRecord[];
-      categoryTree: CategoryTreeNode[];
-      tags: TagRecord[];
-    }>("/api/admin/taxonomy"),
+  getTaxonomy: () => requestJson<AdminTaxonomyResponse>("/api/admin/taxonomy"),
 
   createCategory: (body: Partial<CreateCategoryInput> & { name: string }) =>
-    requestJson<{ category: CategoryRecord }>("/api/admin/categories", {
+    requestJson<{ category: CategorySummary }>("/api/admin/categories", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
   updateCategory: (id: string, body: UpdateCategoryInput) =>
-    requestJson<{ category: CategoryRecord }>(`/api/admin/categories/${encodeURIComponent(id)}`, {
+    requestJson<{ category: CategorySummary }>(`/api/admin/categories/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
@@ -468,13 +267,13 @@ export const adminApi = {
     }),
 
   createTag: (body: CreateTagInput) =>
-    requestJson<{ tag: TagRecord }>("/api/admin/tags", {
+    requestJson<{ tag: TagSummary }>("/api/admin/tags", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
   updateTag: (id: string, body: UpdateTagInput) =>
-    requestJson<{ tag: TagRecord }>(`/api/admin/tags/${encodeURIComponent(id)}`, {
+    requestJson<{ tag: TagSummary }>(`/api/admin/tags/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
@@ -509,22 +308,16 @@ export const adminApi = {
   },
 
   moderateComment: (id: string, action: "approve" | "spam" | "restore" | "delete") =>
-    requestJson<{ ok?: true; deleted?: true; comment?: AdminCommentItem }>(
-      `/api/admin/comments/${encodeURIComponent(id)}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ action }),
-      },
-    ),
+    requestJson<AdminModerateCommentResponse>(`/api/admin/comments/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action }),
+    }),
 
   replyComment: (id: string, contentMd: string) =>
-    requestJson<{ comment: AdminCommentItem }>(
-      `/api/admin/comments/${encodeURIComponent(id)}/reply`,
-      {
-        method: "POST",
-        body: JSON.stringify({ contentMd }),
-      },
-    ),
+    requestJson<AdminReplyCommentResponse>(`/api/admin/comments/${encodeURIComponent(id)}/reply`, {
+      method: "POST",
+      body: JSON.stringify({ contentMd }),
+    }),
 
   getSettings: () => requestJson<AdminSettingsResponse>("/api/admin/settings"),
 
@@ -581,10 +374,7 @@ export const adminApi = {
       body: JSON.stringify(body),
     }),
 
-  listSessions: () =>
-    requestJson<{ currentSessionId: string | null; sessions: AdminSessionItem[] }>(
-      "/api/admin/account/sessions",
-    ),
+  listSessions: () => requestJson<AdminSessionsResponse>("/api/admin/account/sessions"),
 
   revokeOtherSessions: () =>
     requestJson<{ ok: true }>("/api/admin/account/revoke-sessions", { method: "POST" }),

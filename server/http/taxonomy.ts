@@ -1,3 +1,4 @@
+import type { AdminTaxonomyResponse } from "../../shared/contracts";
 import {
   createCategorySchema,
   createTagSchema,
@@ -37,7 +38,11 @@ export function handleAdminGetTaxonomy(request: Request): Promise<Response> {
       runtime.repositories.taxonomy.listCategoriesWithCounts({ publishedOnly: false }),
       runtime.repositories.taxonomy.listTagsWithCounts({ publishedOnly: false }),
     ]);
-    return noStoreJson({ categories, categoryTree: buildCategoryTree(categories), tags });
+    return noStoreJson({
+      categories,
+      categoryTree: buildCategoryTree(categories),
+      tags,
+    } satisfies AdminTaxonomyResponse);
   });
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { PublicCategoryDetailResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
-import type { PublicCategoryDetailResponse } from "#shared/lib/public-types";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import PostStream from "~/components/public/PostStream.vue";
 
@@ -51,7 +51,7 @@ usePublicHead(() => ({
 </script>
 
 <template>
-  <div v-if="data" class="mx-auto min-w-0 max-w-[var(--stream)]">
+  <div v-if="data" class="mx-auto min-w-0 max-w-(--stream)">
     <header class="mb-8">
       <Breadcrumbs :locale="locale" :items="data.ancestors" />
       <h1

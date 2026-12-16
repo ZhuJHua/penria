@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Lock, X } from "lucide-vue-next";
+import type { PublicMomentsResponse } from "#shared/contracts";
 import { formatIsoDate, t } from "#shared/i18n";
-import type { PublicMomentsResponse } from "#shared/lib/public-types";
 
 import ListingError from "~/components/public/ListingError.vue";
 import { checkListingError } from "~/utils/listing";
@@ -73,7 +73,7 @@ usePublicHead(() => ({
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else ref="streamRef" class="mx-auto min-w-0 max-w-[var(--stream)]">
+  <div v-else ref="streamRef" class="mx-auto min-w-0 max-w-(--stream)">
     <header class="mb-8">
       <h1
         :class="[

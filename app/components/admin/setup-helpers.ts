@@ -9,7 +9,7 @@ import type {
   SslMode,
 } from "#shared/schema";
 import { meilisearchUrlSchema, postgresHostSchema } from "#shared/schema";
-import type { FeedbackTone } from "~/composables/useAdminLocale";
+import type { FeedbackTone } from "~/composables/useToast";
 import { isValidSchemeUrl } from "./format";
 
 export type ServiceKey = "database" | "cache" | "search";

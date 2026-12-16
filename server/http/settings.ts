@@ -1,3 +1,8 @@
+import type {
+  AdminSecurityOverview,
+  AdminSessionsResponse,
+  AdminSettingsResponse,
+} from "../../shared/contracts";
 import { changePasswordSchema, updateSiteSettingsSchema } from "../../shared/schema";
 import { CLIENT_IP_HEADER } from "../core";
 import {
@@ -14,7 +19,7 @@ export function handleAdminGetSettings(request: Request): Promise<Response> {
     noStoreJson({
       settings: await runtime.settings.get(),
       locked: runtime.config.site.locked,
-    }),
+    } satisfies AdminSettingsResponse),
   );
 }
 
@@ -25,7 +30,7 @@ export function handleAdminUpdateSettings(request: Request): Promise<Response> {
     return noStoreJson({
       settings: await runtime.settings.update(body.data),
       locked: runtime.config.site.locked,
-    });
+    } satisfies AdminSettingsResponse);
   });
 }
 
@@ -124,7 +129,7 @@ export function handleAdminListSessions(request: Request): Promise<Response> {
         createdAt: s.createdAt.toISOString(),
         expiresAt: s.expiresAt.toISOString(),
       })),
-    });
+    } satisfies AdminSessionsResponse);
   });
 }
 
@@ -168,6 +173,6 @@ export function handleAdminGetSecurityOverview(request: Request): Promise<Respon
         backedUp: key.backedUp,
         createdAt: key.createdAt ? new Date(key.createdAt).toISOString() : null,
       })),
-    });
+    } satisfies AdminSecurityOverview);
   });
 }

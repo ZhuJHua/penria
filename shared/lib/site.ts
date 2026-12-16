@@ -50,14 +50,6 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSummary = {
   fonts: EMPTY_CUSTOM_FONTS,
 };
 
-export function storePreferenceCookie(name: string, value: string): void {
-  if (typeof document === "undefined") return;
-  const secure =
-    typeof location !== "undefined" && location.protocol === "https:" ? "; Secure" : "";
-  // biome-ignore lint/suspicious/noDocumentCookie: must persist before navigation, including on HTTP.
-  document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
-}
-
 export interface PublicNavigation {
   admin: boolean;
   moments: boolean;

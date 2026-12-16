@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { t } from "#shared/i18n";
 import MediaView from "~/components/admin/MediaView.vue";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 
 definePageMeta({
   layout: "admin",
 });
 
-const { site, locale } = useAdminLocale();
+const { site, locale } = useSiteState();
 useHead(() => ({
   title: `${t(locale.value, "navMedia")} · ${site.value.title}`,
 }));

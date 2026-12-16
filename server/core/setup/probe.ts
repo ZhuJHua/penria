@@ -57,7 +57,7 @@ export interface DbInspectionResult {
 interface AppliedMigrationRow {
   hash: unknown;
   created_at: unknown;
-  name?: unknown;
+  name: unknown;
 }
 
 function matchAppliedMigrations(
@@ -82,14 +82,17 @@ function matchAppliedMigrations(
     if (!SHA256_HEX.test(dbHash) || dbHash !== local.hash) {
       return { compatible: false, pendingMigrations: 0 };
     }
-    if (dbRow.name !== undefined && dbRow.name !== null && String(dbRow.name) !== local.name) {
+    if (typeof dbRow.name !== "string" || dbRow.name !== local.name) {
       return { compatible: false, pendingMigrations: 0 };
     }
-    if (dbRow.created_at !== undefined && dbRow.created_at !== null) {
-      const dbMillis = Number(dbRow.created_at);
-      if (!Number.isFinite(dbMillis) || dbMillis !== local.folderMillis) {
-        return { compatible: false, pendingMigrations: 0 };
-      }
+    const dbMillis = Number(dbRow.created_at);
+    if (
+      dbRow.created_at === undefined ||
+      dbRow.created_at === null ||
+      !Number.isFinite(dbMillis) ||
+      dbMillis !== local.folderMillis
+    ) {
+      return { compatible: false, pendingMigrations: 0 };
     }
   }
 
@@ -169,15 +172,13 @@ export function inspectSqliteDatabase(
 
     let migrationRows: AppliedMigrationRow[] = [];
     if (tableSet.has("__drizzle_migrations")) {
-      const cols = sqlite.prepare("PRAGMA table_info(__drizzle_migrations)").all() as {
-        name: string;
-      }[];
-      const hasName = cols.some((c) => c.name === "name");
-      migrationRows = sqlite
-        .prepare(
-          `SELECT hash, created_at${hasName ? ", name" : ""} FROM __drizzle_migrations ORDER BY id ASC`,
-        )
-        .all() as unknown as AppliedMigrationRow[];
+      try {
+        migrationRows = sqlite
+          .prepare("SELECT hash, created_at, name FROM __drizzle_migrations ORDER BY id ASC")
+          .all() as unknown as AppliedMigrationRow[];
+      } catch {
+        return { ok: false, status: "foreign_or_incompatible", latencyMs: elapsed() };
+      }
     }
 
     const appTables = [...tableSet].filter((name) => name !== "__drizzle_migrations");
@@ -193,9 +194,9 @@ export function inspectSqliteDatabase(
 
     const userStats = sqlite
       .prepare(
-        "SELECT count(*) AS total, sum(case when role = 'admin' then 1 else 0 end) AS admins FROM users",
+        "SELECT count(*) AS total, sum(case when role = 'admin' then 1 else 0 end) AS admins, sum(case when two_factor_enabled = 1 then 1 else 0 end) AS two_factors FROM users",
       )
-      .get() as { total: number; admins: number | null };
+      .get() as { total: number; admins: number | null; two_factors: number | null };
     const postStats = sqlite
       .prepare("SELECT count(*) AS total FROM posts WHERE status != 'deleted'")
       .get() as { total: number };
@@ -203,21 +204,13 @@ export function inspectSqliteDatabase(
       .prepare("SELECT value_json FROM site_settings WHERE key = 'title' LIMIT 1")
       .get() as { value_json?: unknown } | undefined;
 
-    const userCols = sqlite.prepare("PRAGMA table_info(users)").all() as { name: string }[];
-    const hasTwoFactorCol = userCols.some((c) => c.name === "two_factor_enabled");
-    const twoFactorRow = hasTwoFactorCol
-      ? (sqlite
-          .prepare("SELECT count(*) AS total FROM users WHERE two_factor_enabled = 1")
-          .get() as { total: number })
-      : { total: 0 };
-
     return classifyExistingPenriaSite({
       userCount: Number(userStats?.total ?? 0),
       adminCount: Number(userStats?.admins ?? 0),
       postCount: Number(postStats?.total ?? 0),
       title: parseSiteTitle(titleRow?.value_json),
       pendingMigrations: mig.pendingMigrations,
-      hasTwoFactor: Number(twoFactorRow?.total ?? 0) > 0,
+      hasTwoFactor: Number(userStats?.two_factors ?? 0) > 0,
       latencyMs: elapsed(),
     });
   } catch {
@@ -263,31 +256,29 @@ function classifyPgError(error: unknown): { status: SetupProbeStatus; detailCode
   return { status: "unreachable" };
 }
 
-async function readPgMigrationRows(client: Client): Promise<AppliedMigrationRow[]> {
+async function readPgMigrationRows(client: Client): Promise<AppliedMigrationRow[] | null> {
   const migTableRes = await client.query<{
     drizzle_tbl: string | null;
     local_tbl: string | null;
   }>(
     "SELECT to_regclass('drizzle.__drizzle_migrations')::text AS drizzle_tbl, to_regclass('__drizzle_migrations')::text AS local_tbl",
   );
-  const hasDrizzleSchemaTable = Boolean(migTableRes.rows[0]?.drizzle_tbl);
-  const hasLocalMigTable = Boolean(migTableRes.rows[0]?.local_tbl);
-  if (!hasDrizzleSchemaTable && !hasLocalMigTable) return [];
+  const tableRef = migTableRes.rows[0]?.drizzle_tbl
+    ? "drizzle.__drizzle_migrations"
+    : migTableRes.rows[0]?.local_tbl
+      ? "__drizzle_migrations"
+      : null;
+  if (!tableRef) return [];
 
-  const migSchema = hasDrizzleSchemaTable ? "drizzle" : null;
-  const colCheck = migSchema
-    ? await client.query<{ column_name: string }>(
-        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'drizzle' AND table_name = '__drizzle_migrations'",
-      )
-    : await client.query<{ column_name: string }>(
-        "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = '__drizzle_migrations'",
-      );
-  const hasName = colCheck.rows.some((c) => c.column_name === "name");
-  const tableRef = migSchema ? "drizzle.__drizzle_migrations" : "__drizzle_migrations";
-  const rowsRes = await client.query<AppliedMigrationRow>(
-    `SELECT hash, created_at${hasName ? ", name" : ""} FROM ${tableRef} ORDER BY id ASC`,
-  );
-  return rowsRes.rows;
+  try {
+    const rowsRes = await client.query<AppliedMigrationRow>(
+      `SELECT hash, created_at, name FROM ${tableRef} ORDER BY id ASC`,
+    );
+    return rowsRes.rows;
+  } catch (error) {
+    if ((error as { code?: string })?.code === "42703") return null;
+    throw error;
+  }
 }
 
 export async function inspectPostgresDatabase(
@@ -332,7 +323,7 @@ export async function inspectPostgresDatabase(
       const tableSet = new Set(tablesRes.rows.map((r) => r.tablename));
 
       // When a dedicated migrationUrl is configured, read drizzle.__drizzle_migrations through it.
-      let migrationRows: AppliedMigrationRow[];
+      let migrationRows: AppliedMigrationRow[] | null;
       if (migrationUrl && migrationUrl !== url) {
         const migConn = await connectPgClientWithNegotiation(migrationUrl, sslMode, {
           lookup: options.lookup,
@@ -350,6 +341,10 @@ export async function inspectPostgresDatabase(
         migrationRows = await readPgMigrationRows(runtimeClient);
       }
 
+      if (migrationRows === null) {
+        return { ok: false, status: "foreign_or_incompatible", latencyMs: elapsed() };
+      }
+
       const appTables = [...tableSet].filter((name) => name !== "__drizzle_migrations");
       if (appTables.length === 0 && migrationRows.length === 0) {
         return { ok: true, status: "empty", latencyMs: elapsed() };
@@ -361,9 +356,9 @@ export async function inspectPostgresDatabase(
         return { ok: false, status: "foreign_or_incompatible", latencyMs: elapsed() };
       }
 
-      const [userRes, postRes, titleRes, twoFactorColRes] = await Promise.all([
-        runtimeClient.query<{ total: number; admins: number }>(
-          "SELECT count(*)::int AS total, count(*) FILTER (WHERE role = 'admin')::int AS admins FROM users",
+      const [userRes, postRes, titleRes] = await Promise.all([
+        runtimeClient.query<{ total: number; admins: number; two_factors: number }>(
+          "SELECT count(*)::int AS total, count(*) FILTER (WHERE role = 'admin')::int AS admins, count(*) FILTER (WHERE two_factor_enabled = true)::int AS two_factors FROM users",
         ),
         runtimeClient.query<{ total: number }>(
           "SELECT count(*)::int AS total FROM posts WHERE status <> 'deleted'",
@@ -371,18 +366,7 @@ export async function inspectPostgresDatabase(
         runtimeClient.query<{ value_json: unknown }>(
           "SELECT value_json FROM site_settings WHERE key = 'title' LIMIT 1",
         ),
-        runtimeClient.query<{ exists: boolean }>(
-          "SELECT exists(SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'two_factor_enabled') AS exists",
-        ),
       ]);
-
-      let hasTwoFactor = false;
-      if (twoFactorColRes.rows[0]?.exists) {
-        const tfRes = await runtimeClient.query<{ total: number }>(
-          "SELECT count(*)::int AS total FROM users WHERE two_factor_enabled = true",
-        );
-        hasTwoFactor = Number(tfRes.rows[0]?.total ?? 0) > 0;
-      }
 
       return classifyExistingPenriaSite({
         userCount: Number(userRes.rows[0]?.total ?? 0),
@@ -390,7 +374,7 @@ export async function inspectPostgresDatabase(
         postCount: Number(postRes.rows[0]?.total ?? 0),
         title: parseSiteTitle(titleRes.rows[0]?.value_json),
         pendingMigrations: mig.pendingMigrations,
-        hasTwoFactor,
+        hasTwoFactor: Number(userRes.rows[0]?.two_factors ?? 0) > 0,
         latencyMs: elapsed(),
       });
     };

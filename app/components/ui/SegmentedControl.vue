@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string">
 import type { ClassValue } from "clsx";
 import { ref } from "vue";
-import { useInkIndicator } from "./ink-motion";
+import { useInkIndicator } from "~/composables/useInkIndicator";
 import { cn } from "./utils";
 
 export interface SegmentedOption<V extends string = string> {

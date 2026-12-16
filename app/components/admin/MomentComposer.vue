@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 import { t } from "#shared/i18n";
 import type { Moment } from "#shared/schema";
 import { Button, Checkline, Icon } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 import { adminApi } from "~/utils/admin-api";
 import { momentPatch } from "./moment-patch";
 
@@ -15,7 +15,7 @@ const props = defineProps<{
   cancel?: () => void;
 }>();
 
-const { locale } = useAdminLocale();
+const { locale } = useSiteState();
 const fileRef = ref<HTMLInputElement | null>(null);
 const inputRef = ref<HTMLTextAreaElement | null>(null);
 
@@ -89,7 +89,7 @@ function onSubmit() {
     <textarea
       ref="inputRef"
       v-model="contentMd"
-      class="w-full min-w-0 max-w-full min-h-36 resize-y leading-[1.65] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-[180ms] ease-out focus:border-secondary"
+      class="w-full min-w-0 max-w-full min-h-36 resize-y leading-[1.65] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-180 ease-out focus:border-secondary"
       rows="5"
       :aria-label="t(locale, 'navMoments')"
       :placeholder="t(locale, 'momentWrite')"
@@ -97,7 +97,7 @@ function onSubmit() {
     />
     <input
       v-model="tags"
-      class="w-full min-w-0 max-w-full min-h-[42px] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-[180ms] ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
+      class="w-full min-w-0 max-w-full min-h-[42px] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
       :aria-invalid="invalid"
       :aria-label="t(locale, 'editorMetaTags')"
       :placeholder="t(locale, 'momentTags')"
@@ -121,7 +121,7 @@ function onSubmit() {
         {{ t(locale, "editorToolImage") }}
       </Button>
       <select
-        class="min-h-[36px] px-2.5 py-1 border border-hairline rounded-[2px] bg-paper text-secondary text-[14px]/[1.5] font-sans font-ui-medium transition-colors duration-[160ms] ease-ink hover:text-ink hover:bg-inset focus:border-secondary"
+        class="min-h-[36px] px-2.5 py-1 border border-hairline rounded-[2px] bg-paper text-secondary text-[14px]/[1.5] font-sans font-ui-medium transition-colors duration-160 ease-ink hover:text-ink hover:bg-inset focus:border-secondary"
         :aria-label="t(locale, 'visibility')"
         :value="privateNote ? 'private' : 'public'"
         @change="privateNote = ($event.target as HTMLSelectElement).value === 'private'"

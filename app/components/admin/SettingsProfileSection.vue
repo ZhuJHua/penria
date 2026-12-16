@@ -3,7 +3,8 @@ import { computed, ref, watch } from "vue";
 import { t } from "#shared/i18n";
 import type { SiteSettings, UpdateSiteSettingsInput } from "#shared/schema";
 import { Button, Checkline, FeedbackNote, Field, getFieldDescribedBy } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { isValidSchemeUrl } from "./format";
 
@@ -34,7 +35,8 @@ const emit = defineEmits<{
   unauthorized: [];
 }>();
 
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 
 // Independent saved baseline: sibling section saves never wipe dirty drafts.
 const baseline = ref<SiteSettings>(props.settings);
@@ -186,7 +188,7 @@ const lockedHint = computed(() =>
 <template>
   <section
     id="site-profile"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-[180ms] ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-profile-heading"
   >

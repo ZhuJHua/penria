@@ -3,11 +3,13 @@ import { onMounted, ref } from "vue";
 import { t } from "#shared/i18n";
 import type { PageDto } from "#shared/schema";
 import { Button, ConfirmDialog, SemanticStamp } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import SessionNotice from "./SessionNotice.vue";
 
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 const items = ref<PageDto[]>([]);
 const busy = ref(true);
 const error = ref(false);
@@ -61,7 +63,7 @@ async function confirmRemove() {
         {{ t(locale, "navPages") }}
       </h1>
       <NuxtLink
-        class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[160ms] ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
+        class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
         to="/admin/pages/new"
       >
         {{ t(locale, "newPage") }}
@@ -82,7 +84,7 @@ async function confirmRemove() {
         <li
           v-for="page in items"
           :key="page.id"
-          class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-[180ms] ease-out"
+          class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
         >
           <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
             <NuxtLink
@@ -111,7 +113,7 @@ async function confirmRemove() {
           </div>
           <div class="flex flex-wrap items-center justify-start md:justify-end gap-3 min-w-0">
             <NuxtLink
-              class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-[160ms] ease-ink"
+              class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
               :to="`/admin/pages/${encodeURIComponent(page.id)}`"
             >
               {{ t(locale, "edit") }}

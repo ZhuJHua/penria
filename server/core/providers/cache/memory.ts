@@ -25,12 +25,24 @@ export class MemoryCacheProvider implements CacheProvider {
     return this.getSync<T>(key);
   }
 
+  async getAndDelete<T>(key: string): Promise<T | undefined> {
+    const value = this.getSync<T>(key);
+    this.entries.delete(key);
+    return value;
+  }
+
   async set<T>(key: string, value: T, ttlMs = Infinity): Promise<void> {
     this.setSync(key, value, ttlMs);
   }
 
   async del(key: string): Promise<void> {
     this.entries.delete(key);
+  }
+
+  async deleteByPrefix(prefix: string): Promise<void> {
+    for (const key of this.entries.keys()) {
+      if (key.startsWith(prefix)) this.entries.delete(key);
+    }
   }
 
   async incr(key: string, delta = 1, ttlMs = Infinity): Promise<number> {

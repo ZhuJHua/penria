@@ -2,9 +2,9 @@
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
 import { X } from "lucide-vue-next";
-import { nextTick, ref, useId, watch } from "vue";
+import { nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { t } from "#shared/i18n";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
 import { cn } from "./utils";
@@ -67,7 +67,7 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const { locale } = useAdminLocale();
+const { locale } = useSiteState();
 const dialogRef = ref<HTMLDialogElement | null>(null);
 const bodyRef = ref<HTMLDivElement | null>(null);
 const triggerEl = ref<HTMLElement | null>(null);
@@ -75,9 +75,8 @@ const generatedId = useId();
 const titleId = `${props.id ?? generatedId}-title`;
 
 watch(
-  () => props.open,
-  async (isOpen) => {
-    const dialog = dialogRef.value;
+  [dialogRef, () => props.open],
+  async ([dialog, isOpen]) => {
     if (!dialog) return;
 
     if (isOpen) {
@@ -107,8 +106,12 @@ watch(
       }
     }
   },
-  { flush: "post" },
+  { flush: "post", immediate: true },
 );
+
+onBeforeUnmount(() => {
+  if (dialogRef.value?.open) dialogRef.value.close();
+});
 
 function handlePointerDown(event: PointerEvent) {
   if (!props.dismissible) return;

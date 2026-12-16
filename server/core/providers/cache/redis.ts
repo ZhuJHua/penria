@@ -4,7 +4,16 @@ import type { SetupProbeStatus } from "../../../../shared/schema";
 import { createSafeLookup, type DnsLookupFn, safeSetupHost } from "../../setup/ssrf";
 import type { CacheProvider, SlidingWindowResult } from "./types";
 
-const KEY_PREFIX = "penria:";
+const DEFAULT_KEY_PREFIX = "penria:";
+
+// Atomic GET + DEL compatible with all Redis and Valkey versions.
+const GET_AND_DELETE_LUA = `
+local v = redis.call('GET', KEYS[1])
+if v then
+  redis.call('DEL', KEYS[1])
+end
+return v
+`;
 
 // Atomic INCRBY + conditional PEXPIRE so counters never leak without an expiration.
 const INCR_WITH_TTL_LUA = `
@@ -37,8 +46,14 @@ redis.call('PEXPIRE', key, window)
 return {1, 0}
 `;
 
-function prefixKey(key: string): string {
-  return `${KEY_PREFIX}${key}`;
+function normalizeKeyPrefix(prefix?: string): string {
+  const raw = prefix?.trim();
+  if (!raw) return DEFAULT_KEY_PREFIX;
+  return raw.endsWith(":") ? raw : `${raw}:`;
+}
+
+function escapeRedisGlob(value: string): string {
+  return value.replace(/[\\*?[\]]/g, "\\$&");
 }
 
 function classifyRedisError(error: unknown): SetupProbeStatus {
@@ -72,9 +87,11 @@ function redisSocket(url: string, lookup?: DnsLookupFn) {
 
 export async function createRedisCacheProvider(
   url: string,
-  options: { connectTimeoutMs?: number } = {},
+  options: { connectTimeoutMs?: number; keyPrefix?: string } = {},
 ): Promise<CacheProvider> {
   const connectTimeoutMs = options.connectTimeoutMs ?? 5_000;
+  const keyPrefix = normalizeKeyPrefix(options.keyPrefix);
+  const prefixKey = (key: string): string => `${keyPrefix}${key}`;
   const { createClient } = await import("redis");
   let connectedOnce = false;
 
@@ -129,6 +146,14 @@ export async function createRedisCacheProvider(
       if (raw === null) return undefined;
       return JSON.parse(raw) as T;
     },
+    async getAndDelete<T>(key: string): Promise<T | undefined> {
+      const raw = (await client.eval(GET_AND_DELETE_LUA, {
+        keys: [prefixKey(key)],
+        arguments: [],
+      })) as string | null;
+      if (raw === null) return undefined;
+      return JSON.parse(raw) as T;
+    },
     async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
       const encoded = JSON.stringify(value);
       if (ttlMs !== undefined && Number.isFinite(ttlMs)) {
@@ -139,6 +164,12 @@ export async function createRedisCacheProvider(
     },
     async del(key: string): Promise<void> {
       await client.del(prefixKey(key));
+    },
+    async deleteByPrefix(prefix: string): Promise<void> {
+      const match = `${escapeRedisGlob(prefixKey(prefix))}*`;
+      for await (const keys of client.scanIterator({ MATCH: match, COUNT: 200 })) {
+        if (keys.length > 0) await client.del(keys);
+      }
     },
     incr,
     async setIfAbsent<T>(key: string, value: T, ttlMs: number): Promise<boolean> {

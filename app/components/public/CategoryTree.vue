@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight } from "lucide-vue-next";
-import type { CategoryTreeNode } from "#shared/lib/reader-types";
+import type { CategoryTreeNode } from "#shared/contracts";
 
 const props = withDefaults(
   defineProps<{

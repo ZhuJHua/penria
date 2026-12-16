@@ -1,32 +1,35 @@
-import { closeSync, existsSync, openSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-sqlite";
 import { migrate } from "drizzle-orm/node-sqlite/migrator";
 
-const LOCK_WAIT_BUFFER = new Int32Array(new SharedArrayBuffer(4));
+const LOCK_ACQUIRE_TIMEOUT_MS = 10_000;
 
-function withMigrationLock<T>(dbPath: string, run: () => T): T {
+function withMigrationLock<T>(
+  dbPath: string,
+  run: () => T,
+  lockTimeoutMs = LOCK_ACQUIRE_TIMEOUT_MS,
+): T {
   if (dbPath === ":memory:") return run();
-  const lockPath = `${dbPath}.migrate.lock`;
-  const deadline = Date.now() + 10_000;
-  let fd: number | undefined;
-  while (fd === undefined) {
-    try {
-      fd = openSync(lockPath, "wx", 0o600);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST" || Date.now() >= deadline) {
-        throw error;
-      }
-      Atomics.wait(LOCK_WAIT_BUFFER, 0, 0, 25);
-    }
-  }
+  const lockDb = new DatabaseSync(`${dbPath}.migrate.lock.db`);
+  let locked = false;
   try {
-    return run();
+    lockDb.exec(`PRAGMA busy_timeout = ${Math.max(0, Math.trunc(lockTimeoutMs))}`);
+    lockDb.exec("BEGIN EXCLUSIVE");
+    locked = true;
+    const result = run();
+    lockDb.exec("COMMIT");
+    locked = false;
+    return result;
   } finally {
-    closeSync(fd);
-    rmSync(lockPath, { force: true });
+    if (locked) {
+      try {
+        lockDb.exec("ROLLBACK");
+      } catch {}
+    }
+    lockDb.close();
   }
 }
 
@@ -48,8 +51,11 @@ export function openSqlite(dbPath: string) {
       dialect: "sqlite" as const,
       sqlite,
       db,
-      migrate(migrationsFolder = defaultMigrationsFolder()) {
-        withMigrationLock(dbPath, () => migrate(db, { migrationsFolder }));
+      migrate(
+        migrationsFolder = defaultMigrationsFolder(),
+        options: { lockTimeoutMs?: number } = {},
+      ) {
+        withMigrationLock(dbPath, () => migrate(db, { migrationsFolder }), options.lockTimeoutMs);
       },
       backup: (destPath: string) => backup(sqlite, destPath),
       ping: async () => sqlite.isOpen && sqlite.prepare("SELECT 1 AS ok").get()?.ok === 1,

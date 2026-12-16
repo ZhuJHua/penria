@@ -2,7 +2,7 @@
 export type ReadSelection = (size: number) => { start: number; end: number } | null;
 
 export interface StorageProvider {
-  readonly driver: "local" | "s3";
+  readonly driver: "local";
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
   openRead(

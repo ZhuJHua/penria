@@ -1,0 +1,394 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, extname, join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+const ROOT = resolve(import.meta.dirname, "../..");
+const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".vue"]);
+const VUE_SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+
+function walkSourceFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkSourceFiles(full));
+    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(extname(entry.name))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+function toPosix(path: string): string {
+  return path.split("\\").join("/");
+}
+
+function extractScriptSources(filePath: string): { text: string; kind: ts.ScriptKind }[] {
+  const raw = readFileSync(filePath, "utf8");
+  const ext = extname(filePath);
+  if (ext !== ".vue") {
+    const kind = ext === ".tsx" ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    return [{ text: raw, kind }];
+  }
+  const blocks: { text: string; kind: ts.ScriptKind }[] = [];
+  for (const match of raw.matchAll(VUE_SCRIPT_RE)) {
+    const text = match[1];
+    if (text?.trim()) {
+      blocks.push({ text, kind: ts.ScriptKind.TS });
+    }
+  }
+  return blocks;
+}
+
+function collectImports(filePath: string): string[] {
+  const specifiers: string[] = [];
+  for (const { text, kind } of extractScriptSources(filePath)) {
+    const sf = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, kind);
+    const visit = (node: ts.Node) => {
+      if (
+        (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+        node.moduleSpecifier &&
+        ts.isStringLiteral(node.moduleSpecifier)
+      ) {
+        specifiers.push(node.moduleSpecifier.text);
+      } else if (
+        ts.isImportEqualsDeclaration(node) &&
+        ts.isExternalModuleReference(node.moduleReference) &&
+        ts.isStringLiteral(node.moduleReference.expression)
+      ) {
+        specifiers.push(node.moduleReference.expression.text);
+      } else if (
+        ts.isImportTypeNode(node) &&
+        ts.isLiteralTypeNode(node.argument) &&
+        ts.isStringLiteral(node.argument.literal)
+      ) {
+        specifiers.push(node.argument.literal.text);
+      } else if (ts.isCallExpression(node)) {
+        const arg = node.arguments[0];
+        const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
+        const isRequire = ts.isIdentifier(node.expression) && node.expression.text === "require";
+        if ((isDynamicImport || isRequire) && arg && ts.isStringLiteral(arg)) {
+          specifiers.push(arg.text);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  return specifiers;
+}
+
+function collectDomGlobalRefs(filePath: string): string[] {
+  const hits: string[] = [];
+  for (const { text, kind } of extractScriptSources(filePath)) {
+    const sf = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, kind);
+    const visit = (node: ts.Node) => {
+      if (
+        (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) &&
+        ts.isIdentifier(node.expression) &&
+        (node.expression.text === "document" || node.expression.text === "window")
+      ) {
+        hits.push(`${node.expression.text}.`);
+      } else if (ts.isIdentifier(node) && node.text === "HTMLElement") {
+        hits.push("HTMLElement");
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  return hits;
+}
+
+function resolvesInside(filePath: string, specifier: string, targetDir: string): boolean {
+  if (!specifier.startsWith(".")) return false;
+  const target = toPosix(relative(ROOT, resolve(dirname(filePath), specifier)));
+  return target === targetDir || target.startsWith(`${targetDir}/`);
+}
+
+function matchesPackage(specifier: string, pkg: string): boolean {
+  return specifier === pkg || specifier.startsWith(`${pkg}/`);
+}
+
+function isServerImport(filePath: string, specifier: string): boolean {
+  return (
+    resolvesInside(filePath, specifier, "server") ||
+    /^(?:~~|@@)\/server(?:\/|$)/.test(specifier) ||
+    /^#server(?:\/|$)/.test(specifier) ||
+    matchesPackage(specifier, "server")
+  );
+}
+
+function isAppImport(filePath: string, specifier: string): boolean {
+  return (
+    resolvesInside(filePath, specifier, "app") ||
+    /^(?:~|@)\//.test(specifier) ||
+    /^(?:~~|@@)\/app(?:\/|$)/.test(specifier) ||
+    matchesPackage(specifier, "app")
+  );
+}
+
+function isEditorLibImport(filePath: string, specifier: string): boolean {
+  return (
+    resolvesInside(filePath, specifier, "app/lib/editor") ||
+    /^(?:~|@)\/lib\/editor(?:\/|$)/.test(specifier) ||
+    /^(?:~~|@@)\/app\/lib\/editor(?:\/|$)/.test(specifier)
+  );
+}
+
+const FORBIDDEN_SHARED_PACKAGES = [
+  "vue",
+  "@vue",
+  "nuxt",
+  "#app",
+  "#imports",
+  "nitro",
+  "nitropack",
+  "drizzle-orm",
+  "pg",
+  "node:sqlite",
+  "sqlite",
+  "@tiptap/vue-3",
+  "better-auth",
+  "@better-auth",
+  "redis",
+  "sharp",
+  "shiki",
+  "@shikijs",
+  "sanitize-html",
+  "cn-font-split",
+] as const;
+
+function isForbiddenSharedImport(filePath: string, specifier: string): boolean {
+  return (
+    isServerImport(filePath, specifier) ||
+    isAppImport(filePath, specifier) ||
+    FORBIDDEN_SHARED_PACKAGES.some((pkg) => matchesPackage(specifier, pkg))
+  );
+}
+
+function isForbiddenPublicImport(filePath: string, specifier: string): boolean {
+  return (
+    matchesPackage(specifier, "@tiptap") ||
+    matchesPackage(specifier, "shiki") ||
+    matchesPackage(specifier, "@shikijs") ||
+    isEditorLibImport(filePath, specifier)
+  );
+}
+
+describe("static architecture boundaries", () => {
+  it("enforces shared/ import policy helper rules", () => {
+    const sharedFile = join(ROOT, "shared/editor/schema/index.ts");
+
+    for (const forbidden of [
+      "pg",
+      "pg/lib/client",
+      "node:sqlite",
+      "sqlite",
+      "@tiptap/vue-3",
+      "@tiptap/vue-3/menus",
+      "better-auth",
+      "redis",
+      "sharp",
+      "shiki",
+      "@shikijs/core",
+      "sanitize-html",
+      "cn-font-split",
+    ]) {
+      expect(isForbiddenSharedImport(sharedFile, forbidden)).toBe(true);
+    }
+
+    for (const allowed of [
+      "@tiptap/core",
+      "@tiptap/starter-kit",
+      "zod",
+      "./local",
+      "#shared/lib/theme",
+    ]) {
+      expect(isForbiddenSharedImport(sharedFile, allowed)).toBe(false);
+    }
+  });
+
+  it("keeps shared/ free of server, app, framework, DB imports, and DOM globals", () => {
+    const sharedFiles = walkSourceFiles(join(ROOT, "shared"));
+    expect(sharedFiles.length).toBeGreaterThan(0);
+
+    const violations: string[] = [];
+    for (const file of sharedFiles) {
+      const rel = toPosix(relative(ROOT, file));
+      for (const spec of collectImports(file)) {
+        if (isForbiddenSharedImport(file, spec)) {
+          violations.push(`${rel}: forbidden import "${spec}"`);
+        }
+      }
+      for (const ref of collectDomGlobalRefs(file)) {
+        violations.push(`${rel}: forbidden browser DOM global "${ref}"`);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("prevents app/ from importing server/", () => {
+    const appFiles = walkSourceFiles(join(ROOT, "app"));
+    expect(appFiles.length).toBeGreaterThan(0);
+
+    const violations: string[] = [];
+    for (const file of appFiles) {
+      const rel = toPosix(relative(ROOT, file));
+      for (const spec of collectImports(file)) {
+        if (isServerImport(file, spec)) {
+          violations.push(`${rel}: forbidden server import "${spec}"`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("keeps public pages, layouts, shared app helpers, UI/public components, and error page free of @tiptap, shiki, and ~/lib/editor", () => {
+    const publicPages = walkSourceFiles(join(ROOT, "app/pages")).filter((file) => {
+      const rel = toPosix(relative(ROOT, file));
+      return !rel.startsWith("app/pages/admin/") && rel !== "app/pages/setup.vue";
+    });
+    const publicFiles = [
+      ...publicPages,
+      join(ROOT, "app/app.vue"),
+      join(ROOT, "app/layouts/public.vue"),
+      ...walkSourceFiles(join(ROOT, "app/components/public")),
+      ...walkSourceFiles(join(ROOT, "app/components/ui")),
+      ...walkSourceFiles(join(ROOT, "app/composables")),
+      ...walkSourceFiles(join(ROOT, "app/utils")),
+      join(ROOT, "app/error.vue"),
+    ];
+    expect(publicFiles.length).toBeGreaterThan(0);
+
+    const violations: string[] = [];
+    for (const file of publicFiles) {
+      const rel = toPosix(relative(ROOT, file));
+      for (const spec of collectImports(file)) {
+        if (isForbiddenPublicImport(file, spec)) {
+          violations.push(`${rel}: forbidden public import "${spec}"`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("follows both from and side-effect static chunk imports while ignoring dynamic imports", () => {
+    const sample =
+      'import{a}from"./a.js";export*from"./b.js";import"./c.js";import "./d.js";const lazy=()=>import("./lazy.js");';
+    const matches = Array.from(sample.matchAll(STATIC_CHUNK_IMPORT_RE), (m) => m[1]);
+    expect(matches).toEqual(["a.js", "b.js", "c.js", "d.js"]);
+  });
+});
+
+interface ManifestResource {
+  resourceType?: string;
+  file?: string;
+  isEntry?: boolean;
+}
+
+interface PrecomputedManifest {
+  dependencies: Record<
+    string,
+    {
+      scripts?: Record<string, ManifestResource>;
+      preload?: Record<string, ManifestResource>;
+    }
+  >;
+}
+
+const NUXT_CLIENT_DIR = join(ROOT, ".output/public/_nuxt");
+const HAS_BUILT_CLIENT = existsSync(NUXT_CLIENT_DIR);
+const CLIENT_MANIFEST_PATH = join(ROOT, ".output/server/_chunks/precomputed.mjs");
+const STATIC_CHUNK_IMPORT_RE = /(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/g;
+const FORBIDDEN_PUBLIC_BUNDLE_MARKERS: readonly { name: string; pattern: RegExp }[] = [
+  { name: "@tiptap / tiptap", pattern: /tiptap/i },
+  { name: "ProseMirror", pattern: /prosemirror/i },
+  { name: "shiki", pattern: /@shikijs|\bshiki\b/i },
+];
+
+function collectTransitiveStaticChunks(initialFiles: Set<string>, clientDir: string): Set<string> {
+  const visited = new Set<string>();
+  const queue = [...initialFiles];
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+    if (visited.has(file)) continue;
+    const fullPath = join(clientDir, file);
+    if (!existsSync(fullPath)) continue;
+    visited.add(file);
+    const code = readFileSync(fullPath, "utf8");
+    for (const match of code.matchAll(STATIC_CHUNK_IMPORT_RE)) {
+      const imported = match[1];
+      if (imported && !visited.has(imported)) {
+        queue.push(imported);
+      }
+    }
+  }
+  return visited;
+}
+
+describe.skipIf(!HAS_BUILT_CLIENT)(
+  HAS_BUILT_CLIENT
+    ? "built client bundle boundaries (.output/public/_nuxt)"
+    : "built client bundle boundaries (skipped: run `pnpm build` to generate .output/public/_nuxt)",
+  () => {
+    it("excludes @tiptap and shiki from public reader initial chunks", async () => {
+      expect(existsSync(CLIENT_MANIFEST_PATH)).toBe(true);
+      const loaded = (await import(pathToFileURL(CLIENT_MANIFEST_PATH).href)) as {
+        default: PrecomputedManifest;
+      };
+      const deps = loaded.default.dependencies;
+
+      const publicKeys = Object.keys(deps).filter((key) => {
+        if (key === "layouts/public.vue") return true;
+        if (
+          key.startsWith("pages/") &&
+          !key.startsWith("pages/admin/") &&
+          key !== "pages/setup.vue"
+        ) {
+          return true;
+        }
+        const scripts = Object.values(deps[key]?.scripts ?? {});
+        return scripts.some((item) => item.isEntry);
+      });
+      expect(publicKeys.length).toBeGreaterThan(0);
+
+      const directPublicJs = new Set<string>();
+      for (const key of publicKeys) {
+        const entry = deps[key];
+        for (const bucket of [entry?.scripts, entry?.preload]) {
+          for (const item of Object.values(bucket ?? {})) {
+            if (item.resourceType === "script" && item.file?.endsWith(".js")) {
+              directPublicJs.add(item.file);
+            }
+          }
+        }
+      }
+
+      const publicChunks = collectTransitiveStaticChunks(directPublicJs, NUXT_CLIENT_DIR);
+      expect(publicChunks.size).toBeGreaterThan(0);
+
+      const violations: string[] = [];
+      for (const file of publicChunks) {
+        const code = readFileSync(join(NUXT_CLIENT_DIR, file), "utf8");
+        for (const marker of FORBIDDEN_PUBLIC_BUNDLE_MARKERS) {
+          if (marker.pattern.test(code)) {
+            violations.push(`${file}: contains ${marker.name}`);
+          }
+        }
+      }
+      expect(violations).toEqual([]);
+
+      // Shiki is server-only and must never appear in any built client chunk.
+      const allClientJs = readdirSync(NUXT_CLIENT_DIR).filter((name) => name.endsWith(".js"));
+      const shikiLeaks = allClientJs.filter((file) =>
+        /@shikijs|\bshiki\b/i.test(readFileSync(join(NUXT_CLIENT_DIR, file), "utf8")),
+      );
+      expect(shikiLeaks).toEqual([]);
+    });
+  },
+);

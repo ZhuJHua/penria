@@ -1,9 +1,10 @@
+import type { PublicArticlePost } from "../../shared/contracts";
 import { collectCategoryAncestors, type PostViewer } from "../core";
 import { getAdmin } from "./access";
 import { unlockToken } from "./post-access";
 import { getRuntime } from "./runtime";
 
-async function getDraft(slug: string) {
+async function getDraft(slug: string): Promise<PublicArticlePost | null> {
   const runtime = await getRuntime();
   const row = await runtime.repositories.posts.findBySlug(slug);
   // A pending slug change lives only in the snapshot until publication.
@@ -40,7 +41,8 @@ async function getDraft(slug: string) {
 
 export async function getArticle(request: Request, slug: string, mode: string | null) {
   const admin = await getAdmin(request.headers, { disableRefresh: true });
-  const preview = admin && (mode === "draft" || mode === "published") ? mode : null;
+  const preview: "draft" | "published" | null =
+    admin && (mode === "draft" || mode === "published") ? mode : null;
   const runtime = await getRuntime();
   const viewer: PostViewer = { isAdmin: !!admin };
   let result = preview === "draft" ? null : await runtime.posts.resolveBySlug(slug, viewer);
@@ -52,10 +54,7 @@ export async function getArticle(request: Request, slug: string, mode: string | 
   const readable = result?.kind === "readable" ? result.post : null;
   const post = preview === "draft" ? await getDraft(slug) : readable;
   if (!post) return null;
-  const article =
-    readable && !preview
-      ? { post: readable, comments: await runtime.comments.listPublic(post.id, viewer) }
-      : null;
+  const comments = readable && !preview ? await runtime.comments.listPublic(post.id, viewer) : null;
   const needsCounts = post.tags.length > 0 && readable?.visibility !== "public";
   const taxonomy = post.category || needsCounts ? await runtime.getPublicTaxonomy() : null;
   const linkableTags = needsCounts
@@ -72,7 +71,9 @@ export async function getArticle(request: Request, slug: string, mode: string | 
     preview,
     trail,
     linkableTags,
-    article,
-    allowTurnstile: Boolean(article?.post.allowComments && runtime.config.auth.turnstile?.siteKey),
+    comments,
+    allowTurnstile: Boolean(
+      comments !== null && readable?.allowComments && runtime.config.auth.turnstile?.siteKey,
+    ),
   };
 }

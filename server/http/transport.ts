@@ -1,4 +1,7 @@
-import type { IncomingMessage } from "node:http";
+export interface TransportRequest {
+  headers: Record<string, string | string[] | undefined>;
+  socket?: { remoteAddress?: string } | null;
+}
 
 export const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
@@ -10,7 +13,7 @@ export const securityHeaders = {
 
 export const hsts = "max-age=31536000; includeSubDomains";
 
-export function captureTransport(req: IncomingMessage) {
+export function captureTransport(req: TransportRequest) {
   const proxyHeaders: Record<string, string> = {};
   for (const name of [
     "x-forwarded-host",
@@ -22,5 +25,5 @@ export function captureTransport(req: IncomingMessage) {
     const value = req.headers[name];
     if (typeof value === "string") proxyHeaders[name] = value;
   }
-  return { rawRemoteAddress: req.socket.remoteAddress, proxyHeaders };
+  return { rawRemoteAddress: req.socket?.remoteAddress, proxyHeaders };
 }

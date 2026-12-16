@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { PublicPostSummary } from "#shared/contracts";
 import { formatIsoDate, type Locale, tf } from "#shared/i18n";
-import type { PublicPostSummary } from "#shared/lib/reader-types";
 
 const props = defineProps<{
   post: Pick<PublicPostSummary, "publishedAt" | "readingTimeMinutes" | "tags" | "category">;

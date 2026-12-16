@@ -1,5 +1,6 @@
 export {
   CLIENT_IP_HEADER,
+  createAuthSecondaryStorage,
   createPenriaAuth,
   runWithPasswordRotationLock,
 } from "./auth";
@@ -9,6 +10,7 @@ export {
   type PenriaDatabaseClient,
   type PenriaRuntime,
   type PenriaSqliteClient,
+  resolveRedisKeyPrefix,
 } from "./bootstrap";
 export {
   exportSanitizedSiteYaml,
@@ -84,6 +86,16 @@ export {
   type PublicCommentDTO,
   type TurnstileVerifier,
 } from "./services/comments";
+export {
+  createDocumentRenderer,
+  type DocumentRenderer,
+  type DocumentRenderResult,
+  EMPTY_TIPTAP_DOC,
+  measureDocument,
+  renderDocumentForStorage,
+  rerenderOutdatedRepoDocuments,
+  resolveDocumentTitle,
+} from "./services/documents";
 export { EngagementService } from "./services/engagement";
 export {
   deriveVariableWeights,
@@ -116,11 +128,10 @@ export {
 export {
   type AdminPostDetail,
   type AdminPostSummary,
-  type ArchiveGroup,
   type DiscardDraftResult,
-  EMPTY_TIPTAP_DOC,
   type FrontPageData,
   getEffectivePostStatus,
+  groupPostsByMonth,
   type MediaSummary,
   PostService,
   type PublicPostDetail,
@@ -154,3 +165,4 @@ export {
   type DnsLookupFn,
   isBlockedSetupIp,
 } from "./setup/ssrf";
+export { markSchemaParsed, parseSchemaOnce } from "./validation";

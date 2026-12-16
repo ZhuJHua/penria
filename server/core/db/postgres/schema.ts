@@ -44,7 +44,6 @@ export const users = pgTable("users", {
   emailVerified: flag("email_verified").notNull().default(false),
   image: text("image"),
   role: text("role").notNull().default("user"),
-  preferredLocale: text("preferred_locale").notNull().default("zh-CN"),
   twoFactorEnabled: flag("two_factor_enabled").notNull().default(false),
   ...timestamps(),
 });
@@ -161,7 +160,7 @@ export const media = pgTable("media", {
   visibility: text("visibility", { enum: ["private", "public"] })
     .notNull()
     .default("private"),
-  storageDriver: text("storage_driver", { enum: ["local", "s3"] }).notNull(),
+  storageDriver: text("storage_driver", { enum: ["local"] }).notNull(),
   storageKey: text("storage_key").notNull(),
   originalName: text("original_name").notNull(),
   mimeType: text("mime_type").notNull(),
@@ -256,6 +255,7 @@ export const posts = pgTable(
     check("posts_private_password", sql`${t.visibility} <> 'private' or ${t.passwordHash} is null`),
     index("idx_posts_discovery").on(t.status, t.visibility, desc(t.pinned), desc(t.publishedAt)),
     index("idx_posts_status_published").on(t.status, desc(t.pinned), desc(t.publishedAt)),
+    index("idx_posts_admin_updated").on(desc(t.updatedAt), desc(t.id)),
     index("idx_posts_category").on(t.categoryId),
   ],
 );
@@ -271,9 +271,6 @@ export const outboxEvents = pgTable("outbox_events", {
   postId: postId(),
   postVersion: integer("post_version").notNull(),
   payloadJson: json<unknown>("payload_json"),
-  attempts: integer("attempts").notNull().default(0),
-  nextRetryAt: now("next_retry_at"),
-  status: text("status").notNull().default("pending"),
   createdAt: now("created_at"),
 });
 export const idempotencyKeys = pgTable("idempotency_keys", {

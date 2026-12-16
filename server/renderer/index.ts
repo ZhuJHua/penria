@@ -5,11 +5,7 @@ import {
   renderToHTMLString,
 } from "@tiptap/static-renderer/pm/html-string";
 import sanitizeHtml from "sanitize-html";
-import {
-  createCssVariablesTheme,
-  createHighlighterCore,
-  type HighlighterCore,
-} from "shiki/dist/core.mjs";
+import { createCssVariablesTheme, createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { type BundledLanguage, bundledLanguages } from "shiki/langs";
 import { createPenriaSchemaExtensions, extractLeadHeading } from "../../shared/editor/schema";
@@ -24,10 +20,14 @@ import type { TiptapDoc } from "../../shared/schema";
 
 import { createMathRenderer } from "./math";
 
-export { countCommentLinks, renderCommentMarkdown } from "./comment";
+export {
+  countCommentLinks,
+  renderCommentMarkdown,
+  renderCommentMarkdownWithMeta,
+} from "./comment";
 export { hasMermaidDiagram, hasRenderedMath } from "./math";
 export { extractMomentMediaIds, renderMomentMarkdown } from "./moment";
-export const RENDERER_VERSION = "v5";
+export const RENDERER_VERSION = "v1";
 
 interface RenderOptions {
   stripLeadingH1Title?: string;
@@ -60,6 +60,9 @@ async function getHighlighterFor(lang: BundledLanguage): Promise<HighlighterCore
     themes: [shikiTheme],
     langs: [],
     engine: createJavaScriptRegexEngine({ forgiving: true }),
+  }).catch((error) => {
+    highlighterPromise = undefined;
+    throw error;
   });
   const highlighter = await highlighterPromise;
   let load = langLoads.get(lang);

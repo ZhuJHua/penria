@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Heart } from "lucide-vue-next";
+import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
-import type { CommentPolicySummary, PublicCommentItem } from "#shared/lib/reader-types";
 import ArticleComments from "~/components/public/ArticleComments.vue";
 
 const props = defineProps<{

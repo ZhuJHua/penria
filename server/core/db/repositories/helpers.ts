@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { extractMomentMediaIds } from "../../../../shared/editor/markdown/moment-media";
 import { countTextWords, extractReferencedMediaIds } from "../../../../shared/editor/schema";
 import {
   type SiteSettings,
@@ -6,7 +7,6 @@ import {
   type TiptapDoc,
   type WithdrawPostInput,
 } from "../../../../shared/schema";
-import { extractMomentMediaIds } from "../../../renderer";
 import { CommentError, PostError, TaxonomyError } from "../../errors";
 import { resolveAccess } from "../../services/post-access";
 import type {
@@ -55,6 +55,14 @@ export function generateShortId(): string {
     }
   }
   return result;
+}
+
+export function escapeLikePattern(term: string): string {
+  return term.replace(/[\\%_]/g, "\\$&");
+}
+
+export function splitSearchTerms(search: string | undefined): string[] {
+  return search ? search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean) : [];
 }
 
 export function slugifyTaxonomy(name: string): string {

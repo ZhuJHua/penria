@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { CategorySummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
-import type { CategorySummary } from "#shared/lib/reader-types";
 
 defineProps<{
   locale: Locale;

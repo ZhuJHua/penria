@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { t } from "#shared/i18n";
 import MomentsView from "~/components/admin/MomentsView.vue";
-import { useAdminLocale } from "~/composables/useAdminLocale";
+import { useSiteState } from "~/composables/useSiteState";
 
 definePageMeta({
   layout: "admin",
 });
 
-const { site, locale } = useAdminLocale();
+const { site, locale } = useSiteState();
 useHead(() => ({
   title: `${t(locale.value, "navMoments")} · ${site.value.title}`,
 }));

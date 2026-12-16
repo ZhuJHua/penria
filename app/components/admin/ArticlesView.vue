@@ -13,6 +13,12 @@ import {
   Undo2,
 } from "lucide-vue-next";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import type {
+  AdminPostSummary,
+  AdminPostsListResponse,
+  CategorySummary,
+  CategoryTreeNode,
+} from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n";
 import {
   ActionMenu,
@@ -25,15 +31,9 @@ import {
   Icon,
   SemanticStamp,
 } from "~/components/ui";
-import { type FeedbackTone, useAdminLocale } from "~/composables/useAdminLocale";
-import {
-  AdminApiError,
-  type AdminPostSummary,
-  type AdminPostsListResponse,
-  adminApi,
-  type CategoryRecord,
-  type CategoryTreeNode,
-} from "~/utils/admin-api";
+import { useSiteState } from "~/composables/useSiteState";
+import { type FeedbackTone, useToast } from "~/composables/useToast";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { collectCategoryBranchIds, flattenCategoryTree } from "./format";
 import SessionNotice from "./SessionNotice.vue";
 
@@ -60,7 +60,8 @@ interface ArticlesSearch {
 
 const route = useRoute();
 const router = useRouter();
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 
 function parseRouteQuery(): ArticlesSearch {
   const rawStatus =
@@ -79,7 +80,7 @@ const urlQuery = computed(() => filters.value.q);
 
 const searchInput = ref(urlQuery.value);
 const data = ref<AdminPostsListResponse | null>(null);
-const categories = ref<CategoryRecord[]>([]);
+const categories = ref<CategorySummary[]>([]);
 const categoryTree = ref<CategoryTreeNode[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
@@ -385,7 +386,7 @@ function resolveNextFocusTarget() {
       </h1>
       <NuxtLink
         ref="newPostLinkRef"
-        class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-[160ms] ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
+        class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
         to="/admin/posts/new"
       >
         <Icon :icon="Plus" :size="15" />
@@ -468,7 +469,7 @@ function resolveNextFocusTarget() {
           <li
             v-for="(post, index) in filteredPosts"
             :key="post.id"
-            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(130px,210px)] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-[180ms] ease-out"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(130px,210px)] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
             :data-post-row="post.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
@@ -535,7 +536,7 @@ function resolveNextFocusTarget() {
                 </SemanticStamp>
                 <a
                   v-if="post.liveSlug"
-                  class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-[160ms] ease-ink"
+                  class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
                   :href="`/posts/${encodeURIComponent(post.liveSlug)}`"
                   target="_blank"
                   rel="noopener noreferrer"

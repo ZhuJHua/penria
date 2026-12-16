@@ -3,10 +3,11 @@ import { H3Event } from "nitro/h3";
 import { describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../app/utils/admin-api";
 import { unlockMessage } from "../../shared/lib/unlock-message";
-import { penriaConfigSchema } from "../../shared/schema";
+import { createPostSchema, penriaConfigSchema, updatePostDraftSchema } from "../../shared/schema";
 import unlock from "../api/posts/[id]/unlock.post";
-import { CLIENT_IP_HEADER, FontError, PostError, resolveAccess } from "../core";
+import { CLIENT_IP_HEADER, FontError, PostError, parseSchemaOnce, resolveAccess } from "../core";
 import { securityMiddleware } from "../middleware/00-security";
+import { parseJsonBody } from "./access";
 import {
   handleGetMyPendingComments,
   handleGetPublicComments,
@@ -14,6 +15,7 @@ import {
 } from "./comments";
 import { handleAdminDeleteFont, handleAdminUpdateFontWeights } from "./fonts";
 import { readMedia } from "./media";
+import { getPageData } from "./page";
 import { handleAdminWithdrawPost, handleLike, handleRecordView } from "./posts";
 import { handlePublicPage, handlePublicPost } from "./public";
 import { prepareBoundedRequest, resolveMaxBodyBytes, resolveTrustedClientIp } from "./request";
@@ -50,7 +52,8 @@ const openRead = vi.fn(
     };
   },
 );
-const listPublic = vi.fn(async () => []);
+const listPublic = vi.fn<() => Promise<unknown[]>>(async () => []);
+const resolveBySlug = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
 const published = {
   id: "id",
   status: "published",
@@ -61,11 +64,20 @@ const published = {
 };
 const remove = vi.fn();
 const updateWeights = vi.fn();
-const getSession = vi.fn(async ({ headers }: { headers: Headers }) => ({
+const getSession = vi.fn<
+  ({ headers }: { headers: Headers }) => Promise<{
+    headers: Headers;
+    response: { user: { id?: string; role: string } } | null;
+  }>
+>(async ({ headers }) => ({
   headers: new Headers(),
   response: headers.get("cookie")?.includes("session=valid") ? { user: { role: "admin" } } : null,
 }));
 const setupRequired = vi.fn(() => true);
+const getPublicSettings = vi.fn(async () => undefined);
+const listNavPages = vi.fn(async () => [{ slug: "about", title: "About" }]);
+const hasPublicMoments = vi.fn(async () => true);
+const listAdminMoments = vi.fn(async () => []);
 
 vi.mock("./runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./runtime")>()),
@@ -73,7 +85,7 @@ vi.mock("./runtime", async (importOriginal) => ({
   getRuntime: async () => ({
     config,
     posts: {
-      resolveBySlug: async () => null,
+      resolveBySlug,
       withdraw,
       reconcileScheduledIfDue: async () => false,
     },
@@ -119,6 +131,11 @@ vi.mock("./runtime", async (importOriginal) => ({
     isSetupRequired: setupRequired,
     getConfig: () => config,
     getSetupState: () => ({ lockedByEnv: { baseUrl: false } }),
+    getRuntime: () => ({
+      settings: { getPublic: getPublicSettings },
+      pages: { listNavPages },
+      moments: { hasPublicMoments, listAdmin: listAdminMoments },
+    }),
   }),
 }));
 
@@ -127,10 +144,11 @@ function makeEvent(
   options?: { remoteAddress?: string; params?: Record<string, string> },
 ) {
   const req = request as Request & {
-    runtime?: { node?: { req: IncomingMessage } };
+    runtime?: { name: "node"; node?: { req: IncomingMessage } };
   };
   if (options?.remoteAddress) {
     req.runtime = {
+      name: "node",
       node: {
         req: {
           headers: {},
@@ -309,8 +327,7 @@ describe("route-aware body limits", () => {
         else await parsed;
         return new Response(null, { status: 400 });
       })) as Response;
-      expect(event.context.clientIp).toBe(remote);
-      expect(event.context.bodyLimitExceeded?.()).toBe(true);
+      expect(event.context.boundedRequest?.headers.get(CLIENT_IP_HEADER)).toBe(remote);
       expect(response?.status).toBe(413);
     }
   });
@@ -463,6 +480,33 @@ describe("CSRF", () => {
 });
 
 describe("responses", () => {
+  it("skips navigation queries when ?nav=0 or admin/setup routes are requested", async () => {
+    listNavPages.mockClear();
+    hasPublicMoments.mockClear();
+    listAdminMoments.mockClear();
+    getSession.mockClear();
+
+    for (const path of ["/api/public/site?nav=0", "/admin", "/admin/posts", "/setup"]) {
+      const page = await getPageData(
+        new Request(`${baseUrl}${path}`, { headers: { cookie: "session=valid" } }),
+      );
+      expect(page.navigation, path).toBeUndefined();
+    }
+    expect(listNavPages).not.toHaveBeenCalled();
+    expect(hasPublicMoments).not.toHaveBeenCalled();
+    expect(listAdminMoments).not.toHaveBeenCalled();
+    expect(getSession).not.toHaveBeenCalled();
+
+    const publicPage = await getPageData(new Request(`${baseUrl}/api/public/site`));
+    expect(publicPage.navigation).toEqual({
+      pages: [{ slug: "about", title: "About" }],
+      admin: false,
+      moments: true,
+    });
+    expect(listNavPages).toHaveBeenCalledOnce();
+    expect(hasPublicMoments).toHaveBeenCalledOnce();
+  });
+
   it("does not refresh sessions on internal article and page reads", async () => {
     const request = new Request(`${baseUrl}/example?preview=draft`, {
       headers: { cookie: "session=valid" },
@@ -476,6 +520,140 @@ describe("responses", () => {
     }
     await pageRedirect(request, new URL("/admin", baseUrl), "/admin", false);
     expect(getSession.mock.calls.at(-1)?.[0]).not.toHaveProperty("query");
+  });
+
+  it("serializes PublicPostResponse without duplicating article.post", async () => {
+    const samplePost = {
+      id: "01J00000000000000000000001",
+      slug: "single-payload",
+      title: "Single Payload",
+      excerpt: "Summary",
+      cover: null,
+      category: null,
+      tags: [],
+      pinned: false,
+      wordCount: 42,
+      readingTimeMinutes: 1,
+      viewCount: 10,
+      likeCount: 3,
+      commentCount: 1,
+      publishedAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+      visibility: "public" as const,
+      passwordProtected: false,
+      contentHtml: "<p>Rendered once</p>",
+      toc: [{ id: "h1", level: 2, text: "Section" }],
+      allowComments: true,
+      authorName: "Admin",
+      neighbors: { prev: null, next: null },
+    };
+    const sampleComment = {
+      id: "01J00000000000000000000002",
+      targetKind: "post" as const,
+      targetId: samplePost.id,
+      postId: samplePost.id,
+      pageId: null,
+      rootId: null,
+      replyToId: null,
+      replyToAuthorName: null,
+      isAuthor: false,
+      authorName: "Reader",
+      authorUrl: null,
+      avatarHash: null,
+      contentHtml: "<p>Hi</p>",
+      status: "approved" as const,
+      createdAt: "2026-01-03T00:00:00.000Z",
+    };
+
+    resolveBySlug.mockResolvedValueOnce({ kind: "readable", post: samplePost });
+    listPublic.mockResolvedValueOnce([sampleComment]);
+    const liveRes = await handlePublicPost(
+      new Request(`${baseUrl}/api/public/posts/single-payload`),
+      "single-payload",
+    );
+    expect(liveRes.status).toBe(200);
+    const liveBody = (await liveRes.json()) as Record<string, unknown>;
+    expect(liveBody.kind).toBe("readable");
+    expect(liveBody.post).toEqual(samplePost);
+    expect(liveBody.comments).toEqual([sampleComment]);
+    expect("article" in liveBody).toBe(false);
+
+    resolveBySlug.mockResolvedValueOnce({ kind: "readable", post: samplePost });
+    const previewRes = await handlePublicPost(
+      new Request(`${baseUrl}/api/public/posts/single-payload?preview=published`, {
+        headers: { cookie: "session=valid" },
+      }),
+      "single-payload",
+    );
+    expect(previewRes.status).toBe(200);
+    const previewBody = (await previewRes.json()) as Record<string, unknown>;
+    expect(previewBody.kind).toBe("readable");
+    expect(previewBody.preview).toBe("published");
+    expect(previewBody.comments).toBeNull();
+    expect(previewBody.allowTurnstile).toBe(false);
+    expect("article" in previewBody).toBe(false);
+
+    resolveBySlug.mockResolvedValueOnce({
+      kind: "locked",
+      id: samplePost.id,
+      title: samplePost.title,
+      visibility: "public",
+    });
+    const lockedRes = await handlePublicPost(
+      new Request(`${baseUrl}/api/public/posts/single-payload`),
+      "single-payload",
+    );
+    expect(lockedRes.status).toBe(200);
+    expect(await lockedRes.json()).toEqual({
+      kind: "locked",
+      id: samplePost.id,
+      title: samplePost.title,
+      visibility: "public",
+    });
+  });
+
+  it("skips redundant Zod re-parsing for objects already validated by parseJsonBody", async () => {
+    const req = new Request(`${baseUrl}/api/admin/posts`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Single Parse",
+        contentJson: {
+          type: "doc",
+          attrs: { v: 3 },
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }],
+        },
+      }),
+    });
+    const parsed = await parseJsonBody(req, createPostSchema);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const createParseSpy = vi.spyOn(createPostSchema, "parse");
+    const updateParseSpy = vi.spyOn(updatePostDraftSchema, "parse");
+    try {
+      // Already parsed by parseJsonBody with createPostSchema: returns the same reference without re-parsing.
+      expect(parseSchemaOnce(createPostSchema, parsed.data)).toBe(parsed.data);
+      expect(createParseSpy).not.toHaveBeenCalled();
+
+      // A different schema still validates even when given an object validated by another schema.
+      expect(() => parseSchemaOnce(updatePostDraftSchema, parsed.data)).toThrow();
+      expect(updateParseSpy).toHaveBeenCalledTimes(1);
+
+      // Direct unparsed input still validates and applies schema defaults.
+      const direct = parseSchemaOnce(createPostSchema, { title: "Direct" });
+      expect(createParseSpy).toHaveBeenCalledTimes(1);
+      expect(direct).toMatchObject({
+        title: "Direct",
+        visibility: "public",
+        status: "draft",
+        allowComments: true,
+        pinned: false,
+      });
+    } finally {
+      createParseSpy.mockRestore();
+      updateParseSpy.mockRestore();
+    }
   });
 
   it("redirects only page paths during setup", async () => {
@@ -606,11 +784,11 @@ describe("responses", () => {
     expect(media.headers.get("content-security-policy")).toBe("sandbox, frame-ancestors 'none'");
     expect(media.headers.has("strict-transport-security")).toBe(false);
 
-    const astroHtml = new Response("", {
+    const docHtml = new Response("", {
       headers: { "content-type": "text/html", "content-security-policy": "default-src 'self'" },
     });
     expect(
-      secureResponse(astroHtml, "/posts/hello", true).headers.get("content-security-policy"),
+      secureResponse(docHtml, "/posts/hello", true).headers.get("content-security-policy"),
     ).toBe("default-src 'self', frame-ancestors 'none'");
 
     const authApi = new Response("{}", { headers: { "content-type": "application/json" } });
@@ -725,7 +903,6 @@ describe("reader access", () => {
         handleGetMyPendingComments(get, target),
         handleSubmitComment(post, target),
         handleLike(get, "id"),
-        handleLike(post, "id"),
         handleLike(write({}, "PUT"), "id"),
         handleRecordView(post, "id"),
       ]);

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { meilisearchUrlSchema, type SetupProbeStatus } from "../../../../shared/schema";
 import { SearchUnavailableError } from "../../errors";
 import type { DnsLookupFn } from "../../setup/ssrf";
@@ -14,6 +15,15 @@ interface MeiliTaskResponse {
   uid?: number;
   status?: "enqueued" | "processing" | "succeeded" | "failed" | "canceled";
   error?: { code?: string; message?: string };
+}
+
+class MeiliStatusError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
 }
 
 async function readCappedText(response: Response, maxBytes: number): Promise<string> {
@@ -133,20 +143,26 @@ export class MeilisearchProvider implements SearchProvider {
     }
   }
 
-  async ensureIndex(): Promise<void> {
-    const encoded = encodeURIComponent(this.indexName);
+  private async createIndexIfMissing(indexUid: string): Promise<void> {
     const created = await this.requestJson<MeiliTaskResponse>("/indexes", {
       method: "POST",
-      body: JSON.stringify({ uid: this.indexName, primaryKey: "id" }),
+      body: JSON.stringify({ uid: indexUid, primaryKey: "id" }),
     });
     if (created.status >= 200 && created.status < 300 && created.data?.taskUid !== undefined) {
       await this.waitForTask(created.data.taskUid, {
         ignoreErrorCodes: ["index_already_exists"],
       });
     } else if (created.data?.error?.code !== "index_already_exists" && created.status !== 409) {
-      throw new Error(`Meilisearch create index failed (${created.status})`);
+      throw new MeiliStatusError(
+        `Meilisearch create index failed (${created.status})`,
+        created.status,
+      );
     }
+  }
 
+  private async configureIndex(indexUid: string): Promise<void> {
+    await this.createIndexIfMissing(indexUid);
+    const encoded = encodeURIComponent(indexUid);
     const settings = await this.requestJson<MeiliTaskResponse>(`/indexes/${encoded}/settings`, {
       method: "PATCH",
       body: JSON.stringify({
@@ -155,9 +171,28 @@ export class MeilisearchProvider implements SearchProvider {
       }),
     });
     if (settings.status < 200 || settings.status >= 300 || settings.data?.taskUid === undefined) {
-      throw new Error(`Meilisearch update settings failed (${settings.status})`);
+      throw new MeiliStatusError(
+        `Meilisearch update settings failed (${settings.status})`,
+        settings.status,
+      );
     }
     await this.waitForTask(settings.data.taskUid);
+  }
+
+  private async deleteIndex(indexUid: string): Promise<void> {
+    const encoded = encodeURIComponent(indexUid);
+    const res = await this.requestJson<MeiliTaskResponse>(`/indexes/${encoded}`, {
+      method: "DELETE",
+    });
+    if (res.status === 404) return;
+    if (res.status < 200 || res.status >= 300 || res.data?.taskUid === undefined) {
+      throw new Error(`Meilisearch delete index failed (${res.status})`);
+    }
+    await this.waitForTask(res.data.taskUid, { ignoreErrorCodes: ["index_not_found"] });
+  }
+
+  async ensureIndex(): Promise<void> {
+    await this.configureIndex(this.indexName);
   }
 
   private async applyUpsert(document: SearchDocument): Promise<void> {
@@ -233,37 +268,99 @@ export class MeilisearchProvider implements SearchProvider {
     }
   }
 
+  private async uploadDocumentBatches(indexUid: string, docs: readonly SearchDocument[]) {
+    const encoded = encodeURIComponent(indexUid);
+    for (let i = 0; i < docs.length; i += REINDEX_BATCH_SIZE) {
+      const chunk = docs.slice(i, i + REINDEX_BATCH_SIZE);
+      const added = await this.requestJson<MeiliTaskResponse>(
+        `/indexes/${encoded}/documents?primaryKey=id`,
+        {
+          method: "POST",
+          body: JSON.stringify(chunk),
+        },
+      );
+      if (added.status < 200 || added.status >= 300 || added.data?.taskUid === undefined) {
+        throw new MeiliStatusError(
+          `Meilisearch batch upsert failed (${added.status})`,
+          added.status,
+        );
+      }
+      await this.waitForTask(added.data.taskUid);
+    }
+  }
+
+  private async reindexInPlace(docs: readonly SearchDocument[]): Promise<void> {
+    await this.configureIndex(this.indexName);
+    const encoded = encodeURIComponent(this.indexName);
+    const cleared = await this.requestJson<MeiliTaskResponse>(`/indexes/${encoded}/documents`, {
+      method: "DELETE",
+    });
+    if (cleared.status < 200 || cleared.status >= 300 || cleared.data?.taskUid === undefined) {
+      throw new MeiliStatusError(
+        `Meilisearch clear index failed (${cleared.status})`,
+        cleared.status,
+      );
+    }
+    await this.waitForTask(cleared.data.taskUid);
+    await this.uploadDocumentBatches(this.indexName, docs);
+  }
+
   async reindexAll(
     source: SearchDocument[] | (() => SearchDocument[] | Promise<SearchDocument[]>),
   ): Promise<void> {
     this.current = "warming";
     this.reindexing = true;
     this.pendingMutations.clear();
+    const tempIndexName = `${this.indexName}_reindex_${Date.now()}_${randomBytes(4).toString("hex")}`;
+    let tempCreated = false;
     try {
-      await this.ensureIndex();
       const docs = [...(typeof source === "function" ? await source() : source)];
-      const encoded = encodeURIComponent(this.indexName);
-      const cleared = await this.requestJson<MeiliTaskResponse>(`/indexes/${encoded}/documents`, {
-        method: "DELETE",
-      });
-      if (cleared.status < 200 || cleared.status >= 300 || cleared.data?.taskUid === undefined) {
-        throw new Error(`Meilisearch clear documents failed (${cleared.status})`);
+      // Scoped API keys restricted to the configured index return 403 on sibling temp index / swap;
+      // fall back to in-place rebuild only for those steps (never on document upload auth errors).
+      let fallbackToInPlace = false;
+      tempCreated = true;
+      try {
+        await this.configureIndex(tempIndexName);
+      } catch (error) {
+        if (error instanceof MeiliStatusError && error.status === 403) fallbackToInPlace = true;
+        else throw error;
       }
-      await this.waitForTask(cleared.data.taskUid);
 
-      for (let i = 0; i < docs.length; i += REINDEX_BATCH_SIZE) {
-        const chunk = docs.slice(i, i + REINDEX_BATCH_SIZE);
-        const added = await this.requestJson<MeiliTaskResponse>(
-          `/indexes/${encoded}/documents?primaryKey=id`,
-          {
-            method: "POST",
-            body: JSON.stringify(chunk),
-          },
-        );
-        if (added.status < 200 || added.status >= 300 || added.data?.taskUid === undefined) {
-          throw new Error(`Meilisearch batch upsert failed (${added.status})`);
+      if (!fallbackToInPlace) {
+        await this.uploadDocumentBatches(tempIndexName, docs);
+        // Ensure live index exists so /swap-indexes succeeds even on a fresh Meilisearch instance.
+        await this.createIndexIfMissing(this.indexName);
+        const swapped = await this.requestJson<MeiliTaskResponse>("/swap-indexes", {
+          method: "POST",
+          body: JSON.stringify([{ indexes: [this.indexName, tempIndexName] }]),
+        });
+        if (swapped.status === 403) {
+          fallbackToInPlace = true;
+        } else {
+          if (
+            swapped.status < 200 ||
+            swapped.status >= 300 ||
+            swapped.data?.taskUid === undefined
+          ) {
+            throw new MeiliStatusError(
+              `Meilisearch swap indexes failed (${swapped.status})`,
+              swapped.status,
+            );
+          }
+          await this.waitForTask(swapped.data.taskUid);
         }
-        await this.waitForTask(added.data.taskUid);
+      }
+
+      tempCreated = false;
+      try {
+        await this.deleteIndex(tempIndexName);
+      } catch (cleanupError) {
+        if (!fallbackToInPlace) {
+          console.warn("Failed to delete temporary Meilisearch reindex", cleanupError);
+        }
+      }
+      if (fallbackToInPlace) {
+        await this.reindexInPlace(docs);
       }
 
       // Replay any mutations that arrived while the full snapshot was in flight.
@@ -281,6 +378,11 @@ export class MeilisearchProvider implements SearchProvider {
 
       this.current = "ready";
     } catch (error) {
+      if (tempCreated) {
+        try {
+          await this.deleteIndex(tempIndexName);
+        } catch {}
+      }
       this.current = "failed";
       throw error;
     } finally {

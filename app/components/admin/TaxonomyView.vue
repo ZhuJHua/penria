@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-vue-next";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import type {
+  CategorySummary,
+  CategoryTreeNode,
+  CategoryWithCount,
+  TagSummary,
+  TagWithCount,
+} from "#shared/contracts";
 import { t, tf } from "#shared/i18n";
 import {
   ActionMenu,
@@ -14,14 +21,9 @@ import {
   getFieldDescribedBy,
   Icon,
 } from "~/components/ui";
-import { useAdminLocale } from "~/composables/useAdminLocale";
-import {
-  AdminApiError,
-  adminApi,
-  type CategoryRecord,
-  type CategoryTreeNode,
-  type TagRecord,
-} from "~/utils/admin-api";
+import { useSiteState } from "~/composables/useSiteState";
+import { useToast } from "~/composables/useToast";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 import CategoryBranch from "./CategoryBranch.vue";
 import {
   collectCategoryBranchIds,
@@ -33,36 +35,37 @@ import SessionNotice from "./SessionNotice.vue";
 
 type TaxonomyTab = "categories" | "tags";
 
-const { locale, toast } = useAdminLocale();
+const { locale } = useSiteState();
+const { toast } = useToast();
 
 const tab = ref<TaxonomyTab>("categories");
-const categories = ref<CategoryRecord[]>([]);
+const categories = ref<CategoryWithCount[]>([]);
 const categoryTree = ref<CategoryTreeNode[]>([]);
-const tags = ref<TagRecord[]>([]);
+const tags = ref<TagWithCount[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
 const collapsedIds = ref<Set<string>>(new Set());
 
 const catDialogOpen = ref(false);
-const editingCat = ref<CategoryRecord | null>(null);
+const editingCat = ref<CategorySummary | null>(null);
 const catName = ref("");
 const catSlug = ref("");
 const catParentId = ref("");
 const catDesc = ref("");
 const catError = ref<string | null>(null);
 const deleteCatTarget = ref<{
-  cat: CategoryRecord;
+  cat: CategorySummary;
   nextFocusId: string | null;
 } | null>(null);
 
 const newTagName = ref("");
 const newTagError = ref<string | null>(null);
-const editingTag = ref<TagRecord | null>(null);
+const editingTag = ref<TagSummary | null>(null);
 const tagEditName = ref("");
 const tagEditSlug = ref("");
 const tagEditError = ref<string | null>(null);
 const deleteTagTarget = ref<{
-  tag: TagRecord;
+  tag: TagSummary;
   nextFocusId: string | null;
 } | null>(null);
 
@@ -150,7 +153,7 @@ const tabOptions = computed(() => [
   },
 ]);
 
-function openCategoryDialog(category: CategoryRecord | null, presetParentId = "") {
+function openCategoryDialog(category: CategorySummary | null, presetParentId = "") {
   editingCat.value = category;
   catName.value = category?.name ?? "";
   catSlug.value = category?.slug ?? "";
@@ -284,7 +287,7 @@ async function handleCreateTag() {
   }
 }
 
-function openTagDialog(tag: TagRecord) {
+function openTagDialog(tag: TagSummary) {
   editingTag.value = tag;
   tagEditName.value = tag.name;
   tagEditSlug.value = tag.slug;
@@ -458,7 +461,7 @@ async function handleConfirmDeleteTag() {
             v-for="(tag, idx) in tags"
             v-else
             :key="tag.id"
-            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-[180ms] ease-out"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
             :data-tag-row="tag.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">

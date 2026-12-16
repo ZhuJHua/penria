@@ -1,4 +1,5 @@
 import sanitizeHtml from "sanitize-html";
+import { findMarkdownImageEnd } from "../../shared/editor/markdown/moment-media";
 
 const escapeHtml = (value: string) =>
   value
@@ -32,17 +33,6 @@ function countBareUrls(plainSegment: string): number {
 // Shared inline formatter: records every rendered `<a>` and bare http(s) URL in one pass
 // so link counting can never diverge from the rendered HTML.
 type ImageResolver = (src: string) => string | null;
-function imageEnd(text: string, start: number) {
-  let depth = 1;
-  for (let i = start; i < text.length; i++) {
-    const char = text[i];
-    if (/\s/.test(char!)) break;
-    if (char === "\\" && (text[i + 1] === "(" || text[i + 1] === ")")) i++;
-    else if (char === "(") depth++;
-    else if (char === ")" && --depth === 0) return i;
-  }
-  return -1;
-}
 
 function formatInline(text: string, counter: { links: number; image?: ImageResolver }): string {
   const pattern =
@@ -58,7 +48,7 @@ function formatInline(text: string, counter: { links: number; image?: ImageResol
     if (code !== undefined) {
       out += `<code>${escapeHtml(code)}</code>`;
     } else if (imageSyntax !== undefined) {
-      const end = imageEnd(text, pattern.lastIndex);
+      const end = findMarkdownImageEnd(text, pattern.lastIndex);
       if (end < 0) {
         out += escapeHtml(raw);
         cursor = pattern.lastIndex;
@@ -206,10 +196,17 @@ export function renderRestrictedMarkdown(
   };
 }
 
+export function renderCommentMarkdownWithMeta(source: string): {
+  html: string;
+  linkCount: number;
+} {
+  return renderRestrictedMarkdown(source);
+}
+
 export function renderCommentMarkdown(source: string): string {
-  return renderRestrictedMarkdown(source).html;
+  return renderCommentMarkdownWithMeta(source).html;
 }
 
 export function countCommentLinks(source: string): number {
-  return renderRestrictedMarkdown(source).linkCount;
+  return renderCommentMarkdownWithMeta(source).linkCount;
 }

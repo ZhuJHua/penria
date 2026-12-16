@@ -3,6 +3,7 @@
   "type": "object",
   "properties": {
     "server": {
+      "default": {},
       "type": "object",
       "properties": {
         "host": {
@@ -31,10 +32,10 @@
           "enum": ["x-forwarded-for", "cf-connecting-ip", "x-real-ip"]
         }
       },
-      "required": ["host", "port", "baseUrl", "trustProxy", "clientIpHeader"],
       "additionalProperties": false
     },
     "database": {
+      "default": {},
       "type": "object",
       "properties": {
         "driver": {
@@ -55,10 +56,10 @@
           "enum": ["disable", "prefer", "require", "verify-ca", "verify-full"]
         }
       },
-      "required": ["driver"],
       "additionalProperties": false
     },
     "cache": {
+      "default": {},
       "type": "object",
       "properties": {
         "driver": {
@@ -69,12 +70,16 @@
         "url": {
           "type": "string",
           "format": "uri"
+        },
+        "keyPrefix": {
+          "type": "string",
+          "minLength": 1
         }
       },
-      "required": ["driver"],
       "additionalProperties": false
     },
     "search": {
+      "default": {},
       "type": "object",
       "properties": {
         "driver": {
@@ -96,16 +101,16 @@
           "minLength": 1
         }
       },
-      "required": ["driver", "indexName"],
       "additionalProperties": false
     },
     "storage": {
+      "default": {},
       "type": "object",
       "properties": {
         "driver": {
           "default": "local",
           "type": "string",
-          "enum": ["local", "s3"]
+          "enum": ["local"]
         },
         "maxUploadSizeMb": {
           "default": 25,
@@ -118,44 +123,12 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
-        },
-        "s3": {
-          "type": "object",
-          "properties": {
-            "endpoint": {
-              "type": "string",
-              "format": "uri"
-            },
-            "region": {
-              "default": "auto",
-              "type": "string",
-              "minLength": 1
-            },
-            "bucket": {
-              "type": "string",
-              "minLength": 1
-            },
-            "accessKeyId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "secretAccessKey": {
-              "type": "string",
-              "minLength": 1
-            },
-            "publicBaseUrl": {
-              "type": "string",
-              "format": "uri"
-            }
-          },
-          "required": ["endpoint", "region", "bucket", "accessKeyId", "secretAccessKey"],
-          "additionalProperties": false
         }
       },
-      "required": ["driver", "maxUploadSizeMb", "maxImagePixels"],
       "additionalProperties": false
     },
     "auth": {
+      "default": {},
       "type": "object",
       "properties": {
         "secret": {
@@ -181,6 +154,7 @@
       "additionalProperties": false
     },
     "site": {
+      "default": {},
       "type": "object",
       "properties": {
         "locked": {
@@ -202,6 +176,7 @@
           "enum": ["zh-CN", "en"]
         },
         "head": {
+          "default": {},
           "type": "object",
           "properties": {
             "favicon": {
@@ -253,10 +228,8 @@
           "additionalProperties": false
         }
       },
-      "required": ["locked", "title", "description", "defaultLocale", "head"],
       "additionalProperties": false
     }
   },
-  "required": ["server", "database", "cache", "search", "storage", "auth", "site"],
   "additionalProperties": false
 }

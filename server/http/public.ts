@@ -1,3 +1,13 @@
+import type {
+  PublicArchivesResponse,
+  PublicCategoriesResponse,
+  PublicCategoryDetailResponse,
+  PublicHomeResponse,
+  PublicMomentsResponse,
+  PublicPageResponse,
+  PublicPostResponse,
+  PublicTagDetailResponse,
+} from "../../shared/contracts";
 import { momentQuerySchema, pageSlugSchema } from "../../shared/schema";
 import { hasMermaidDiagram, hasRenderedMath } from "../renderer";
 import { getAdmin, jsonError, noStoreJson } from "./access";
@@ -27,7 +37,7 @@ export async function handlePublicHome(request: Request): Promise<Response> {
     getPublicTaxonomy(),
     getPublicSiteStats(),
   ]);
-  return noStoreJson({ front, taxonomy, stats });
+  return noStoreJson({ front, taxonomy, stats } satisfies PublicHomeResponse);
 }
 
 export async function handlePublicPost(request: Request, slug: string): Promise<Response> {
@@ -40,7 +50,7 @@ export async function handlePublicPost(request: Request, slug: string): Promise<
     extraHeaders["X-Robots-Tag"] = "noindex";
   }
   if (data.kind === "locked") {
-    return noStoreJson(data, 200, extraHeaders);
+    return noStoreJson(data satisfies PublicPostResponse, 200, extraHeaders);
   }
   const { linkableTags, ...rest } = data;
   return noStoreJson(
@@ -49,7 +59,7 @@ export async function handlePublicPost(request: Request, slug: string): Promise<
       linkableTagIds: linkableTags ? [...linkableTags] : null,
       hasMath: hasRenderedMath(data.post.contentHtml),
       hasMermaid: hasMermaidDiagram(data.post.contentHtml),
-    },
+    } satisfies PublicPostResponse,
     200,
     extraHeaders,
   );
@@ -92,14 +102,14 @@ export async function handlePublicPage(request: Request, slug: string): Promise<
       hasMath: hasRenderedMath(page.contentHtml),
       hasMermaid: hasMermaidDiagram(page.contentHtml),
       allowTurnstile: Boolean(comments && runtime.config.auth.turnstile?.siteKey),
-    },
+    } satisfies PublicPageResponse,
     200,
     preview ? { "X-Robots-Tag": "noindex" } : undefined,
   );
 }
 
 export async function handlePublicArchives(): Promise<Response> {
-  return noStoreJson(await getArchiveData());
+  return noStoreJson((await getArchiveData()) satisfies PublicArchivesResponse);
 }
 
 export async function handlePublicCategories(): Promise<Response> {
@@ -108,19 +118,19 @@ export async function handlePublicCategories(): Promise<Response> {
     getPublicTaxonomy(),
     runtime.posts.listAllPublicSummaries(),
   ]);
-  return noStoreJson({ taxonomy, posts });
+  return noStoreJson({ taxonomy, posts } satisfies PublicCategoriesResponse);
 }
 
 export async function handlePublicCategory(slug: string): Promise<Response> {
   const data = await getCategoryPageData(slug);
   if (!data) return jsonError("not_found", 404);
-  return noStoreJson(data);
+  return noStoreJson(data satisfies PublicCategoryDetailResponse);
 }
 
 export async function handlePublicTag(slug: string): Promise<Response> {
   const data = await getTagPageData(slug);
   if (!data) return jsonError("not_found", 404);
-  return noStoreJson(data);
+  return noStoreJson(data satisfies PublicTagDetailResponse);
 }
 
 function buildMomentsHref(page: number, tag?: string) {
@@ -146,7 +156,7 @@ export async function handlePublicMoments(request: Request): Promise<Response> {
       page: 1,
       tag: tag ?? null,
       redirectTo: buildMomentsHref(1, tag),
-    });
+    } satisfies PublicMomentsResponse);
   }
   const [{ items, hasNext }, tags] = await Promise.all([
     runtime.moments.listPublic({ tag, page: current, pageSize: 20 }, { isAdmin: !!admin }),
@@ -160,5 +170,5 @@ export async function handlePublicMoments(request: Request): Promise<Response> {
     page: current,
     tag: tag ?? null,
     redirectTo,
-  });
+  } satisfies PublicMomentsResponse);
 }
