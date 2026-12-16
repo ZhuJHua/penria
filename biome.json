@@ -13,6 +13,7 @@
       "!**/.output",
       "!**/drizzle",
       "!**/dist",
+      "!res",
       "!pnpm-workspace.yaml",
       "!pnpm-lock.yaml"
     ]
