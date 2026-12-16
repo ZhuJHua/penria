@@ -28,9 +28,13 @@ Open `http://localhost:3000/setup` and enter the one-time setup token generated 
 
 ### Docker Compose
 
+Pull the prebuilt multi-arch image (`zhujhua/penria:latest`, `linux/amd64` + `linux/arm64`):
+
 ```bash
-docker compose -f docker/docker-compose.yml up -d --build
+docker compose -f docker/docker-compose.yml up -d
 ```
+
+_(Append `--build` to build locally from source instead.)_
 
 Read the generated one-time setup token from the container volume:
 
