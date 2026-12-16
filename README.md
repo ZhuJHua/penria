@@ -1,19 +1,47 @@
+<div align="center">
+
 # Penria
 
-Penria is a modern, minimalist, self-hosted personal blog built with Nuxt 4, Vue 3, Nitro v3, TypeScript, and SQLite or PostgreSQL. It pairs a clean, server-rendered public reading experience with a focused Tiptap writing desk, progressive infrastructure, and full data ownership in a single data directory.
+**A quiet, self-hosted personal blog built with Nuxt 4, Vue 3, and Nitro v3.**
 
-## Highlights
+English · [简体中文](./README.zh.md)
 
-- **Clean SSR public reader**: Server-rendered Nuxt 4 / Vue 3 pages with static HTML pre-rendering and server-only Shiki syntax highlighting — editor (`@tiptap/vue-3`) and `shiki` code stay strictly out of public bundles.
-- **Tiptap writing desk**: Focused rich-text and Markdown editing with draft snapshots, media management, and instant preview.
-- **Posts, Moments & Custom Pages**: Long-form articles with nested categories and tags, short-form moments stream, standalone custom pages, plus RSS, Atom, and sitemap feeds.
-- **Visibility & password protection**: Public, unlisted, private, and password-protected posts with per-post unlock cookies.
-- **KaTeX & Mermaid**: Native math typesetting and diagram rendering out of the box.
-- **Zero-config to scale**: Boots immediately with Node 24 native SQLite, in-memory cache, and MiniSearch; optionally connect PostgreSQL, Redis / Valkey, and Meilisearch via the `/setup` wizard.
-- **Account security**: Built on Better Auth with TOTP two-factor authentication, Passkeys, and optional Cloudflare Turnstile comment protection.
-- **Custom font subsetting**: Upload custom fonts in admin settings with automatic subsetting (`cn-font-split`) for fast CJK and Latin typography.
+[![Release](https://img.shields.io/github/v/release/ZhuJHua/penria?style=flat-square&color=21201c)](https://github.com/ZhuJHua/penria/releases)
+[![Docker Hub](https://img.shields.io/docker/v/zhujhua/penria?style=flat-square&label=docker&color=21201c)](https://hub.docker.com/r/zhujhua/penria)
+[![License](https://img.shields.io/github/license/ZhuJHua/penria?style=flat-square&color=21201c)](./LICENSE)
+
+</div>
+
+---
+
+Penria pairs a distraction-free, server-rendered reading surface with a focused Tiptap writing desk. It boots with zero external dependencies on Node 24's native SQLite, and scales cleanly to PostgreSQL, Redis, and Meilisearch when you want them.
+
+## Features
+
+- **Minimal SSR reader** — Server-rendered HTML with server-only Shiki syntax highlighting (full bundled language support), KaTeX math, adaptive Mermaid diagrams, and a native `<dialog>` image lightbox. `@tiptap/*` and `shiki` never enter public client bundles.
+- **Focused writing desk** — Rich-text and Markdown editing powered by Tiptap, with isolated draft snapshots for published posts, media library management, rich blocks (audio, video, callouts, details, tabs, columns), and live preview.
+- **Posts, Moments & Pages** — Long-form posts with nested categories and tags, a short-form moments stream, standalone custom pages, plus RSS, Atom, and sitemap feeds.
+- **Access control & security** — Public, unlisted, private, and password-protected posts; Better Auth with TOTP 2FA and Passkeys; CSP nonces, CSRF protection, and optional Cloudflare Turnstile on comments.
+- **Progressive infrastructure** — Start with built-in SQLite, in-memory cache, and MiniSearch in a single `/data` volume, or connect PostgreSQL, Redis / Valkey, and Meilisearch via `/setup` or environment variables.
+- **Custom typography** — Upload reading and UI fonts in settings with automatic `cn-font-split` subsetting for fast CJK and Latin loading.
 
 ## Quick Start
+
+### Docker Compose (Recommended)
+
+Prebuilt multi-arch images (`linux/amd64`, `linux/arm64`) are published to Docker Hub as [`zhujhua/penria`](https://hub.docker.com/r/zhujhua/penria).
+
+```bash
+docker compose -f docker/docker-compose.yml up -d
+```
+
+Read the one-time setup token from the container volume:
+
+```bash
+docker compose -f docker/docker-compose.yml exec penria cat /data/.setup-token
+```
+
+Open `http://localhost:3000/setup` to configure the site and create the admin account.
 
 ### Local Development
 
@@ -24,35 +52,44 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:3000/setup` and enter the one-time setup token generated at `data/.setup-token` to create the admin account and finish setup.
+Visit `http://localhost:3000/setup` and enter the token from `data/.setup-token`.
 
-### Docker Compose
+## Infrastructure & Configuration
 
-Pull the prebuilt multi-arch image (`zhujhua/penria:latest`, `linux/amd64` + `linux/arm64`):
+Penria works out of the box with zero configuration. To wire external services or reverse-proxy settings, use the `/setup` wizard, `data/penria.config.yaml`, or environment variables (env takes precedence over YAML):
 
-```bash
-docker compose -f docker/docker-compose.yml up -d
-```
+| Variable                  | Description                                                  | Default                      |
+| ------------------------- | ------------------------------------------------------------ | ---------------------------- |
+| `PENRIA_BASE_URL`         | Public site origin (e.g. `https://example.com`)              | `http://localhost:3000`      |
+| `PENRIA_DATA_DIR`         | Persistent directory for DB, uploads, fonts, and config      | `./data` (`/data` in Docker) |
+| `PENRIA_TRUST_PROXY`      | Trust reverse-proxy client IP & proto headers                | `false`                      |
+| `PENRIA_CLIENT_IP_HEADER` | `x-forwarded-for`, `cf-connecting-ip`, or `x-real-ip`        | `x-forwarded-for`            |
+| `PENRIA_DATABASE_URL`     | PostgreSQL connection URL (auto-enables Postgres driver)     | SQLite (`penria.db`)         |
+| `PENRIA_CACHE_URL`        | Redis / Valkey URL (auto-enables Redis cache & auth storage) | In-memory                    |
+| `PENRIA_SEARCH_URL`       | Meilisearch URL (pair with `PENRIA_SEARCH_API_KEY`)          | MiniSearch                   |
 
-_(Append `--build` to build locally from source instead.)_
+See [`penria.config.schema.json`](./penria.config.schema.json) for the complete YAML schema.
 
-Read the generated one-time setup token from the container volume:
+## Architecture
 
-```bash
-docker compose -f docker/docker-compose.yml exec penria cat /data/.setup-token
-```
-
-Then visit `http://localhost:3000/setup` to complete initial configuration.
-
-## Project Layout
+Single-repository Nuxt 4 application with strict unidirectional layering (`shared/` → `server/` & `app/`):
 
 ```text
-shared/   Zod 4 schemas, shared wire contracts, Tiptap doc schema & Markdown converter, i18n, and isomorphic helpers
-server/   Nitro v3 API/feed routes, security middleware, Shiki/KaTeX renderer, Drizzle repositories (SQLite / PostgreSQL), auth, and domain services
-app/      Nuxt 4 / Vue 3 public reader, admin dashboard, @tiptap/vue-3 writing desk, and /setup wizard
-tests/    Architecture boundary, built-bundle isolation, and live Nitro SSR runtime tests
-drizzle/  SQLite and PostgreSQL database migrations
-docker/   Multi-stage production Dockerfile (.output/) and Compose setup
+shared/   Zod 4 schemas, shared wire contracts, Tiptap doc & Markdown helpers, i18n (zero DOM/Vue/DB)
+server/   Nitro v3 API/feed routes, security middleware, Shiki/KaTeX renderer, Drizzle repos (SQLite/PG), services
+app/      Nuxt 4 / Vue 3 public reader, admin dashboard, Tiptap editor, and /setup wizard
+tests/    Static & built-bundle architecture boundary guards, plus live Nitro SSR integration tests
+drizzle/  SQLite and PostgreSQL schema migrations
+docker/   Multi-stage production Dockerfile and Compose configuration
+```
+
+### Verification Commands
+
+```bash
+pnpm lint       # Biome check
+pnpm typecheck  # Nuxt + server/shared/node/tests tsconfigs
+pnpm test       # Vitest unit, contract, boundary & Nitro SSR tests
+pnpm build      # Production build (.output/)
 ```
 
 ## License
