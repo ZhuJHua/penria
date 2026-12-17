@@ -24,6 +24,9 @@ export function mountDiagrams(root: HTMLElement, options?: DiagramEnhanceOptions
     const pre = figure.querySelector("pre")!;
     const view = document.createElement("div");
     view.className = "diagram";
+    view.tabIndex = 0;
+    view.setAttribute("role", "button");
+    view.setAttribute("aria-label", getLabels().expand);
 
     const toggle = document.createElement("button");
     toggle.type = "button";
@@ -58,11 +61,18 @@ export function mountDiagrams(root: HTMLElement, options?: DiagramEnhanceOptions
       toggle.dataset.showingSource = String(source);
       toggle.textContent = source ? labels.view : labels.source;
       expand.textContent = labels.expand;
+      view.setAttribute("aria-label", labels.expand);
     }
 
     toggle.onclick = () => showSource(!!pre.hidden);
     expand.onclick = () => openLightbox(expand);
     view.onclick = () => openLightbox(view);
+    view.onkeydown = (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openLightbox(view);
+      }
+    };
 
     return { pre, view, toggle, expand, figure, showSource };
   });
@@ -108,6 +118,7 @@ export function mountDiagrams(root: HTMLElement, options?: DiagramEnhanceOptions
         mirrorActors: false,
       },
       theme: "base",
+      themeCSS: ".nodeLabel, .edgeLabel, .label { word-break: normal; overflow-wrap: normal; }",
       themeVariables: {
         darkMode: dark,
         background,
@@ -147,7 +158,14 @@ export function mountDiagrams(root: HTMLElement, options?: DiagramEnhanceOptions
           }
         }
         const tools = figure.querySelector(".code-tools");
-        if (tools && !toggle.isConnected) tools.prepend(toggle, expand);
+        if (tools && !toggle.isConnected) {
+          const copyBtn = tools.querySelector("[data-copy-code]");
+          if (copyBtn) {
+            copyBtn.before(toggle, expand);
+          } else {
+            tools.append(toggle, expand);
+          }
+        }
         if (!view.isConnected) pre.before(view);
         delete figure.dataset.diagramError;
         figure.dataset.diagramReady = "true";

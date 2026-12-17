@@ -76,11 +76,15 @@ usePublicHead(() => ({
       >
         {{ data.category.description }}
       </p>
-      <nav v-if="data.children.length > 0" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <nav
+        v-if="data.children.length > 0"
+        class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
+        :aria-label="t(locale, 'subcategories')"
+      >
         <NuxtLink
           v-for="child in data.children"
           :key="child.id"
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           :to="`/categories/${encodeURIComponent(child.slug)}`"
         >
           {{ child.name }}

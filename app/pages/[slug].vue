@@ -56,13 +56,7 @@ if (data.value.preview) {
   });
 }
 
-watch(
-  () => data.value?.hasMath,
-  (hasMath) => {
-    if (import.meta.client && hasMath) void import("katex/dist/katex.min.css");
-  },
-  { immediate: true },
-);
+const KatexStyles = defineAsyncComponent(() => import("~/components/public/KatexStyles.vue"));
 
 usePublicHead(() => {
   if (!data.value) return {};
@@ -84,6 +78,7 @@ usePublicHead(() => {
     :has-mermaid="data.hasMermaid"
   >
     <template #before-toc>
+      <KatexStyles v-if="data.hasMath" />
       <NuxtLink
         v-if="data.preview"
         class="mb-3 inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[13px] leading-[1.65] tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"

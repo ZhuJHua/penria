@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Languages, Monitor, Moon, Search, Settings, Sun } from "lucide-vue-next";
+import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "lucide-vue-next";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { ThemePreference } from "#shared/lib/theme";
 
@@ -8,11 +8,15 @@ const props = withDefaults(
     locale: Locale;
     theme: ThemePreference;
     showSearch?: boolean;
+    showRss?: boolean;
     showAdmin?: boolean;
+    size?: "compact" | "touch";
   }>(),
   {
     showSearch: true,
+    showRss: true,
     showAdmin: true,
+    size: "compact",
   },
 );
 
@@ -20,7 +24,11 @@ const emit = defineEmits<{
   openSearch: [];
   cycleTheme: [];
   toggleLocale: [];
+  navigate: [];
 }>();
+
+const route = useRoute();
+const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
 
 const themeLabels: Record<ThemePreference, "themeSystem" | "themeLight" | "themeDark"> = {
   system: "themeSystem",
@@ -34,17 +42,29 @@ const themeAriaLabel = computed(() =>
   }),
 );
 
-const nextLanguage = computed<Locale>(() => (props.locale === "en" ? "zh-CN" : "en"));
 const nextLangAriaLabel = computed(() =>
-  t(nextLanguage.value, nextLanguage.value === "en" ? "localeEn" : "localeZh"),
+  t(props.locale, props.locale === "en" ? "switchToChinese" : "switchToEnglish"),
 );
 
-const iconBtnClass =
-  "inline-flex size-8 items-center justify-center rounded-md text-metadata no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink";
+const isTouch = computed(() => props.size === "touch");
+const iconSize = computed(() => (isTouch.value ? 20 : 15));
+const iconStroke = computed(() => (isTouch.value ? 1.75 : 1.65));
+
+const containerClass = computed(() =>
+  isTouch.value
+    ? "flex w-full items-center justify-between gap-1"
+    : "-ml-1.5 flex items-center gap-1",
+);
+
+const iconBtnClass = computed(() =>
+  isTouch.value
+    ? "inline-flex size-11 items-center justify-center rounded-lg text-metadata no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink active:bg-inset"
+    : "inline-flex size-8 items-center justify-center rounded-md text-metadata no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink",
+);
 </script>
 
 <template>
-  <div class="-ml-1.5 flex items-center gap-1">
+  <div :class="containerClass">
     <button
       v-if="showSearch"
       type="button"
@@ -53,7 +73,7 @@ const iconBtnClass =
       :aria-label="t(locale, 'searchArticles')"
       @click="emit('openSearch')"
     >
-      <Search :size="15" :stroke-width="1.65" aria-hidden="true" />
+      <Search :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
     </button>
     <button
       type="button"
@@ -62,9 +82,19 @@ const iconBtnClass =
       :aria-label="themeAriaLabel"
       @click="emit('cycleTheme')"
     >
-      <Sun v-if="theme === 'light'" :size="15" :stroke-width="1.65" aria-hidden="true" />
-      <Moon v-else-if="theme === 'dark'" :size="15" :stroke-width="1.65" aria-hidden="true" />
-      <Monitor v-else :size="15" :stroke-width="1.65" aria-hidden="true" />
+      <Sun
+        v-if="theme === 'light'"
+        :size="iconSize"
+        :stroke-width="iconStroke"
+        aria-hidden="true"
+      />
+      <Moon
+        v-else-if="theme === 'dark'"
+        :size="iconSize"
+        :stroke-width="iconStroke"
+        aria-hidden="true"
+      />
+      <Monitor v-else :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
     </button>
     <button
       type="button"
@@ -73,16 +103,28 @@ const iconBtnClass =
       :aria-label="nextLangAriaLabel"
       @click="emit('toggleLocale')"
     >
-      <Languages :size="15" :stroke-width="1.65" aria-hidden="true" />
+      <Languages :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
     </button>
+    <NuxtLink
+      v-if="showRss"
+      to="/rss"
+      :aria-current="normalizedPath === '/rss' ? 'page' : undefined"
+      :class="[iconBtnClass, 'aria-[current=page]:bg-inset aria-[current=page]:text-ink']"
+      :title="t(locale, 'navRss')"
+      :aria-label="t(locale, 'navRss')"
+      @click="emit('navigate')"
+    >
+      <Rss :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
+    </NuxtLink>
     <NuxtLink
       v-if="showAdmin"
       to="/admin"
       :class="iconBtnClass"
       :title="t(locale, 'navAdmin')"
       :aria-label="t(locale, 'navAdmin')"
+      @click="emit('navigate')"
     >
-      <Settings :size="15" :stroke-width="1.65" aria-hidden="true" />
+      <LayoutDashboard :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
     </NuxtLink>
   </div>
 </template>

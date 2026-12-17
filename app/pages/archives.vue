@@ -54,52 +54,59 @@ usePublicHead(() => ({ title: title.value }));
       </h1>
     </header>
     <p v-if="yearGroups.length === 0" class="py-5 text-metadata">{{ t(locale, "archiveEmpty") }}</p>
-    <section v-for="[ year, months ] in yearGroups" :key="year">
-      <h2
-        class="border-b border-hairline pb-[9px] font-serif font-reading-semibold text-[30px] leading-[1.35] transition-[border-color] duration-180 ease-out"
-      >
-        {{ year }}
-      </h2>
-      <section
-        v-for="(group, index) in months"
-        :key="group.month"
-        :class="[
-          'grid grid-cols-1 gap-1.5 py-5 transition-[border-color] duration-180 ease-out md:grid-cols-[94px_minmax(0,1fr)] md:gap-x-4 md:gap-y-0',
-          index > 0 && 'border-t border-hairline',
-        ]"
-      >
-        <h3 class="font-sans font-ui-medium text-[16px] leading-[1.6]">
-          {{ formatArchiveMonth(year, group.month.slice(5), locale) }}
-        </h3>
-        <ul class="m-0 grid list-none gap-3 p-0">
-          <li
-            v-for="post in group.posts"
-            :key="post.slug"
-            class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
-          >
-            <NuxtLink
-              class="font-serif font-reading-semibold text-[19px] leading-[1.45] no-underline [overflow-wrap:anywhere] hover:underline"
-              :to="`/posts/${encodeURIComponent(post.slug)}`"
+    <div v-else class="space-y-10">
+      <section v-for="[ year, months ] in yearGroups" :key="year">
+        <h2
+          class="border-b border-hairline pb-[9px] font-serif font-reading-semibold text-[30px] leading-[1.35] transition-[border-color] duration-180 ease-out"
+        >
+          {{ year }}
+        </h2>
+        <section
+          v-for="(group, index) in months"
+          :key="group.month"
+          :class="[
+            'grid grid-cols-1 gap-1.5 py-5 transition-[border-color] duration-180 ease-out md:grid-cols-[94px_minmax(0,1fr)] md:gap-x-4 md:gap-y-0',
+            index > 0 && 'border-t border-hairline',
+          ]"
+        >
+          <h3 class="font-sans font-ui-medium text-[16px] leading-[1.6]">
+            {{ formatArchiveMonth(year, group.month.slice(5), locale) }}
+          </h3>
+          <ul class="m-0 grid list-none gap-3 p-0">
+            <li
+              v-for="post in group.posts"
+              :key="post.slug"
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
             >
-              <span
-                v-if="post.passwordProtected"
-                class="mr-2 inline-flex align-baseline text-metadata"
-                :aria-label="t(locale, 'protectedPost')"
-                role="img"
+              <NuxtLink
+                class="font-serif font-reading-semibold text-[19px] leading-[1.45] no-underline [overflow-wrap:anywhere] hover:underline"
+                :to="`/posts/${encodeURIComponent(post.slug)}`"
               >
-                <Lock :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
-              </span>
-              {{ post.title || t(locale, "untitled") }}
-            </NuxtLink>
-            <time
-              class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-              :datetime="post.publishedAt"
-            >
-              {{ formatMonthDay(post.publishedAt) }}
-            </time>
-          </li>
-        </ul>
+                <span
+                  v-if="post.passwordProtected"
+                  class="mr-2 inline-flex align-baseline text-metadata"
+                  :aria-label="t(locale, 'protectedPost')"
+                  role="img"
+                >
+                  <Lock
+                    :size="16"
+                    :stroke-width="1.65"
+                    class="size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                </span>
+                {{ post.title || t(locale, "untitled") }}
+              </NuxtLink>
+              <time
+                class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+                :datetime="post.publishedAt"
+              >
+                {{ formatMonthDay(post.publishedAt) }}
+              </time>
+            </li>
+          </ul>
+        </section>
       </section>
-    </section>
+    </div>
   </div>
 </template>

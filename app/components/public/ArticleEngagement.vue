@@ -71,7 +71,7 @@ function handleApprovedComment() {
     <button
       v-if="targetKind === 'post'"
       type="button"
-      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9"
+      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9 [@media(pointer:coarse)]:min-h-11"
       :aria-pressed="visitor.liked.value"
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
@@ -79,7 +79,7 @@ function handleApprovedComment() {
       <Heart
         :size="15"
         :stroke-width="1.65"
-        class="size-[15px] shrink-0 fill-none"
+        :class="['size-[15px] shrink-0', visitor.liked.value ? 'fill-current' : 'fill-none']"
         aria-hidden="true"
       />
       {{ visitor.liked.value ? messages.liked : messages.like }}
@@ -101,7 +101,7 @@ function handleApprovedComment() {
       </span>
       <button
         type="button"
-        class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
+        class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
         @click="visitor.refresh()"
       >
         {{ messages.visitorReloadStatus }}

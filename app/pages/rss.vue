@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { t } from "#shared/i18n";
-import { copyText } from "~/utils/copy";
+import { cancelCopyFeedback, copyText } from "~/utils/copy";
 
-definePageMeta({ layout: "public" });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const { ready, locale, baseUrl } = usePublicSite();
 await ready;
+
+const copyButtonRefs = ref<HTMLButtonElement[]>([]);
 
 const title = computed(() => t(locale.value, "feedDialogTitle"));
 const feeds = computed(() =>
@@ -18,6 +20,15 @@ const feeds = computed(() =>
 
 usePublicHead(() => ({ title: title.value }));
 
+watch(locale, (nextLocale) => {
+  if (!import.meta.client) return;
+  const label = t(nextLocale, "feedCopyUrl");
+  for (const button of copyButtonRefs.value) {
+    cancelCopyFeedback(button);
+    button.textContent = label;
+  }
+});
+
 function handleCopy(event: MouseEvent, url: string) {
   if (event.currentTarget instanceof HTMLElement) {
     void copyText(event.currentTarget, url);
@@ -26,7 +37,7 @@ function handleCopy(event: MouseEvent, url: string) {
 </script>
 
 <template>
-  <div class="mx-auto grid min-w-0 max-w-(--stream) content-start gap-8">
+  <div class="grid min-w-0 content-start gap-8">
     <header>
       <h1
         :class="[
@@ -60,6 +71,7 @@ function handleCopy(event: MouseEvent, url: string) {
       </code>
       <div class="flex flex-wrap items-center gap-2">
         <button
+          ref="copyButtonRefs"
           type="button"
           class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
           @click="handleCopy($event, feed.url)"
@@ -67,7 +79,7 @@ function handleCopy(event: MouseEvent, url: string) {
           {{ t(locale, "feedCopyUrl") }}
         </button>
         <a
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"
+          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
           :href="feed.url"
           target="_blank"
           rel="noopener"
