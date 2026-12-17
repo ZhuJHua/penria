@@ -16,11 +16,17 @@ import {
 } from "~/utils/format";
 import { EDITOR_UI } from "./editor-helpers";
 
-const props = defineProps<{
-  open: boolean;
-  locale: Locale;
-  kind: "image" | "audio" | "video";
-}>();
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    locale: Locale;
+    kind: "image" | "audio" | "video";
+    session?: number;
+  }>(),
+  {
+    session: 0,
+  },
+);
 
 const emit = defineEmits<{
   close: [];
@@ -31,10 +37,12 @@ const emit = defineEmits<{
 const items = ref<AdminMediaItem[]>([]);
 const loading = ref(false);
 const uploading = ref(false);
-const error = ref<string | null>(null);
+const loadError = ref<string | null>(null);
+const uploadError = ref<string | null>(null);
 const query = ref("");
 const dragOver = ref(false);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+let activeSession = 0;
 
 const isZh = computed(() => props.locale === "zh-CN");
 
@@ -66,31 +74,37 @@ function isAllowedMime(mime: string): boolean {
   return ALLOWED_IMAGE_MIME.has(mime);
 }
 
-async function loadMedia() {
+async function loadMedia(sid: number) {
   loading.value = true;
-  error.value = null;
+  loadError.value = null;
   try {
     const res = await adminApi.listMedia();
+    if (sid !== activeSession) return;
     items.value = res.media;
   } catch (err) {
+    if (sid !== activeSession) return;
     if (err instanceof AdminApiError && err.status === 401) {
       emit("sessionExpired");
       emit("close");
       return;
     }
-    error.value = t(props.locale, "loadFailed");
+    items.value = [];
+    loadError.value = t(props.locale, "loadFailed");
   } finally {
-    loading.value = false;
+    if (sid === activeSession) loading.value = false;
   }
 }
 
 watch(
-  () => props.open,
-  (isOpen) => {
+  () => [props.open, props.session] as const,
+  ([isOpen]) => {
+    activeSession += 1;
+    dragOver.value = false;
     if (isOpen) {
       query.value = "";
-      error.value = null;
-      void loadMedia();
+      loadError.value = null;
+      uploadError.value = null;
+      void loadMedia(activeSession);
     }
   },
 );
@@ -98,15 +112,17 @@ watch(
 async function uploadFile(file: File | undefined) {
   if (!file || uploading.value) return;
   if (!isAllowedMime(file.type)) {
-    error.value = isZh.value
+    uploadError.value = isZh.value
       ? `不支持的文件格式：${file.type || file.name}`
       : `Unsupported file type: ${file.type || file.name}`;
     return;
   }
+  const sid = activeSession;
   uploading.value = true;
-  error.value = null;
+  uploadError.value = null;
   try {
     const uploaded = await adminApi.uploadMedia(file);
+    if (sid !== activeSession) return;
     items.value = [uploaded, ...items.value.filter((m) => m.id !== uploaded.id)];
     emit("select", {
       id: uploaded.id,
@@ -116,16 +132,16 @@ async function uploadFile(file: File | undefined) {
       width: uploaded.width,
       height: uploaded.height,
     });
-    emit("close");
   } catch (err) {
+    if (sid !== activeSession) return;
     if (err instanceof AdminApiError && err.status === 401) {
       emit("sessionExpired");
       emit("close");
       return;
     }
-    error.value = t(props.locale, "errorGeneric");
+    uploadError.value = t(props.locale, "errorGeneric");
   } finally {
-    uploading.value = false;
+    if (sid === activeSession) uploading.value = false;
   }
 }
 
@@ -136,13 +152,23 @@ function handleFileChange(event: Event) {
   void uploadFile(file);
 }
 
+function handleDragLeave(event: DragEvent) {
+  const target = event.currentTarget as HTMLElement | null;
+  if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
+    return;
+  }
+  dragOver.value = false;
+}
+
 function handleDrop(event: DragEvent) {
   dragOver.value = false;
+  if (uploading.value) return;
   const file = event.dataTransfer?.files?.[0];
   void uploadFile(file);
 }
 
 function chooseItem(item: AdminMediaItem) {
+  if (uploading.value) return;
   emit("select", {
     id: item.id,
     url: item.url,
@@ -151,7 +177,6 @@ function chooseItem(item: AdminMediaItem) {
     width: item.width,
     height: item.height,
   });
-  emit("close");
 }
 </script>
 
@@ -168,7 +193,7 @@ function chooseItem(item: AdminMediaItem) {
         class="px-3 py-2.5 border border-dashed border-secondary rounded-[2px] data-[over]:bg-inset"
         :data-over="dragOver ? '' : undefined"
         @dragover.prevent="dragOver = true"
-        @dragleave="dragOver = false"
+        @dragleave="handleDragLeave"
         @drop.prevent="handleDrop"
       >
         <div class="flex flex-wrap items-center gap-2">
@@ -181,7 +206,9 @@ function chooseItem(item: AdminMediaItem) {
           </span>
         </div>
         <input
+          id="media-picker-file"
           ref="fileInputRef"
+          name="mediaFile"
           type="file"
           hidden
           :accept="acceptAttr"
@@ -190,8 +217,8 @@ function chooseItem(item: AdminMediaItem) {
         >
       </section>
 
-      <FeedbackNote v-if="error" tone="error" role="alert">
-        {{ error }}
+      <FeedbackNote v-if="uploadError" tone="error" role="alert">
+        {{ uploadError }}
       </FeedbackNote>
 
       <Field html-for="media-picker-search">
@@ -203,11 +230,20 @@ function chooseItem(item: AdminMediaItem) {
           id="media-picker-search"
           v-model="query"
           type="search"
+          :disabled="uploading"
           :placeholder="isZh ? '按文件名筛选…' : 'Filter by filename…'"
         >
       </Field>
 
       <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+      <div v-else-if="loadError" class="grid gap-2 justify-items-start">
+        <FeedbackNote tone="error" role="alert">
+          {{ loadError }}
+        </FeedbackNote>
+        <Button :disabled="uploading" @click="void loadMedia(activeSession)">
+          {{ t(locale, "retry") }}
+        </Button>
+      </div>
       <p v-else-if="filteredItems.length === 0" class="text-metadata py-5">
         {{ t(locale, "adminMediaEmpty") }}
       </p>
@@ -220,7 +256,8 @@ function chooseItem(item: AdminMediaItem) {
           v-for="item in filteredItems"
           :key="item.id"
           type="button"
-          class="grid gap-1.5 p-1.5 border border-hairline rounded-[2px] bg-paper text-start transition-colors duration-(--ink-fast) ease-ink hover:bg-inset"
+          :disabled="uploading"
+          class="grid gap-1.5 p-1.5 border border-hairline rounded-[2px] bg-paper text-start transition-colors duration-(--ink-fast) ease-ink hover:not-disabled:bg-inset disabled:opacity-50"
           @click="chooseItem(item)"
         >
           <img
@@ -237,7 +274,8 @@ function chooseItem(item: AdminMediaItem) {
         <li v-for="item in filteredItems" :key="item.id">
           <button
             type="button"
-            class="flex items-center gap-2.5 w-full px-1.5 py-2.5 border-0 border-b border-hairline text-start hover:bg-inset"
+            :disabled="uploading"
+            class="flex items-center gap-2.5 w-full px-1.5 py-2.5 border-0 border-b border-hairline text-start hover:not-disabled:bg-inset disabled:opacity-50"
             @click="chooseItem(item)"
           >
             <Music

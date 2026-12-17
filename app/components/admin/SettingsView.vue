@@ -2,7 +2,7 @@
 import { RefreshCw } from "lucide-vue-next";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n";
-import type { CustomFontSlotConfig, FontSlot, SiteSettings } from "#shared/schema";
+import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
 import { Button, FeedbackNote, Icon } from "~/components/ui";
 import { useInkIndicator } from "~/composables/useInkIndicator";
 import { useSiteState } from "~/composables/useSiteState";
@@ -148,8 +148,28 @@ watch(settings, async (next) => {
   };
 });
 
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (!Object.values(dirtyMap.value).some(Boolean)) return;
+  event.preventDefault();
+  event.returnValue = "";
+}
+
+onBeforeRouteLeave(
+  () =>
+    !Object.values(dirtyMap.value).some(Boolean) ||
+    window.confirm(t(locale.value, "editorUnsavedLeave")),
+);
+
+onMounted(() => {
+  window.addEventListener("beforeunload", onBeforeUnload);
+});
+
 onUnmounted(() => {
+  window.removeEventListener("beforeunload", onBeforeUnload);
   cleanupScrollObserver?.();
+  if (typeof document !== "undefined") {
+    document.documentElement.style.removeProperty("--settings-bar-height");
+  }
 });
 
 // Section-scoped merges so sibling Profile/Comments saves never clobber newer Fonts state.
@@ -165,12 +185,12 @@ function handleCommentsUpdated(next: SiteSettings) {
   settings.value = settings.value ? { ...settings.value, comments: next.comments } : next;
 }
 
-function handleFontSlotUpdated(slot: FontSlot, font: CustomFontSlotConfig | null) {
+function handleFontsUpdated(fonts: CustomFontsSettings) {
   sessionExpired.value = false;
   if (!settings.value) return;
   settings.value = {
     ...settings.value,
-    fonts: { ...settings.value.fonts, [slot]: font },
+    fonts,
   };
 }
 
@@ -234,7 +254,7 @@ function jumpToSection(id: SectionId) {
       >
         <nav
           ref="navRef"
-          class="group/snav sticky isolate z-20 top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -mx-[max(var(--gutter),env(safe-area-inset-left))] px-[max(var(--gutter),env(safe-area-inset-left))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-180 ease-out"
+          class="group/snav sticky isolate z-20 top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-180 ease-out"
           data-ink-group="settings"
           data-ink-scrollable=""
           :aria-label="t(locale, 'adminSettingsGroups')"
@@ -270,7 +290,7 @@ function jumpToSection(id: SectionId) {
           />
           <SettingsFontsSection
             :fonts="settings.fonts"
-            @slot-updated="handleFontSlotUpdated"
+            @fonts-updated="handleFontsUpdated"
             @dirty-change="setSectionDirty('typography-fonts', $event)"
             @unauthorized="sessionExpired = true"
           />

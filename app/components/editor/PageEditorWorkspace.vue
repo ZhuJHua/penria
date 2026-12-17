@@ -3,7 +3,17 @@ import "~/assets/css/editor.css";
 
 import type { Editor } from "@tiptap/core";
 import { ArrowLeft, Eye, FileCode2, ImagePlus, SlidersHorizontal } from "lucide-vue-next";
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
+import { docToMarkdown } from "#shared/editor/markdown";
 import { EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t } from "#shared/i18n";
 import {
@@ -14,16 +24,27 @@ import {
   type TiptapDoc,
 } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
-import { Button, Checkline, Dialog, FeedbackNote, Field, LinkButton } from "~/components/ui";
-import { useToast } from "~/composables/useToast";
+import {
+  Button,
+  Checkline,
+  ConfirmDialog,
+  Dialog,
+  FeedbackNote,
+  Field,
+  getFieldDescribedBy,
+  LinkButton,
+  SemanticStamp,
+} from "~/components/ui";
+import { type FeedbackTone, useToast } from "~/composables/useToast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { getRichNodeLabels } from "~/utils/format";
+import { copyToClipboard } from "~/utils/format";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
-import { EDITOR_UI, useEditorLocale } from "./editor-helpers";
+import { buildRichNodeLabels, EDITOR_UI, useEditorLocale } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
+import PostConflictBanner from "./workspace/PostConflictBanner.vue";
 import { useEditorMedia } from "./workspace/useEditorMedia";
 
 const LazyPenriaEditor = defineAsyncComponent(() => import("./PenriaEditor.vue"));
@@ -57,12 +78,23 @@ const markdownOpen = ref(false);
 const busy = ref(false);
 const error = ref("");
 const dirty = ref(false);
+const conflict = ref(false);
 const sessionExpired = ref(false);
+
+type PageConfirmKind = "withdraw" | "reload" | "replace" | "leave";
+const activeConfirm = ref<PageConfirmKind | null>(null);
+let leaveTarget = "/admin/pages";
+let allowLeave = false;
+let editSeq = 0;
+let lastTargetStatus: PageStatus = props.initial?.status === "published" ? "published" : "draft";
+
+const titleRef = ref<HTMLTextAreaElement | null>(null);
 const menusRef = ref<EditorMenusHandle | null>(null);
 
 const {
   mediaPickerOpen,
   mediaPickerKind,
+  mediaPickerSession,
   openMediaPicker,
   closeMediaPicker,
   handleMediaSelected,
@@ -85,21 +117,40 @@ const {
   },
 });
 
-const richNodeLabels = computed(() => getRichNodeLabels(locale.value));
+const richNodeLabels = computed(() => buildRichNodeLabels(locale.value));
 const published = computed(() => saved.value?.status === "published");
 const invalidSlug = computed(() => !pageSlugSchema.safeParse(slug.value).success);
+
+const slugError = computed<string | null>(() => {
+  if (!invalidSlug.value) return null;
+  return t(locale.value, RESERVED_PAGE_SLUGS.has(slug.value) ? "slugReserved" : "slugInvalid");
+});
 
 const statusLabel = computed(() =>
   t(
     locale.value,
-    busy.value
-      ? "editorStatusSaving"
-      : dirty.value
-        ? "editorStatusUnsaved"
-        : published.value
-          ? "adminStatusPublished"
-          : "pageDraft",
+    conflict.value
+      ? "editorStatusError"
+      : busy.value
+        ? "editorStatusSaving"
+        : dirty.value
+          ? "editorStatusUnsaved"
+          : published.value
+            ? "adminStatusPublished"
+            : "pageDraft",
   ),
+);
+
+const statusTone = computed<FeedbackTone | undefined>(() =>
+  conflict.value
+    ? "error"
+    : busy.value
+      ? "info"
+      : dirty.value
+        ? "warning"
+        : published.value
+          ? "success"
+          : undefined,
 );
 
 const menusDisabled = computed(
@@ -108,43 +159,112 @@ const menusDisabled = computed(
     settingsOpen.value ||
     previewOpen.value ||
     markdownOpen.value ||
-    mediaPickerOpen.value,
+    mediaPickerOpen.value ||
+    activeConfirm.value !== null,
 );
 
+function markDirty() {
+  editSeq += 1;
+  dirty.value = true;
+}
+
+function resizeTitle() {
+  const el = titleRef.value;
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+watch(title, () => {
+  void nextTick(resizeTitle);
+});
+
 const router = useRouter();
+const shouldBlockNavigation = () => !allowLeave && (dirty.value || busy.value || conflict.value);
 const canLeave = () =>
-  !(dirty.value || busy.value) || window.confirm(t(locale.value, "editorLeaveConfirm"));
+  !shouldBlockNavigation() || window.confirm(t(locale.value, "editorUnsavedLeave"));
 onBeforeRouteLeave(canLeave);
-onBeforeRouteUpdate((to, from) => to.params.id === from.params.id || canLeave());
+onBeforeRouteUpdate(
+  (to, from) => to.params.id === from.params.id || to.params.id === saved.value?.id || canLeave(),
+);
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (dirty.value || busy.value) event.preventDefault();
+  if (shouldBlockNavigation()) event.preventDefault();
 }
 
 function onGlobalKeyDown(event: KeyboardEvent) {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
     event.preventDefault();
-    if (title.value.trim() && !busy.value) {
+    if (title.value.trim() && !busy.value && !conflict.value) {
       void save(published.value ? "published" : "draft");
     }
   }
 }
 
+function onResize() {
+  resizeTitle();
+  menusRef.value?.scheduleUpdate();
+}
+
+function onScroll() {
+  menusRef.value?.scheduleUpdate();
+}
+
+function onDocumentClick(event: MouseEvent) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey ||
+    !shouldBlockNavigation()
+  ) {
+    return;
+  }
+  const link =
+    event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+  if (
+    !link ||
+    link.target === "_blank" ||
+    link.hasAttribute("download") ||
+    link.getAttribute("href")?.startsWith("#") ||
+    link.isContentEditable
+  ) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  leaveTarget = link.href;
+  activeConfirm.value = "leave";
+}
+
 onMounted(() => {
+  onResize();
+  document.fonts?.ready.then(onResize);
+  window.addEventListener("resize", onResize);
+  window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("beforeunload", onBeforeUnload);
+  document.addEventListener("click", onDocumentClick, { capture: true });
   document.addEventListener("keydown", onGlobalKeyDown);
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener("resize", onResize);
+  window.removeEventListener("scroll", onScroll);
   window.removeEventListener("beforeunload", onBeforeUnload);
+  document.removeEventListener("click", onDocumentClick, { capture: true });
   document.removeEventListener("keydown", onGlobalKeyDown);
 });
 
-async function save(status: PageStatus) {
+async function save(status: PageStatus, opts: { forceVersion?: number } = {}) {
+  if (busy.value) return;
   if (invalidSlug.value) {
     settingsOpen.value = true;
     return;
   }
+  lastTargetStatus = status;
+  const submittedSeq = editSeq;
   const input = {
     title: title.value,
     slug: slug.value,
@@ -155,6 +275,7 @@ async function save(status: PageStatus) {
     allowComments: allowComments.value,
   };
   const creating = !saved.value;
+  const wasPublished = published.value;
   const origin = router.currentRoute.value.path;
   busy.value = true;
   error.value = "";
@@ -162,13 +283,24 @@ async function save(status: PageStatus) {
     const { page } = saved.value
       ? await adminApi.updatePage(saved.value.id, {
           ...input,
-          expectedVersion: saved.value.version,
+          expectedVersion: opts.forceVersion ?? saved.value.version,
         })
       : await adminApi.createPage(input);
     saved.value = page;
-    dirty.value = false;
+    conflict.value = false;
     sessionExpired.value = false;
-    toast(t(locale.value, "saved"), "success");
+    if (editSeq === submittedSeq) {
+      dirty.value = false;
+    }
+    toast(
+      t(
+        locale.value,
+        status === "draft" && wasPublished && opts.forceVersion === undefined
+          ? "editorWithdrawSuccess"
+          : "saved",
+      ),
+      status === "draft" && wasPublished && opts.forceVersion === undefined ? "info" : "success",
+    );
     if (creating && router.currentRoute.value.path === origin) {
       busy.value = false;
       await router.replace(`/admin/pages/${encodeURIComponent(page.id)}`);
@@ -179,37 +311,126 @@ async function save(status: PageStatus) {
       return;
     }
     const code = err instanceof AdminApiError ? err.code : "";
-    error.value = t(
-      locale.value,
-      code === "slug_conflict"
-        ? "slugTaken"
-        : code === "version_conflict"
-          ? "pageConflict"
-          : "editorStatusError",
-    );
+    if (code === "version_conflict") {
+      conflict.value = true;
+      error.value = "";
+      return;
+    }
+    error.value = t(locale.value, code === "slug_conflict" ? "slugTaken" : "editorStatusError");
   } finally {
     busy.value = false;
   }
 }
 
+async function handleReloadLatest() {
+  if (!saved.value || busy.value) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const { page } = await adminApi.getPage(saved.value.id);
+    saved.value = page;
+    title.value = page.title;
+    slug.value = page.slug;
+    showInNav.value = page.showInNav;
+    navOrder.value = page.navOrder;
+    allowComments.value = page.allowComments;
+    contentJson.value = normalizePenriaDoc(page.contentJson);
+    editorKey.value += 1;
+    conflict.value = false;
+    dirty.value = false;
+    sessionExpired.value = false;
+    toast(t(locale.value, "editorReloaded"), "success");
+  } catch (err) {
+    if (err instanceof AdminApiError && err.status === 401) {
+      sessionExpired.value = true;
+      return;
+    }
+    error.value = t(locale.value, "errorGeneric");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function handleOverwriteServer() {
+  if (!saved.value || busy.value) return;
+  busy.value = true;
+  error.value = "";
+  let latestVersion: number;
+  let latestStatus: "draft" | "published";
+  try {
+    const { page } = await adminApi.getPage(saved.value.id);
+    latestVersion = page.version;
+    latestStatus = page.status;
+  } catch (err) {
+    busy.value = false;
+    if (err instanceof AdminApiError && err.status === 401) {
+      sessionExpired.value = true;
+      return;
+    }
+    error.value = t(locale.value, "errorGeneric");
+    return;
+  }
+  busy.value = false;
+  // Preserve the server's current publication status so content overwrite never silently publishes or withdraws a live page.
+  await save(latestStatus, { forceVersion: latestVersion });
+}
+
+async function handleCopyLocalDraft() {
+  const bodyMd = docToMarkdown(contentJson.value, { dialect: "penria" });
+  const heading = title.value.trim();
+  const combined = heading ? `# ${heading}\n\n${bodyMd}`.trim() : bodyMd.trim();
+  const ok = await copyToClipboard(combined);
+  toast(
+    ok ? t(locale.value, "editorConflictCopied") : t(locale.value, "copyFailed"),
+    ok ? "success" : "warning",
+  );
+}
+
+function handleDraftOrWithdrawClick() {
+  if (published.value) {
+    activeConfirm.value = "withdraw";
+    return;
+  }
+  void save("draft");
+}
+
 function handleMarkdownImport(doc: TiptapDoc) {
-  contentJson.value = normalizePenriaDoc(doc);
-  dirty.value = true;
-  editorKey.value += 1;
-  toast(t(locale.value, "saved"), "success");
+  const normalized = normalizePenriaDoc(doc);
+  if (editor.value) {
+    editor.value.commands.setContent(normalized);
+  } else {
+    contentJson.value = normalized;
+    markDirty();
+    editorKey.value += 1;
+  }
+  toast(t(locale.value, "editorImported"), "success");
+}
+
+function handleConfirmLeave() {
+  allowLeave = true;
+  dirty.value = false;
+  conflict.value = false;
+  activeConfirm.value = null;
+  window.location.assign(leaveTarget);
 }
 </script>
 
 <template>
   <div>
-    <div :class="[EDITOR_UI.desk, 'pb-2 md:pb-3 border-b border-hairline mb-6 md:mb-8']">
+    <div :class="[EDITOR_UI.desk, 'pb-1']">
+      <h1 class="sr-only">
+        {{ saved ? title.trim() || t(locale, "untitled") : t(locale, "newPage") }}
+      </h1>
+
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
         <div class="flex flex-wrap items-center gap-2">
           <LinkButton variant="quiet" href="/admin/pages">
             <ArrowLeft :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "navPages") }}
           </LinkButton>
-          <span :class="EDITOR_UI.meta" role="status">{{ statusLabel }}</span>
+          <SemanticStamp :tone="statusTone" :show-icon="false">
+            {{ statusLabel }}
+          </SemanticStamp>
         </div>
 
         <fieldset
@@ -238,8 +459,8 @@ function handleMarkdownImport(doc: TiptapDoc) {
 
           <Button
             :class="EDITOR_UI.actionButton"
-            :disabled="!title.trim()"
-            @click="void save('draft')"
+            :disabled="!title.trim() || conflict"
+            @click="handleDraftOrWithdrawClick"
           >
             {{ t(locale, published ? "editorActionWithdraw" : "saveDraft") }}
           </Button>
@@ -247,43 +468,58 @@ function handleMarkdownImport(doc: TiptapDoc) {
           <Button
             variant="primary"
             :class="EDITOR_UI.actionButton"
-            :disabled="!title.trim()"
+            :disabled="!title.trim() || conflict"
             @click="void save('published')"
           >
             {{ t(locale, published ? "editorActionUpdate" : "editorActionPublish") }}
           </Button>
         </fieldset>
       </div>
-
-      <EditorToolbar
-        :editor="editor"
-        :locale="locale"
-        :disabled="busy"
-        :selection-tick="selectionTick"
-        @open-link="menusRef?.openLinkDialog()"
-        @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
-      />
     </div>
+
+    <EditorToolbar
+      :editor="editor"
+      :locale="locale"
+      :disabled="busy"
+      :selection-tick="selectionTick"
+      @open-link="menusRef?.openLinkDialog()"
+      @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
+    />
 
     <div class="prose-column">
       <div v-if="sessionExpired" class="mb-5">
         <SessionNotice new-tab />
       </div>
 
+      <PostConflictBanner
+        v-if="conflict"
+        :locale="locale"
+        :review-protection="false"
+        :action-busy="busy"
+        @reload-latest="activeConfirm = 'reload'"
+        @copy-local="void handleCopyLocalDraft()"
+        @resolve="activeConfirm = 'replace'"
+      />
+
       <FeedbackNote v-if="error" tone="error" role="alert" class="mb-5">
         {{ error }}
       </FeedbackNote>
 
-      <input
+      <label class="sr-only" for="page-editor-title">
+        {{ t(locale, "pageTitle") }}
+      </label>
+      <textarea
+        id="page-editor-title"
+        ref="titleRef"
         :class="EDITOR_UI.titleInput"
+        rows="1"
         :disabled="busy"
         maxlength="200"
         :placeholder="t(locale, 'pageTitle')"
-        :aria-label="t(locale, 'pageTitle')"
         :value="title"
         @input="
-          title = ($event.target as HTMLInputElement).value;
-          dirty = true;
+          title = ($event.target as HTMLTextAreaElement).value;
+          markDirty();
         "
         @keydown.enter="
           if (!$event.isComposing) {
@@ -291,11 +527,16 @@ function handleMarkdownImport(doc: TiptapDoc) {
             editor?.commands.focus('start');
           }
         "
-      >
+      />
 
-      <div class="flex flex-wrap items-center gap-2 mb-3">
-        <Button variant="quiet" @click="settingsOpen = true">
-          /{{ slug || t(locale, "editorMetaSlug") }}
+      <div class="flex flex-wrap items-center gap-2 mb-3 min-w-0">
+        <Button
+          variant="quiet"
+          class="min-w-0 max-w-full"
+          :disabled="busy"
+          @click="settingsOpen = true"
+        >
+          <span class="min-w-0 truncate">/{{ slug || t(locale, "editorMetaSlug") }}</span>
         </Button>
         <Button variant="quiet" :disabled="busy" @click="openMediaPicker('image')">
           <ImagePlus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
@@ -321,7 +562,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
             @change="
               (doc) => {
                 contentJson = doc;
-                dirty = true;
+                markDirty();
               }
             "
             @selection-change="
@@ -353,6 +594,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
       :open="mediaPickerOpen"
       :locale="locale"
       :kind="mediaPickerKind"
+      :session="mediaPickerSession"
       @close="closeMediaPicker"
       @select="handleMediaSelected"
       @session-expired="sessionExpired = true"
@@ -378,25 +620,25 @@ function handleMarkdownImport(doc: TiptapDoc) {
       <fieldset
         class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start"
         :disabled="busy"
-        @change="dirty = true"
+        @change="markDirty()"
       >
-        <Field :label="t(locale, 'editorMetaSlug')" html-for="page-slug-input">
+        <Field :label="t(locale, 'editorMetaSlug')" html-for="page-slug-input" :error="slugError">
           <input
             id="page-slug-input"
             class="font-mono"
             autocomplete="off"
             maxlength="120"
             :value="slug"
-            :aria-invalid="invalidSlug ? 'true' : undefined"
+            :aria-invalid="slugError ? 'true' : undefined"
+            :aria-describedby="
+              getFieldDescribedBy('page-slug-input', { error: Boolean(slugError) })
+            "
             @input="
               slug = ($event.target as HTMLInputElement).value.trim().toLowerCase();
-              dirty = true;
+              markDirty();
             "
           >
         </Field>
-        <p v-if="invalidSlug" :class="EDITOR_UI.meta" role="status">
-          {{ t(locale, RESERVED_PAGE_SLUGS.has(slug) ? "slugReserved" : "slugInvalid") }}
-        </p>
 
         <Checkline id="show-nav" v-model="showInNav" :label="t(locale, 'showInNav')" />
 
@@ -406,7 +648,10 @@ function handleMarkdownImport(doc: TiptapDoc) {
             type="number"
             step="1"
             :value="navOrder"
-            @input="navOrder = Math.trunc(Number(($event.target as HTMLInputElement).value) || 0)"
+            @input="
+              navOrder = Math.trunc(Number(($event.target as HTMLInputElement).value) || 0);
+              markDirty();
+            "
           >
         </Field>
 
@@ -435,6 +680,56 @@ function handleMarkdownImport(doc: TiptapDoc) {
       :cover="null"
       :live-slug="published && saved ? saved.slug : null"
       @close="previewOpen = false"
+      @session-expired="sessionExpired = true"
+    />
+
+    <ConfirmDialog
+      :open="activeConfirm === 'withdraw'"
+      :title="t(locale, 'editorActionWithdraw')"
+      :message="t(locale, 'editorWithdrawPageConfirm')"
+      :busy="busy"
+      @close="activeConfirm = null"
+      @confirm="
+        activeConfirm = null;
+        void save('draft');
+      "
+    />
+
+    <ConfirmDialog
+      :open="activeConfirm === 'reload'"
+      :title="t(locale, 'editorConflictLoadServer')"
+      :message="t(locale, 'editorConfirmReload')"
+      :confirm-label="t(locale, 'editorConflictLoadServer')"
+      destructive
+      :busy="busy"
+      @close="activeConfirm = null"
+      @confirm="
+        activeConfirm = null;
+        void handleReloadLatest();
+      "
+    />
+
+    <ConfirmDialog
+      :open="activeConfirm === 'replace'"
+      :title="t(locale, 'editorConflictReplaceTitle')"
+      :message="t(locale, 'editorConflictReplaceConfirm')"
+      :confirm-label="t(locale, 'editorConflictReplaceServer')"
+      destructive
+      :busy="busy"
+      @close="activeConfirm = null"
+      @confirm="
+        activeConfirm = null;
+        void handleOverwriteServer();
+      "
+    />
+
+    <ConfirmDialog
+      :open="activeConfirm === 'leave'"
+      :title="t(locale, 'editorStatusUnsaved')"
+      :message="t(locale, 'editorUnsavedLeave')"
+      destructive
+      @close="activeConfirm = null"
+      @confirm="handleConfirmLeave"
     />
   </div>
 </template>

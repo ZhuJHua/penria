@@ -178,7 +178,9 @@ function handleApplyImport() {
             {{ isZh ? "选择 .md 文件" : "Choose .md file" }}
           </Button>
           <input
+            id="markdown-drawer-file"
             ref="fileInputRef"
+            name="markdownFile"
             type="file"
             accept=".md,.markdown,text/markdown,text/plain"
             hidden

@@ -270,7 +270,8 @@ export function usePostDraft(options: UsePostDraftOptions) {
           const accessPassword = pendingPassword;
           const current = postMeta.value;
           const trimmedSlug = draft.slug.trim().toLowerCase();
-          const validSlugValue = trimmedSlug && isValidSlug(trimmedSlug) ? trimmedSlug : undefined;
+          const hasInvalidSlug = Boolean(trimmedSlug && !isValidSlug(trimmedSlug));
+          const validSlugValue = trimmedSlug && !hasInvalidSlug ? trimmedSlug : undefined;
 
           if (!current) {
             try {
@@ -375,10 +376,19 @@ export function usePostDraft(options: UsePostDraftOptions) {
           syncProtection(latestResult, submittedProtection);
           conflict.value = false;
           sessionExpired.value = false;
-          if (!trimmedSlug || validSlugValue) slugError.value = null;
+          if (!hasInvalidSlug) {
+            slugError.value = null;
+          } else {
+            slugError.value = t(locale.value, "editorMetaSlugHint");
+          }
           if (editSeq === submittedSeq) {
-            dirty.value = false;
-            savePhase.value = "saved";
+            if (hasInvalidSlug) {
+              dirty.value = true;
+              savePhase.value = "error";
+            } else {
+              dirty.value = false;
+              savePhase.value = "saved";
+            }
           } else if (!suppressRequeue) {
             savePhase.value = "saving";
             queuedAgain = true;

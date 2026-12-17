@@ -3,7 +3,15 @@ import { KeyRound, RefreshCw, Trash2 } from "lucide-vue-next";
 import { computed, nextTick, ref } from "vue";
 import type { AdminPasskeyItem } from "#shared/contracts";
 import { t } from "#shared/i18n";
-import { Button, ConfirmDialog, Dialog, FeedbackNote, Field, Icon } from "~/components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  type DialogFeedback,
+  FeedbackNote,
+  Field,
+  Icon,
+} from "~/components/ui";
 import { useSiteState } from "~/composables/useSiteState";
 import { useToast } from "~/composables/useToast";
 import { authClient } from "~/utils/auth-client";
@@ -21,8 +29,9 @@ const { toast } = useToast();
 const addPasskeyOpen = ref(false);
 const passkeyName = ref("");
 const passkeyBusy = ref(false);
-const passkeyNotice = ref<{ tone: "info" | "error"; message: string } | null>(null);
+const passkeyNotice = ref<DialogFeedback | null>(null);
 const removePasskeyTarget = ref<AdminPasskeyItem | null>(null);
+const removeFeedback = ref<DialogFeedback | null>(null);
 const removingPasskey = ref(false);
 const passkeyNameRef = ref<HTMLInputElement | null>(null);
 
@@ -37,6 +46,7 @@ function openAddPasskey() {
 async function handleAddPasskey() {
   passkeyNotice.value = null;
   passkeyBusy.value = true;
+  let refocusName = false;
   try {
     const result = await authClient.passkey.addPasskey({
       name: passkeyName.value.trim() || t(locale.value, "securityPasskeyDefaultName"),
@@ -47,24 +57,22 @@ async function handleAddPasskey() {
           tone: "info",
           message: t(locale.value, "securityPasskeyCancelled"),
         };
-        await nextTick();
-        passkeyNameRef.value?.focus();
+        refocusName = true;
       } else {
         passkeyNotice.value = {
           tone: "error",
           message: result.error.message || t(locale.value, "authPasskeyFailed"),
         };
       }
-      return;
+    } else {
+      addPasskeyOpen.value = false;
+      await props.reloadOverview();
+      toast(t(locale.value, "securityPasskeyAdded"), "success");
     }
-    addPasskeyOpen.value = false;
-    await props.reloadOverview();
-    toast(t(locale.value, "securityPasskeyAdded"), "success");
   } catch (err) {
     if (isPasskeyCancelledError(err)) {
       passkeyNotice.value = { tone: "info", message: t(locale.value, "securityPasskeyCancelled") };
-      await nextTick();
-      passkeyNameRef.value?.focus();
+      refocusName = true;
     } else {
       passkeyNotice.value = {
         tone: "error",
@@ -74,22 +82,44 @@ async function handleAddPasskey() {
   } finally {
     passkeyBusy.value = false;
   }
+  if (refocusName) {
+    await nextTick();
+    passkeyNameRef.value?.focus();
+  }
+}
+
+function openRemovePasskey(pk: AdminPasskeyItem) {
+  removeFeedback.value = null;
+  removePasskeyTarget.value = pk;
+}
+
+function closeRemovePasskey() {
+  if (removingPasskey.value) return;
+  removeFeedback.value = null;
+  removePasskeyTarget.value = null;
 }
 
 async function handleRemovePasskey() {
   if (!removePasskeyTarget.value) return;
   removingPasskey.value = true;
+  removeFeedback.value = null;
   try {
     const result = await authClient.passkey.deletePasskey({ id: removePasskeyTarget.value.id });
     if (result?.error) {
-      toast(result.error.message || t(locale.value, "errorGeneric"), "error");
+      removeFeedback.value = {
+        tone: "error",
+        message: result.error.message || t(locale.value, "errorGeneric"),
+      };
       return;
     }
     removePasskeyTarget.value = null;
     await props.reloadOverview();
     toast(t(locale.value, "securityPasskeyRemoved"), "success");
   } catch (err) {
-    toast(err instanceof Error ? err.message : t(locale.value, "errorGeneric"), "error");
+    removeFeedback.value = {
+      tone: "error",
+      message: err instanceof Error ? err.message : t(locale.value, "errorGeneric"),
+    };
   } finally {
     removingPasskey.value = false;
   }
@@ -119,38 +149,51 @@ async function handleRemovePasskey() {
         </Button>
       </div>
     </div>
-    <div v-else class="divide-y divide-hairline">
-      <template v-if="overview && overview.passkeys.length > 0">
-        <div
-          v-for="pk in overview.passkeys"
-          :key="pk.id"
-          class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
-        >
-          <div>
-            <div>{{ pk.name || t(locale, "securityPasskeyDefaultName") }}</div>
-            <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-              {{ pk.deviceType }}{{ pk.backedUp ? " · synced" : "" }}{{
-                pk.createdAt ? ` · ${formatLocalDateTime(pk.createdAt, locale)}` : ""
-              }}
-            </div>
-          </div>
-          <Button tone="error" @click="removePasskeyTarget = pk">
-            <Icon :icon="Trash2" :size="14" />
-            <span>{{ t(locale, "remove") }}</span>
+    <template v-else>
+      <div v-if="props.overviewState.status === 'error'" class="mb-2 grid gap-3 content-start">
+        <FeedbackNote tone="error">
+          {{ props.overviewState.message || t(locale, "securityPasskeyLoadFailed") }}
+        </FeedbackNote>
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <Button @click="props.reloadOverview()">
+            <Icon :icon="RefreshCw" :size="14" />
+            <span>{{ t(locale, "retry") }}</span>
           </Button>
         </div>
-      </template>
-      <p v-else class="py-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-        {{ t(locale, "securityPasskeysEmpty") }}
-      </p>
-      <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
-        <span />
-        <Button @click="openAddPasskey">
-          <Icon :icon="KeyRound" :size="14" />
-          <span>{{ t(locale, "securityAddPasskey") }}</span>
-        </Button>
       </div>
-    </div>
+      <div class="divide-y divide-hairline">
+        <template v-if="overview && overview.passkeys.length > 0">
+          <div
+            v-for="pk in overview.passkeys"
+            :key="pk.id"
+            class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+          >
+            <div class="min-w-0 [overflow-wrap:anywhere]">
+              <div>{{ pk.name || t(locale, "securityPasskeyDefaultName") }}</div>
+              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+                {{ pk.deviceType }}{{
+                  pk.backedUp ? ` · ${t(locale, "adminPasskeySynced")}` : ""
+                }}{{ pk.createdAt ? ` · ${formatLocalDateTime(pk.createdAt, locale)}` : "" }}
+              </div>
+            </div>
+            <Button tone="error" @click="openRemovePasskey(pk)">
+              <Icon :icon="Trash2" :size="14" />
+              <span>{{ t(locale, "remove") }}</span>
+            </Button>
+          </div>
+        </template>
+        <p v-else class="py-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          {{ t(locale, "securityPasskeysEmpty") }}
+        </p>
+        <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
+          <span />
+          <Button @click="openAddPasskey">
+            <Icon :icon="KeyRound" :size="14" />
+            <span>{{ t(locale, "securityAddPasskey") }}</span>
+          </Button>
+        </div>
+      </div>
+    </template>
   </div>
 
   <Dialog
@@ -159,12 +202,10 @@ async function handleRemovePasskey() {
     :dismissible="!passkeyBusy"
     initial-focus-selector="#passkey-name"
     :title="t(locale, 'securityAddPasskey')"
+    :feedback="passkeyNotice"
     @close="!passkeyBusy && (addPasskeyOpen = false)"
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleAddPasskey">
-      <FeedbackNote v-if="passkeyNotice" :tone="passkeyNotice.tone">
-        {{ passkeyNotice.message }}
-      </FeedbackNote>
       <Field :label="t(locale, 'securityPasskeyDeviceName')" html-for="passkey-name">
         <input
           id="passkey-name"
@@ -193,10 +234,11 @@ async function handleRemovePasskey() {
     :open="removePasskeyTarget !== null"
     :title="t(locale, 'securityPasskeyRemoveTitle')"
     :message="t(locale, 'securityPasskeyRemoveConfirm')"
+    :feedback="removeFeedback"
     :confirm-label="t(locale, 'remove')"
     destructive
     :busy="removingPasskey"
-    @close="removePasskeyTarget = null"
+    @close="closeRemovePasskey"
     @confirm="handleRemovePasskey"
   />
 </template>

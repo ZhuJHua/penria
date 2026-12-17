@@ -8,6 +8,7 @@ export interface UseWorkspaceLifecycleOptions {
   hasPendingSaveTimer: () => boolean;
   onSaveShortcut: () => void;
   onResize: () => void;
+  onScroll?: () => void;
   onLinkIntercept: (href: string) => void;
   onUnmount: () => void;
 }
@@ -15,7 +16,7 @@ export interface UseWorkspaceLifecycleOptions {
 export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
   const canLeave = () =>
     !options.shouldBlockNavigation() ||
-    window.confirm(t(options.locale.value, "editorLeaveConfirm"));
+    window.confirm(t(options.locale.value, "editorUnsavedLeave"));
 
   onBeforeRouteLeave(canLeave);
   onBeforeRouteUpdate(
@@ -64,6 +65,7 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
       return;
     }
     event.preventDefault();
+    event.stopPropagation();
     options.onLinkIntercept(link.href);
   }
 
@@ -71,16 +73,18 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
     options.onResize();
     document.fonts?.ready.then(options.onResize);
     window.addEventListener("resize", options.onResize);
+    if (options.onScroll) window.addEventListener("scroll", options.onScroll, { passive: true });
     window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onDocumentClick);
+    document.addEventListener("click", onDocumentClick, { capture: true });
     document.addEventListener("keydown", onGlobalKeyDown);
     document.addEventListener("visibilitychange", onVisibilityChange);
   });
 
   onBeforeUnmount(() => {
     window.removeEventListener("resize", options.onResize);
+    if (options.onScroll) window.removeEventListener("scroll", options.onScroll);
     window.removeEventListener("beforeunload", onBeforeUnload);
-    document.removeEventListener("click", onDocumentClick);
+    document.removeEventListener("click", onDocumentClick, { capture: true });
     document.removeEventListener("keydown", onGlobalKeyDown);
     document.removeEventListener("visibilitychange", onVisibilityChange);
     options.onUnmount();

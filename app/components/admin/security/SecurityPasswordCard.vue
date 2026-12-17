@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { t } from "#shared/i18n";
-import {
-  Button,
-  Checkline,
-  Dialog,
-  FeedbackNote,
-  Field,
-  getFieldDescribedBy,
-} from "~/components/ui";
+import { Button, Checkline, Dialog, Field, getFieldDescribedBy } from "~/components/ui";
 import { useSiteState } from "~/composables/useSiteState";
 import { useToast } from "~/composables/useToast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -85,7 +78,9 @@ async function handleChangePassword() {
       {{ t(locale, "securityPasswordTitle") }}
     </h3>
     <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
-      <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <span
+        class="min-w-0 [overflow-wrap:anywhere] text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+      >
         {{ props.email ?? "—" }}
       </span>
       <Button @click="openPasswordDialog">{{ t(locale, "securityChangePassword") }}</Button>
@@ -97,11 +92,16 @@ async function handleChangePassword() {
     :open="passwordOpen"
     :dismissible="!passwordBusy"
     :title="t(locale, 'securityChangePassword')"
+    :feedback="passwordError ? { tone: 'error', message: passwordError } : null"
     @close="!passwordBusy && (passwordOpen = false)"
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleChangePassword">
-      <FeedbackNote v-if="passwordError" tone="error">{{ passwordError }}</FeedbackNote>
-      <Field :label="t(locale, 'securityCurrentPassword')" html-for="pw-current" required>
+      <Field
+        :label="t(locale, 'securityCurrentPassword')"
+        html-for="pw-current"
+        password-toggle
+        required
+      >
         <input
           id="pw-current"
           v-model="currentPassword"
@@ -114,6 +114,7 @@ async function handleChangePassword() {
         :label="t(locale, 'securityNewPassword')"
         html-for="pw-new"
         :hint="t(locale, 'setupPasswordHint')"
+        password-toggle
         required
       >
         <input
@@ -125,7 +126,12 @@ async function handleChangePassword() {
           :aria-describedby="getFieldDescribedBy('pw-new', { hint: true })"
         >
       </Field>
-      <Field :label="t(locale, 'securityConfirmNewPassword')" html-for="pw-confirm" required>
+      <Field
+        :label="t(locale, 'securityConfirmNewPassword')"
+        html-for="pw-confirm"
+        password-toggle
+        required
+      >
         <input
           id="pw-confirm"
           v-model="confirmNewPassword"

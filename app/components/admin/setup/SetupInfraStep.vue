@@ -18,7 +18,6 @@ import {
   getEffectiveDriverLabel,
   getProbeFeedback,
   getServiceStampInfo,
-  isErrorProbeStatus,
   isServiceExternal,
   SERVICE_KEYS,
   type ServiceKey,
@@ -119,17 +118,13 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               v-if="!props.initialState.lockedByEnv[key]"
               variant="quiet"
               :disabled="props.autoProbing || props.infraBusy"
-              :aria-expanded="
-                props.expandedServices[key] || isErrorProbeStatus(props.services[key].probe)
-              "
+              :aria-expanded="props.expandedServices[key]"
               @click="emit('toggleExpand', key)"
             >
               {{
                 t(
                   props.locale,
-                  props.expandedServices[key] || isErrorProbeStatus(props.services[key].probe)
-                    ? "setupServiceCollapse"
-                    : "setupServiceCustomize",
+                  props.expandedServices[key] ? "setupServiceCollapse" : "setupServiceCustomize",
                 )
               }}
             </Button>
@@ -165,7 +160,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
         </div>
 
         <fieldset
-          v-else-if="props.expandedServices[key] || isErrorProbeStatus(props.services[key].probe)"
+          v-else-if="props.expandedServices[key]"
           class="border-0 m-0 p-0 min-w-0 grid gap-3 pt-3 border-t border-hairline"
           :disabled="
             props.autoProbing || props.infraBusy || props.services[key].probe === 'testing'
@@ -268,6 +263,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               <Field
                 :label="t(props.locale, 'setupFieldPassword')"
                 html-for="setup-db-password"
+                password-toggle
                 required
               >
                 <input
@@ -337,7 +333,11 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
                 @input="updateService('search', { url: ($event.target as HTMLInputElement).value })"
               >
             </Field>
-            <Field :label="t(props.locale, 'setupFieldMeiliKey')" html-for="setup-search-key">
+            <Field
+              :label="t(props.locale, 'setupFieldMeiliKey')"
+              html-for="setup-search-key"
+              password-toggle
+            >
               <input
                 id="setup-search-key"
                 type="password"

@@ -131,9 +131,10 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
 
     <div class="flex flex-wrap items-center gap-1.5">
       <Button
-        v-if="dirty || savePhase === 'error'"
         :class="EDITOR_UI.actionButton"
-        :disabled="actionBusy || conflict || savePhase === 'saving'"
+        :disabled="
+          (!dirty && savePhase !== 'error') || actionBusy || conflict || savePhase === 'saving'
+        "
         @click="emit('save')"
       >
         <Save :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />

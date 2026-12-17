@@ -2,7 +2,7 @@
 import { type Locale, t, tf } from "#shared/i18n";
 import { ConfirmDialog } from "~/components/ui";
 
-export type PostConfirmKind = "replace" | "discard" | "withdraw" | "delete" | "leave";
+export type PostConfirmKind = "replace" | "reload" | "discard" | "withdraw" | "delete" | "leave";
 
 defineProps<{
   active: PostConfirmKind | null;
@@ -16,6 +16,7 @@ defineProps<{
 const emit = defineEmits<{
   close: [];
   confirmReplace: [];
+  confirmReload: [];
   confirmDiscard: [];
   confirmWithdraw: [];
   confirmDelete: [];
@@ -33,6 +34,17 @@ const emit = defineEmits<{
     :busy="busy"
     @close="emit('close')"
     @confirm="emit('confirmReplace')"
+  />
+
+  <ConfirmDialog
+    :open="active === 'reload'"
+    :title="t(locale, 'editorConflictLoadServer')"
+    :message="t(locale, 'editorConfirmReload')"
+    :confirm-label="t(locale, 'editorConflictLoadServer')"
+    destructive
+    :busy="busy"
+    @close="emit('close')"
+    @confirm="emit('confirmReload')"
   />
 
   <ConfirmDialog
@@ -79,7 +91,7 @@ const emit = defineEmits<{
   <ConfirmDialog
     :open="active === 'leave'"
     :title="t(locale, 'editorStatusUnsaved')"
-    :message="t(locale, 'editorLeaveConfirm')"
+    :message="t(locale, 'editorUnsavedLeave')"
     destructive
     @close="emit('close')"
     @confirm="emit('confirmLeave')"

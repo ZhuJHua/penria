@@ -122,6 +122,7 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
           <Field
             :label="t(props.locale, 'setupFieldAdminPassword')"
             html-for="setup-admin-password"
+            password-toggle
             required
             :hint="t(props.locale, 'setupPasswordHint')"
             :error="props.errors.password"
@@ -147,6 +148,7 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
           <Field
             :label="t(props.locale, 'setupFieldConfirmPassword')"
             html-for="setup-admin-confirm"
+            password-toggle
             required
             :error="props.errors.confirmPassword"
           >

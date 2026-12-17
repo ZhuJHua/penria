@@ -1,8 +1,16 @@
 <script setup lang="ts">
+import { RefreshCw } from "lucide-vue-next";
 import { onMounted, ref } from "vue";
 import { t } from "#shared/i18n";
 import type { PageDto } from "#shared/schema";
-import { Button, ConfirmDialog, SemanticStamp } from "~/components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  type DialogFeedback,
+  FeedbackNote,
+  Icon,
+  SemanticStamp,
+} from "~/components/ui";
 import { useSiteState } from "~/composables/useSiteState";
 import { useToast } from "~/composables/useToast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -11,12 +19,16 @@ import SessionNotice from "./SessionNotice.vue";
 const { locale } = useSiteState();
 const { toast } = useToast();
 const items = ref<PageDto[]>([]);
-const busy = ref(true);
-const error = ref(false);
+const loading = ref(true);
+const busy = ref(false);
+const loadError = ref(false);
 const unauthorized = ref(false);
 const pendingDelete = ref<PageDto | null>(null);
+const deleteFeedback = ref<DialogFeedback | null>(null);
 
-onMounted(async () => {
+async function loadPages() {
+  loading.value = true;
+  loadError.value = false;
   try {
     const { pages } = await adminApi.listPages();
     items.value = pages;
@@ -24,18 +36,33 @@ onMounted(async () => {
     if (err instanceof AdminApiError && err.status === 401) {
       unauthorized.value = true;
     } else {
-      error.value = true;
+      loadError.value = true;
     }
   } finally {
-    busy.value = false;
+    loading.value = false;
   }
+}
+
+onMounted(() => {
+  void loadPages();
 });
+
+function openDelete(page: PageDto) {
+  deleteFeedback.value = null;
+  pendingDelete.value = page;
+}
+
+function closeDelete() {
+  if (busy.value) return;
+  deleteFeedback.value = null;
+  pendingDelete.value = null;
+}
 
 async function confirmRemove() {
   if (!pendingDelete.value) return;
   const target = pendingDelete.value;
   busy.value = true;
-  error.value = false;
+  deleteFeedback.value = null;
   try {
     await adminApi.deletePage(target.id);
     items.value = items.value.filter((page) => page.id !== target.id);
@@ -46,7 +73,10 @@ async function confirmRemove() {
       pendingDelete.value = null;
       unauthorized.value = true;
     } else {
-      error.value = true;
+      deleteFeedback.value = {
+        tone: "error",
+        message: err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"),
+      };
     }
   } finally {
     busy.value = false;
@@ -73,14 +103,23 @@ async function confirmRemove() {
     <SessionNotice v-if="unauthorized" />
 
     <template v-else>
-      <p v-if="error" role="alert" data-tone="error" class="text-[14px] text-feedback-text py-2">
-        {{ t(locale, "errorGeneric") }}
+      <div v-if="loadError" class="grid gap-4 content-start py-5">
+        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <Button @click="loadPages">
+            <Icon :icon="RefreshCw" :size="14" />
+            {{ t(locale, "retry") }}
+          </Button>
+        </div>
+      </div>
+      <p v-else-if="loading" class="text-metadata py-5">
+        {{ t(locale, "loading") }}
       </p>
       <p v-else-if="!items.length" class="text-metadata py-5">
-        {{ t(locale, busy ? "loading" : "pagesEmpty") }}
+        {{ t(locale, "pagesEmpty") }}
       </p>
 
-      <ul class="list-none m-0 p-0">
+      <ul v-else class="list-none m-0 p-0">
         <li
           v-for="page in items"
           :key="page.id"
@@ -118,7 +157,7 @@ async function confirmRemove() {
             >
               {{ t(locale, "edit") }}
             </NuxtLink>
-            <Button variant="quiet" :disabled="busy" @click="pendingDelete = page">
+            <Button variant="quiet" :disabled="busy" @click="openDelete(page)">
               {{ t(locale, "delete") }}
             </Button>
           </div>
@@ -130,9 +169,10 @@ async function confirmRemove() {
       :open="pendingDelete !== null"
       :title="t(locale, 'delete')"
       :message="t(locale, 'contentDelete')"
+      :feedback="deleteFeedback"
       destructive
       :busy="busy"
-      @close="pendingDelete = null"
+      @close="closeDelete"
       @confirm="confirmRemove"
     />
   </section>

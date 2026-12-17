@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Copy, RefreshCw, ShieldCheck } from "lucide-vue-next";
+import { ChevronRight, Copy, RefreshCw, ShieldCheck } from "lucide-vue-next";
 import { computed, nextTick, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n";
 import {
   Button,
   Dialog,
+  type DialogFeedback,
   FeedbackNote,
   Field,
   getFieldDescribedBy,
@@ -36,6 +37,7 @@ const recoveryCodes = ref<string[]>([]);
 const recoveryAck = ref(false);
 const totpBusy = ref(false);
 const totpError = ref("");
+const totpDialogFeedback = ref<DialogFeedback | null>(null);
 
 const totpPwRef = ref<HTMLInputElement | null>(null);
 const totpCodeRef = ref<HTMLInputElement | null>(null);
@@ -46,6 +48,7 @@ const resetBackupPassword = ref("");
 const resetBackupAck = ref(false);
 const resetBackupBusy = ref(false);
 const resetBackupError = ref("");
+const resetDialogFeedback = ref<DialogFeedback | null>(null);
 
 const disableTotpOpen = ref(false);
 const disableTotpPassword = ref("");
@@ -77,6 +80,7 @@ function openTotpSetup() {
   recoveryCodes.value = [];
   recoveryAck.value = false;
   totpError.value = "";
+  totpDialogFeedback.value = null;
   totpSetupOpen.value = true;
 }
 
@@ -98,6 +102,7 @@ async function handleTotpEnableStart() {
     recoveryCodes.value = data.backupCodes ?? [];
     recoveryAck.value = false;
     totpPassword.value = "";
+    totpDialogFeedback.value = null;
     totpStep.value = "verify";
   } catch (err) {
     totpError.value = err instanceof Error ? err.message : t(locale.value, "errorGeneric");
@@ -122,6 +127,7 @@ async function handleTotpVerify() {
       return;
     }
     await props.reloadOverview();
+    totpDialogFeedback.value = null;
     if (recoveryCodes.value.length > 0) {
       recoveryAck.value = false;
       totpStep.value = "backup";
@@ -142,6 +148,7 @@ function openResetBackup() {
   recoveryCodes.value = [];
   resetBackupAck.value = false;
   resetBackupError.value = "";
+  resetDialogFeedback.value = null;
   resetBackupOpen.value = true;
 }
 
@@ -194,9 +201,14 @@ async function handleDisableTotp() {
   }
 }
 
-async function handleCopyText(text: string) {
+async function handleCopyText(text: string, target: "totp" | "reset") {
   const ok = await copyToClipboard(text);
-  toast(ok ? t(locale.value, "copied") : t(locale.value, "copyFailed"), ok ? "success" : "warning");
+  const feedback: DialogFeedback = {
+    tone: ok ? "success" : "info",
+    message: t(locale.value, ok ? "copied" : "copyFailed"),
+  };
+  if (target === "totp") totpDialogFeedback.value = feedback;
+  else resetDialogFeedback.value = feedback;
 }
 </script>
 
@@ -223,31 +235,42 @@ async function handleCopyText(text: string) {
         </Button>
       </div>
     </div>
-    <div
-      v-else-if="overview?.twoFactorEnabled"
-      class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
-    >
-      <SemanticStamp tone="success">
-        {{
-          overview.backupCodeCount > 0
-            ? tf(locale, "securityTotpEnabled", { count: overview.backupCodeCount })
-            : t(locale, "securityTotpEnabledSimple")
-        }}
-      </SemanticStamp>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="openResetBackup">{{ t(locale, "securityTotpResetRecovery") }}</Button>
-        <Button tone="error" @click="openDisableTotp">
-          {{ t(locale, "securityTotpDisable") }}
+    <template v-else>
+      <div v-if="props.overviewState.status === 'error'" class="mb-2 grid gap-3 content-start">
+        <FeedbackNote tone="error">{{ props.overviewState.message }}</FeedbackNote>
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <Button @click="props.reloadOverview()">
+            <Icon :icon="RefreshCw" :size="14" />
+            <span>{{ t(locale, "retry") }}</span>
+          </Button>
+        </div>
+      </div>
+      <div
+        v-if="overview?.twoFactorEnabled"
+        class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
+      >
+        <SemanticStamp tone="success">
+          {{
+            overview.backupCodeCount > 0
+              ? tf(locale, "securityTotpEnabled", { count: overview.backupCodeCount })
+              : t(locale, "securityTotpEnabledSimple")
+          }}
+        </SemanticStamp>
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <Button @click="openResetBackup">{{ t(locale, "securityTotpResetRecovery") }}</Button>
+          <Button tone="error" @click="openDisableTotp">
+            {{ t(locale, "securityTotpDisable") }}
+          </Button>
+        </div>
+      </div>
+      <div v-else class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
+        <SemanticStamp tone="info">{{ t(locale, "securityTotpDisabled") }}</SemanticStamp>
+        <Button variant="primary" @click="openTotpSetup">
+          <Icon :icon="ShieldCheck" :size="14" />
+          <span>{{ t(locale, "securityTotpSetup") }}</span>
         </Button>
       </div>
-    </div>
-    <div v-else class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
-      <SemanticStamp tone="info">{{ t(locale, "securityTotpDisabled") }}</SemanticStamp>
-      <Button variant="primary" @click="openTotpSetup">
-        <Icon :icon="ShieldCheck" :size="14" />
-        <span>{{ t(locale, "securityTotpSetup") }}</span>
-      </Button>
-    </div>
+    </template>
   </div>
 
   <Dialog
@@ -255,6 +278,7 @@ async function handleCopyText(text: string) {
     :open="totpSetupOpen"
     :dismissible="!totpBusy && (totpStep !== 'backup' || recoveryAck)"
     :title="totpDialogTitle"
+    :feedback="totpDialogFeedback"
     @close="if (!totpBusy && (totpStep !== 'backup' || recoveryAck)) totpSetupOpen = false;"
   >
     <form
@@ -269,6 +293,7 @@ async function handleCopyText(text: string) {
       <Field
         :label="t(locale, 'authPassword')"
         html-for="totp-enable-pw"
+        password-toggle
         required
         :error="totpError || undefined"
       >
@@ -304,17 +329,22 @@ async function handleCopyText(text: string) {
         {{ t(locale, "securityTotpQrHint") }}
       </p>
       <QrCode :value="totpUri" :label="t(locale, 'securityTotpTitle')" />
-      <details v-if="totpSecret">
+      <details v-if="totpSecret" class="group/totp-key">
         <summary
-          class="inline-flex items-center gap-1.5 min-h-[30px] text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
+          class="inline-flex items-center gap-1.5 min-h-[30px] cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
         >
-          {{ t(locale, "securityTotpManualKeyToggle") }}
+          <Icon
+            :icon="ChevronRight"
+            :size="14"
+            class="transition-transform duration-160 ease-ink group-open/totp-key:rotate-90"
+          />
+          <span>{{ t(locale, "securityTotpManualKeyToggle") }}</span>
         </summary>
         <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2">
-          <code class="font-mono font-normal text-[14px]/[1.55] select-all">
+          <code class="min-w-0 break-all font-mono font-normal text-[14px]/[1.55] select-all">
             {{ totpSecret }}
           </code>
-          <Button type="button" @click="handleCopyText(totpSecret)">
+          <Button type="button" @click="handleCopyText(totpSecret, 'totp')">
             <Icon :icon="Copy" :size="14" />
             <span>{{ t(locale, "copy") }}</span>
           </Button>
@@ -355,7 +385,7 @@ async function handleCopyText(text: string) {
       v-else
       v-model:acknowledged="recoveryAck"
       :codes="recoveryCodes"
-      @copy="handleCopyText(recoveryCodes.join('\n'))"
+      @copy="handleCopyText(recoveryCodes.join('\n'), 'totp')"
       @done="totpSetupOpen = false"
     />
   </Dialog>
@@ -369,6 +399,7 @@ async function handleCopyText(text: string) {
         ? t(locale, 'securityRecoveryTitle')
         : t(locale, 'securityTotpResetRecovery')
     "
+    :feedback="resetDialogFeedback"
     @close="
       if (!resetBackupBusy && (resetBackupStep !== 'codes' || resetBackupAck))
         resetBackupOpen = false;
@@ -386,6 +417,7 @@ async function handleCopyText(text: string) {
       <Field
         :label="t(locale, 'authPassword')"
         html-for="totp-reset-pw"
+        password-toggle
         required
         :error="resetBackupError || undefined"
       >
@@ -416,7 +448,7 @@ async function handleCopyText(text: string) {
       v-else
       v-model:acknowledged="resetBackupAck"
       :codes="recoveryCodes"
-      @copy="handleCopyText(recoveryCodes.join('\n'))"
+      @copy="handleCopyText(recoveryCodes.join('\n'), 'reset')"
       @done="resetBackupOpen = false"
     />
   </Dialog>
@@ -435,6 +467,7 @@ async function handleCopyText(text: string) {
       <Field
         :label="t(locale, 'authPassword')"
         html-for="totp-disable-pw"
+        password-toggle
         required
         :error="disableTotpError || undefined"
       >

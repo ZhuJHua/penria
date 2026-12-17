@@ -19,6 +19,20 @@
     outline-offset: 2px;
   }
 
+  .ProseMirror .mono {
+    font-family: var(--mono);
+  }
+
+  .ProseMirror .select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ProseMirror.penria-prose figure:not([data-code-block], .audio-card) img {
+    cursor: pointer;
+  }
+
   .ProseMirror ul[data-type="taskList"] > li[data-type="taskItem"] > label {
     flex: none;
     margin-block-start: 0.45em;
@@ -69,6 +83,11 @@
     border-color: var(--secondary);
   }
 
+  .ProseMirror .code-language:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   .ProseMirror .editor-code pre {
     margin: 0;
     padding: 14px 16px;
@@ -78,6 +97,11 @@
     color: var(--ink);
     overflow-x: auto;
     tab-size: 2;
+  }
+
+  .ProseMirror .tableWrapper {
+    overflow-x: auto;
+    max-inline-size: 100%;
   }
 
   .ProseMirror table .selectedCell {
@@ -93,6 +117,42 @@
     pointer-events: none;
   }
 
+  /* Callout variant bar inside editor */
+  .ProseMirror .editor-callout-bar {
+    display: flex;
+    align-items: center;
+    margin-block-end: 6px;
+  }
+
+  .ProseMirror .editor-callout-select {
+    border: 1px solid color-mix(in srgb, var(--feedback-accent, var(--hairline)) 32%, transparent);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--paper) 65%, transparent);
+    color: var(--feedback-text, var(--ink));
+    padding: 2px 8px;
+    min-block-size: 26px;
+    font: var(--interface-weight-semibold) 11.5px / 1.4 var(--mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      border-color var(--ink-fast) var(--ink-ease),
+      background-color var(--ink-fast) var(--ink-ease);
+  }
+
+  .ProseMirror .editor-callout-select:focus {
+    border-color: var(--feedback-accent, var(--secondary));
+  }
+
+  .ProseMirror .editor-callout-select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .ProseMirror .editor-callout-body > * + * {
+    margin-block-start: var(--prose-para-gap);
+  }
+
   /* Rich block editor views (C2 parity, quiet inline controls) */
   .ProseMirror .editor-node-bar {
     display: flex;
@@ -103,6 +163,14 @@
     margin-block-end: 8px;
   }
 
+  .ProseMirror figure[data-width-percent="50"] {
+    min-inline-size: min(100%, 280px);
+  }
+
+  .ProseMirror figure[data-width-percent="50"] .editor-node-bar {
+    gap: 6px 8px;
+  }
+
   .ProseMirror .editor-node-actions {
     display: inline-flex;
     flex-wrap: wrap;
@@ -111,6 +179,10 @@
   }
 
   .ProseMirror .editor-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     border: 1px solid var(--hairline);
     border-radius: 2px;
     background: var(--paper);
@@ -118,11 +190,17 @@
     padding: 2px 8px;
     min-block-size: 26px;
     font: var(--interface-weight-medium) 12px / 1.4 var(--sans);
+    white-space: nowrap;
     cursor: pointer;
     transition:
       background-color var(--ink-fast) var(--ink-ease),
       color var(--ink-fast) var(--ink-ease),
       border-color var(--ink-fast) var(--ink-ease);
+  }
+
+  .ProseMirror .editor-chip-btn svg {
+    flex: none;
+    pointer-events: none;
   }
 
   .ProseMirror .editor-chip-btn:disabled {
@@ -154,6 +232,11 @@
 
   .ProseMirror .editor-inline-input:focus {
     border-block-end-color: var(--secondary);
+  }
+
+  .ProseMirror .editor-inline-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .ProseMirror .editor-inline-input::placeholder {
@@ -192,10 +275,15 @@
     color: var(--secondary);
   }
 
-  .ProseMirror .editor-video-caption {
+  .ProseMirror .editor-video-caption,
+  .ProseMirror .editor-image-caption {
     margin-block-start: 6px;
     font: var(--interface-weight-regular) 13px / 1.5 var(--sans);
     color: var(--secondary);
+  }
+
+  .ProseMirror .editor-image-caption {
+    text-align: center;
   }
 
   .ProseMirror .editor-details {
@@ -267,7 +355,21 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px 10px;
+    padding-block: 2px;
+  }
+
+  .ProseMirror .editor-tab-rename-input {
+    flex: none;
+    inline-size: 120px;
+    min-block-size: 32px;
+    align-self: center;
+    border: 1px solid var(--secondary);
+    border-radius: 2px;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 2px 8px;
+    font: var(--interface-weight-medium) 14px / 1.4 var(--sans);
   }
 
   .ProseMirror .editor-tabs-panels > section[data-tab-panel] {
@@ -292,9 +394,27 @@
     margin-block-start: var(--prose-para-gap);
   }
 
+  @media (pointer: coarse) {
+    .ProseMirror .editor-chip-btn {
+      min-block-size: 40px;
+      min-inline-size: 40px;
+      padding: 6px 10px;
+    }
+
+    .ProseMirror .editor-details-toggle {
+      min-inline-size: 40px;
+      min-block-size: 40px;
+    }
+
+    .ProseMirror .editor-callout-select {
+      min-block-size: 40px;
+    }
+  }
+
   @media (width < 48rem) {
     .ProseMirror .editor-code pre {
       padding: 12px;
+      font-size: 13px;
     }
   }
 }
