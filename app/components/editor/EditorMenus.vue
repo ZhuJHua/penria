@@ -30,10 +30,11 @@ import {
   Underline,
   Workflow,
 } from "lucide-vue-next";
-import { type Component, computed, onBeforeUnmount, ref, watch } from "vue";
+import { type Component, computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
 import { Button, Dialog, Field } from "~/components/ui";
+import { computeFloatingPosition } from "~/utils/floating";
 import { isSafeLinkUrl } from "~/utils/format";
 import { EDITOR_UI } from "./editor-helpers";
 
@@ -79,21 +80,13 @@ const slash = ref<{
   query: string;
 } | null>(null);
 const slashIndex = ref(0);
+const bubbleRef = ref<HTMLDivElement | null>(null);
+const slashRef = ref<HTMLDivElement | null>(null);
 const linkOpen = ref(false);
 const linkUrl = ref("");
 const linkError = ref<string | null>(null);
 
 let rafId: number | null = null;
-
-function clampPosition(left: number, top: number, width: number, height: number) {
-  const pad = 12;
-  const maxLeft = Math.max(pad, window.innerWidth - width - pad);
-  const maxTop = Math.max(pad, window.innerHeight - height - pad);
-  return {
-    left: Math.min(Math.max(pad, left), maxLeft),
-    top: Math.min(Math.max(pad, top), maxTop),
-  };
-}
 
 function insertCallout(instance: Editor, variant: CalloutVariant) {
   instance.chain().focus().setCallout(variant).run();
@@ -310,7 +303,7 @@ function isMarkActive(name: string): boolean {
 
 function updateMenus() {
   const ed = props.editor;
-  if (!ed || props.disabled || linkOpen.value || !ed.isEditable || !ed.view?.dom) {
+  if (!ed || props.disabled || linkOpen.value || !ed.isEditable || !ed.isFocused || !ed.view?.dom) {
     bubble.value = null;
     slash.value = null;
     return;
@@ -324,8 +317,26 @@ function updateMenus() {
     try {
       const start = ed.view.coordsAtPos(from);
       const end = ed.view.coordsAtPos(to);
-      const midX = (start.left + end.right) / 2;
-      bubble.value = clampPosition(midX - 150, Math.min(start.top, end.top) - 48, 300, 44);
+      const left = Math.min(start.left, end.left);
+      const top = Math.min(start.top, end.top);
+      const right = Math.max(start.right, end.right);
+      const bottom = Math.max(start.bottom, end.bottom);
+      const anchorRect = new DOMRect(
+        left,
+        top,
+        Math.max(1, right - left),
+        Math.max(1, bottom - top),
+      );
+      const size = {
+        width: bubbleRef.value?.offsetWidth || 280,
+        height: bubbleRef.value?.offsetHeight || 44,
+      };
+      bubble.value = computeFloatingPosition(anchorRect, size, {
+        placement: "top-center",
+        gap: 8,
+        padding: 12,
+        respectHeader: true,
+      });
     } catch {
       bubble.value = null;
     }
@@ -342,7 +353,22 @@ function updateMenus() {
       const slashFrom = from - query.length - 1;
       try {
         const coords = ed.view.coordsAtPos(from);
-        const pos = clampPosition(coords.left, coords.bottom + 6, 250, 280);
+        const anchorRect = new DOMRect(
+          coords.left,
+          coords.top,
+          Math.max(1, coords.right - coords.left),
+          Math.max(1, coords.bottom - coords.top),
+        );
+        const size = {
+          width: slashRef.value?.offsetWidth || 240,
+          height: slashRef.value?.offsetHeight || 280,
+        };
+        const pos = computeFloatingPosition(anchorRect, size, {
+          placement: "bottom-start-flip",
+          gap: 6,
+          padding: 12,
+          respectHeader: true,
+        });
         if (!slash.value || slash.value.query !== query) {
           slashIndex.value = 0;
         }
@@ -363,6 +389,14 @@ function scheduleUpdate() {
   rafId = requestAnimationFrame(() => {
     rafId = null;
     updateMenus();
+  });
+}
+
+function scrollActiveSlashOptionIntoView() {
+  void nextTick(() => {
+    slashRef.value
+      ?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
   });
 }
 
@@ -387,22 +421,25 @@ function openLinkDialog() {
 
 function handleEditorKeyDown(event: KeyboardEvent): boolean {
   if (event.isComposing || event.keyCode === 229) return false;
-  if (!slash.value) return false;
-  const items = filteredSlashItems.value;
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && (slash.value || bubble.value)) {
     event.preventDefault();
     slash.value = null;
+    bubble.value = null;
     return true;
   }
+  if (!slash.value) return false;
+  const items = filteredSlashItems.value;
   if (items.length === 0) return false;
   if (event.key === "ArrowDown") {
     event.preventDefault();
     slashIndex.value = (slashIndex.value + 1) % items.length;
+    scrollActiveSlashOptionIntoView();
     return true;
   }
   if (event.key === "ArrowUp") {
     event.preventDefault();
     slashIndex.value = (slashIndex.value - 1 + items.length) % items.length;
+    scrollActiveSlashOptionIntoView();
     return true;
   }
   if (event.key === "Enter") {
@@ -414,26 +451,31 @@ function handleEditorKeyDown(event: KeyboardEvent): boolean {
   return false;
 }
 
-function handleSaveLink() {
+async function handleSaveLink() {
   const ed = props.editor;
   if (!ed) return;
   const clean = linkUrl.value.trim();
   if (!clean) {
-    ed.chain().focus().extendMarkRange("link").unsetLink().run();
     linkOpen.value = false;
+    await nextTick();
+    ed.chain().focus().extendMarkRange("link").unsetLink().run();
     return;
   }
   if (!isSafeLinkUrl(clean)) {
     linkError.value = t(props.locale, "letterWebsiteInvalid");
     return;
   }
-  ed.chain().focus().extendMarkRange("link").setLink({ href: clean }).run();
   linkOpen.value = false;
+  await nextTick();
+  ed.chain().focus().extendMarkRange("link").setLink({ href: clean }).run();
 }
 
-function handleRemoveLink() {
-  props.editor?.chain().focus().extendMarkRange("link").unsetLink().run();
+async function handleRemoveLink() {
+  const ed = props.editor;
   linkOpen.value = false;
+  if (!ed) return;
+  await nextTick();
+  ed.chain().focus().extendMarkRange("link").unsetLink().run();
 }
 
 watch(
@@ -456,15 +498,17 @@ defineExpose<EditorMenusHandle>({
   <div>
     <div
       v-if="bubble && editor"
-      class="fixed z-[16] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-[0_6px_20px_rgb(25_25_23/10%)] flex flex-wrap items-center gap-1"
+      ref="bubbleRef"
+      class="fixed z-[25] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) flex flex-wrap items-center gap-1"
       :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
       role="toolbar"
-      :aria-label="t(locale, 'editorToolLink')"
+      :aria-label="t(locale, 'editorBubbleToolbar')"
     >
       <button
         type="button"
         :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolBold')"
+        :title="t(locale, 'editorToolBold')"
         :aria-pressed="isMarkActive('bold')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleBold().run()"
@@ -475,6 +519,7 @@ defineExpose<EditorMenusHandle>({
         type="button"
         :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolItalic')"
+        :title="t(locale, 'editorToolItalic')"
         :aria-pressed="isMarkActive('italic')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleItalic().run()"
@@ -485,6 +530,7 @@ defineExpose<EditorMenusHandle>({
         type="button"
         :class="EDITOR_UI.bubbleButton"
         :aria-label="isZh ? '下划线' : 'Underline'"
+        :title="isZh ? '下划线' : 'Underline'"
         :aria-pressed="isMarkActive('underline')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleUnderline().run()"
@@ -495,6 +541,7 @@ defineExpose<EditorMenusHandle>({
         type="button"
         :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolStrike')"
+        :title="t(locale, 'editorToolStrike')"
         :aria-pressed="isMarkActive('strike')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleStrike().run()"
@@ -505,6 +552,7 @@ defineExpose<EditorMenusHandle>({
         type="button"
         :class="EDITOR_UI.bubbleButton"
         :aria-label="isZh ? '高亮' : 'Highlight'"
+        :title="isZh ? '高亮' : 'Highlight'"
         :aria-pressed="isMarkActive('highlight')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleHighlight().run()"
@@ -515,6 +563,7 @@ defineExpose<EditorMenusHandle>({
         type="button"
         :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolCode')"
+        :title="t(locale, 'editorToolCode')"
         :aria-pressed="isMarkActive('code')"
         @mousedown.prevent
         @click="editor.chain().focus().toggleCode().run()"
@@ -525,6 +574,7 @@ defineExpose<EditorMenusHandle>({
         type="button"
         :class="EDITOR_UI.bubbleButton"
         :aria-label="t(locale, 'editorToolLink')"
+        :title="t(locale, 'editorToolLink')"
         :aria-pressed="isMarkActive('link')"
         @mousedown.prevent
         @click="openLinkDialog"
@@ -535,7 +585,8 @@ defineExpose<EditorMenusHandle>({
 
     <div
       v-if="slash && filteredSlashItems.length > 0"
-      class="fixed z-[16] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-[0_6px_20px_rgb(25_25_23/10%)] grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
+      ref="slashRef"
+      class="fixed z-[25] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
       :style="{ left: `${slash.left}px`, top: `${slash.top}px` }"
       role="listbox"
       :aria-label="t(locale, 'editorBodyPlaceholder')"
@@ -568,7 +619,7 @@ defineExpose<EditorMenusHandle>({
       initial-focus-selector="#editor-link-url"
       @close="linkOpen = false"
     >
-      <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveLink">
+      <form class="grid gap-4 content-start" novalidate @submit.prevent="void handleSaveLink()">
         <Field :label="t(locale, 'editorToolLink')" html-for="editor-link-url" :error="linkError">
           <input
             id="editor-link-url"
@@ -581,7 +632,7 @@ defineExpose<EditorMenusHandle>({
         </Field>
         <div class="flex flex-wrap items-center gap-2">
           <Button type="submit" variant="primary">{{ t(locale, "save") }}</Button>
-          <Button v-if="isMarkActive('link')" tone="error" @click="handleRemoveLink">
+          <Button v-if="isMarkActive('link')" tone="error" @click="void handleRemoveLink()">
             {{ t(locale, "remove") }}
           </Button>
           <Button @click="linkOpen = false">

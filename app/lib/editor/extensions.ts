@@ -11,13 +11,24 @@ import {
   PenriaCodeBlock,
   PenriaDocument,
   PenriaHorizontalRule,
-  PenriaImage,
 } from "#shared/editor/schema";
 import { CALLOUT_VARIANTS, type CalloutVariant, CODE_LANGUAGES } from "#shared/editor/tiptap";
-import { safeReference } from "#shared/schema";
-import { createRichNodeExtensions, type RichMediaAsset, type RichNodeLabels } from "./rich-nodes";
+import {
+  createRichNodeExtensions,
+  DEFAULT_RICH_NODE_LABELS,
+  type RichMediaAsset,
+  type RichNodeLabels,
+} from "./rich-nodes";
 
 export type { RichMediaAsset, RichNodeLabels } from "./rich-nodes";
+
+export interface EditorUiStrings {
+  placeholder: string;
+  codeBlockLabel: string;
+  codeLanguageLabel: string;
+  plainTextLabel: string;
+  richNodeLabels: RichNodeLabels;
+}
 
 export interface PenriaEditorExtensionOptions {
   placeholder?: string;
@@ -25,6 +36,8 @@ export interface PenriaEditorExtensionOptions {
   codeLanguageLabel?: string;
   plainTextLabel?: string;
   richNodeLabels?: Partial<RichNodeLabels>;
+  getUi?: () => EditorUiStrings;
+  subscribeUi?: (fn: () => void) => () => void;
   onPickMediaAsset?: (
     kind: "audio" | "video" | "image",
     onSelect: (asset: RichMediaAsset) => void,
@@ -88,17 +101,23 @@ declare module "@tiptap/core" {
 
 const VALID_CALLOUTS = new Set<string>(CALLOUT_VARIANTS);
 
+const CALLOUT_LABELS: Record<CalloutVariant, string> = {
+  info: "NOTE",
+  tip: "TIP",
+  warning: "WARNING",
+  danger: "DANGER",
+};
+
 function normalizeCalloutVariant(raw: string | null | undefined): CalloutVariant {
   const lower = (raw ?? "").trim().toLowerCase();
   if (lower === "note") return "info";
   return VALID_CALLOUTS.has(lower) ? (lower as CalloutVariant) : "info";
 }
 
-function createInteractiveCodeBlock(options: {
-  codeBlockLabel: string;
-  codeLanguageLabel: string;
-  plainTextLabel: string;
-}) {
+function createInteractiveCodeBlock(
+  getUi: () => EditorUiStrings,
+  subscribeUi?: (fn: () => void) => () => void,
+) {
   return PenriaCodeBlock.extend({
     addCommands() {
       return {
@@ -157,7 +176,7 @@ function createInteractiveCodeBlock(options: {
       };
     },
     addNodeView() {
-      return ({ node, view, getPos }) => {
+      return ({ node, view, getPos, editor }) => {
         const dom = document.createElement("div");
         dom.className = "editor-code";
 
@@ -166,18 +185,20 @@ function createInteractiveCodeBlock(options: {
         header.contentEditable = "false";
 
         const label = document.createElement("span");
-        label.textContent = options.codeBlockLabel;
 
         const selectWrap = document.createElement("span");
         selectWrap.className = "select-wrap";
 
         const select = document.createElement("select");
         select.className = "code-language mono";
-        select.setAttribute("aria-label", options.codeLanguageLabel);
+        let plainOption: HTMLOptionElement | null = null;
         for (const lang of CODE_LANGUAGES) {
-          select.add(
-            new Option(lang.value === "" ? options.plainTextLabel : lang.label, lang.value),
+          const opt = new Option(
+            lang.value === "" ? getUi().plainTextLabel : lang.label,
+            lang.value,
           );
+          if (lang.value === "") plainOption = opt;
+          select.add(opt);
         }
         selectWrap.append(select);
         header.append(label, selectWrap);
@@ -188,6 +209,17 @@ function createInteractiveCodeBlock(options: {
         dom.append(header, pre);
 
         let currentNode = node;
+
+        const syncUi = () => {
+          const ui = getUi();
+          select.setAttribute("aria-label", ui.codeLanguageLabel);
+          select.disabled = !editor.isEditable;
+          if (plainOption) plainOption.textContent = ui.plainTextLabel;
+          label.textContent = currentNode.attrs.filename
+            ? String(currentNode.attrs.filename)
+            : ui.codeBlockLabel;
+        };
+
         const sync = (nextNode: typeof node) => {
           if (nextNode.type !== currentNode.type) return false;
           currentNode = nextNode;
@@ -197,13 +229,12 @@ function createInteractiveCodeBlock(options: {
           }
           select.value = language;
           code.className = language ? `language-${language}` : "";
-          label.textContent = nextNode.attrs.filename
-            ? String(nextNode.attrs.filename)
-            : options.codeBlockLabel;
+          syncUi();
           return true;
         };
 
         select.addEventListener("change", () => {
+          if (!editor.isEditable) return;
           const pos = getPos();
           if (typeof pos !== "number") return;
           view.dispatch(
@@ -214,11 +245,13 @@ function createInteractiveCodeBlock(options: {
           );
         });
 
+        const unsubscribe = subscribeUi?.(syncUi);
         sync(node);
         return {
           dom,
           contentDOM: code,
           update: sync,
+          destroy: () => unsubscribe?.(),
           stopEvent: (event) => header.contains(event.target as globalThis.Node | null),
           ignoreMutation: (mutation) => header.contains(mutation.target as globalThis.Node | null),
         };
@@ -258,143 +291,149 @@ const InteractiveHorizontalRule = PenriaHorizontalRule.extend({
   },
 });
 
-const InteractiveImage = PenriaImage.extend({
-  selectable: true,
-  draggable: true,
-  parseHTML() {
-    return [
-      {
-        tag: "figure",
-        getAttrs: (element) => {
-          if (!(element instanceof HTMLElement)) return false;
-          const img = element.querySelector("img");
-          const src = img?.getAttribute("src")?.trim() ?? "";
-          if (!img || !src || !safeReference.safeParse(src).success) return false;
-          const figcaption = element.querySelector("figcaption");
-          const width = Number(img.getAttribute("width"));
-          const height = Number(img.getAttribute("height"));
-          return {
-            src,
-            alt: img.getAttribute("alt") || null,
-            name: img.getAttribute("alt") || null,
-            caption: figcaption?.textContent?.trim() || null,
-            width: Number.isInteger(width) && width > 0 ? width : null,
-            height: Number.isInteger(height) && height > 0 ? height : null,
-          };
+function createInteractiveCallout(
+  getUi: () => EditorUiStrings,
+  subscribeUi?: (fn: () => void) => () => void,
+) {
+  return PenriaCallout.extend({
+    parseHTML() {
+      return [
+        {
+          tag: "aside[data-callout]",
+          getAttrs: (element) => {
+            if (!(element instanceof HTMLElement)) return false;
+            return {
+              variant: normalizeCalloutVariant(element.getAttribute("data-callout")),
+              title: null,
+            };
+          },
         },
-      },
-      {
-        tag: "img[src]",
-        getAttrs: (element) => {
-          if (!(element instanceof HTMLElement)) return false;
-          const src = element.getAttribute("src")?.trim() ?? "";
-          if (!src || !safeReference.safeParse(src).success) return false;
-          const width = Number(element.getAttribute("width"));
-          const height = Number(element.getAttribute("height"));
-          return {
-            src,
-            alt: element.getAttribute("alt") || null,
-            name: element.getAttribute("alt") || null,
-            width: Number.isInteger(width) && width > 0 ? width : null,
-            height: Number.isInteger(height) && height > 0 ? height : null,
-          };
-        },
-      },
-    ];
-  },
-  addCommands() {
-    return {
-      setImage:
-        (attrs) =>
-        ({ commands }) =>
-          commands.insertContent({
-            type: this.name,
-            attrs: {
-              src: attrs.src,
-              alt: attrs.alt ?? attrs.name ?? null,
-              name: attrs.name ?? attrs.alt ?? null,
-              mediaId: attrs.mediaId ?? null,
-              caption: attrs.caption ?? null,
-              widthPercent: null,
-              width: attrs.width ?? null,
-              height: attrs.height ?? null,
-            },
-          }),
-    };
-  },
-});
-
-const InteractiveCallout = PenriaCallout.extend({
-  parseHTML() {
-    return [
-      {
-        tag: "aside[data-callout]",
-        getAttrs: (element) => {
-          if (!(element instanceof HTMLElement)) return false;
-          return {
-            variant: normalizeCalloutVariant(element.getAttribute("data-callout")),
-            title: null,
-          };
-        },
-      },
-    ];
-  },
-  addCommands() {
-    return {
-      setCallout:
-        (variant) =>
-        ({ commands }) =>
-          commands.insertContent({
-            type: this.name,
-            attrs: { variant, title: null },
-            content: [{ type: "paragraph" }],
-          }),
-    };
-  },
-  addKeyboardShortcuts() {
-    return {
-      "Mod-Enter": () => {
-        if (!this.editor.isActive(this.name)) return false;
-        const { $from } = this.editor.state.selection;
-        for (let d = $from.depth; d > 0; d--) {
-          if ($from.node(d).type.name === this.name) {
-            const after = $from.after(d);
-            return this.editor
-              .chain()
-              .insertContentAt(after, { type: "paragraph" })
-              .setTextSelection(after + 1)
-              .run();
+      ];
+    },
+    addCommands() {
+      return {
+        setCallout:
+          (variant) =>
+          ({ commands }) =>
+            commands.insertContent({
+              type: this.name,
+              attrs: { variant, title: null },
+              content: [{ type: "paragraph" }],
+            }),
+      };
+    },
+    addKeyboardShortcuts() {
+      return {
+        "Mod-Enter": () => {
+          if (!this.editor.isActive(this.name)) return false;
+          const { $from } = this.editor.state.selection;
+          for (let d = $from.depth; d > 0; d--) {
+            if ($from.node(d).type.name === this.name) {
+              const after = $from.after(d);
+              return this.editor
+                .chain()
+                .insertContentAt(after, { type: "paragraph" })
+                .setTextSelection(after + 1)
+                .run();
+            }
           }
-        }
-        return false;
-      },
-      Backspace: () => {
-        const { selection } = this.editor.state;
-        if (!selection.empty) return false;
-        const { $from } = selection;
-        if (
-          $from.parent.type.name === "paragraph" &&
-          $from.parentOffset === 0 &&
-          $from.parent.content.size === 0 &&
-          $from.depth >= 2 &&
-          $from.node($from.depth - 1).type.name === this.name &&
-          $from.node($from.depth - 1).childCount === 1
-        ) {
-          return this.editor.commands.lift(this.name);
-        }
-        return false;
-      },
-    };
-  },
-});
+          return false;
+        },
+        Backspace: () => {
+          const { selection } = this.editor.state;
+          if (!selection.empty) return false;
+          const { $from } = selection;
+          if (
+            $from.parent.type.name === "paragraph" &&
+            $from.parentOffset === 0 &&
+            $from.parent.content.size === 0 &&
+            $from.depth >= 2 &&
+            $from.node($from.depth - 1).type.name === this.name &&
+            $from.node($from.depth - 1).childCount === 1
+          ) {
+            return this.editor.commands.lift(this.name);
+          }
+          return false;
+        },
+      };
+    },
+    addNodeView() {
+      return ({ node, view, getPos, editor }) => {
+        const dom = document.createElement("aside");
+        dom.className = "editor-callout";
 
-function createPlaceholderExtension(placeholder: string) {
+        const bar = document.createElement("div");
+        bar.className = "editor-callout-bar";
+        bar.contentEditable = "false";
+
+        const selectWrap = document.createElement("span");
+        selectWrap.className = "select-wrap";
+
+        const select = document.createElement("select");
+        select.className = "editor-callout-select";
+        for (const variant of CALLOUT_VARIANTS) {
+          select.add(new Option(CALLOUT_LABELS[variant], variant));
+        }
+        selectWrap.append(select);
+        bar.append(selectWrap);
+
+        const contentDOM = document.createElement("div");
+        contentDOM.className = "editor-callout-body";
+
+        dom.append(bar, contentDOM);
+
+        let currentNode = node;
+
+        const syncUi = () => {
+          select.setAttribute("aria-label", getUi().richNodeLabels.calloutVariantLabel);
+          select.disabled = !editor.isEditable;
+        };
+
+        const sync = (nextNode: typeof node) => {
+          if (nextNode.type !== currentNode.type) return false;
+          currentNode = nextNode;
+          const variant = normalizeCalloutVariant(nextNode.attrs.variant);
+          dom.setAttribute("data-callout", variant);
+          select.value = variant;
+          syncUi();
+          return true;
+        };
+
+        select.addEventListener("change", () => {
+          if (!editor.isEditable) return;
+          const pos = getPos();
+          if (typeof pos !== "number") return;
+          view.dispatch(
+            view.state.tr.setNodeMarkup(pos, undefined, {
+              ...currentNode.attrs,
+              variant: normalizeCalloutVariant(select.value),
+            }),
+          );
+        });
+
+        const unsubscribe = subscribeUi?.(syncUi);
+        sync(node);
+        return {
+          dom,
+          contentDOM,
+          update: sync,
+          destroy: () => unsubscribe?.(),
+          stopEvent: (event) => bar.contains(event.target as globalThis.Node | null),
+          ignoreMutation: (mutation) => bar.contains(mutation.target as globalThis.Node | null),
+        };
+      };
+    },
+  });
+}
+
+function createPlaceholderExtension(getPlaceholder: () => string) {
   return Extension.create({
     name: "penriaPlaceholder",
     addDecorations() {
       return {
         update: "document",
-        shouldUpdate: ({ tr }) => tr.docChanged || tr.selectionSet,
+        shouldUpdate: ({ tr }) =>
+          tr.docChanged || tr.selectionSet || Boolean(tr.getMeta("penriaUiSync")),
         create: ({ state }) => {
           const { selection } = state;
           if (!selection.empty) return [];
@@ -405,7 +444,7 @@ function createPlaceholderExtension(placeholder: string) {
           return [
             Decoration.Node(pos, pos + parent.nodeSize, {
               class: "is-empty",
-              "data-placeholder": placeholder,
+              "data-placeholder": getPlaceholder(),
             }),
           ];
         },
@@ -415,10 +454,14 @@ function createPlaceholderExtension(placeholder: string) {
 }
 
 export function createPenriaEditorExtensions(options: PenriaEditorExtensionOptions = {}) {
-  const placeholder = options.placeholder ?? "Type / to insert a block";
-  const codeBlockLabel = options.codeBlockLabel ?? "Code";
-  const codeLanguageLabel = options.codeLanguageLabel ?? "Code language";
-  const plainTextLabel = options.plainTextLabel ?? "Plain text";
+  const staticUi: EditorUiStrings = {
+    placeholder: options.placeholder ?? "Type / to insert a block",
+    codeBlockLabel: options.codeBlockLabel ?? "Code",
+    codeLanguageLabel: options.codeLanguageLabel ?? "Code language",
+    plainTextLabel: options.plainTextLabel ?? "Plain text",
+    richNodeLabels: { ...DEFAULT_RICH_NODE_LABELS, ...options.richNodeLabels },
+  };
+  const getUi = options.getUi ?? (() => staticUi);
 
   return [
     StarterKit.configure({
@@ -434,20 +477,20 @@ export function createPenriaEditorExtensions(options: PenriaEditorExtensionOptio
       openOnClick: false,
       autolink: true,
     }),
-    Highlight.configure({ multicolor: true }),
+    Highlight.configure({ multicolor: false }),
     TableKit,
     TaskList,
     TaskItem.configure({ nested: true }),
     PenriaDocument,
-    createInteractiveCodeBlock({ codeBlockLabel, codeLanguageLabel, plainTextLabel }),
+    createInteractiveCodeBlock(getUi, options.subscribeUi),
     InteractiveHorizontalRule,
-    InteractiveImage,
     ...createRichNodeExtensions({
-      labels: options.richNodeLabels,
+      getLabels: () => getUi().richNodeLabels,
+      subscribeUi: options.subscribeUi,
       onPickMediaAsset: options.onPickMediaAsset,
     }),
     PenriaAttachment,
-    InteractiveCallout,
-    createPlaceholderExtension(placeholder),
+    createInteractiveCallout(getUi, options.subscribeUi),
+    createPlaceholderExtension(() => getUi().placeholder),
   ];
 }

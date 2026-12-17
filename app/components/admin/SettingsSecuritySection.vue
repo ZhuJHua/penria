@@ -27,6 +27,11 @@ async function loadSessions() {
     sessionsState.value = { status: "ready", sessions: res.sessions };
   } catch (err) {
     if (err instanceof AdminApiError && err.status === 401) {
+      sessionsState.value = {
+        status: "error",
+        sessions: sessionsState.value.sessions,
+        message: t(locale.value, "sessionExpiredDesc"),
+      };
       emit("unauthorized");
       return;
     }
@@ -49,6 +54,11 @@ async function loadOverview() {
     overviewState.value = { status: "ready", data };
   } catch (err) {
     if (err instanceof AdminApiError && err.status === 401) {
+      overviewState.value = {
+        status: "error",
+        data: overviewState.value.data,
+        message: t(locale.value, "sessionExpiredDesc"),
+      };
       emit("unauthorized");
       return;
     }
@@ -68,7 +78,7 @@ onMounted(() => {
 <template>
   <section
     id="account-security"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-security-heading"
   >

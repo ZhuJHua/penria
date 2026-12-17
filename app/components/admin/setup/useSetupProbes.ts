@@ -7,7 +7,6 @@ import {
   createInitialServicesState,
   type ExistingSiteInfo,
   invalidateAllProbes,
-  isErrorProbeStatus,
   isPassingProbeStatus,
   SERVICE_KEYS,
   type ServiceKey,
@@ -23,7 +22,7 @@ export function useSetupProbes(options: {
   verifiedToken: Ref<string>;
   step: Ref<SetupStep>;
   onUnauthorized: () => void;
-  onSetupClosed: () => Promise<void>;
+  onSetupClosed: () => Promise<boolean>;
   formatRateLimit: (err: AdminApiError) => string;
 }) {
   const services = ref<ServicesFormState>(createInitialServicesState());
@@ -45,6 +44,7 @@ export function useSetupProbes(options: {
     revision: number;
     status?: SetupProbeStatus;
     existingSite?: ExistingSiteInfo | null;
+    focusId?: string | null;
   }> {
     const initialState = options.initialState();
     const currentServices = snapshot ?? services.value;
@@ -60,11 +60,11 @@ export function useSetupProbes(options: {
           ...(key === "database" ? { existingSite: null } : {}),
         },
       };
-      if (check.focusId) {
+      if (check.focusId && !infraBusy.value && !autoProbing.value) {
         await nextTick();
         document.getElementById(check.focusId)?.focus();
       }
-      return { ok: false, revision: currentServices[key].revision };
+      return { ok: false, revision: currentServices[key].revision, focusId: check.focusId };
     }
 
     const token = options.verifiedToken.value;
@@ -118,8 +118,10 @@ export function useSetupProbes(options: {
           return { ok: false, revision: nextRev };
         }
         if (err.code === "setup_closed" || err.code === "forbidden_origin") {
-          await options.onSetupClosed();
-          return { ok: false, revision: nextRev };
+          const confirmedClosed = await options.onSetupClosed();
+          if (confirmedClosed) return { ok: false, revision: nextRev };
+          infraError.value =
+            err.code === "setup_closed" ? t(options.locale.value, "loadFailed") : err.message;
         }
         if (err.status === 429) {
           infraError.value = options.formatRateLimit(err);
@@ -196,7 +198,7 @@ export function useSetupProbes(options: {
   function handleToggleExpand(key: ServiceKey) {
     expandedServices.value = {
       ...expandedServices.value,
-      [key]: !(expandedServices.value[key] || isErrorProbeStatus(services.value[key].probe)),
+      [key]: !expandedServices.value[key],
     };
   }
 
@@ -204,6 +206,7 @@ export function useSetupProbes(options: {
     if (infraBusy.value || autoProbing.value) return;
     infraBusy.value = true;
     infraError.value = null;
+    let firstFocusId: string | null = null;
     try {
       const initialState = options.initialState();
       const targetServices = snapshot ?? services.value;
@@ -236,23 +239,24 @@ export function useSetupProbes(options: {
           dbStatus = res.status;
           dbExistingSite = res.existingSite ?? null;
         }
-        if (!res.ok) allOk = false;
+        if (!res.ok) {
+          allOk = false;
+          if (!firstFocusId && res.focusId) firstFocusId = res.focusId;
+        }
       }
 
       if (!allOk) {
         infraError.value = infraError.value ?? t(options.locale.value, "setupInfraFixError");
-        return;
+      } else if (SERVICE_KEYS.every((key) => services.value[key].revision === expectedRevs[key])) {
+        const isReuse = dbStatus === "existing_penria_admin" && dbExistingSite !== null;
+        options.step.value = isReuse ? 4 : 3;
       }
-
-      const unchanged = SERVICE_KEYS.every(
-        (key) => services.value[key].revision === expectedRevs[key],
-      );
-      if (!unchanged) return;
-
-      const isReuse = dbStatus === "existing_penria_admin" && dbExistingSite !== null;
-      options.step.value = isReuse ? 4 : 3;
     } finally {
       infraBusy.value = false;
+    }
+    if (firstFocusId) {
+      await nextTick();
+      document.getElementById(firstFocusId)?.focus();
     }
   }
 

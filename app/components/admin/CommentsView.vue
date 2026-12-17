@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "lucide-vue-next";
+import { Check, ChevronRight, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "lucide-vue-next";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n";
@@ -45,11 +45,29 @@ const deleteTarget = ref<{
   comment: AdminCommentDTO;
   nextFocusId: string | null;
 } | null>(null);
+const deleteReturnFocus = ref<HTMLElement | null>(null);
 
 const headingRef = ref<HTMLHeadingElement | null>(null);
 let mounted = true;
 let reqSeq = 0;
-let pendingFocusCommentId: string | null = null;
+
+onBeforeRouteLeave(
+  () =>
+    !replyTarget.value ||
+    !replyText.value.trim() ||
+    window.confirm(t(locale.value, "editorUnsavedLeave")),
+);
+
+function resolveCommentFocusTarget(focusId: string | null): HTMLElement | null {
+  if (focusId) {
+    const target =
+      document.querySelector<HTMLElement>(
+        `[data-comment-row="${focusId}"] button:not(:disabled)`,
+      ) ?? document.querySelector<HTMLElement>(`[data-comment-row="${focusId}"]`);
+    if (target) return target;
+  }
+  return headingRef.value;
+}
 
 async function loadComments() {
   const seq = ++reqSeq;
@@ -59,25 +77,23 @@ async function loadComments() {
   loadState.value = page.state;
   if (page.state !== "ready") return;
   data.value = page.data;
-  if (pendingFocusCommentId) {
-    const focusId = pendingFocusCommentId;
-    pendingFocusCommentId = null;
-    await nextTick();
-    const target =
-      document.querySelector<HTMLElement>(`[data-comment-row="${focusId}"] button`) ??
-      document.querySelector<HTMLElement>(`[data-comment-row="${focusId}"]`) ??
-      headingRef.value;
-    target?.focus({ preventScroll: true });
-  }
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (!replyTarget.value || !replyText.value.trim()) return;
+  event.preventDefault();
+  event.returnValue = "";
 }
 
 onMounted(() => {
   mounted = true;
+  window.addEventListener("beforeunload", onBeforeUnload);
   void loadComments();
 });
 
 onUnmounted(() => {
   mounted = false;
+  window.removeEventListener("beforeunload", onBeforeUnload);
 });
 
 function guardDirtyReply(action: () => void, affectedId?: string) {
@@ -88,13 +104,24 @@ function guardDirtyReply(action: () => void, affectedId?: string) {
   action();
 }
 
+function closeDeleteDialog() {
+  if (busy.value) return;
+  deleteReturnFocus.value = null;
+  deleteTarget.value = null;
+}
+
 function handleModerate(id: string, action: ModerationAction, nextFocusId: string | null) {
-  if (action === "delete") deleteTarget.value = null;
+  if (action === "delete") {
+    deleteReturnFocus.value = resolveCommentFocusTarget(nextFocusId);
+    deleteTarget.value = null;
+  }
   guardDirtyReply(() => void moderate(id, action, nextFocusId), id);
 }
 
 async function moderate(id: string, action: ModerationAction, nextFocusId: string | null) {
   busy.value = true;
+  let shouldRestoreFocus = false;
+  let focusId: string | null = null;
   try {
     await adminApi.moderateComment(id, action);
     toast(
@@ -106,10 +133,12 @@ async function moderate(id: string, action: ModerationAction, nextFocusId: strin
       replyText.value = "";
       replyError.value = null;
     }
-    pendingFocusCommentId = status.value === statusFilterRef.current ? nextFocusId : null;
+    focusId = status.value === statusFilterRef.current ? nextFocusId : null;
     await loadComments();
+    shouldRestoreFocus = true;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
+      deleteReturnFocus.value = null;
       deleteTarget.value = null;
       loadState.value = "unauthorized";
     } else {
@@ -117,6 +146,10 @@ async function moderate(id: string, action: ModerationAction, nextFocusId: strin
     }
   } finally {
     busy.value = false;
+  }
+  if (shouldRestoreFocus && mounted && loadState.value === "ready") {
+    await nextTick();
+    resolveCommentFocusTarget(focusId)?.focus({ preventScroll: true });
   }
 }
 
@@ -149,7 +182,6 @@ function switchTab(next: CommentStatusTab) {
   if (next === status.value) return;
   guardDirtyReply(() => {
     statusFilterRef.current = next;
-    pendingFocusCommentId = null;
     status.value = next;
     data.value = null;
     void loadComments();
@@ -219,6 +251,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
       tone: "error",
       disabled: busy.value,
       onSelect: () => {
+        deleteReturnFocus.value = null;
         deleteTarget.value = { comment, nextFocusId };
       },
     },
@@ -265,15 +298,6 @@ const tabOptions = computed(() => [
     }),
   },
 ]);
-
-function returnFocusAfterDelete() {
-  const nextId = deleteTarget.value?.nextFocusId;
-  if (nextId) {
-    const el = document.querySelector<HTMLElement>(`[data-comment-row="${nextId}"] button`);
-    if (el) return el;
-  }
-  return headingRef.value;
-}
 </script>
 
 <template>
@@ -300,7 +324,9 @@ function returnFocusAfterDelete() {
         @update:model-value="switchTab"
       />
 
-      <SessionNotice v-if="notice === 'inline'" new-tab />
+      <div v-if="notice === 'inline'" class="mt-3">
+        <SessionNotice new-tab />
+      </div>
 
       <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
         <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
@@ -339,11 +365,7 @@ function returnFocusAfterDelete() {
             class="flex flex-wrap items-center gap-2 min-w-0 mt-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
           >
             <strong class="font-ui-semibold text-ink">{{ comment.authorName }}</strong>
-            <span
-              v-if="comment.isAuthor"
-              class="tracking-[0.08em] text-[11px] text-metadata"
-              lang="en"
-            >
+            <span v-if="comment.isAuthor" class="tracking-[0.08em] text-[11px] text-metadata">
               {{ t(locale, "letterAuthorBadge") }}
             </span>
             <SemanticStamp
@@ -388,11 +410,16 @@ function returnFocusAfterDelete() {
             </span>
           </div>
 
-          <details v-if="!comment.isAuthor" class="mt-1.5">
+          <details v-if="!comment.isAuthor" class="group/contact mt-1.5">
             <summary
-              class="inline-flex items-center gap-1.5 min-h-[30px] text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
+              class="inline-flex items-center gap-1.5 min-h-[30px] cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
             >
-              {{ t(locale, "adminLetterContactDetails") }}
+              <Icon
+                :icon="ChevronRight"
+                :size="14"
+                class="transition-transform duration-160 ease-ink group-open/contact:rotate-90"
+              />
+              <span>{{ t(locale, "adminLetterContactDetails") }}</span>
             </summary>
             <p class="mt-1 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
               {{ contactInfo(comment) }}
@@ -497,8 +524,8 @@ function returnFocusAfterDelete() {
       :message="t(locale, 'adminLetterDeleteConfirm')"
       destructive
       :busy="busy"
-      :return-focus-to="returnFocusAfterDelete"
-      @close="deleteTarget = null"
+      :return-focus-to="deleteReturnFocus"
+      @close="closeDeleteDialog"
       @confirm="
         deleteTarget && handleModerate(deleteTarget.comment.id, 'delete', deleteTarget.nextFocusId)
       "

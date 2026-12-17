@@ -295,7 +295,7 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
       >
     </Field>
 
-    <Field :label="t(locale, 'authPassword')" html-for="login-password">
+    <Field :label="t(locale, 'authPassword')" html-for="login-password" password-toggle>
       <input
         ref="passwordInputRef"
         id="login-password"

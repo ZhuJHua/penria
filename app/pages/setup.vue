@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { RefreshCw } from "lucide-vue-next";
+import { watch } from "vue";
 import { t } from "#shared/i18n";
 import type { SetupStateResponse } from "#shared/schema";
 import SetupWizard from "~/components/admin/SetupWizard.vue";
-import { FeedbackNote } from "~/components/ui";
+import { Button, FeedbackNote, Icon } from "~/components/ui";
 import { useSiteState } from "~/composables/useSiteState";
 
 definePageMeta({
@@ -15,19 +17,37 @@ useHead(() => ({
 }));
 
 const requestFetch = useRequestFetch();
-const { data: setupState, error } = await useAsyncData<SetupStateResponse>(
-  "penria:setup:state",
-  () => requestFetch<SetupStateResponse>("/api/setup/state"),
+const {
+  data: setupState,
+  error,
+  status,
+  refresh,
+} = await useAsyncData<SetupStateResponse>("penria:setup:state", () =>
+  requestFetch<SetupStateResponse>("/api/setup/state"),
 );
 
 if (setupState.value && !setupState.value.setupRequired) {
   await navigateTo("/admin", { replace: true });
 }
+
+watch(setupState, (next) => {
+  if (next && !next.setupRequired) {
+    void navigateTo("/admin", { replace: true });
+  }
+});
 </script>
 
 <template>
   <SetupWizard v-if="setupState?.setupRequired" :initial-state="setupState" />
-  <FeedbackNote v-else-if="error" tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
+  <div v-else-if="error" class="grid gap-4 content-start">
+    <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <Button :disabled="status === 'pending'" @click="refresh()">
+        <Icon :icon="RefreshCw" :size="14" />
+        <span>{{ t(locale, "retry") }}</span>
+      </Button>
+    </div>
+  </div>
   <p v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
     {{ t(locale, "loading") }}
   </p>

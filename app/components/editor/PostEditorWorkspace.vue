@@ -9,15 +9,16 @@ import type {
   CategoryTreeNode,
   TagSummary,
 } from "#shared/contracts";
+import { docToMarkdown } from "#shared/editor/markdown";
 import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t, tf } from "#shared/i18n";
 import type { TiptapDoc } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { useToast } from "~/composables/useToast";
-import { copyToClipboard, getRichNodeLabels, isValidSlug } from "~/utils/format";
+import { copyToClipboard, isValidSlug } from "~/utils/format";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
-import { EDITOR_UI, useEditorLocale } from "./editor-helpers";
+import { buildRichNodeLabels, EDITOR_UI, useEditorLocale } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
@@ -150,6 +151,7 @@ const {
 const {
   mediaPickerOpen,
   mediaPickerKind,
+  mediaPickerSession,
   openMediaPicker,
   closeMediaPicker,
   handleMediaSelected,
@@ -168,7 +170,7 @@ const {
   },
 });
 
-const richNodeLabels = computed(() => getRichNodeLabels(locale.value));
+const richNodeLabels = computed(() => buildRichNodeLabels(locale.value));
 
 const menusDisabled = computed(
   () =>
@@ -205,6 +207,9 @@ useWorkspaceLifecycle({
     resizeTitle();
     menusRef.value?.scheduleUpdate();
   },
+  onScroll: () => {
+    menusRef.value?.scheduleUpdate();
+  },
   onLinkIntercept: (href) => {
     leaveTarget = href;
     activeConfirm.value = "leave";
@@ -231,14 +236,21 @@ function openPublishDialog() {
 }
 
 function handleMarkdownImport(doc: TiptapDoc) {
-  patchManuscript({ contentJson: normalizePenriaDoc(doc) });
-  editorKey.value += 1;
-  toast(t(locale.value, "saved"), "success");
+  const normalized = normalizePenriaDoc(doc);
+  if (editor.value) {
+    // Use setContent so Cmd+Z undo stack stays intact instead of remounting.
+    editor.value.commands.setContent(normalized);
+  } else {
+    patchManuscript({ contentJson: normalized });
+    editorKey.value += 1;
+  }
+  toast(t(locale.value, "editorImported"), "success");
 }
 
 async function handleCopyLocalDraft() {
-  const bodyText = editor.value?.getText() ?? "";
-  const combined = `${manuscript.value.title.trim()}\n\n${bodyText}`.trim();
+  const bodyMd = docToMarkdown(manuscript.value.contentJson, { dialect: "penria" });
+  const heading = manuscript.value.title.trim();
+  const combined = heading ? `# ${heading}\n\n${bodyMd}`.trim() : bodyMd.trim();
   const ok = await copyToClipboard(combined);
   toast(
     ok ? t(locale.value, "editorConflictCopied") : t(locale.value, "copyFailed"),
@@ -255,7 +267,7 @@ function handleConfirmLeave() {
 
 <template>
   <div>
-    <div :class="[EDITOR_UI.desk, 'pb-2 md:pb-3 border-b border-hairline mb-6 md:mb-8']">
+    <div :class="[EDITOR_UI.desk, 'pb-1']">
       <h1 class="sr-only">{{ t(locale, "editorPageTitle") }}</h1>
 
       <PostEditorTopBar
@@ -283,16 +295,16 @@ function handleConfirmLeave() {
         @request-discard="activeConfirm = 'discard'"
         @request-delete="activeConfirm = 'delete'"
       />
-
-      <EditorToolbar
-        :editor="editor"
-        :locale="locale"
-        :disabled="reloading"
-        :selection-tick="selectionTick"
-        @open-link="menusRef?.openLinkDialog()"
-        @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
-      />
     </div>
+
+    <EditorToolbar
+      :editor="editor"
+      :locale="locale"
+      :disabled="reloading"
+      :selection-tick="selectionTick"
+      @open-link="menusRef?.openLinkDialog()"
+      @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
+    />
 
     <div class="prose-column">
       <div v-if="sessionExpired" class="mb-5">
@@ -304,7 +316,7 @@ function handleConfirmLeave() {
         :locale="locale"
         :review-protection="reviewProtection"
         :action-busy="actionBusy"
-        @reload-latest="void handleReloadLatest()"
+        @reload-latest="activeConfirm = 'reload'"
         @copy-local="void handleCopyLocalDraft()"
         @resolve="reviewProtection ? (settingsOpen = true) : (activeConfirm = 'replace')"
       />
@@ -330,10 +342,12 @@ function handleConfirmLeave() {
         "
       />
 
-      <p v-if="stats.wordCount > 0" :class="[EDITOR_UI.meta, 'mb-3']">
-        {{
-          `${stats.wordCount} · ${tf(locale, "readingMinutes", { minutes: stats.readingTimeMinutes })}`
-        }}
+      <p :class="[EDITOR_UI.meta, 'mb-3 min-h-[1.65em]']">
+        <template v-if="stats.wordCount > 0">
+          {{
+            `${stats.wordCount} · ${tf(locale, "readingMinutes", { minutes: stats.readingTimeMinutes })}`
+          }}
+        </template>
       </p>
 
       <div class="min-h-[45vh]">
@@ -381,6 +395,7 @@ function handleConfirmLeave() {
       :open="mediaPickerOpen"
       :locale="locale"
       :kind="mediaPickerKind"
+      :session="mediaPickerSession"
       @close="closeMediaPicker"
       @select="handleMediaSelected"
       @session-expired="sessionExpired = true"
@@ -444,6 +459,7 @@ function handleConfirmLeave() {
       :content-json="manuscript.contentJson"
       :live-slug="liveSlug"
       @close="previewOpen = false"
+      @session-expired="sessionExpired = true"
     />
 
     <PostConfirmDialogs
@@ -457,6 +473,10 @@ function handleConfirmLeave() {
       @confirm-replace="
         closeConfirm();
         void performSave({ force: true });
+      "
+      @confirm-reload="
+        closeConfirm();
+        void handleReloadLatest();
       "
       @confirm-discard="void handleConfirmDiscard()"
       @confirm-withdraw="void handleConfirmWithdraw()"

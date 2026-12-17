@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ImagePlus } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import { t } from "#shared/i18n";
 import type { Moment } from "#shared/schema";
 import { Button, Checkline, Icon } from "~/components/ui";
@@ -16,6 +16,7 @@ const props = defineProps<{
 }>();
 
 const { locale } = useSiteState();
+const fieldId = useId();
 const fileRef = ref<HTMLInputElement | null>(null);
 const inputRef = ref<HTMLTextAreaElement | null>(null);
 
@@ -87,8 +88,10 @@ function onSubmit() {
     class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start mb-6"
   >
     <textarea
+      :id="`${fieldId}-content`"
       ref="inputRef"
       v-model="contentMd"
+      name="contentMd"
       class="w-full min-w-0 max-w-full min-h-36 resize-y leading-[1.65] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-180 ease-out focus:border-secondary"
       rows="5"
       :aria-label="t(locale, 'navMoments')"
@@ -96,7 +99,9 @@ function onSubmit() {
       maxlength="10000"
     />
     <input
+      :id="`${fieldId}-tags`"
       v-model="tags"
+      name="tags"
       class="w-full min-w-0 max-w-full min-h-[42px] px-3 py-2 border border-hairline rounded-[2px] bg-paper text-ink transition-colors duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
       :aria-invalid="invalid"
       :aria-label="t(locale, 'editorMetaTags')"
@@ -106,7 +111,9 @@ function onSubmit() {
       {{ t(locale, "momentTagLimit") }}
     </p>
     <input
+      :id="`${fieldId}-image`"
       ref="fileRef"
+      name="image"
       type="file"
       hidden
       accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
@@ -121,7 +128,9 @@ function onSubmit() {
         {{ t(locale, "editorToolImage") }}
       </Button>
       <select
-        class="min-h-[36px] px-2.5 py-1 border border-hairline rounded-[2px] bg-paper text-secondary text-[14px]/[1.5] font-sans font-ui-medium transition-colors duration-160 ease-ink hover:text-ink hover:bg-inset focus:border-secondary"
+        :id="`${fieldId}-visibility`"
+        name="visibility"
+        class="min-h-11 md:min-h-9 px-2.5 py-1 border border-hairline rounded-[2px] bg-paper text-secondary text-[14px]/[1.5] font-sans font-ui-medium transition-colors duration-160 ease-ink hover:text-ink hover:bg-inset focus:border-secondary"
         :aria-label="t(locale, 'visibility')"
         :value="privateNote ? 'private' : 'public'"
         @change="privateNote = ($event.target as HTMLSelectElement).value === 'private'"

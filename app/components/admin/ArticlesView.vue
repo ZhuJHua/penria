@@ -25,6 +25,7 @@ import {
   type ActionMenuEntry,
   Button,
   ConfirmDialog,
+  type DialogFeedback,
   FeedbackNote,
   Field,
   FilterTabs,
@@ -89,8 +90,9 @@ const confirmState = ref<{
   post: AdminPostSummary;
   nextFocusId: string | null;
 } | null>(null);
+const confirmFeedback = ref<DialogFeedback | null>(null);
+const confirmReturnFocus = ref<HTMLElement | null>(null);
 
-const newPostLinkRef = ref<HTMLElement | null>(null);
 let reqSeq = 0;
 let mounted = true;
 let searchTimer: number | null = null;
@@ -111,10 +113,14 @@ function updateSearch(patch: Partial<ArticlesSearch>) {
 }
 
 watch(searchInput, (next) => {
-  if (next === urlQuery.value) return;
   if (typeof window === "undefined") return;
-  if (searchTimer !== null) window.clearTimeout(searchTimer);
+  if (searchTimer !== null) {
+    window.clearTimeout(searchTimer);
+    searchTimer = null;
+  }
+  if (next === urlQuery.value) return;
   searchTimer = window.setTimeout(() => {
+    searchTimer = null;
     updateSearch({ q: next });
   }, 220);
 });
@@ -193,10 +199,36 @@ async function handleTogglePin(post: AdminPostSummary) {
   }
 }
 
+function openConfirm(
+  kind: "withdraw" | "cancel_schedule" | "delete",
+  post: AdminPostSummary,
+  nextFocusId: string | null,
+) {
+  confirmFeedback.value = null;
+  confirmReturnFocus.value = null;
+  confirmState.value = { kind, post, nextFocusId };
+}
+
+function closeConfirm() {
+  if (busy.value) return;
+  confirmFeedback.value = null;
+  confirmReturnFocus.value = null;
+  confirmState.value = null;
+}
+
+function resolveNextFocusTarget(nextId: string | null): HTMLElement | null {
+  if (nextId) {
+    const link = document.querySelector<HTMLElement>(`[data-post-row="${nextId}"] a`);
+    if (link) return link;
+  }
+  return document.getElementById("admin-new-article-link");
+}
+
 async function handleConfirmAction() {
   if (!confirmState.value) return;
-  const { kind, post } = confirmState.value;
+  const { kind, post, nextFocusId } = confirmState.value;
   busy.value = true;
+  confirmFeedback.value = null;
   try {
     if (kind === "withdraw" || kind === "cancel_schedule") {
       await adminApi.withdrawPost(post.id, {
@@ -208,18 +240,24 @@ async function handleConfirmAction() {
       await adminApi.deletePost(post.id);
       toast(t(locale.value, "saved"), "success");
     }
+    confirmReturnFocus.value = kind === "delete" ? resolveNextFocusTarget(nextFocusId) : null;
     confirmState.value = null;
     await loadPosts();
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
+      confirmReturnFocus.value = null;
       confirmState.value = null;
       loadState.value = "unauthorized";
     } else if (error instanceof AdminApiError && error.status === 409) {
+      confirmReturnFocus.value = null;
       confirmState.value = null;
       toast(t(locale.value, "adminArticleChanged"), "error");
       await loadPosts();
     } else {
-      toast(t(locale.value, "errorGeneric"), "error");
+      confirmFeedback.value = {
+        tone: "error",
+        message: error instanceof AdminApiError ? error.message : t(locale.value, "errorGeneric"),
+      };
     }
   } finally {
     busy.value = false;
@@ -321,13 +359,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
             label: t(locale.value, "adminArticleCancelSchedule"),
             icon: CalendarX2,
             disabled: busy.value,
-            onSelect: () => {
-              confirmState.value = {
-                kind: "cancel_schedule",
-                post,
-                nextFocusId: nextSurvivingId,
-              };
-            },
+            onSelect: () => openConfirm("cancel_schedule", post, nextSurvivingId),
           },
         ]
       : post.effectiveStatus === "published"
@@ -337,13 +369,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
               label: t(locale.value, "editorActionWithdraw"),
               icon: Undo2,
               disabled: busy.value,
-              onSelect: () => {
-                confirmState.value = {
-                  kind: "withdraw",
-                  post,
-                  nextFocusId: nextSurvivingId,
-                };
-              },
+              onSelect: () => openConfirm("withdraw", post, nextSurvivingId),
             },
           ]
         : []),
@@ -354,24 +380,9 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       icon: Trash2,
       tone: "error",
       disabled: busy.value,
-      onSelect: () => {
-        confirmState.value = {
-          kind: "delete",
-          post,
-          nextFocusId: nextSurvivingId,
-        };
-      },
+      onSelect: () => openConfirm("delete", post, nextSurvivingId),
     },
   ];
-}
-
-function resolveNextFocusTarget() {
-  const nextId = confirmState.value?.nextFocusId;
-  if (nextId) {
-    const link = document.querySelector<HTMLElement>(`[data-post-row="${nextId}"] a`);
-    if (link) return link;
-  }
-  return newPostLinkRef.value;
 }
 </script>
 
@@ -385,7 +396,7 @@ function resolveNextFocusTarget() {
         {{ t(locale, "adminArticlesTitle") }}
       </h1>
       <NuxtLink
-        ref="newPostLinkRef"
+        id="admin-new-article-link"
         class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
         to="/admin/posts/new"
       >
@@ -409,14 +420,13 @@ function resolveNextFocusTarget() {
           @update:model-value="(next) => updateSearch({ status: next })"
         />
 
-        <Field :label="t(locale, 'searchArticles')" html-for="admin-query">
-          <input
-            id="admin-query"
-            v-model="searchInput"
-            type="search"
-            :placeholder="t(locale, 'adminSearchPlaceholder')"
-          >
-        </Field>
+        <Field
+          v-model="searchInput"
+          type="search"
+          :label="t(locale, 'searchArticles')"
+          html-for="admin-query"
+          :placeholder="t(locale, 'adminSearchPlaceholder')"
+        />
 
         <Field :label="t(locale, 'adminFilterCategory')" html-for="admin-category">
           <select
@@ -469,7 +479,7 @@ function resolveNextFocusTarget() {
           <li
             v-for="(post, index) in filteredPosts"
             :key="post.id"
-            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(130px,210px)] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
             :data-post-row="post.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
@@ -530,7 +540,9 @@ function resolveNextFocusTarget() {
             <div
               class="grid gap-[3px] content-start min-w-0 text-[13px]/[1.65] font-sans font-ui-medium text-metadata tabular-nums"
             >
-              <div class="inline-flex flex-wrap items-center justify-start md:justify-end gap-1.5">
+              <div
+                class="inline-flex flex-wrap md:flex-nowrap items-center justify-start md:justify-end gap-1.5"
+              >
                 <SemanticStamp :tone="postStatusMeta(post).tone">
                   {{ postStatusMeta(post).label }}
                 </SemanticStamp>
@@ -576,10 +588,11 @@ function resolveNextFocusTarget() {
                 title: confirmState?.post.title.trim() || t(locale, 'untitled'),
               })
       "
+      :feedback="confirmFeedback"
       :destructive="confirmState?.kind === 'delete'"
       :busy="busy"
-      :return-focus-to="confirmState?.kind === 'delete' ? resolveNextFocusTarget : undefined"
-      @close="confirmState = null"
+      :return-focus-to="confirmReturnFocus"
+      @close="closeConfirm"
       @confirm="handleConfirmAction"
     />
   </section>

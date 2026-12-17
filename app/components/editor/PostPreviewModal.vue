@@ -5,7 +5,7 @@ import type { MediaSummary, PreviewResponse } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
 import type { TiptapDoc } from "#shared/schema";
 import { Dialog, FeedbackNote, LinkButton } from "~/components/ui";
-import { adminApi } from "~/utils/admin-api";
+import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
 import { copyToClipboard } from "~/utils/format";
@@ -32,6 +32,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   close: [];
+  sessionExpired: [];
 }>();
 
 const loading = ref(false);
@@ -96,8 +97,13 @@ watch(
         await import("katex/dist/katex.min.css");
       }
       if (!cancelled) preview.value = res;
-    } catch {
+    } catch (err) {
       if (!cancelled) {
+        if (err instanceof AdminApiError && err.status === 401) {
+          emit("sessionExpired");
+          emit("close");
+          return;
+        }
         error.value = t(props.locale, "errorGeneric");
       }
     } finally {
@@ -119,7 +125,7 @@ watch(
 </script>
 
 <template>
-  <Dialog :open="open" :title="t(locale, 'draftPreview')" @close="emit('close')">
+  <Dialog :open="open" :title="t(locale, 'draftPreview')" size="wide" @close="emit('close')">
     <div class="grid gap-4 content-start">
       <p v-if="categoryName" :class="EDITOR_UI.meta">{{ categoryName }}</p>
       <h3

@@ -37,7 +37,7 @@ export function usePostActions(options: UsePostActionsOptions) {
         return;
       }
       draft.loadManuscript(post);
-      toast(t(locale.value, "saved"), "success");
+      toast(t(locale.value, "editorReloaded"), "success");
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 401) {
         draft.sessionExpired.value = true;
@@ -215,6 +215,7 @@ export function usePostActions(options: UsePostActionsOptions) {
       if (!current) {
         draft.resetEmptyDraft();
         options.onCloseDiscard();
+        toast(t(locale.value, "editorDiscarded"), "info");
         return;
       }
 
@@ -233,7 +234,7 @@ export function usePostActions(options: UsePostActionsOptions) {
 
       draft.loadManuscript(result.post);
       options.onCloseDiscard();
-      toast(t(locale.value, "saved"), "success");
+      toast(t(locale.value, "editorDiscarded"), "info");
     } catch (error) {
       options.onCloseDiscard();
       if (error instanceof AdminApiError && error.status === 401) {

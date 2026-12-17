@@ -4,7 +4,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminMediaItem } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n";
 import {
-  ActionMenu,
   Button,
   ConfirmDialog,
   Dialog,
@@ -38,6 +37,7 @@ const deleteTarget = ref<{
   item: AdminMediaItem;
   nextFocusId: string | null;
 } | null>(null);
+const deleteReturnFocus = ref<HTMLElement | null>(null);
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
 let mounted = true;
@@ -128,6 +128,12 @@ function onFileChange(event: Event) {
   void handleUpload(file);
 }
 
+function onDragLeave(event: DragEvent) {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
+    dragging.value = false;
+  }
+}
+
 function onDrop(event: DragEvent) {
   dragging.value = false;
   if (uploading.value || loadState.value === "unauthorized") return;
@@ -151,17 +157,41 @@ async function handleViewOutsideUpload() {
     ?.focus({ preventScroll: true });
 }
 
+function openDelete(item: AdminMediaItem, idx: number) {
+  deleteReturnFocus.value = null;
+  deleteTarget.value = {
+    item,
+    nextFocusId: filtered.value[idx + 1]?.id ?? filtered.value[idx - 1]?.id ?? null,
+  };
+}
+
+function closeDelete() {
+  if (busy.value) return;
+  deleteReturnFocus.value = null;
+  deleteTarget.value = null;
+}
+
+function resolveDeleteReturnFocus(nextId: string | null): HTMLElement | null {
+  if (nextId) {
+    const btn = document.querySelector<HTMLElement>(`[data-media-row="${nextId}"] button`);
+    if (btn) return btn;
+  }
+  return document.getElementById("media-upload-btn");
+}
+
 async function handleConfirmDelete() {
   if (!deleteTarget.value) return;
-  const target = deleteTarget.value.item;
+  const { item: target, nextFocusId } = deleteTarget.value;
   busy.value = true;
   inUseNotice.value = null;
   try {
     await adminApi.deleteMedia(target.id);
+    deleteReturnFocus.value = resolveDeleteReturnFocus(nextFocusId);
     items.value = items.value.filter((item) => item.id !== target.id);
     deleteTarget.value = null;
     toast(t(locale.value, "adminMediaDeleted"), "success");
   } catch (error) {
+    deleteReturnFocus.value = null;
     deleteTarget.value = null;
     if (error instanceof AdminApiError && error.status === 401) {
       loadState.value = "unauthorized";
@@ -185,15 +215,6 @@ function mediaDetail(item: AdminMediaItem) {
     .filter(Boolean)
     .join(" · ");
 }
-
-function returnFocusAfterDelete() {
-  const nextId = deleteTarget.value?.nextFocusId;
-  if (nextId) {
-    const btn = document.querySelector<HTMLElement>(`[data-media-row="${nextId}"] button`);
-    if (btn) return btn;
-  }
-  return document.getElementById("media-upload-btn");
-}
 </script>
 
 <template>
@@ -202,7 +223,7 @@ function returnFocusAfterDelete() {
     :data-dragging="dragging ? '' : undefined"
     class="rounded-[2px] transition-colors duration-180 ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
     @dragover.prevent="dragging = true"
-    @dragleave.self="dragging = false"
+    @dragleave="onDragLeave"
     @drop.prevent="onDrop"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
@@ -294,7 +315,7 @@ function returnFocusAfterDelete() {
 
       <ul
         v-else
-        class="list-none m-0 p-0 mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
+        class="list-none m-0 p-0 mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
       >
         <li
           v-for="(item, idx) in filtered"
@@ -304,33 +325,32 @@ function returnFocusAfterDelete() {
         >
           <button
             type="button"
-            class="block w-full p-0 border-0 border-b border-hairline bg-inset text-start overflow-hidden hover:opacity-90 transition-opacity duration-160 ease-ink"
+            class="group block w-full p-0 border-0 bg-transparent text-start min-w-0"
             @click="previewItem = item"
           >
-            <img
-              v-if="item.mimeType.startsWith('image/')"
-              :src="item.url"
-              :alt="item.originalName"
-              loading="lazy"
-              class="block w-full aspect-[4/3] object-cover"
-            >
             <span
-              v-else
-              class="flex w-full aspect-[4/3] items-center justify-center px-3 font-mono text-[12px] uppercase tracking-wider text-metadata"
+              class="block w-full border-b border-hairline bg-inset overflow-hidden group-hover:opacity-90 transition-opacity duration-160 ease-ink"
             >
-              {{ item.mimeType.split("/")[1] || item.mimeType }}
+              <img
+                v-if="item.mimeType.startsWith('image/')"
+                :src="item.url"
+                :alt="item.originalName"
+                loading="lazy"
+                class="block w-full aspect-[4/3] object-cover"
+              >
+              <span
+                v-else
+                class="flex w-full aspect-[4/3] items-center justify-center px-3 font-mono text-[12px] uppercase tracking-wider text-metadata"
+              >
+                {{ item.mimeType.split("/")[1] || item.mimeType }}
+              </span>
             </span>
-          </button>
-
-          <div class="p-3 flex flex-col gap-2 flex-1 min-w-0">
-            <div class="flex items-start justify-between gap-2 min-w-0">
-              <button
-                type="button"
-                class="min-w-0 flex-1 p-0 border-0 bg-transparent text-start font-sans font-ui-semibold text-[14px]/[1.4] text-ink wrap-anywhere hover:underline"
-                @click="previewItem = item"
+            <span class="px-3 pt-3 pb-1 flex items-start justify-between gap-2 min-w-0">
+              <span
+                class="min-w-0 flex-1 font-sans font-ui-semibold text-[14px]/[1.4] text-ink wrap-anywhere group-hover:underline"
               >
                 {{ item.originalName }}
-              </button>
+              </span>
               <SemanticStamp
                 class="shrink-0"
                 :tone="item.visibility === 'public' ? 'success' : undefined"
@@ -339,8 +359,10 @@ function returnFocusAfterDelete() {
                   t(locale, item.visibility === "public" ? "adminMediaPublic" : "adminMediaPrivate")
                 }}
               </SemanticStamp>
-            </div>
+            </span>
+          </button>
 
+          <div class="px-3 pb-3 pt-1 flex flex-col gap-2 flex-1 min-w-0">
             <span class="text-[12px]/[1.55] font-sans text-metadata tabular-nums wrap-anywhere">
               {{ mediaDetail(item) }}
             </span>
@@ -352,24 +374,16 @@ function returnFocusAfterDelete() {
                 <Icon :icon="Copy" :size="14" />
                 {{ t(locale, "adminMediaCopyUrl") }}
               </Button>
-              <ActionMenu
-                :label="t(locale, 'moreActions')"
+              <Button
+                variant="icon"
+                tone="error"
                 :disabled="busy"
-                :items="[
-                  {
-                    id: 'delete',
-                    label: t(locale, 'delete'),
-                    icon: Trash2,
-                    tone: 'error',
-                    onSelect: () => {
-                      deleteTarget = {
-                        item,
-                        nextFocusId: filtered[idx + 1]?.id ?? filtered[idx - 1]?.id ?? null,
-                      };
-                    },
-                  },
-                ]"
-              />
+                :aria-label="t(locale, 'delete')"
+                :title="t(locale, 'delete')"
+                @click="openDelete(item, idx)"
+              >
+                <Icon :icon="Trash2" :size="15" />
+              </Button>
             </div>
           </div>
         </li>
@@ -405,8 +419,8 @@ function returnFocusAfterDelete() {
       "
       destructive
       :busy="busy"
-      :return-focus-to="returnFocusAfterDelete"
-      @close="deleteTarget = null"
+      :return-focus-to="deleteReturnFocus"
+      @close="closeDelete"
       @confirm="handleConfirmDelete"
     />
   </section>

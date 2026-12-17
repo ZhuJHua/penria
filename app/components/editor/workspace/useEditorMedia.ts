@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { ref, type ShallowRef } from "vue";
+import { nextTick, ref, type ShallowRef } from "vue";
 import type { MediaSummary } from "#shared/contracts";
 import type { RichMediaAsset } from "~/lib/editor/rich-nodes";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -68,6 +68,8 @@ export interface UseEditorMediaOptions {
 export function useEditorMedia(options: UseEditorMediaOptions) {
   const mediaPickerOpen = ref(false);
   const mediaPickerKind = ref<EditorMediaKind>("image");
+  const mediaPickerSession = ref(0);
+  let handledSession = 0;
   let mediaPickerPosition: number | undefined;
   let mediaPickerCallback: ((asset: RichMediaAsset) => void) | null = null;
   let mediaPickerForCover = false;
@@ -80,6 +82,7 @@ export function useEditorMedia(options: UseEditorMediaOptions) {
       forCover?: boolean;
     } = {},
   ) {
+    mediaPickerSession.value += 1;
     mediaPickerKind.value = kind;
     mediaPickerPosition = opts.position;
     mediaPickerCallback = opts.onSelect ?? null;
@@ -95,26 +98,36 @@ export function useEditorMedia(options: UseEditorMediaOptions) {
   }
 
   function handleMediaSelected(media: MediaSummary) {
-    if (mediaPickerForCover) {
-      mediaPickerForCover = false;
+    if (!mediaPickerOpen.value || handledSession === mediaPickerSession.value) return;
+    handledSession = mediaPickerSession.value;
+    const forCover = mediaPickerForCover;
+    const cb = mediaPickerCallback;
+    const kind = mediaPickerKind.value;
+    const position = mediaPickerPosition;
+    // Close modal before focusing the editor so <dialog> inertness is lifted first.
+    closeMediaPicker();
+
+    if (forCover) {
       options.onCoverSelected?.(media);
       return;
     }
-    if (mediaPickerCallback) {
-      const cb = mediaPickerCallback;
-      mediaPickerCallback = null;
-      cb({ url: media.url, id: media.id, originalName: media.originalName });
+    if (cb) {
+      void nextTick(() => {
+        cb({
+          url: media.url,
+          id: media.id,
+          originalName: media.originalName,
+          width: media.width,
+          height: media.height,
+        });
+      });
       return;
     }
-    if (options.editor.value) {
-      insertMediaIntoEditor(
-        options.editor.value,
-        media,
-        mediaPickerKind.value,
-        mediaPickerPosition,
-      );
-    }
-    mediaPickerPosition = undefined;
+    void nextTick(() => {
+      if (options.editor.value) {
+        insertMediaIntoEditor(options.editor.value, media, kind, position);
+      }
+    });
   }
 
   async function uploadAndInsertMedia(files: File[], instance: Editor, position?: number) {
@@ -162,6 +175,7 @@ export function useEditorMedia(options: UseEditorMediaOptions) {
   return {
     mediaPickerOpen,
     mediaPickerKind,
+    mediaPickerSession,
     openMediaPicker,
     closeMediaPicker,
     handleMediaSelected,

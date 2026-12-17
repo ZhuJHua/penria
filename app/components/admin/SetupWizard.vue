@@ -54,11 +54,13 @@ const tokenStepRef = ref<InstanceType<typeof SetupTokenStep> | null>(null);
 const reviewStepRef = ref<InstanceType<typeof SetupReviewStep> | null>(null);
 let focusTokenOnMount = false;
 
-async function handleSetupClosedError() {
+async function handleSetupClosedError(): Promise<boolean> {
   const fresh = await adminApi.getSetupState().catch(() => null);
-  if (!fresh?.setupRequired) {
+  if (fresh && !fresh.setupRequired) {
     setupClosed.value = true;
+    return true;
   }
+  return false;
 }
 
 function formatRateLimit(err: AdminApiError) {
@@ -128,11 +130,23 @@ const progressSteps = computed<
   },
 ]);
 
-watch(step, async (nextStep) => {
+watch(tokenInput, (next) => {
+  if (verifiedToken.value && next.trim() !== verifiedToken.value) {
+    verifiedToken.value = "";
+  }
+});
+
+watch([step, launchPhase, setupClosed], async ([nextStep, nextPhase, isClosed]) => {
   await nextTick();
-  if (nextStep === 1 && focusTokenOnMount) {
+  if (typeof window !== "undefined") {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+  if (!isClosed && nextPhase === "review" && nextStep === 1 && focusTokenOnMount) {
     focusTokenOnMount = false;
     tokenStepRef.value?.focusToken();
+    return;
+  }
+  if (!isClosed && nextPhase === "review" && nextStep === 4 && authSecretError.value) {
     return;
   }
   document.getElementById("setup-stage-title")?.focus({ preventScroll: true });
@@ -147,6 +161,7 @@ async function handleTokenSubmit() {
   if (tokenBusy.value || setupClosed.value) return;
   const trimmed = tokenInput.value.trim();
   if (!trimmed) {
+    verifiedToken.value = "";
     tokenError.value = t(locale.value, "setupTokenEmptyError");
     tokenStepRef.value?.focusToken();
     return;
@@ -154,16 +169,20 @@ async function handleTokenSubmit() {
 
   tokenBusy.value = true;
   tokenError.value = null;
+  let shouldFocusToken = false;
   try {
     await adminApi.verifySetupToken(trimmed);
     verifiedToken.value = trimmed;
     step.value = 2;
   } catch (err) {
+    verifiedToken.value = "";
     if (err instanceof AdminApiError) {
       if (err.code === "setup_closed" || err.code === "forbidden_origin") {
-        await handleSetupClosedError();
-        tokenError.value =
-          err.code === "setup_closed" ? t(locale.value, "setupClosedError") : err.message;
+        const confirmedClosed = await handleSetupClosedError();
+        if (!confirmedClosed) {
+          tokenError.value =
+            err.code === "setup_closed" ? t(locale.value, "loadFailed") : err.message;
+        }
       } else if (err.status === 429) {
         tokenError.value = formatRateLimit(err);
       } else {
@@ -172,10 +191,13 @@ async function handleTokenSubmit() {
     } else {
       tokenError.value = t(locale.value, "errorGeneric");
     }
-    await nextTick();
-    tokenStepRef.value?.focusToken();
+    shouldFocusToken = !setupClosed.value;
   } finally {
     tokenBusy.value = false;
+  }
+  if (shouldFocusToken) {
+    await nextTick();
+    tokenStepRef.value?.focusToken();
   }
 }
 
@@ -252,9 +274,11 @@ async function handleLaunchSubmit() {
         return;
       }
       if (err.code === "setup_closed" || err.code === "forbidden_origin") {
-        await handleSetupClosedError();
-        launchError.value =
-          err.code === "setup_closed" ? t(locale.value, "setupClosedError") : err.message;
+        const confirmedClosed = await handleSetupClosedError();
+        if (!confirmedClosed) {
+          launchError.value =
+            err.code === "setup_closed" ? t(locale.value, "loadFailed") : err.message;
+        }
         return;
       }
       if (err.code === "two_factor_secret_required") {

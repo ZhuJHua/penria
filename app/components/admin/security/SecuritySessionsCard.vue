@@ -2,7 +2,14 @@
 import { RefreshCw } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { t } from "#shared/i18n";
-import { Button, ConfirmDialog, FeedbackNote, Icon, SemanticStamp } from "~/components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  type DialogFeedback,
+  FeedbackNote,
+  Icon,
+  SemanticStamp,
+} from "~/components/ui";
 import { useSiteState } from "~/composables/useSiteState";
 import { useToast } from "~/composables/useToast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -23,11 +30,24 @@ const { toast } = useToast();
 
 const confirmRevokeSessions = ref(false);
 const revokingSessions = ref(false);
+const revokeFeedback = ref<DialogFeedback | null>(null);
 
 const otherSessionCount = computed(() => props.state.sessions.filter((s) => !s.current).length);
 
+function openRevokeSessions() {
+  revokeFeedback.value = null;
+  confirmRevokeSessions.value = true;
+}
+
+function closeRevokeSessions() {
+  if (revokingSessions.value) return;
+  revokeFeedback.value = null;
+  confirmRevokeSessions.value = false;
+}
+
 async function handleRevokeOtherSessions() {
   revokingSessions.value = true;
+  revokeFeedback.value = null;
   try {
     await adminApi.revokeOtherSessions();
     confirmRevokeSessions.value = false;
@@ -39,7 +59,10 @@ async function handleRevokeOtherSessions() {
       emit("unauthorized");
       return;
     }
-    toast(err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"), "error");
+    revokeFeedback.value = {
+      tone: "error",
+      message: err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"),
+    };
   } finally {
     revokingSessions.value = false;
   }
@@ -75,7 +98,7 @@ async function handleRevokeOtherSessions() {
         :key="item.id"
         class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"
       >
-        <div>
+        <div class="min-w-0 [overflow-wrap:anywhere]">
           <div>{{ summarizeUserAgent(item.userAgent, locale) }}</div>
           <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             {{ formatLocalDateTime(item.createdAt, locale) }}
@@ -92,7 +115,7 @@ async function handleRevokeOtherSessions() {
         <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
           {{ otherSessionCount === 0 ? t(locale, "securityNoOtherSessions") : "" }}
         </span>
-        <Button v-if="otherSessionCount > 0" tone="error" @click="confirmRevokeSessions = true">
+        <Button v-if="otherSessionCount > 0" tone="error" @click="openRevokeSessions">
           {{ t(locale, "securitySignOutOthers") }}
         </Button>
       </div>
@@ -103,10 +126,11 @@ async function handleRevokeOtherSessions() {
     :open="confirmRevokeSessions"
     :title="t(locale, 'securitySignOutOthers')"
     :message="t(locale, 'securitySignOutOthersConfirm')"
+    :feedback="revokeFeedback"
     :confirm-label="t(locale, 'securitySignOutOthers')"
     destructive
     :busy="revokingSessions"
-    @close="confirmRevokeSessions = false"
+    @close="closeRevokeSessions"
     @confirm="handleRevokeOtherSessions"
   />
 </template>

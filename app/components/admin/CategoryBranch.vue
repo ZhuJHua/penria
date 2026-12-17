@@ -96,20 +96,17 @@ function branchCountText(node: CategoryTreeNode) {
             {{ t(locale, "edit") }}
           </Button>
           <ActionMenu
+            v-if="node.depth < 3"
             :label="t(locale, 'moreActions')"
             :disabled="props.busy"
             :items="[
-              ...(node.depth < 3
-                ? [
-                    {
-                      id: 'add-sub',
-                      label: t(locale, 'adminAddSubcategory'),
-                      icon: FolderPlus,
-                      onSelect: () => emit('addSub', node.id),
-                    },
-                  ]
-                : []),
-              { id: 'sep-del', type: 'separator', hidden: node.depth >= 3 },
+              {
+                id: 'add-sub',
+                label: t(locale, 'adminAddSubcategory'),
+                icon: FolderPlus,
+                onSelect: () => emit('addSub', node.id),
+              },
+              { id: 'sep-del', type: 'separator' },
               {
                 id: 'delete',
                 label: t(locale, 'delete'),
@@ -119,6 +116,17 @@ function branchCountText(node: CategoryTreeNode) {
               },
             ]"
           />
+          <Button
+            v-else
+            variant="icon"
+            tone="error"
+            :disabled="props.busy"
+            :aria-label="t(locale, 'delete')"
+            :title="t(locale, 'delete')"
+            @click="emit('delete', { cat: node, nextFocusId: nextFocusFor(node.id) })"
+          >
+            <Icon :icon="Trash2" :size="15" />
+          </Button>
         </div>
       </div>
 
