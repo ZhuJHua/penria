@@ -17,7 +17,7 @@ const pageParam = computed(() => {
   return Number.isSafeInteger(raw) && raw > 1 ? raw : 1;
 });
 
-const [, { data, error, refresh }] = await Promise.all([
+const [, { data, error, pending, refresh }] = await Promise.all([
   ready,
   useAsyncData<PublicHomeResponse>(
     () => `public-home-${pageParam.value}`,
@@ -32,6 +32,12 @@ const [, { data, error, refresh }] = await Promise.all([
   ),
 ]);
 checkListingError(error.value);
+
+watch(pageParam, () => {
+  if (import.meta.client) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+});
 
 const current = computed(() => data.value?.front.pagination.page ?? 1);
 const totalPages = computed(() => data.value?.front.pagination.totalPages ?? 1);
@@ -50,7 +56,11 @@ usePublicHead(() => ({
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <section v-else class="min-w-0">
+  <section
+    v-else
+    :aria-busy="pending || undefined"
+    :class="['min-w-0 transition-opacity duration-160 ease-ink', pending && 'opacity-60']"
+  >
     <h1 class="sr-only">{{ tf(locale, "homeHeading", { site: site.title }) }}</h1>
     <SiteCaption :site="site" :locale="locale" class="mb-5 lg:hidden" />
     <p
@@ -68,7 +78,7 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="current > 1"
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="prev"
           :to="current === 2 ? '/' : `/?page=${current - 1}`"
         >
@@ -81,7 +91,7 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="current < totalPages"
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="next"
           :to="`/?page=${current + 1}`"
         >

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 interface TurnstileApi {
   render: (
@@ -19,6 +19,12 @@ const getTurnstile = (): TurnstileApi | undefined =>
   (window as Window & { turnstile?: TurnstileApi }).turnstile;
 
 let turnstileLoadPromise: Promise<void> | null = null;
+
+function readDocumentTheme(): "light" | "dark" {
+  return typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"
+    ? "dark"
+    : "light";
+}
 
 function loadTurnstileScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.reject(new Error("SSR"));
@@ -66,10 +72,13 @@ export function useCommentTurnstile(options: {
   const containerRef = ref<HTMLDivElement | null>(null);
   const token = ref<string | null>(null);
   const error = ref(false);
+  const expired = ref(false);
   const attempt = ref(0);
+  const theme = ref<"light" | "dark">(readDocumentTheme());
 
   let widgetId: string | null = null;
   let cleanup: (() => void) | undefined;
+  let themeObserver: MutationObserver | null = null;
 
   function removeWidget() {
     const api = getTurnstile();
@@ -83,6 +92,7 @@ export function useCommentTurnstile(options: {
 
   function reset() {
     token.value = null;
+    expired.value = false;
     const api = getTurnstile();
     if (widgetId && api) {
       try {
@@ -92,19 +102,34 @@ export function useCommentTurnstile(options: {
   }
 
   function retry() {
+    expired.value = false;
     attempt.value++;
   }
 
+  onMounted(() => {
+    theme.value = readDocumentTheme();
+    themeObserver = new MutationObserver(() => {
+      const next = readDocumentTheme();
+      if (next !== theme.value) theme.value = next;
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+  });
+
   watch(
-    [options.allowComments, options.siteKey, attempt, containerRef],
-    ([allow, siteKey, _attempt, container]) => {
+    [options.allowComments, options.siteKey, attempt, containerRef, theme],
+    ([allow, siteKey, _attempt, container, currentTheme]) => {
       cleanup?.();
       cleanup = undefined;
 
       if (!import.meta.client || !allow || !siteKey || !container) return;
 
       let cancelled = false;
+      token.value = null;
       error.value = false;
+      expired.value = false;
 
       void loadTurnstileScript()
         .then(() => {
@@ -113,19 +138,24 @@ export function useCommentTurnstile(options: {
           removeWidget();
           widgetId = api.render(containerRef.value, {
             sitekey: siteKey,
-            theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+            theme: currentTheme,
             callback: (nextToken) => {
               if (!cancelled) {
                 token.value = nextToken;
                 error.value = false;
+                expired.value = false;
               }
             },
             "expired-callback": () => {
-              if (!cancelled) token.value = null;
+              if (!cancelled) {
+                token.value = null;
+                expired.value = true;
+              }
             },
             "error-callback": () => {
               if (!cancelled) {
                 token.value = null;
+                expired.value = false;
                 error.value = true;
               }
             },
@@ -143,6 +173,7 @@ export function useCommentTurnstile(options: {
   );
 
   onBeforeUnmount(() => {
+    themeObserver?.disconnect();
     cleanup?.();
   });
 
@@ -150,6 +181,7 @@ export function useCommentTurnstile(options: {
     containerRef,
     token,
     error,
+    expired,
     retry,
     reset,
   };

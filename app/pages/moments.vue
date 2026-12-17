@@ -20,7 +20,7 @@ const queryParams = computed(() => {
   return query;
 });
 
-const [, { data, error, refresh }] = await Promise.all([
+const [, { data, error, pending, refresh }] = await Promise.all([
   ready,
   useAsyncData<PublicMomentsResponse>(
     () => `public-moments-${queryParams.value.tag ?? ""}-${queryParams.value.page ?? "1"}`,
@@ -32,6 +32,15 @@ const [, { data, error, refresh }] = await Promise.all([
   ),
 ]);
 checkListingError(error.value);
+
+watch(
+  () => `${queryParams.value.tag ?? ""}:${queryParams.value.page ?? ""}`,
+  () => {
+    if (import.meta.client) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  },
+);
 
 if (data.value?.redirectTo) {
   await navigateTo(data.value.redirectTo, { redirectCode: 302, replace: true });
@@ -76,7 +85,12 @@ usePublicHead(() => ({
 
 <template>
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
-  <div v-else ref="streamRef" class="min-w-0">
+  <div
+    v-else
+    ref="streamRef"
+    :aria-busy="pending || undefined"
+    :class="['min-w-0 transition-opacity duration-160 ease-ink', pending && 'opacity-60']"
+  >
     <header class="mb-8">
       <h1
         :class="[
@@ -164,7 +178,7 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="current > 1"
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="prev"
           :to="buildHref(current - 1, activeTag)"
         >
@@ -177,7 +191,7 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="hasNext"
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="next"
           :to="buildHref(current + 1, activeTag)"
         >

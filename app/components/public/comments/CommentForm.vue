@@ -2,8 +2,9 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
-import type { EngagementMessages } from "#shared/i18n";
+import { type EngagementMessages, t } from "#shared/i18n";
 import { interpolate } from "#shared/i18n/format";
+import { useSiteState } from "~/composables/useSiteState";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
 import {
   type FormFieldErrors,
@@ -51,6 +52,17 @@ const submitFeedback = ref<SubmitFeedback | null>(null);
 const retryingToken = ref(false);
 const cooldownActive = ref(false);
 
+const { locale } = useSiteState();
+
+const emailLabel = computed(() => t(locale.value, "setupFieldEmail"));
+const emailHint = computed(() =>
+  t(locale.value, props.policy.requireEmail ? "emailRequiredHint" : "emailOptionalHint"),
+);
+const turnstileExpiredMessage = computed(() => t(locale.value, "turnstileExpired"));
+
+const nameRef = ref<HTMLInputElement | null>(null);
+const emailRef = ref<HTMLInputElement | null>(null);
+const websiteRef = ref<HTMLInputElement | null>(null);
 const bodyRef = ref<HTMLTextAreaElement | null>(null);
 
 let submissionId: string | null = null;
@@ -61,6 +73,7 @@ const {
   containerRef: turnstileContainerRef,
   token: turnstileToken,
   error: turnstileError,
+  expired: turnstileExpired,
   retry: retryTurnstile,
   reset: resetTurnstile,
 } = useCommentTurnstile({
@@ -124,6 +137,7 @@ function focusForReply() {
 function handleCancelReply() {
   emit("cancelReply");
   invalidateDraftSubmissionId();
+  bodyRef.value?.focus({ preventScroll: true });
 }
 
 async function handleSubmit() {
@@ -141,7 +155,24 @@ async function handleSubmit() {
   );
   fieldErrors.value = errors;
   submitFeedback.value = null;
-  if (Object.keys(errors).length > 0) return;
+  if (Object.keys(errors).length > 0) {
+    const firstInvalid = errors.authorName
+      ? nameRef.value
+      : errors.authorEmail
+        ? emailRef.value
+        : errors.authorUrl
+          ? websiteRef.value
+          : bodyRef.value;
+    if (firstInvalid) {
+      firstInvalid.focus({ preventScroll: true });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      firstInvalid.scrollIntoView({
+        block: "center",
+        behavior: reduceMotion ? "auto" : "smooth",
+      });
+    }
+    return;
+  }
 
   const requestedTargetId = props.targetId;
   submitting.value = true;
@@ -301,24 +332,6 @@ defineExpose({
     novalidate
     @submit.prevent="handleSubmit"
   >
-    <div
-      v-if="props.replyTarget"
-      class="flex flex-wrap items-center justify-between gap-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums sm:justify-start"
-    >
-      <span>
-        {{ interpolate(props.messages.letterReplyingTo, { name: props.replyTarget.authorName }) }}
-      </span>
-      <button
-        type="button"
-        class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
-        :disabled="submitting"
-        @click="handleCancelReply"
-      >
-        <X :size="14" :stroke-width="1.65" class="size-3.5 shrink-0" aria-hidden="true" />
-        {{ props.messages.letterCancelReply }}
-      </button>
-    </div>
-
     <fieldset class="m-0 grid min-w-0 content-start gap-4 border-0 p-0" :disabled="submitting">
       <div class="sr-only" aria-hidden="true">
         <label for="letter-website-trap">Website</label>
@@ -342,8 +355,9 @@ defineExpose({
           </label>
           <input
             id="letter-name"
+            ref="nameRef"
             v-model="authorName"
-            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
+            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
             name="authorName"
             type="text"
             maxlength="100"
@@ -378,23 +392,29 @@ defineExpose({
             for="letter-email"
             class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
           >
-            {{ props.messages.letterEmail }}
+            {{ emailLabel }}
           </label>
           <input
             id="letter-email"
+            ref="emailRef"
             v-model="authorEmail"
-            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
+            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
             name="authorEmail"
             type="email"
             autocomplete="email"
             :required="props.policy.requireEmail"
             :aria-invalid="fieldErrors.authorEmail ? 'true' : undefined"
-            :aria-describedby="fieldErrors.authorEmail ? 'letter-email-error' : undefined"
+            :aria-describedby="
+              fieldErrors.authorEmail ? 'letter-email-hint letter-email-error' : 'letter-email-hint'
+            "
             @input="
               invalidateDraftSubmissionId();
               if (fieldErrors.authorEmail) fieldErrors.authorEmail = undefined;
             "
           >
+          <p id="letter-email-hint" class="text-[12px] leading-[1.5] text-metadata">
+            {{ emailHint }}
+          </p>
           <p
             v-if="fieldErrors.authorEmail"
             id="letter-email-error"
@@ -421,8 +441,9 @@ defineExpose({
           </label>
           <input
             id="letter-website"
+            ref="websiteRef"
             v-model="authorUrl"
-            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
+            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
             name="authorUrl"
             type="url"
             placeholder="https://"
@@ -453,6 +474,25 @@ defineExpose({
       </div>
 
       <div class="grid min-w-0 content-start gap-2">
+        <div
+          v-if="props.replyTarget"
+          class="flex flex-wrap items-center justify-between gap-2 border-l-2 border-(--control-edge) pl-2.5 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums sm:justify-start"
+        >
+          <span class="min-w-0 [overflow-wrap:anywhere]">
+            {{
+              interpolate(props.messages.letterReplyingTo, { name: props.replyTarget.authorName })
+            }}
+          </span>
+          <button
+            type="button"
+            class="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
+            :disabled="submitting"
+            @click="handleCancelReply"
+          >
+            <X :size="14" :stroke-width="1.65" class="size-3.5 shrink-0" aria-hidden="true" />
+            {{ props.messages.letterCancelReply }}
+          </button>
+        </div>
         <label
           for="letter-body"
           class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
@@ -463,7 +503,7 @@ defineExpose({
           id="letter-body"
           ref="bodyRef"
           v-model="contentMd"
-          class="min-h-[88px] w-full min-w-0 max-w-full resize-y rounded-[2px] border border-hairline bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
+          class="min-h-[88px] w-full min-w-0 max-w-full resize-y rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
           name="contentMd"
           rows="4"
           maxlength="10000"
@@ -496,9 +536,9 @@ defineExpose({
         <div class="flex max-w-full flex-wrap items-center gap-2 overflow-x-auto">
           <div ref="turnstileContainerRef" />
           <button
-            v-if="turnstileError"
+            v-if="turnstileError || turnstileExpired"
             type="button"
-            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
+            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9 [@media(pointer:coarse)]:min-h-11"
             @click="retryTurnstile"
           >
             {{ props.messages.retry }}
@@ -518,13 +558,31 @@ defineExpose({
           />
           <span>{{ props.messages.letterTurnstileError }}</span>
         </p>
+        <p
+          v-else-if="turnstileExpired"
+          data-tone="warning"
+          class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
+          role="status"
+        >
+          <AlertTriangle
+            :size="15"
+            :stroke-width="1.65"
+            class="mt-[0.2em] size-[15px] shrink-0"
+            aria-hidden="true"
+          />
+          <span>{{ turnstileExpiredMessage }}</span>
+        </p>
       </div>
 
       <div v-if="submitFeedback" class="grid content-start gap-4">
         <p
           class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
           :data-tone="submitFeedback.tone"
-          role="alert"
+          :role="
+            submitFeedback.tone === 'error' || submitFeedback.tone === 'warning'
+              ? 'alert'
+              : 'status'
+          "
         >
           <component
             :is="TONE_ICONS[submitFeedback.tone]"

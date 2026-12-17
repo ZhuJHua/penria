@@ -5,6 +5,7 @@ import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
+import PublicColumns from "~/components/public/PublicColumns.vue";
 import UnlockCard from "~/components/public/UnlockCard.vue";
 import { recordArticleView } from "~/utils/visitor";
 
@@ -29,8 +30,10 @@ const [, { data, error, refresh }] = await Promise.all([
       }),
     {
       watch: [slug, previewMode],
-      getCachedData: (key, app) =>
-        previewMode.value ? undefined : (app.payload.data[key] ?? app.static.data[key]),
+      getCachedData: (key, app, ctx) =>
+        previewMode.value || ctx.cause !== "initial"
+          ? undefined
+          : (app.payload.data[key] ?? app.static.data[key]),
     },
   ),
 ]);
@@ -103,13 +106,7 @@ watch(livePostId, (nextId, prevId) => {
   }
 });
 
-watch(
-  () => readable.value?.hasMath,
-  (hasMath) => {
-    if (import.meta.client && hasMath) void import("katex/dist/katex.min.css");
-  },
-  { immediate: true },
-);
+const KatexStyles = defineAsyncComponent(() => import("~/components/public/KatexStyles.vue"));
 
 usePublicHead(() => {
   if (locked.value) {
@@ -135,13 +132,9 @@ async function handleUnlocked() {
 </script>
 
 <template>
-  <UnlockCard
-    v-if="locked"
-    :id="locked.id"
-    :title="locked.title"
-    :locale="locale"
-    @unlocked="handleUnlocked"
-  />
+  <PublicColumns v-if="locked">
+    <UnlockCard :id="locked.id" :title="locked.title" :locale="locale" @unlocked="handleUnlocked" />
+  </PublicColumns>
   <ProseReader
     v-else-if="readable"
     :content-html="readable.post.contentHtml"
@@ -151,6 +144,7 @@ async function handleUnlocked() {
     :has-mermaid="readable.hasMermaid"
   >
     <template #before-toc>
+      <KatexStyles v-if="readable.hasMath" />
       <div
         v-if="readable.preview"
         class="mb-3 flex flex-wrap items-center gap-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"

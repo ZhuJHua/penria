@@ -16,7 +16,6 @@ export interface PublicHeadOptions {
   article?: boolean;
   pageNumber?: number;
   noIndex?: boolean;
-  katexCssHref?: string;
   hasMermaid?: boolean;
 }
 
@@ -179,13 +178,9 @@ export function usePublicHead(options: MaybeRefOrGetter<PublicHeadOptions> = {})
       });
     }
 
-    const link: Array<
-      | { key: string; rel: "canonical"; href: string }
-      | { key: string; rel: "stylesheet"; href: string }
-    > = [{ key: "canonical", rel: "canonical", href: canonical.href }];
-    if (opts.katexCssHref) {
-      link.push({ key: "katex-css", rel: "stylesheet", href: opts.katexCssHref });
-    }
+    const link: Array<{ key: string; rel: "canonical"; href: string }> = [
+      { key: "canonical", rel: "canonical", href: canonical.href },
+    ];
 
     return {
       title: opts.title ? `${opts.title} · ${s.title}` : s.title,

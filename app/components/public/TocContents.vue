@@ -13,7 +13,7 @@ defineProps<{
 <template>
   <ol
     :class="[
-      'toc-links list-none p-0',
+      'toc-links -ml-1.5 list-none p-0 pl-1.5',
       inline
         ? 'my-0 max-h-[min(45dvh,285px)] space-y-0.5 overflow-y-auto overscroll-contain pt-1 pb-3'
         : 'my-2 space-y-2',
@@ -28,7 +28,9 @@ defineProps<{
         :href="`#${encodeURIComponent(item.id)}`"
         :aria-current="activeId === item.id ? 'location' : undefined"
         :class="[
-          inline ? 'block py-[5px]' : 'inline-block',
+          inline
+            ? 'flex items-center py-[5px] [@media(pointer:coarse)]:min-h-11'
+            : 'inline-flex items-center [@media(pointer:coarse)]:min-h-11',
           'text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current]:font-ui-medium aria-[current]:text-ink',
         ]"
       >
