@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to Penria are documented in this file.
+
+## [0.2.1] - 2026-12-17
+
+### Features
+
+- **admin**: Admin workspace, setup wizard, and Tiptap editor UX polish ([#9](https://github.com/ZhuJHua/penria/pull/9))
+- **public**: Mobile drawer, desktop reading rail, sidebar layout, and public UX polish ([#8](https://github.com/ZhuJHua/penria/pull/8))
+- **ui**: Design tokens, floating popovers, scrollbars, and UI primitive polish ([#7](https://github.com/ZhuJHua/penria/pull/7))
+- **fonts**: Default system font stack, cross-slot reuse, and manual CSS font families ([#6](https://github.com/ZhuJHua/penria/pull/6))
+
+### Bug Fixes
+
+- Runtime stability, CSP-safe Zod, and Docker/Nuxt build fixes ([#5](https://github.com/ZhuJHua/penria/pull/5))
+
+### CI
+
+- Fix release workflow and add PR CI checks ([#4](https://github.com/ZhuJHua/penria/pull/4))
+## [0.2.0] - 2026-12-16
+
+### Features
+
+- B1 sidebar layout, code highlight themes, structured analytics, and SSR optimizations
+
+### Documentation
+
+- Keep moodiary header style only and restore Penria README body
+- Embed Penria light/dark logo in socialify banners
+- Adopt socialify light/dark banners and minimalist bilingual README style
+- Redesign English README, add Chinese README.zh.md, and use tag name as Release title
+## [0.1.0] - 2026-12-16
+
+### Features
+
+- **ui**: Migrate to Tailwind CSS v4, adaptive diagrams, lightbox, and responsive layouts
+- **renderer**: Lazy-load all Shiki bundled languages and expand editor list
+- **ui**: Implement Vue 3 Admin Dashboard, Settings, Auth, and Setup Wizard
+- **web**: Implement Nuxt 4 public reader UI
+- **editor**: Implement Tiptap Vue 3 editor and post/page workspaces
+- **nuxt**: Collapse monorepo to single-repo Nuxt 4 + Nitro v3 foundation and server layer
+- **editor,web**: Add rich content blocks (audio, video, details, tabs, columns) ([#2](https://github.com/ZhuJHua/penria/pull/2))
+- Initial release of Penria
+
+### Bug Fixes
+
+- **web**: Load KaTeX stylesheet via Vite dynamic CSS chunk on math pages
+- **ui**: Deduplicate SSR site fetch, preserve moments draft on 401, and polish editor/field UI
+- **nuxt**: Resolve SSR context, SPA navigation guards, Nitro error headers, and hydration findings
+- **web**: Harden HTTP Cache-Control headers for full-site CDN deployments ([#1](https://github.com/ZhuJHua/penria/pull/1))
+
+### Refactor
+
+- **arch**: Harden infra/runtime, unify shared contracts, decompose monoliths, and add boundary & SSR guards
+- **core**: Remove unused API keys and legacy Moodiary sync schema
+- **security**: Enforce intrinsic security invariants across access, streaming, SSRF, and schemas ([#3](https://github.com/ZhuJHua/penria/pull/3))
+
+### Documentation
+
+- Update README for single-repo Nuxt 4 + Nitro v3 layout
+
+### Miscellaneous
+
+- **docker**: Prune foreign koffi prebuilds and publish single version tag
+- Upgrade TypeScript to 6.0.3
