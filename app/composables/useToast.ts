@@ -45,9 +45,12 @@ export function useToast() {
     const id = ++toastSeq;
     toastItem.value = { id, message, tone, leaving: false };
     if (typeof window !== "undefined") {
-      toastTimer = window.setTimeout(() => {
-        dismissToast();
-      }, 3200);
+      toastTimer = window.setTimeout(
+        () => {
+          dismissToast();
+        },
+        tone === "error" ? 6000 : 3200,
+      );
     }
   }
 

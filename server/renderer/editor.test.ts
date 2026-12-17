@@ -530,8 +530,8 @@ test("rich content blocks validate, normalize, track media refs, and render clea
   ]);
 
   const { html, rendererVersion } = await renderDocument(richDoc);
-  expect(rendererVersion).toBe("v1");
-  expect(RENDERER_VERSION).toBe("v1");
+  expect(rendererVersion).toBe("v2");
+  expect(RENDERER_VERSION).toBe("v2");
   for (const fragment of [
     'class="audio-card"',
     "data-audio-player",

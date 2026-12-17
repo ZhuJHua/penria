@@ -36,11 +36,14 @@
   --red11: #ce2c31;
 
   --paper: #faf9f6;
+  --control-edge: #a3a198;
+  --popover-shadow: 0 8px 24px rgb(25 25 23 / 12%);
   --inset: var(--sand3);
   --ink: var(--sand12);
   --secondary: var(--sand11);
   --metadata: var(--sand11);
   --hairline: var(--sand6);
+  --scrim: rgb(20 19 16 / 28%);
 
   /* On step-3 light fills, a touch of step 12 keeps contrast above 4.5:1. */
   --feedback-radix-11-mix: 88%;
@@ -78,7 +81,6 @@
   --stream: 660px;
   --home-measure: 992px;
   --bookmark-rail: 248px;
-  --reading-rail: 212px;
   --gutter: 32px;
   --top-gap: 56px;
   --header-height: 0px;
@@ -107,6 +109,7 @@
   --sand10: #7c7b74;
   --sand11: #b5b3ad;
   --sand12: #eeeeec;
+  --scrim: rgb(0 0 0 / 60%);
 
   --blue3: #0d2847;
   --blue6: #104d87;
@@ -136,6 +139,8 @@
   --red11: #ff9592;
 
   --paper: #161614;
+  --control-edge: #52514c;
+  --popover-shadow: 0 10px 28px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 6%);
   --inset: var(--sand3);
   --ink: var(--sand12);
   --secondary: var(--sand11);

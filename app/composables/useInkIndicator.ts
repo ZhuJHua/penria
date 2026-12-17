@@ -1,12 +1,4 @@
-import {
-  type MaybeRefOrGetter,
-  nextTick,
-  onMounted,
-  onUnmounted,
-  type Ref,
-  toValue,
-  watch,
-} from "vue";
+import { type MaybeRefOrGetter, onMounted, onUnmounted, type Ref, toValue, watch } from "vue";
 import { prefersReducedMotion } from "~/utils/format";
 
 interface InkRect {
@@ -20,8 +12,8 @@ function measureWithin(node: Element, group: HTMLElement): InkRect {
   const rect = node.getBoundingClientRect();
   const frame = group.getBoundingClientRect();
   return {
-    x: rect.left - frame.left - group.clientLeft,
-    y: rect.top - frame.top - group.clientTop,
+    x: rect.left - frame.left - group.clientLeft + group.scrollLeft,
+    y: rect.top - frame.top - group.clientTop + group.scrollTop,
     w: rect.width,
     h: rect.height,
   };
@@ -37,13 +29,19 @@ export function useInkIndicator(
   mode: "underline" | "fill" = "underline",
 ): void {
   let observer: ResizeObserver | null = null;
-  let cancelled = false;
+  let observed: Element | null = null;
+  let lastTransform = "";
 
   const sync = (animate: boolean) => {
     const group = groupRef.value;
     if (!group) return;
 
     const selected = group.querySelector(':scope > [aria-current], :scope > [aria-pressed="true"]');
+    if (selected !== observed) {
+      if (observed) observer?.unobserve(observed);
+      if (selected) observer?.observe(selected);
+      observed = selected;
+    }
     let mark = group.querySelector<HTMLElement>(":scope > .ink-track > .ink-marker");
 
     if (!selected) {
@@ -62,6 +60,9 @@ export function useInkIndicator(
     const target: InkRect =
       mode === "fill" ? rect : { x: rect.x, y: rect.y + rect.h - 1, w: rect.w, h: 1 };
 
+    const transform = toTransform(target);
+    if (mark && !mark.hidden && lastTransform === transform) return;
+    lastTransform = transform;
     if (!mark) {
       const track = document.createElement("span");
       track.className = "ink-track";
@@ -71,19 +72,15 @@ export function useInkIndicator(
       mark.setAttribute("aria-hidden", "true");
       track.append(mark);
       group.append(track);
-      // First mount snaps immediately without sliding from (0,0).
-      mark.style.transition = "none";
-      mark.style.transform = toTransform(target);
-      mark.getBoundingClientRect();
-      mark.style.transition = "";
-    } else if (!animate || prefersReducedMotion()) {
-      mark.style.transition = "none";
-      mark.style.transform = toTransform(target);
-      mark.getBoundingClientRect();
-      mark.style.transition = "";
+      animate = false;
+    }
+    if (animate && !prefersReducedMotion()) {
+      mark.style.transform = transform;
     } else {
-      const next = toTransform(target);
-      if (mark.style.transform !== next) mark.style.transform = next;
+      mark.style.transition = "none";
+      mark.style.transform = transform;
+      mark.getBoundingClientRect();
+      mark.style.transition = "";
     }
 
     group.dataset.inkReady = "";
@@ -92,33 +89,31 @@ export function useInkIndicator(
 
   const onResize = () => sync(false);
 
-  onMounted(() => {
-    sync(false);
-    window.addEventListener("resize", onResize);
-    if (groupRef.value && typeof ResizeObserver === "function") {
-      observer = new ResizeObserver(() => sync(false));
-      observer.observe(groupRef.value);
-    }
-    void document.fonts?.ready.then(() => {
-      if (!cancelled) sync(false);
-    });
-  });
+  watch(
+    groupRef,
+    (group, _, onCleanup) => {
+      if (!group) return;
+      if (typeof ResizeObserver === "function") {
+        observer = new ResizeObserver(onResize);
+        observer.observe(group);
+      }
+      sync(false);
+      window.addEventListener("resize", onResize);
+      onCleanup(() => {
+        window.removeEventListener("resize", onResize);
+        observer?.disconnect();
+        observed = null;
+      });
+    },
+    { immediate: true, flush: "post" },
+  );
 
   watch(
     () => toValue(activeKey),
-    async () => {
-      await nextTick();
-      sync(true);
-    },
+    () => sync(true),
+    { flush: "post" },
   );
-
-  onUnmounted(() => {
-    cancelled = true;
-    if (typeof window !== "undefined") {
-      window.removeEventListener("resize", onResize);
-    }
-    observer?.disconnect();
-  });
+  onMounted(() => void document.fonts?.ready.then(onResize));
 }
 
 export function useStickyHeaderMetrics(): void {
@@ -141,6 +136,9 @@ export function useStickyHeaderMetrics(): void {
 
   onUnmounted(() => {
     observer?.disconnect();
-    if (onResize) window.removeEventListener("resize", onResize);
+    if (onResize) {
+      window.removeEventListener("resize", onResize);
+      document.documentElement.style.removeProperty("--header-height");
+    }
   });
 }

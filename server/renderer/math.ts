@@ -4,7 +4,7 @@ import { plainText, walk } from "../../shared/editor/schema/ast";
 import type { TiptapDoc } from "../../shared/schema";
 
 const length = [/^(?:0|-?(?:\d+(?:\.\d+)?|\.\d+)(?:em|ex|pt|px|%))$/];
-const color = [/^(?:#[\da-f]{3,8}|[a-z]+)$/i];
+const color = [/^(?:#[\da-f]{3,8}|[a-z]+|var\(--red11\))$/i];
 const policy: sanitizeHtml.IOptions = {
   parser: { lowerCaseTags: false, lowerCaseAttributeNames: false },
   allowedTags:
@@ -68,6 +68,7 @@ export function createMathRenderer(doc: TiptapDoc) {
       output: "htmlAndMathml",
       trust: false,
       throwOnError: false,
+      errorColor: "var(--red11)",
       maxExpand: 1000,
       maxSize: 10,
       macros: {},

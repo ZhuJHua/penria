@@ -4,7 +4,7 @@
 :root[data-code-theme="vitesse"] {
   --shiki-foreground: var(--ink);
   --shiki-background: var(--inset);
-  --shiki-token-comment: #767c72;
+  --shiki-token-comment: #666c63;
   --shiki-token-punctuation: #6e6c65;
   --shiki-token-keyword: #1c6b48;
   --shiki-token-string: #9e5638;
@@ -39,7 +39,7 @@
 }
 
 :root[data-code-theme="github"] {
-  --shiki-token-comment: #6a737d;
+  --shiki-token-comment: #636c76;
   --shiki-token-punctuation: #57606a;
   --shiki-token-keyword: #cf222e;
   --shiki-token-string: #0a3069;
@@ -64,7 +64,7 @@
 }
 
 :root[data-code-theme="catppuccin"] {
-  --shiki-token-comment: #6c6f85;
+  --shiki-token-comment: #66697f;
   --shiki-token-punctuation: #5c5f77;
   --shiki-token-keyword: #7a28b8;
   --shiki-token-string: #2c7822;

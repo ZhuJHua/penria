@@ -25,4 +25,4 @@ export function nextTheme(current: ThemePreference): ThemePreference {
   return THEME_ORDER[(index + 1) % THEME_ORDER.length] ?? "system";
 }
 
-export const THEME_BOOT_SCRIPT = `(()=>{const root=document.documentElement,p=root.dataset.themePref,d=p==="dark"||(p==="system"&&matchMedia("${DARK_MEDIA_QUERY}").matches);root.dataset.theme=d?"dark":"light";root.classList.toggle("dark",d);document.addEventListener("pointerdown",()=>root.dataset.pointerFocus="",true);document.addEventListener("keydown",e=>{if(e.key==="Tab")delete root.dataset.pointerFocus},true)})();`;
+export const THEME_BOOT_SCRIPT = `(()=>{const root=document.documentElement,p=root.dataset.themePref,d=p==="dark"||(p==="system"&&matchMedia("${DARK_MEDIA_QUERY}").matches);root.dataset.theme=d?"dark":"light";root.classList.toggle("dark",d);document.addEventListener("pointerdown",()=>root.dataset.pointerFocus="",true);document.addEventListener("keydown",e=>{if(!["Shift","Control","Alt","Meta","AltGraph"].includes(e.key))delete root.dataset.pointerFocus},true)})();`;

@@ -27,7 +27,7 @@ export {
 } from "./comment";
 export { hasMermaidDiagram, hasRenderedMath } from "./math";
 export { extractMomentMediaIds, renderMomentMarkdown } from "./moment";
-export const RENDERER_VERSION = "v1";
+export const RENDERER_VERSION = "v2";
 
 interface RenderOptions {
   stripLeadingH1Title?: string;
@@ -113,10 +113,12 @@ async function renderCode(
     body = `<pre><code>${escapeHtml(code)}</code></pre>`;
   }
 
+  const hasLabel = Boolean(filename || lang);
   const label = filename || lang || "Code";
+  const labelAttr = hasLabel ? "" : " data-code-fallback";
   const langTag = filename && lang ? `<span class="caps">${escapeHtml(lang)}</span>` : "";
   const langAttr = lang ? ` data-language="${escapeHtml(lang)}"` : "";
-  return `<figure class="article-code" data-code-block${langAttr}><figcaption class="code-label mono"><span>${escapeHtml(label)}</span><div class="code-tools">${langTag}<button type="button" class="utility-control" data-copy-code>Copy</button></div></figcaption>${body}</figure>`;
+  return `<figure class="article-code" data-code-block${langAttr}><figcaption class="code-label mono"><span${labelAttr}>${escapeHtml(label)}</span><div class="code-tools">${langTag}<button type="button" class="utility-control" data-copy-code>Copy</button></div></figcaption>${body}</figure>`;
 }
 
 const shikiVar = [/^var\(--shiki-[a-z-]+\)$/];
@@ -139,7 +141,7 @@ const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
     ...Object.fromEntries(
       ["h1", "h2", "h3", "h4", "h5", "h6"].map((h) => [h, ["id", "class", "tabindex"]]),
     ),
-    span: ["style", "class"],
+    span: ["style", "class", "data-code-fallback"],
     div: [
       "class",
       "role",
@@ -152,8 +154,10 @@ const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
       "tabindex",
     ],
     section: [
+      "id",
       "class",
       "role",
+      "aria-labelledby",
       "data-tab-panel",
       "data-tab-index",
       "data-tab-label",
@@ -180,10 +184,12 @@ const policy: sanitizeHtml.IOptions & { allowedEmptyAttributes: string[] } = {
     audio: ["controls", "preload", "src"],
     hr: ["data-variant"],
     button: [
+      "id",
       "type",
       "class",
       "role",
       "aria-selected",
+      "aria-controls",
       "data-copy-code",
       "data-tab-index",
       "tabindex",
@@ -262,6 +268,7 @@ export async function renderDocument(input: TiptapDoc, options: RenderOptions = 
 
   const toc: { id: string; level: number; text: string }[] = [];
   const ids = new Map<string, number>();
+  let tabGroupSeq = 0;
   const html = renderToHTMLString({
     extensions: schemaExtensions,
     content,
@@ -352,19 +359,22 @@ export async function renderDocument(input: TiptapDoc, options: RenderOptions = 
         detailsContent: ({ children }) =>
           `<div class="details-body penria-prose">${join(children)}</div>`,
         tabs: ({ node, children }) => {
+          const groupId = ++tabGroupSeq;
           const panels = Array.isArray(children) ? children : children ? [children] : [];
           const buttons: string[] = [];
           const renderedPanels: string[] = [];
           for (let i = 0; i < node.childCount; i++) {
             const panel = node.child(i);
             const label = String(panel.attrs.label ?? `Tab ${i + 1}`);
+            const tabId = `penria-tab-${groupId}-${i}`;
+            const panelId = `penria-tabpanel-${groupId}-${i}`;
             const singleCode =
               panel.childCount === 1 && panel.firstChild?.type.name === "codeBlock";
             buttons.push(
-              `<button type="button" class="tab-btn" role="tab" aria-selected="${i === 0 ? "true" : "false"}" data-tab-index="${i}"${i === 0 ? "" : ' tabindex="-1"'}>${escapeHtml(label)}</button>`,
+              `<button type="button" id="${tabId}" class="tab-btn" role="tab" aria-selected="${i === 0 ? "true" : "false"}" aria-controls="${panelId}" data-tab-index="${i}"${i === 0 ? "" : ' tabindex="-1"'}>${escapeHtml(label)}</button>`,
             );
             renderedPanels.push(
-              `<section class="tab-panel penria-prose" role="tabpanel" data-tab-panel data-tab-index="${i}" data-tab-label="${escapeHtml(label)}"${singleCode ? ' data-single-code="true"' : ""}><div class="tab-fallback-label">${escapeHtml(label)}</div>${panels[i] ?? ""}</section>`,
+              `<section id="${panelId}" class="tab-panel penria-prose" role="tabpanel" aria-labelledby="${tabId}" data-tab-panel data-tab-index="${i}" data-tab-label="${escapeHtml(label)}"${singleCode ? ' data-single-code="true"' : ""}><div class="tab-fallback-label">${escapeHtml(label)}</div>${panels[i] ?? ""}</section>`,
             );
           }
           return `<div class="article-tabs" data-tabs><div class="tabs-bar"><div class="tabs-list" role="tablist">${buttons.join("")}</div></div>${renderedPanels.join("")}</div>`;

@@ -1,7 +1,9 @@
+import { type Locale, parseLocale, t } from "#shared/i18n";
+
 const PLAY_SVG =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></svg>';
 const PAUSE_SVG =
-  '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>';
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></svg>';
 const RATES = [1, 1.25, 1.5, 0.8] as const;
 
 function formatClock(seconds: number): string {
@@ -48,8 +50,12 @@ export function revealHashTarget(root: HTMLElement, id: string): HTMLElement | n
   return target;
 }
 
-export function enhanceRichBlocks(root: HTMLElement): () => void {
+export function enhanceRichBlocks(
+  root: HTMLElement,
+  options: { getLocale?: () => Locale } = {},
+): () => void {
   const cleanups: (() => void)[] = [];
+  const locale = options.getLocale?.() ?? parseLocale(document.documentElement.lang);
 
   // 1. Progressive enhancement for Tabs
   for (const container of root.querySelectorAll<HTMLElement>("[data-tabs]")) {
@@ -138,6 +144,8 @@ export function enhanceRichBlocks(root: HTMLElement): () => void {
     const rateBtn = document.createElement("button");
     rateBtn.type = "button";
     rateBtn.className = "audio-rate";
+    rateBtn.dataset.audioRate = "";
+    rateBtn.setAttribute("aria-label", t(locale, "audioSpeed"));
     rateBtn.textContent = "1.0×";
     row1.append(titleEl, rateBtn);
 
@@ -218,6 +226,7 @@ export function enhanceRichBlocks(root: HTMLElement): () => void {
     syncTime();
 
     cleanups.push(() => {
+      audio.pause();
       playBtn.removeEventListener("click", onPlayClick);
       rateBtn.removeEventListener("click", onRateClick);
       range.removeEventListener("input", onSeek);

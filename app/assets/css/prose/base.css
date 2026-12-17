@@ -16,9 +16,28 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
     word-break: normal;
-    letter-spacing: 0;
+    letter-spacing: normal;
+    font-kerning: normal;
     text-align: start;
     white-space: normal;
+  }
+
+  .penria-prose:lang(en) {
+    line-height: 1.75;
+  }
+
+  .penria-prose :is(h2, h3):lang(en) {
+    letter-spacing: -0.012em;
+  }
+
+  @supports (text-autospace: normal) {
+    .penria-prose:lang(zh) {
+      text-autospace: normal;
+    }
+
+    .penria-prose :is(pre, code, kbd, samp, .katex) {
+      text-autospace: no-autospace;
+    }
   }
 
   .penria-prose > * {
@@ -50,9 +69,22 @@
     margin-block-start: 24px;
   }
 
-  .penria-prose h2:first-child,
-  .penria-prose h3:first-child,
-  .penria-prose h4:first-child {
+  .penria-prose h5 {
+    font-size: 0.94em;
+    font-weight: var(--reading-weight-semibold);
+    line-height: 1.5;
+    margin-block-start: 20px;
+  }
+
+  .penria-prose h6 {
+    font-size: 0.88em;
+    font-weight: var(--reading-weight-semibold);
+    line-height: 1.5;
+    color: var(--secondary);
+    margin-block-start: 18px;
+  }
+
+  .penria-prose :is(h2, h3, h4, h5, h6):first-child {
     margin-block-start: 0;
   }
 
@@ -128,10 +160,14 @@
     border-inline-start: 1px solid var(--secondary);
     padding-inline-start: 16px;
     color: var(--secondary);
-    font-weight: var(--reading-weight-light);
+    font-weight: var(--reading-weight-regular);
   }
 
-  .penria-prose blockquote p + p {
+  .penria-prose blockquote > * {
+    margin-block: 0;
+  }
+
+  .penria-prose blockquote > * + * {
     margin-block-start: var(--prose-para-gap);
   }
 
@@ -187,6 +223,15 @@
 
   .penria-prose th {
     font-weight: var(--reading-weight-bold);
+    word-break: keep-all;
+  }
+
+  .penria-prose .table-wrap table:has(tr > :nth-child(3)) {
+    min-inline-size: max(100%, 34rem);
+  }
+
+  .penria-prose .table-wrap table:has(tr > :nth-child(3)) :is(th, td) {
+    min-inline-size: 7.5rem;
   }
 
   .penria-prose th:first-child,
@@ -221,6 +266,10 @@
   }
 
   @media (width < 48rem) {
+    .penria-prose:lang(en) {
+      line-height: 1.7;
+    }
+
     .penria-prose h2 {
       font-size: 1.32em;
       margin-block-start: 36px;

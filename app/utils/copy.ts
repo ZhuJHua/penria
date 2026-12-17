@@ -1,8 +1,19 @@
 const timers = new WeakMap<HTMLElement, number>();
 
-export async function copyText(button: HTMLElement, text: string) {
-  const root = document.getElementById("main")!;
-  button.dataset.label ??= button.textContent;
+const feedback = new WeakMap<HTMLElement, { original: string; label: string }>();
+
+export function cancelCopyFeedback(button: HTMLElement) {
+  window.clearTimeout(timers.get(button));
+  timers.delete(button);
+  const current = feedback.get(button);
+  if (current && button.textContent === current.label) button.textContent = current.original;
+  feedback.delete(button);
+}
+
+export async function copyText(button: HTMLElement, text: string, copiedLabel?: string) {
+  cancelCopyFeedback(button);
+  const current = { original: button.textContent, label: button.textContent };
+  feedback.set(button, current);
   let copied = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -18,13 +29,14 @@ export async function copyText(button: HTMLElement, text: string) {
     area.remove();
     button.focus({ preventScroll: true });
   }
+  if (feedback.get(button) !== current || button.textContent !== current.original) return;
+  const labels = document.getElementById("main")?.dataset;
+  current.label =
+    (copied ? (copiedLabel ?? labels?.copied) : labels?.copyFailed) ?? current.original;
   button.setAttribute("aria-live", "polite");
-  button.textContent = (copied ? root.dataset.copied : root.dataset.copyFailed)!;
-  clearTimeout(timers.get(button));
+  button.textContent = current.label;
   timers.set(
     button,
-    window.setTimeout(() => {
-      button.textContent = button.dataset.label!;
-    }, 1800),
+    window.setTimeout(() => cancelCopyFeedback(button), 1800),
   );
 }

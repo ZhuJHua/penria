@@ -162,21 +162,37 @@
     -webkit-appearance: none;
     appearance: none;
     inline-size: 100%;
+    block-size: 100%;
+    background: transparent;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .penria-prose .audio-range::-webkit-slider-runnable-track {
     block-size: 2px;
+    border-radius: 999px;
     background: linear-gradient(
       to right,
       var(--ink) var(--audio-pct, 0%),
       var(--hairline) var(--audio-pct, 0%)
     );
+  }
+
+  .penria-prose .audio-range::-moz-range-track {
+    block-size: 2px;
     border-radius: 999px;
-    cursor: pointer;
-    margin: 0;
+    background: linear-gradient(
+      to right,
+      var(--ink) var(--audio-pct, 0%),
+      var(--hairline) var(--audio-pct, 0%)
+    );
   }
 
   .penria-prose .audio-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     inline-size: 10px;
     block-size: 10px;
+    margin-block-start: -4px;
     border-radius: 999px;
     background: var(--ink);
     border: 0;
@@ -262,7 +278,7 @@
     background: var(--paper);
   }
 
-  .penria-prose .article-tabs:not([data-tabs-ready]) > .tabs-bar {
+  .penria-prose:not(.ProseMirror) .article-tabs:not([data-tabs-ready]) > .tabs-bar {
     display: none;
   }
 
@@ -318,6 +334,10 @@
 
   .penria-prose .article-tabs[data-tabs-ready] .tab-fallback-label {
     display: none;
+  }
+
+  .penria-prose .article-tabs[data-tabs-ready] .tab-panel > .tab-fallback-label + * {
+    margin-block-start: 0;
   }
 
   .penria-prose .article-tabs .tab-panel + .tab-panel:not([hidden]) {
@@ -395,8 +415,29 @@
       block-size: 44px;
     }
 
+    .penria-prose .audio-rate {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 44px;
+      min-block-size: 44px;
+      margin-block: -10px;
+      padding: 0 8px;
+    }
+
     .penria-prose .audio-scrub-wrap {
-      block-size: 32px;
+      block-size: 36px;
+    }
+
+    .penria-prose .audio-range::-webkit-slider-thumb {
+      inline-size: 16px;
+      block-size: 16px;
+      margin-block-start: -7px;
+    }
+
+    .penria-prose .audio-range::-moz-range-thumb {
+      inline-size: 16px;
+      block-size: 16px;
     }
   }
 

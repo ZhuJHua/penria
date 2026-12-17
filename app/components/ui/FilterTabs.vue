@@ -24,7 +24,11 @@ const emit = defineEmits<{
 }>();
 
 const groupRef = ref<HTMLDivElement | null>(null);
-useInkIndicator(groupRef, () => props.modelValue, "underline");
+useInkIndicator(
+  groupRef,
+  () => JSON.stringify([props.modelValue, ...props.options.map((o) => o.label)]),
+  "underline",
+);
 </script>
 
 <template>

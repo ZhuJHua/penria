@@ -165,7 +165,7 @@ describe("theme helpers", () => {
     expect(resolveTheme("light", true)).toBe("light");
   });
 
-  it("resolves system before paint and keeps pointer focus until Tab", () => {
+  it("resolves system before paint and clears pointer focus on non-modifier keys", () => {
     const dataset: Record<string, string> = { themePref: "system" };
     const events: Record<string, (e: { key?: string }) => void> = {};
     let dark = false;
@@ -188,8 +188,11 @@ describe("theme helpers", () => {
     expect(dark).toBe(true);
     expect(dataset.theme).toBe("dark");
     events.pointerdown!({});
-    for (const key of ["Control", "Meta", "Shift", "a"]) events.keydown!({ key });
+    for (const key of ["Control", "Meta", "Shift", "Alt"]) events.keydown!({ key });
     expect(dataset.pointerFocus).toBe("");
+    events.keydown!({ key: "Escape" });
+    expect(dataset.pointerFocus).toBeUndefined();
+    events.pointerdown!({});
     events.keydown!({ key: "Tab" });
     expect(dataset.pointerFocus).toBeUndefined();
   });
