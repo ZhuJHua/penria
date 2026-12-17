@@ -126,8 +126,8 @@ export function handleAdminListSessions(request: Request): Promise<Response> {
         id: s.id,
         current: s.id === currentId,
         userAgent: s.userAgent ?? null,
-        createdAt: s.createdAt.toISOString(),
-        expiresAt: s.expiresAt.toISOString(),
+        createdAt: new Date(s.createdAt).toISOString(),
+        expiresAt: new Date(s.expiresAt).toISOString(),
       })),
     } satisfies AdminSessionsResponse);
   });

@@ -10,7 +10,7 @@ RUN set -eu; \
   target="linux_$(node -p 'process.arch')"; \
   test -f "$dir/$target/koffi.node"; \
   find "$dir" -mindepth 1 -maxdepth 1 ! -name "$target" -exec rm -rf {} +; \
-  (cd .output/server && node -e "require('koffi')")
+  (cd .output/server && node --input-type=module -e "import { createRequire } from 'node:module'; import { resolveBinPath } from 'cn-font-split/dist/load.mjs'; import { isMusl } from 'cn-font-split/dist/node/isMusl.mjs'; const koffi = createRequire(import.meta.url)('koffi'); koffi.load(resolveBinPath({ isMusl }));")
 
 FROM node:24.15-bookworm-slim AS runner
 WORKDIR /app

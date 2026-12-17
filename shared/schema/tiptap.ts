@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "./zod";
 
 export const PENRIA_SCHEMA_VERSION = 3;
 export const ruleVariants = ["solid", "dashed", "dotted", "double", "wavy", "text"] as const;

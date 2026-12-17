@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "./zod";
 
 const http = z.httpUrl();
 const https = z.url({ protocol: /^https$/ });
