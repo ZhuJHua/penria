@@ -8,6 +8,10 @@ export default defineNuxtConfig({
   features: {
     inlineStyles: false,
   },
+  experimental: {
+    // Work around Nuxt stable-entry (#entry) + Vite 8 __vite__mapDeps CSS hash staleness behind immutable CDNs.
+    entryImportMap: false,
+  },
   app: {
     head: {
       charset: "utf-8",

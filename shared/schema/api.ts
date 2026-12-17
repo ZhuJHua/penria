@@ -1,6 +1,6 @@
-import { z } from "zod";
 import { fontWeightMapSchema, meilisearchUrlSchema, redisUrlSchema, sslModeSchema } from "./config";
 import { validateTiptapDoc } from "./tiptap";
+import { z } from "./zod";
 
 const contentJson = z.unknown().transform((value, ctx) => {
   const doc = validateTiptapDoc(value);
