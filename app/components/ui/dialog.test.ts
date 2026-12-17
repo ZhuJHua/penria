@@ -8,6 +8,7 @@ import { createRenderer, defineComponent, h, markRaw, nextTick, ref } from "vue"
 import { compileScript, parse } from "vue/compiler-sfc";
 import * as sharedI18n from "#shared/i18n";
 import * as siteState from "~/composables/useSiteState";
+import * as format from "~/utils/format";
 import * as uiUtils from "./utils";
 
 interface FakeLeafNode {
@@ -234,6 +235,8 @@ function loadSfc(filename: string): vue.Component {
         return sharedI18n;
       case "~/composables/useSiteState":
         return siteState;
+      case "~/utils/format":
+        return format;
       case "./utils":
         return uiUtils;
       case "./Button.vue":
@@ -272,11 +275,45 @@ function setupTestEnv() {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   activeElementRef.current = null;
 });
 
 describe("Dialog.vue", () => {
+  it.each([false, true])(
+    "clears the body without transition events (reduced motion: %s)",
+    async (reduced) => {
+      setupTestEnv();
+      vi.useFakeTimers();
+      vi.stubGlobal("window", { matchMedia: () => ({ matches: reduced }) });
+      const Dialog = loadSfc("Dialog.vue");
+      const open = ref(true);
+      const root = new FakeElement("div");
+      const app = createApp({
+        render: () =>
+          h(Dialog, {
+            open: open.value,
+            title: "Preview",
+            size: "wide",
+            feedback: { tone: "info", message: "Preview ready" },
+          }),
+      });
+      app.mount(root);
+      await nextTick();
+      const dialog = root.querySelector("dialog")!;
+      expect(dialog.props.class).toContain("740px");
+      expect(dialog.querySelector("[role]")?.props.role).toBe("status");
+      open.value = false;
+      await nextTick();
+      expect(Boolean(dialog.querySelector("[data-dialog-body]"))).toBe(!reduced);
+      vi.advanceTimersByTime(200);
+      await nextTick();
+      expect(dialog.querySelector("[data-dialog-body]")).toBeNull();
+      app.unmount();
+    },
+  );
+
   it("invokes showModal() when mounted with open: true, closes on false, and reopens on true", async () => {
     setupTestEnv();
     const Dialog = loadSfc("Dialog.vue");
@@ -318,6 +355,7 @@ describe("Dialog.vue", () => {
     expect(dialog!.close).toHaveBeenCalledTimes(1);
     expect(dialog!.open).toBe(false);
     expect(trigger.focus).toHaveBeenCalledTimes(1);
+    expect(dialog!.querySelector("[data-body-action]")).toBe(bodyAction);
 
     // Reopening invokes showModal() again.
     open.value = true;
@@ -326,6 +364,15 @@ describe("Dialog.vue", () => {
     expect(dialog!.showModal).toHaveBeenCalledTimes(2);
     expect(dialog!.open).toBe(true);
 
+    dialog!.dispatch("transitionend", { propertyName: "opacity" });
+    await nextTick();
+    expect(dialog!.querySelector("[data-body-action]")).toBe(bodyAction);
+
+    open.value = false;
+    await nextTick();
+    dialog!.dispatch("transitionend", { propertyName: "opacity" });
+    await nextTick();
+    expect(dialog!.querySelector("[data-body-action]")).toBeNull();
     app.unmount();
     expect(dialog!.close).toHaveBeenCalledTimes(2);
   });
@@ -350,6 +397,7 @@ describe("ConfirmDialog.vue", () => {
             open: true,
             title: "Delete post",
             message: "Are you sure?",
+            feedback: { tone: "error", message: "Delete failed" },
             busy: busy.value,
             onClose,
           };
@@ -365,6 +413,7 @@ describe("ConfirmDialog.vue", () => {
     await nextTick();
 
     const dialog = root.querySelector("dialog")!;
+    expect(dialog.querySelector("[role]")?.props.role).toBe("alert");
     const closeBtn = dialog.querySelector("[data-dialog-close]")!;
 
     // Case 1: dismissible omitted, busy: false -> dismissible is true.

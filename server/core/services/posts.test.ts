@@ -518,7 +518,7 @@ it("refreshes outdated post and page HTML on startup without modifying editorial
     slug: "old",
     status: "published",
     contentJson,
-    rendererVersion: "v2",
+    rendererVersion: "v1",
   });
   const page = await app.repositories.pages.create({
     authorId,

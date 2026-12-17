@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { t } from "#shared/i18n";
 import { useSiteState } from "~/composables/useSiteState";
 import Button from "./Button.vue";
-import Dialog, { type FocusReturnTarget } from "./Dialog.vue";
+import Dialog, { type DialogFeedback, type FocusReturnTarget } from "./Dialog.vue";
 import FeedbackNote from "./FeedbackNote.vue";
 
 const props = withDefaults(
@@ -11,6 +11,7 @@ const props = withDefaults(
     open: boolean;
     title: string;
     message: string;
+    feedback?: DialogFeedback | null;
     destructive?: boolean;
     confirmLabel?: string;
     cancelLabel?: string;
@@ -45,6 +46,13 @@ const canDismiss = computed(() => props.dismissible ?? !props.busy);
   >
     <div class="grid gap-4 content-start">
       <FeedbackNote :tone="props.destructive ? 'error' : 'info'">{{ props.message }}</FeedbackNote>
+      <FeedbackNote
+        v-if="props.feedback"
+        :tone="props.feedback.tone"
+        :role="props.feedback.tone === 'error' ? 'alert' : 'status'"
+      >
+        {{ props.feedback.message }}
+      </FeedbackNote>
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <Button data-confirm-cancel="" :disabled="props.busy" @click="emit('close')">
           {{ props.cancelLabel ?? t(locale, "cancel") }}

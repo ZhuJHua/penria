@@ -10,7 +10,7 @@ export {
 export { type ButtonVariant, buttonVariants, default as Button } from "./Button.vue";
 export { default as Checkline } from "./Checkline.vue";
 export { default as ConfirmDialog } from "./ConfirmDialog.vue";
-export { default as Dialog, type FocusReturnTarget } from "./Dialog.vue";
+export { type DialogFeedback, default as Dialog, type FocusReturnTarget } from "./Dialog.vue";
 export { default as FeedbackNote } from "./FeedbackNote.vue";
 export { default as Field } from "./Field.vue";
 export { default as FieldError } from "./FieldError.vue";

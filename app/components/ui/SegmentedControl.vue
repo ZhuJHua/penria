@@ -24,7 +24,11 @@ const emit = defineEmits<{
 }>();
 
 const groupRef = ref<HTMLDivElement | null>(null);
-useInkIndicator(groupRef, () => props.modelValue, "fill");
+useInkIndicator(
+  groupRef,
+  () => JSON.stringify([props.modelValue, ...props.options.map((o) => o.label)]),
+  "fill",
+);
 </script>
 
 <template>
@@ -49,8 +53,8 @@ useInkIndicator(groupRef, () => props.modelValue, "fill");
             'motion-safe:active:not-disabled:scale-[0.985]',
             'hover:not-disabled:bg-inset hover:not-disabled:text-ink hover:not-disabled:no-underline',
             'group-data-[ink-ready]/ink:hover:not-disabled:bg-transparent group-data-[ink-ready]/ink:hover:not-disabled:text-ink',
-            'aria-pressed:bg-inset aria-pressed:border-hairline aria-pressed:text-ink aria-pressed:font-ui-semibold',
-            'group-data-[ink-ready]/ink:aria-pressed:bg-transparent group-data-[ink-ready]/ink:aria-pressed:border-transparent',
+            'aria-pressed:bg-inset aria-pressed:border-(--control-edge) aria-pressed:text-ink aria-pressed:font-ui-semibold',
+            'group-data-[ink-ready]/ink:aria-pressed:bg-transparent',
             'disabled:text-metadata disabled:opacity-65 disabled:cursor-default',
           )
         "

@@ -8,8 +8,13 @@
       border-color var(--ink-theme) ease-out;
   }
 
-  .penria-prose aside[data-callout] p + p {
+  .penria-prose aside[data-callout] > :not(header) + *,
+  .penria-prose aside[data-callout] > div > * + * {
     margin-block-start: var(--prose-para-gap);
+  }
+
+  .penria-prose aside[data-callout] a:not(.heading-anchor) {
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   }
 
   .penria-prose aside[data-callout] > header {
@@ -55,6 +60,7 @@
 
   .penria-prose figure[data-code-block] .code-tools {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
   }
@@ -92,17 +98,18 @@
     }
   }
 
-  @media (width < 48rem) {
+  @media (pointer: coarse) {
     .penria-prose figure[data-code-block] .code-tools button {
-      min-block-size: 36px;
-      padding: 0 6px;
+      min-block-size: 44px;
+      padding: 0 8px;
     }
   }
 
   .penria-prose > pre,
   .penria-prose figure[data-code-block] pre {
     margin: 0;
-    padding: 14px 16px;
+    padding-block: 14px;
+    padding-inline: 0;
     max-inline-size: 100%;
     font: var(--weight-regular) 14px / 1.65 var(--mono);
     color: var(--ink);
@@ -115,10 +122,13 @@
       color var(--ink-theme) ease-out;
   }
 
-  .penria-prose pre code {
+  .penria-prose pre > code {
+    display: block;
+    inline-size: max-content;
+    min-inline-size: 100%;
+    padding-inline: 16px;
     font: inherit;
     background: transparent;
-    padding: 0;
   }
 
   .penria-prose :not(pre) > code {
@@ -130,7 +140,7 @@
 
   .penria-prose pre .line.highlighted {
     display: inline-block;
-    min-inline-size: 100%;
+    min-inline-size: calc(100% + 32px);
     background: color-mix(in srgb, var(--sand6) 45%, transparent);
     margin-inline: -16px;
     padding-inline: 16px;
@@ -173,10 +183,10 @@
 
   :is(.moment, .desk-moment) .penria-prose img {
     display: block;
-    inline-size: auto;
     max-inline-size: 100%;
     block-size: auto;
     max-block-size: min(72vh, 640px);
+    object-fit: contain;
     margin-block: 12px;
     margin-inline: auto;
     border-radius: 3px;
@@ -188,10 +198,10 @@
 
   .penria-prose figure:not([data-code-block], .audio-card) img {
     display: block;
-    inline-size: auto;
     max-inline-size: 100%;
     block-size: auto;
     max-block-size: min(72vh, 640px);
+    object-fit: contain;
     margin-inline: auto;
     border-radius: 2px;
     cursor: zoom-in;
@@ -216,30 +226,43 @@
     max-inline-size: 100%;
   }
 
-  /* Hide raw Mermaid source while rendering so diagrams never flash code before SVG mounts. */
-  .penria-prose
-    figure[data-code-block][data-language="mermaid"]:not([data-diagram-ready]):not(
-      [data-diagram-error]
-    )
-    > pre {
-    display: none;
+  .penria-prose :not(.katex-display) > .katex {
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    vertical-align: bottom;
   }
 
-  .penria-prose
-    figure[data-code-block][data-language="mermaid"]:not([data-diagram-ready]):not(
-      [data-diagram-error]
-    )::after {
-    content: "";
-    display: block;
-    min-block-size: 160px;
-    background: linear-gradient(
-      90deg,
-      var(--inset) 25%,
-      color-mix(in srgb, var(--hairline) 45%, var(--inset)) 50%,
-      var(--inset) 75%
-    );
-    background-size: 200% 100%;
-    animation: penria-diagram-pulse 1.5s ease-in-out infinite;
+  .penria-prose .katex-error {
+    color: var(--color-danger, var(--red11));
+  }
+
+  /* Hide raw Mermaid source while JS renders so diagrams never flash code, while keeping source visible when JS is disabled. */
+  @media (scripting: enabled) {
+    .penria-prose
+      figure[data-code-block][data-language="mermaid"]:not([data-diagram-ready]):not(
+        [data-diagram-error]
+      )
+      > pre {
+      display: none;
+    }
+
+    .penria-prose
+      figure[data-code-block][data-language="mermaid"]:not([data-diagram-ready]):not(
+        [data-diagram-error]
+      )::after {
+      content: "";
+      display: block;
+      min-block-size: 160px;
+      background: linear-gradient(
+        90deg,
+        var(--inset) 25%,
+        color-mix(in srgb, var(--hairline) 45%, var(--inset)) 50%,
+        var(--inset) 75%
+      );
+      background-size: 200% 100%;
+      animation: penria-diagram-pulse 1.5s ease-in-out infinite;
+    }
   }
 
   @keyframes penria-diagram-pulse {
@@ -260,6 +283,8 @@
   .penria-prose .diagram {
     min-inline-size: 0;
     overflow-x: auto;
+    overflow-wrap: normal;
+    word-break: normal;
     padding: 16px;
     background: var(--paper);
     cursor: zoom-in;
@@ -297,11 +322,17 @@
 
     .penria-prose > pre,
     .penria-prose figure[data-code-block] pre {
-      padding: 12px;
+      padding-block: 12px;
+      padding-inline: 0;
       font-size: 13px;
     }
 
+    .penria-prose pre > code {
+      padding-inline: 12px;
+    }
+
     .penria-prose pre .line.highlighted {
+      min-inline-size: calc(100% + 24px);
       margin-inline: -12px;
       padding-inline: 12px;
     }

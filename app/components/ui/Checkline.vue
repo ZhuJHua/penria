@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
+import { useId } from "vue";
 import { cn } from "./utils";
+
+const fallbackId = useId();
 
 const props = defineProps<{
   id?: string;
@@ -32,7 +35,7 @@ function onChange(event: Event) {
     "
   >
     <input
-      :id="props.id"
+      :id="props.id ?? fallbackId"
       :name="props.name"
       type="checkbox"
       :checked="props.modelValue"

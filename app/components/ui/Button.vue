@@ -55,7 +55,7 @@ export const buttonVariants = cva(
         variant: "primary",
         tone: "error",
         class:
-          "text-danger bg-danger-bg border-danger-edge hover:not-disabled:text-danger hover:not-disabled:bg-danger-bg hover:not-disabled:border-danger-edge",
+          "text-danger bg-danger-bg border-danger-edge hover:not-disabled:text-paper hover:not-disabled:bg-danger hover:not-disabled:border-danger",
       },
       {
         variant: "quiet",

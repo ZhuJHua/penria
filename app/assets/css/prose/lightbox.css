@@ -1,5 +1,5 @@
 @layer components {
-  body:has(dialog.media-lightbox[open]) {
+  html:has(dialog.media-lightbox[open]) {
     overflow: hidden;
   }
 
@@ -23,7 +23,7 @@
   }
 
   dialog.media-lightbox::backdrop {
-    background: color-mix(in srgb, var(--paper) 92%, var(--ink) 8%);
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
     backdrop-filter: blur(6px);
   }
 
@@ -112,6 +112,7 @@
   .media-lightbox-stage {
     display: grid;
     overflow: auto;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     padding: 20px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
       max(16px, env(safe-area-inset-left));
@@ -124,6 +125,15 @@
 
   .media-lightbox-content[data-zoom-state="zoomed"] {
     cursor: zoom-out;
+  }
+
+  .media-lightbox-content[data-pannable="true"] {
+    cursor: grab;
+  }
+
+  .media-lightbox-content[data-panning="true"] {
+    cursor: grabbing;
+    user-select: none;
   }
 
   dialog.media-lightbox[data-media-kind="svg"] .media-lightbox-content {
@@ -169,6 +179,13 @@
 
     dialog.media-lightbox[data-media-kind="svg"] .media-lightbox-content {
       padding: 10px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .media-lightbox-btn {
+      min-inline-size: 44px;
+      min-block-size: 44px;
     }
   }
 

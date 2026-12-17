@@ -2,7 +2,8 @@
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
 import { MoreHorizontal } from "lucide-vue-next";
-import { type Component, computed, onUnmounted, ref, useId, watch } from "vue";
+import { type Component, computed, nextTick, ref, useId, watch } from "vue";
+import { computeFloatingPosition } from "~/utils/floating";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
 import { cn } from "./utils";
@@ -73,7 +74,6 @@ const props = withDefaults(
 );
 
 const open = ref(false);
-const resolvedAlign = ref<"end" | "start">(props.align);
 const rootRef = ref<HTMLDivElement | null>(null);
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDivElement | null>(null);
@@ -88,19 +88,29 @@ const triggerStyleClass = computed(() =>
   }),
 );
 
-function resolvePanelAlign(): "end" | "start" {
+function positionPanel() {
   const trigger = triggerRef.value;
-  if (!trigger || typeof window === "undefined") return props.align;
-  const rect = trigger.getBoundingClientRect();
-  const spaceLeft = rect.right;
-  const spaceRight = window.innerWidth - rect.left;
-  if (props.align === "end" && spaceLeft < 200 && spaceRight > spaceLeft) {
-    return "start";
-  }
-  if (props.align === "start" && spaceRight < 200 && spaceLeft > spaceRight) {
-    return "end";
-  }
-  return props.align;
+  const panel = panelRef.value;
+  if (!trigger || !panel) return;
+  const { left, top } = computeFloatingPosition(
+    trigger.getBoundingClientRect(),
+    panel.getBoundingClientRect(),
+    { placement: props.align === "end" ? "bottom-end" : "bottom-start-flip" },
+  );
+  panel.style.left = `${left}px`;
+  panel.style.top = `${top}px`;
+}
+
+async function openMenu(focus: "first" | "last" = "first") {
+  open.value = true;
+  await nextTick();
+  positionPanel();
+  focusItemAt(focus === "last" ? -1 : 0);
+}
+
+function closeMenu() {
+  open.value = false;
+  triggerRef.value?.focus({ preventScroll: true });
 }
 
 function getMenuItems(): HTMLElement[] {
@@ -118,8 +128,6 @@ function focusItemAt(index: number) {
   nodes[bounded]?.focus();
 }
 
-let rafId: number | null = null;
-
 function onPointerDown(event: PointerEvent) {
   if (!rootRef.value?.contains(event.target as Node)) {
     open.value = false;
@@ -129,34 +137,23 @@ function onPointerDown(event: PointerEvent) {
 function onDocKeyDown(event: KeyboardEvent) {
   if (event.key === "Escape") {
     event.preventDefault();
-    open.value = false;
-    triggerRef.value?.focus({ preventScroll: true });
+    closeMenu();
   }
 }
 
-function cleanupListeners() {
-  if (rafId !== null && typeof window !== "undefined") {
-    window.cancelAnimationFrame(rafId);
-    rafId = null;
-  }
-  if (typeof document !== "undefined") {
-    document.removeEventListener("pointerdown", onPointerDown, true);
-    document.removeEventListener("keydown", onDocKeyDown);
-  }
-}
-
-watch(open, (isOpen) => {
-  cleanupListeners();
-  if (!isOpen || typeof window === "undefined") return;
-  resolvedAlign.value = resolvePanelAlign();
-  rafId = window.requestAnimationFrame(() => {
-    getMenuItems()[0]?.focus();
-  });
+watch(open, (isOpen, _, onCleanup) => {
+  if (!isOpen) return;
   document.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("keydown", onDocKeyDown);
+  window.addEventListener("resize", positionPanel);
+  window.addEventListener("scroll", positionPanel, true);
+  onCleanup(() => {
+    document.removeEventListener("pointerdown", onPointerDown, true);
+    document.removeEventListener("keydown", onDocKeyDown);
+    window.removeEventListener("resize", positionPanel);
+    window.removeEventListener("scroll", positionPanel, true);
+  });
 });
-
-onUnmounted(cleanupListeners);
 
 function handleMenuKeyDown(event: KeyboardEvent) {
   const nodes = getMenuItems();
@@ -175,14 +172,14 @@ function handleMenuKeyDown(event: KeyboardEvent) {
     event.preventDefault();
     focusItemAt(nodes.length - 1);
   } else if (event.key === "Tab") {
-    open.value = false;
+    closeMenu();
   }
 }
 
 function handleTriggerKeyDown(event: KeyboardEvent) {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
-    open.value = true;
+    void openMenu(event.key === "ArrowUp" ? "last" : "first");
   }
 }
 
@@ -190,8 +187,7 @@ function onSelectItem(entry: ActionMenuItem) {
   if (entry.disabled) return;
   entry.onSelect?.();
   if (!entry.keepOpen) {
-    open.value = false;
-    triggerRef.value?.focus({ preventScroll: true });
+    closeMenu();
   }
 }
 </script>
@@ -208,7 +204,7 @@ function onSelectItem(entry: ActionMenuItem) {
       :aria-expanded="open"
       :aria-controls="open ? menuId : undefined"
       :disabled="props.disabled"
-      @click="open = !open"
+      @click="open ? closeMenu() : openMenu()"
       @keydown="handleTriggerKeyDown"
     >
       <slot name="trigger">
@@ -222,13 +218,7 @@ function onSelectItem(entry: ActionMenuItem) {
       :id="menuId"
       role="menu"
       :aria-label="props.label"
-      :class="
-        cn(
-          'absolute top-[calc(100%+4px)] z-[18] grid gap-0.5 min-w-[180px] max-w-[min(260px,calc(100vw-24px))]',
-          'p-1 bg-paper border border-hairline rounded-[3px] shadow-[0_8px_24px_rgb(25_25_23/0.12)]',
-          resolvedAlign === 'start' ? 'start-0 end-auto' : 'end-0 start-auto',
-        )
-      "
+      class="fixed top-0 left-0 z-[18] grid gap-0.5 w-max min-w-[min(180px,calc(100vw-24px))] max-w-[min(260px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow)"
       @keydown="handleMenuKeyDown"
     >
       <template v-for="entry in visibleEntries" :key="entry.id">
@@ -241,10 +231,7 @@ function onSelectItem(entry: ActionMenuItem) {
           :rel="entry.rel"
           :data-tone="entry.tone"
           :class="actionMenuItemVariants({ tone: entry.tone === 'error' ? 'error' : 'default' })"
-          @click="
-            entry.onSelect?.();
-            if (!entry.keepOpen) open = false;
-          "
+          @click="onSelectItem(entry)"
         >
           <Icon v-if="entry.icon" :icon="entry.icon" :size="15" />
           <span class="flex-1 min-w-0 wrap-anywhere">{{ entry.label }}</span>
