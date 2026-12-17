@@ -1,13 +1,19 @@
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
-import type { CustomFontSlotConfig } from "../schema";
-import { buildFontCssVars, getFontStylesheetLinks } from "./fonts";
+import { customFontSlotConfigSchema, type UploadedFontSlotConfig } from "../schema";
+import {
+  buildFontCssVars,
+  getFontStylesheetLinks,
+  getSlotPreviewFontFamily,
+  normalizeManualFontFamily,
+} from "./fonts";
 import { nextTheme, parseThemePreference, resolveTheme, THEME_BOOT_SCRIPT } from "./theme";
 
 const baseSlot: Omit<
-  CustomFontSlotConfig,
+  UploadedFontSlotConfig,
   "isVariable" | "weightRange" | "defaultWeight" | "defaultWeights" | "weights"
 > = {
+  source: "upload",
   bundleId: "abc1234567",
   cssUrl: "/api/fonts/abc1234567/result.css",
   fontFamily: "Penria Custom Reading",
@@ -74,25 +80,78 @@ describe("two-slot font CSS variable mapping", () => {
     expect(vars["--interface-weight-regular"]).toBe("400");
     expect(vars["--interface-weight-bold"]).toBe("700");
 
-    expect(
-      getFontStylesheetLinks({
-        reading: {
-          ...baseSlot,
-          isVariable: false,
-          weightRange: null,
-          defaultWeight: null,
-          defaultWeights: null,
-          weights: null,
-        },
-        ui: null,
-      }),
-    ).toEqual([
+    const sharedSlot = {
+      ...baseSlot,
+      isVariable: false,
+      weightRange: null,
+      defaultWeight: null,
+      defaultWeights: null,
+      weights: null,
+    };
+    expect(getFontStylesheetLinks({ reading: sharedSlot, ui: null })).toEqual([
       {
         rel: "stylesheet",
         href: "/api/fonts/abc1234567/result.css",
         "data-penria-font-slot": "reading",
       },
     ]);
+    // Deduplicates stylesheet links when reading and UI share one bundle.
+    expect(getFontStylesheetLinks({ reading: sharedSlot, ui: { ...sharedSlot } })).toEqual([
+      {
+        rel: "stylesheet",
+        href: "/api/fonts/abc1234567/result.css",
+        "data-penria-font-slot": "reading",
+      },
+    ]);
+  });
+
+  it("supports manual font stacks, unquoted generic keywords, validation, and legacy upload rows", () => {
+    // Legacy uploaded JSON rows without `source` still hydrate as uploaded fonts.
+    const { source: _omitted, ...legacyUpload } = {
+      ...baseSlot,
+      isVariable: false,
+      weightRange: null,
+      defaultWeight: null,
+      defaultWeights: null,
+      weights: null,
+    };
+    const parsedLegacy = customFontSlotConfigSchema.parse(legacyUpload);
+    expect(parsedLegacy.source).toBe("upload");
+
+    expect(normalizeManualFontFamily('  "Songti SC"， Noto Serif SC, serif ')).toBe(
+      "Songti SC, Noto Serif SC, serif",
+    );
+    expect(normalizeManualFontFamily("PingFang SC; color: red")).toBeNull();
+    expect(normalizeManualFontFamily("url(https://evil.example/a.woff2)")).toBeNull();
+    expect(normalizeManualFontFamily("inherit")).toBeNull();
+    expect(normalizeManualFontFamily('  "unclosed  ')).toBeNull();
+
+    const manualReading = customFontSlotConfigSchema.parse({
+      source: "manual",
+      fontFamily: '"Songti SC", "Noto Serif SC", serif',
+      updatedAt: "2026-12-17T00:00:00.000Z",
+    });
+    const vars = buildFontCssVars({
+      reading: manualReading,
+      ui: {
+        source: "manual",
+        fontFamily: "Inter, PingFang SC, sans-serif",
+        updatedAt: "2026-12-17T00:00:00.000Z",
+      },
+    });
+    expect(vars["--custom-reading"]).toBe(
+      '"Songti SC", "Noto Serif SC", serif, var(--default-serif)',
+    );
+    expect(vars["--custom-interface"]).toBe(
+      '"Inter", "PingFang SC", sans-serif, var(--default-sans)',
+    );
+    // Manual fonts keep standard 300-700 weights rather than overriding with static normal/bold.
+    expect(vars["--reading-weight-regular"]).toBeUndefined();
+    expect(vars["--interface-weight-bold"]).toBeUndefined();
+    expect(getFontStylesheetLinks({ reading: manualReading, ui: null })).toEqual([]);
+    expect(getSlotPreviewFontFamily("reading", null, "LXGW WenKai, serif")).toBe(
+      '"LXGW WenKai", serif, var(--default-serif)',
+    );
   });
 });
 

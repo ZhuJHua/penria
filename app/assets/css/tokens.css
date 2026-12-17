@@ -45,13 +45,17 @@
   /* On step-3 light fills, a touch of step 12 keeps contrast above 4.5:1. */
   --feedback-radix-11-mix: 88%;
 
-  --default-serif: "Source Serif 4", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --cjk-sans:
+    "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC",
+    "Hiragino Sans GB";
   --default-sans:
-    "Source Sans 3", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    system-ui, sans-serif;
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, var(--cjk-sans), sans-serif;
+  --default-serif: var(--default-sans);
   --serif: var(--custom-reading, var(--default-serif));
   --sans: var(--custom-interface, var(--default-sans));
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --mono:
+    ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono",
+    "Noto Sans Mono", "Noto Sans Mono CJK SC", monospace, var(--cjk-sans);
 
   --weight-light: 300;
   --weight-regular: 400;

@@ -1,4 +1,4 @@
-import { updateFontWeightsSchema } from "../../shared/schema";
+import { reuseFontSchema, setManualFontSchema, updateFontWeightsSchema } from "../../shared/schema";
 import { FontError, MAX_FONT_UPLOAD_BYTES } from "../core";
 import { jsonError, noStoreJson, parseJsonBody, withAdmin } from "./access";
 import { getRuntimeIfReady } from "./runtime";
@@ -68,11 +68,45 @@ export function handleAdminUploadFont(request: Request, slot: string): Promise<R
   return withAdmin(request, async ({ runtime }) => {
     const upload = await readFontUpload(request);
     if (!upload.ok) return upload.response;
+    const applyToBoth = new URL(request.url).searchParams.get("applyToBoth") === "1";
     try {
       return noStoreJson(
-        { slot, ...(await runtime.fonts.upload(slot, upload.bytes, upload.fileName)) },
+        {
+          slot,
+          ...(await runtime.fonts.upload(slot, upload.bytes, upload.fileName, { applyToBoth })),
+        },
         201,
       );
+    } catch (error) {
+      return mapFontError(error);
+    }
+  });
+}
+
+export function handleAdminSetManualFont(request: Request, slot: string): Promise<Response> {
+  return withAdmin(request, async ({ runtime }) => {
+    const body = await parseJsonBody(request, setManualFontSchema);
+    if (!body.ok) return body.response;
+    try {
+      return noStoreJson({
+        slot,
+        ...(await runtime.fonts.setManual(slot, body.data)),
+      });
+    } catch (error) {
+      return mapFontError(error);
+    }
+  });
+}
+
+export function handleAdminReuseFont(request: Request, slot: string): Promise<Response> {
+  return withAdmin(request, async ({ runtime }) => {
+    const body = await parseJsonBody(request, reuseFontSchema);
+    if (!body.ok) return body.response;
+    try {
+      return noStoreJson({
+        slot,
+        ...(await runtime.fonts.reuse(slot, body.data.sourceSlot, body.data.expectedBundleId)),
+      });
     } catch (error) {
       return mapFontError(error);
     }

@@ -1,6 +1,7 @@
 /// <reference path="./cn-font-split.d.ts" />
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { basename, join, resolve, sep } from "node:path";
 import { ulid } from "ulid";
 import {
@@ -8,7 +9,11 @@ import {
   type CustomFontsSettings,
   type FontSlot,
   fontSlotSchema,
+  type ManualFontSlotConfig,
+  type SetManualFontInput,
+  setManualFontSchema,
   type UpdateFontWeightsInput,
+  type UploadedFontSlotConfig,
   updateFontWeightsSchema,
 } from "../../../shared/schema";
 import { FontError } from "../errors";
@@ -65,6 +70,53 @@ function parseFontFaceShards(
   return shards;
 }
 
+interface KoffiBinding {
+  load(path: string): {
+    func(signature: string): (data: Uint8Array, len: number, cb: unknown) => void;
+  };
+  proto(signature: string): unknown;
+  pointer(type: unknown): unknown;
+  register(fn: (ptr: unknown, len: number) => void, type: unknown): unknown;
+  unregister(handle: unknown): void;
+  array(type: string, len: number, hint: "Array"): unknown;
+  decode(ptr: unknown, type: unknown): number[];
+}
+
+interface FontSplitRuntime {
+  koffi: KoffiBinding;
+  createAPI: typeof import("cn-font-split/dist/createAPI.mjs")["createAPI"];
+  fontSplitRaw: (data: Uint8Array, len: number, cb: unknown) => void;
+  cbType: unknown;
+}
+
+let cachedFontSplitRuntime: Promise<FontSplitRuntime> | null = null;
+
+function loadFontSplitRuntime(): Promise<FontSplitRuntime> {
+  cachedFontSplitRuntime ??= (async () => {
+    // Bind directly to cn-font-split's native library via koffi because cn-font-split@8's
+    // dist/node/index.mjs hardcodes a nested .pnpm/@xan105_ffi path that breaks in flattened bundles.
+    const [{ resolveBinPath }, { isMusl }, { createAPI }] = await Promise.all([
+      import("cn-font-split/dist/load.mjs"),
+      import("cn-font-split/dist/node/isMusl.mjs"),
+      import("cn-font-split/dist/createAPI.mjs"),
+    ]);
+    const pkgPath = createRequire(import.meta.url).resolve("cn-font-split/package.json");
+    const koffi = createRequire(pkgPath)("koffi") as KoffiBinding;
+    const lib = koffi.load(resolveBinPath({ isMusl }));
+    const cbType = koffi.pointer(
+      koffi.proto("void penria_font_split_cb(const uint8_t *data, size_t len)"),
+    );
+    const fontSplitRaw = lib.func(
+      "void font_split(const uint8_t *data, size_t len, penria_font_split_cb *cb)",
+    );
+    return { koffi, createAPI, fontSplitRaw, cbType };
+  })().catch((err) => {
+    cachedFontSplitRuntime = null;
+    throw err;
+  });
+  return cachedFontSplitRuntime;
+}
+
 async function defaultCnFontSplit({
   input,
   fontFamily,
@@ -74,11 +126,28 @@ async function defaultCnFontSplit({
   fontFamily: string;
   chunkSize: number;
 }): Promise<SplitFontShard[]> {
-  // Import the Node ESM entry directly to bypass cn-font-split's CJS auto-loader.
-  const { fontSplit } = await import("cn-font-split/dist/node/index.mjs");
   const emitted = new Map<string, Uint8Array>();
 
   try {
+    const { koffi, createAPI, fontSplitRaw, cbType } = await loadFontSplitRuntime();
+    let registered: unknown = null;
+    const fontSplit = createAPI(
+      fontSplitRaw,
+      (onMessage) => {
+        registered = koffi.register((ptr, len) => {
+          const bytes = koffi.decode(ptr, koffi.array("uint8_t", len, "Array"));
+          onMessage(new Uint8Array(bytes));
+        }, cbType);
+        return registered;
+      },
+      () => {
+        if (registered) {
+          koffi.unregister(registered);
+          registered = null;
+        }
+      },
+    );
+
     await fontSplit({
       input,
       outDir: "virtual",
@@ -144,6 +213,23 @@ function sanitizeOriginalName(raw: string | undefined, format: "ttf" | "otf" | "
   return `custom-font.${format}`;
 }
 
+function getBundleId(config: CustomFontSlotConfig | null | undefined): string | undefined {
+  return config?.source === "upload" ? config.bundleId : undefined;
+}
+
+function cloneSlotConfig<T extends CustomFontSlotConfig>(config: T): T {
+  if (config.source === "manual") {
+    return { ...config };
+  }
+  return {
+    ...config,
+    weightRange: config.weightRange ? [config.weightRange[0], config.weightRange[1]] : null,
+    defaultWeights: config.defaultWeights ? { ...config.defaultWeights } : null,
+    weights: config.weights ? { ...config.weights } : null,
+    instances: config.instances.map((item) => ({ ...item })),
+  };
+}
+
 function parseFontSlot(rawSlot: string): FontSlot {
   const parsed = fontSlotSchema.safeParse(rawSlot);
   if (!parsed.success) {
@@ -153,7 +239,7 @@ function parseFontSlot(rawSlot: string): FontSlot {
 }
 
 function checkBundle(current: CustomFontSlotConfig | null, expectedBundleId?: string) {
-  if (expectedBundleId !== undefined && current?.bundleId !== expectedBundleId) {
+  if (expectedBundleId !== undefined && getBundleId(current) !== expectedBundleId) {
     throw new FontError("font_bundle_conflict", 409, "The font in this slot has changed", current);
   }
 }
@@ -179,12 +265,30 @@ export class FontService {
     return next;
   }
 
+  private cleanupUnusedBundles(
+    candidates: Iterable<string | undefined>,
+    active: CustomFontsSettings,
+  ) {
+    const activeIds = new Set(
+      [getBundleId(active.reading), getBundleId(active.ui)].filter((id): id is string =>
+        Boolean(id),
+      ),
+    );
+    for (const id of new Set(candidates)) {
+      if (id && !activeIds.has(id) && BUNDLE_ID_RE.test(id)) {
+        rmSync(join(this.fontsDir, id), { recursive: true, force: true });
+      }
+    }
+  }
+
   async upload(
     rawSlot: string,
     buffer: Uint8Array,
     originalName?: string,
-  ): Promise<{ font: CustomFontSlotConfig; fonts: CustomFontsSettings }> {
+    options?: { applyToBoth?: boolean },
+  ): Promise<{ font: UploadedFontSlotConfig; fonts: CustomFontsSettings }> {
     const slot = parseFontSlot(rawSlot);
+    const applyToBoth = Boolean(options?.applyToBoth);
 
     if (buffer.byteLength === 0) {
       throw new FontError("invalid_font", 400, "Font file is empty");
@@ -233,7 +337,8 @@ export class FontService {
     }
 
     const chunkCount = writtenFiles.size;
-    const config: CustomFontSlotConfig = {
+    const config: UploadedFontSlotConfig = {
+      source: "upload",
       bundleId,
       cssUrl: `/api/fonts/${bundleId}/result.css`,
       fontFamily,
@@ -252,36 +357,105 @@ export class FontService {
       uploadedAt: new Date().toISOString(),
     };
 
-    let previousBundleId: string | undefined;
+    let replacedBundleIds: Array<string | undefined> = [];
     let fonts: CustomFontsSettings;
     try {
       const committed = await this.runSettingsMutation(async () => {
         const current = await this.settings.getFresh();
-        const prevId = current.fonts[slot]?.bundleId;
-        const nextFonts = await this.settings.updateFonts({
-          ...current.fonts,
-          [slot]: config,
-        });
-        return { prevId, nextFonts };
+        const prevIds = applyToBoth
+          ? [getBundleId(current.fonts.reading), getBundleId(current.fonts.ui)]
+          : [getBundleId(current.fonts[slot])];
+        const nextFonts = await this.settings.updateFonts(
+          applyToBoth
+            ? { reading: cloneSlotConfig(config), ui: cloneSlotConfig(config) }
+            : { ...current.fonts, [slot]: config },
+        );
+        return { prevIds, nextFonts };
       });
-      previousBundleId = committed.prevId;
+      replacedBundleIds = committed.prevIds;
       fonts = committed.nextFonts;
     } catch (error) {
       rmSync(finalDir, { recursive: true, force: true });
       throw error;
     }
 
-    if (previousBundleId && previousBundleId !== bundleId && BUNDLE_ID_RE.test(previousBundleId)) {
-      rmSync(join(this.fontsDir, previousBundleId), { recursive: true, force: true });
-    }
+    this.cleanupUnusedBundles(replacedBundleIds, fonts);
 
     return { font: config, fonts };
+  }
+
+  async setManual(
+    rawSlot: string,
+    rawInput: SetManualFontInput,
+  ): Promise<{ font: ManualFontSlotConfig; fonts: CustomFontsSettings }> {
+    const slot = parseFontSlot(rawSlot);
+    const input = parseSchemaOnce(setManualFontSchema, rawInput);
+    const applyToBoth = Boolean(input.applyToBoth);
+
+    const config: ManualFontSlotConfig = {
+      source: "manual",
+      fontFamily: input.fontFamily,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { replacedBundleIds, fonts } = await this.runSettingsMutation(async () => {
+      const current = await this.settings.getFresh();
+      const prevIds = applyToBoth
+        ? [getBundleId(current.fonts.reading), getBundleId(current.fonts.ui)]
+        : [getBundleId(current.fonts[slot])];
+      const nextFonts = await this.settings.updateFonts(
+        applyToBoth
+          ? { reading: cloneSlotConfig(config), ui: cloneSlotConfig(config) }
+          : { ...current.fonts, [slot]: config },
+      );
+      return { replacedBundleIds: prevIds, fonts: nextFonts };
+    });
+
+    this.cleanupUnusedBundles(replacedBundleIds, fonts);
+    return { font: config, fonts };
+  }
+
+  async reuse(
+    rawTargetSlot: string,
+    rawSourceSlot: string,
+    expectedBundleId?: string,
+  ): Promise<{ font: CustomFontSlotConfig; fonts: CustomFontsSettings }> {
+    const targetSlot = parseFontSlot(rawTargetSlot);
+    const sourceSlot = parseFontSlot(rawSourceSlot);
+    if (targetSlot === sourceSlot) {
+      throw new FontError("invalid_slot", 400, "Target and source font slots must differ");
+    }
+
+    const { previousBundleId, font, fonts } = await this.runSettingsMutation(async () => {
+      const currentSettings = await this.settings.getFresh();
+      const source = currentSettings.fonts[sourceSlot];
+      if (!source) {
+        throw new FontError(
+          "font_not_configured",
+          404,
+          "No custom font is configured in source slot",
+        );
+      }
+      if (expectedBundleId !== undefined && getBundleId(source) !== expectedBundleId) {
+        throw new FontError("font_bundle_conflict", 409, "The source font has changed", source);
+      }
+      const prevId = getBundleId(currentSettings.fonts[targetSlot]);
+      const cloned = cloneSlotConfig(source);
+      const nextFonts = await this.settings.updateFonts({
+        ...currentSettings.fonts,
+        [targetSlot]: cloned,
+      });
+      return { previousBundleId: prevId, font: cloned, fonts: nextFonts };
+    });
+
+    this.cleanupUnusedBundles([previousBundleId], fonts);
+    return { font, fonts };
   }
 
   async updateWeights(
     rawSlot: string,
     rawInput: UpdateFontWeightsInput,
-  ): Promise<{ font: CustomFontSlotConfig; fonts: CustomFontsSettings }> {
+  ): Promise<{ font: UploadedFontSlotConfig; fonts: CustomFontsSettings }> {
     const slot = parseFontSlot(rawSlot);
     const input = parseSchemaOnce(updateFontWeightsSchema, rawInput);
 
@@ -292,11 +466,16 @@ export class FontService {
       if (!current) {
         throw new FontError("font_not_configured", 404, "No custom font is uploaded for this slot");
       }
-      if (!current.isVariable || !current.weightRange || !current.defaultWeights) {
+      if (
+        current.source !== "upload" ||
+        !current.isVariable ||
+        !current.weightRange ||
+        !current.defaultWeights
+      ) {
         throw new FontError(
           "static_font_weights",
           400,
-          "Static fonts do not support custom weight mapping",
+          "Only uploaded variable fonts support custom weight mapping",
         );
       }
 
@@ -315,7 +494,7 @@ export class FontService {
         nextWeights = input.weights;
       }
 
-      const updatedSlot: CustomFontSlotConfig = {
+      const updatedSlot: UploadedFontSlotConfig = {
         ...current,
         weights: { ...nextWeights },
       };
@@ -336,7 +515,7 @@ export class FontService {
     const { previousBundleId, fonts } = await this.runSettingsMutation(async () => {
       const currentSettings = await this.settings.getFresh();
       checkBundle(currentSettings.fonts[slot], expectedBundleId);
-      const prevId = currentSettings.fonts[slot]?.bundleId;
+      const prevId = getBundleId(currentSettings.fonts[slot]);
       const nextFonts = await this.settings.updateFonts({
         ...currentSettings.fonts,
         [slot]: null,
@@ -344,9 +523,7 @@ export class FontService {
       return { previousBundleId: prevId, fonts: nextFonts };
     });
 
-    if (previousBundleId && BUNDLE_ID_RE.test(previousBundleId)) {
-      rmSync(join(this.fontsDir, previousBundleId), { recursive: true, force: true });
-    }
+    this.cleanupUnusedBundles([previousBundleId], fonts);
     return { deleted: true, fonts };
   }
 

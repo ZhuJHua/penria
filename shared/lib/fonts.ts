@@ -1,4 +1,15 @@
-import type { CustomFontSlotConfig, CustomFontsSettings, FontSlot, FontWeightMap } from "../schema";
+import {
+  type CustomFontSlotConfig,
+  type CustomFontsSettings,
+  type FontSlot,
+  type FontWeightMap,
+  type ManualFontSlotConfig,
+  normalizeManualFontFamily,
+  parseCustomFontFamilyList,
+  type UploadedFontSlotConfig,
+} from "../schema";
+
+export { normalizeManualFontFamily, parseCustomFontFamilyList };
 
 export const FONT_WEIGHT_KEYS = ["light", "regular", "medium", "semibold", "bold"] as const;
 
@@ -22,6 +33,22 @@ export const FONT_SLOT_META: Readonly<
   ui: { cssSlot: "interface", fallback: "var(--default-sans)" },
 };
 
+const CSS_GENERIC_FAMILIES = new Set([
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+  "emoji",
+  "math",
+  "fangsong",
+]);
+
 function escapeCssFamily(family: string): string {
   return family
     .replace(/[\r\n\f\0]/g, "")
@@ -29,10 +56,47 @@ function escapeCssFamily(family: string): string {
     .replaceAll('"', '\\"');
 }
 
+export function isUploadedFont(
+  config: CustomFontSlotConfig | null | undefined,
+): config is UploadedFontSlotConfig {
+  return config?.source === "upload";
+}
+
+export function isManualFont(
+  config: CustomFontSlotConfig | null | undefined,
+): config is ManualFontSlotConfig {
+  return config?.source === "manual";
+}
+
+export function isSameSlotFont(
+  a: CustomFontSlotConfig | null | undefined,
+  b: CustomFontSlotConfig | null | undefined,
+): boolean {
+  if (!a || !b || a.source !== b.source) return false;
+  if (a.source === "upload" && b.source === "upload") return a.bundleId === b.bundleId;
+  if (a.source === "manual" && b.source === "manual") return a.fontFamily === b.fontFamily;
+  return false;
+}
+
+export function getFontDisplayName(config: CustomFontSlotConfig): string {
+  if (config.source === "manual") return config.fontFamily;
+  return config.familyName || config.originalName;
+}
+
+export function formatFontFamilyStack(raw: string, fallback: string): string {
+  const list = parseCustomFontFamilyList(raw);
+  if (!list) return `"${escapeCssFamily(raw)}", ${fallback}`;
+  const formatted = list.map((name) => {
+    const lower = name.toLowerCase();
+    return CSS_GENERIC_FAMILIES.has(lower) ? lower : `"${escapeCssFamily(name)}"`;
+  });
+  return `${formatted.join(", ")}, ${fallback}`;
+}
+
 export function getActiveFontWeights(
   config: CustomFontSlotConfig | null | undefined,
 ): FontWeightMap | null {
-  if (!config?.isVariable) return null;
+  if (!isUploadedFont(config) || !config.isVariable) return null;
   return config.weights ?? config.defaultWeights ?? { ...DEFAULT_FONT_WEIGHTS };
 }
 
@@ -51,6 +115,12 @@ export function buildFontCssVars(
     const config = fonts[slot];
     if (!config) continue;
     const { cssSlot, fallback } = FONT_SLOT_META[slot];
+
+    if (config.source === "manual") {
+      vars[`--custom-${cssSlot}`] = formatFontFamilyStack(config.fontFamily, fallback);
+      continue;
+    }
+
     vars[`--custom-${cssSlot}`] = `"${escapeCssFamily(config.fontFamily)}", ${fallback}`;
 
     if (config.isVariable) {
@@ -81,18 +151,15 @@ export function getFontStylesheetLinks(
 ): FontStylesheetLink[] {
   if (!fonts) return [];
   const links: FontStylesheetLink[] = [];
-  if (fonts.reading?.cssUrl) {
+  const seen = new Set<string>();
+  for (const slot of ["reading", "ui"] as const) {
+    const config = fonts[slot];
+    if (!isUploadedFont(config) || seen.has(config.cssUrl)) continue;
+    seen.add(config.cssUrl);
     links.push({
       rel: "stylesheet",
-      href: fonts.reading.cssUrl,
-      "data-penria-font-slot": "reading",
-    });
-  }
-  if (fonts.ui?.cssUrl) {
-    links.push({
-      rel: "stylesheet",
-      href: fonts.ui.cssUrl,
-      "data-penria-font-slot": "ui",
+      href: config.cssUrl,
+      "data-penria-font-slot": slot,
     });
   }
   return links;
@@ -101,8 +168,15 @@ export function getFontStylesheetLinks(
 export function getSlotPreviewFontFamily(
   slot: FontSlot,
   config: CustomFontSlotConfig | null | undefined,
+  manualDraft?: string,
 ): string {
   const { fallback } = FONT_SLOT_META[slot];
+  if (manualDraft && parseCustomFontFamilyList(manualDraft)) {
+    return formatFontFamilyStack(manualDraft, fallback);
+  }
   if (!config) return fallback;
+  if (config.source === "manual") {
+    return formatFontFamilyStack(config.fontFamily, fallback);
+  }
   return `"${escapeCssFamily(config.fontFamily)}", ${fallback}`;
 }
