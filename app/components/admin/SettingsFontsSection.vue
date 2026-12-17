@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { SlidersHorizontal } from "lucide-vue-next";
+import { ChevronRight, Copy, Upload } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n";
 import {
   DEFAULT_FONT_WEIGHTS,
   FONT_WEIGHT_KEYS,
   getActiveFontWeights,
+  getFontDisplayName,
   getSlotPreviewFontFamily,
+  isManualFont,
+  isSameSlotFont,
   isStandardFontWeightMap,
+  isUploadedFont,
+  normalizeManualFontFamily,
 } from "#shared/lib/fonts";
 import type {
   CustomFontSlotConfig,
@@ -17,6 +22,7 @@ import type {
 } from "#shared/schema";
 import {
   Button,
+  Checkline,
   ConfirmDialog,
   FeedbackNote,
   Field,
@@ -34,9 +40,18 @@ const MAX_FONT_BYTES = 32 * 1024 * 1024;
 const ALLOWED_FONT_EXT = /\.(ttf|otf|woff2)$/i;
 
 type WeightStrings = Record<keyof FontWeightMap, string>;
+type FontConfigMode = "upload" | "manual";
 
 function resolveInitialWeights(font: CustomFontSlotConfig | null): FontWeightMap {
   return { ...(getActiveFontWeights(font) ?? DEFAULT_FONT_WEIGHTS) };
+}
+
+function resolveInitialManualInput(font: CustomFontSlotConfig | null): string {
+  return isManualFont(font) ? font.fontFamily : "";
+}
+
+function resolveInitialMode(font: CustomFontSlotConfig | null): FontConfigMode {
+  return isManualFont(font) ? "manual" : "upload";
 }
 
 function clampWeight(value: number, range: readonly [number, number] | null): number {
@@ -83,7 +98,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  slotUpdated: [slot: FontSlot, font: CustomFontSlotConfig | null];
+  fontsUpdated: [fonts: CustomFontsSettings];
   dirtyChange: [dirty: boolean];
   unauthorized: [];
 }>();
@@ -91,6 +106,18 @@ const emit = defineEmits<{
 const { locale } = useSiteState();
 const { toast } = useToast();
 const slot = ref<FontSlot>("reading");
+const applyToBoth = ref(false);
+
+const modeBySlot = ref<Record<FontSlot, FontConfigMode>>({
+  reading: resolveInitialMode(props.fonts.reading),
+  ui: resolveInitialMode(props.fonts.ui),
+});
+const manualInputBySlot = ref<Record<FontSlot, string>>({
+  reading: resolveInitialManualInput(props.fonts.reading),
+  ui: resolveInitialManualInput(props.fonts.ui),
+});
+const manualErrorBySlot = ref<Record<FontSlot, string>>({ reading: "", ui: "" });
+const savingManualBySlot = ref<Record<FontSlot, boolean>>({ reading: false, ui: false });
 
 const weightInputsBySlot = ref<Record<FontSlot, WeightStrings>>({
   reading: weightsToStrings(resolveInitialWeights(props.fonts.reading)),
@@ -99,39 +126,80 @@ const weightInputsBySlot = ref<Record<FontSlot, WeightStrings>>({
 const uploadingBySlot = ref<Record<FontSlot, boolean>>({ reading: false, ui: false });
 const savingWeightsBySlot = ref<Record<FontSlot, boolean>>({ reading: false, ui: false });
 const removingBySlot = ref<Record<FontSlot, boolean>>({ reading: false, ui: false });
+const reusing = ref(false);
 const weightConflicts = ref<Partial<Record<FontSlot, boolean>>>({});
-const restoreTarget = ref<{ slot: FontSlot; bundleId: string } | null>(null);
+const restoreTarget = ref<{ slot: FontSlot; bundleId?: string; isManual: boolean } | null>(null);
 const uploadErrorBySlot = ref<Record<FontSlot, string>>({ reading: "", ui: "" });
+const fileInputRef = ref<HTMLInputElement | null>(null);
 
 const busySlot: Record<FontSlot, boolean> = { reading: false, ui: false };
 const slotReqSeq: Record<FontSlot, number> = { reading: 0, ui: 0 };
 
+const otherSlot = computed<FontSlot>(() => (slot.value === "reading" ? "ui" : "reading"));
 const activeFont = computed(() => props.fonts[slot.value]);
+const activeUploadedFont = computed(() =>
+  isUploadedFont(activeFont.value) ? activeFont.value : null,
+);
+const activeManualFont = computed(() => (isManualFont(activeFont.value) ? activeFont.value : null));
+const otherFont = computed(() => props.fonts[otherSlot.value]);
+const sharedAcrossSlots = computed(() => isSameSlotFont(activeFont.value, otherFont.value));
+
+const currentMode = computed(() => modeBySlot.value[slot.value]);
 const uploading = computed(() => uploadingBySlot.value[slot.value]);
+const savingManual = computed(() => savingManualBySlot.value[slot.value]);
 const savingWeights = computed(() => savingWeightsBySlot.value[slot.value]);
 const removing = computed(() => removingBySlot.value[slot.value]);
-const slotBusy = computed(() => uploading.value || savingWeights.value || removing.value);
+const anyBusy = computed(
+  () =>
+    reusing.value ||
+    uploadingBySlot.value.reading ||
+    uploadingBySlot.value.ui ||
+    savingManualBySlot.value.reading ||
+    savingManualBySlot.value.ui ||
+    savingWeightsBySlot.value.reading ||
+    savingWeightsBySlot.value.ui ||
+    removingBySlot.value.reading ||
+    removingBySlot.value.ui,
+);
+const slotBusy = computed(
+  () =>
+    reusing.value || uploading.value || savingManual.value || savingWeights.value || removing.value,
+);
 const uploadError = computed(() => uploadErrorBySlot.value[slot.value]);
+const manualError = computed(() => manualErrorBySlot.value[slot.value]);
+const manualInput = computed(() => manualInputBySlot.value[slot.value]);
+const normalizedManualDraft = computed(() => normalizeManualFontFamily(manualInput.value));
 
 function getDraftWeightsFor(target: FontSlot) {
   const f = props.fonts[target];
   return parseWeightMap(
     weightInputsBySlot.value[target],
     resolveInitialWeights(f),
-    f?.weightRange ?? null,
+    isUploadedFont(f) ? f.weightRange : null,
   );
 }
 
-function isSlotDirty(target: FontSlot) {
+function isWeightsDirtyFor(target: FontSlot) {
   const f = props.fonts[target];
-  if (!f?.isVariable) return false;
+  if (!isUploadedFont(f) || !f.isVariable) return false;
   return !sameWeights(getDraftWeightsFor(target), getActiveFontWeights(f));
 }
 
-const readingDirty = computed(() => isSlotDirty("reading"));
-const uiDirty = computed(() => isSlotDirty("ui"));
-const weightsDirty = computed(() =>
-  slot.value === "reading" ? readingDirty.value : uiDirty.value,
+function isManualDirtyFor(target: FontSlot) {
+  const raw = manualInputBySlot.value[target].trim();
+  const saved = resolveInitialManualInput(props.fonts[target]);
+  if (!raw && !saved) return false;
+  return normalizeManualFontFamily(raw) !== saved;
+}
+
+const readingDirty = computed(() => isWeightsDirtyFor("reading") || isManualDirtyFor("reading"));
+const uiDirty = computed(() => isWeightsDirtyFor("ui") || isManualDirtyFor("ui"));
+const weightsDirty = computed(() => isWeightsDirtyFor(slot.value));
+const manualDirty = computed(() => isManualDirtyFor(slot.value));
+const canSaveManual = computed(
+  () =>
+    Boolean(normalizedManualDraft.value) &&
+    (manualDirty.value || (applyToBoth.value && !sharedAcrossSlots.value)),
 );
 
 watch(
@@ -145,16 +213,51 @@ watch(
 const draftWeights = computed(() => getDraftWeightsFor(slot.value));
 const weightsAtDefault = computed(() =>
   Boolean(
-    activeFont.value?.isVariable &&
-      sameWeights(draftWeights.value, activeFont.value.defaultWeights),
+    activeUploadedFont.value?.isVariable &&
+      sameWeights(draftWeights.value, activeUploadedFont.value.defaultWeights),
   ),
 );
-const minWeight = computed(() => activeFont.value?.weightRange?.[0] ?? 100);
-const maxWeight = computed(() => activeFont.value?.weightRange?.[1] ?? 900);
-const previewFamily = computed(() => getSlotPreviewFontFamily(slot.value, activeFont.value));
+const minWeight = computed(() => activeUploadedFont.value?.weightRange?.[0] ?? 100);
+const maxWeight = computed(() => activeUploadedFont.value?.weightRange?.[1] ?? 900);
+const previewingManualDraft = computed(
+  () => currentMode.value === "manual" && Boolean(normalizedManualDraft.value),
+);
+const previewFamily = computed(() =>
+  getSlotPreviewFontFamily(
+    slot.value,
+    activeFont.value,
+    previewingManualDraft.value ? manualInput.value : undefined,
+  ),
+);
+const showStaticSpecimen = computed(
+  () =>
+    !previewingManualDraft.value &&
+    Boolean(activeUploadedFont.value && !activeUploadedFont.value.isVariable),
+);
 const activeSlotLabel = computed(() =>
   t(locale.value, slot.value === "reading" ? "fontsSlotReading" : "fontsSlotUi"),
 );
+const otherSlotLabel = computed(() =>
+  t(locale.value, otherSlot.value === "reading" ? "fontsSlotReading" : "fontsSlotUi"),
+);
+
+function syncSlotInputs(nextFonts: CustomFontsSettings, targets: FontSlot[], syncMode = false) {
+  const nextWeights = { ...weightInputsBySlot.value };
+  const nextManual = { ...manualInputBySlot.value };
+  const nextMode = { ...modeBySlot.value };
+  for (const target of targets) {
+    nextWeights[target] = weightsToStrings(resolveInitialWeights(nextFonts[target]));
+    nextManual[target] = resolveInitialManualInput(nextFonts[target]);
+    if (syncMode) {
+      nextMode[target] = resolveInitialMode(nextFonts[target]);
+    }
+  }
+  weightInputsBySlot.value = nextWeights;
+  manualInputBySlot.value = nextManual;
+  if (syncMode) {
+    modeBySlot.value = nextMode;
+  }
+}
 
 const slotOptions = computed(() => [
   {
@@ -169,6 +272,32 @@ const slotOptions = computed(() => [
   },
 ]);
 
+const modeOptions = computed(() => [
+  { value: "upload" as const, label: t(locale.value, "fontsModeUpload") },
+  { value: "manual" as const, label: t(locale.value, "fontsModeManual") },
+]);
+
+function setCurrentMode(mode: FontConfigMode) {
+  modeBySlot.value = { ...modeBySlot.value, [slot.value]: mode };
+}
+
+function handleManualInput(raw: string) {
+  const targetSlot = slot.value;
+  manualInputBySlot.value = { ...manualInputBySlot.value, [targetSlot]: raw };
+  if (manualErrorBySlot.value[targetSlot]) {
+    manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
+  }
+}
+
+function handleDiscardManual() {
+  const targetSlot = slot.value;
+  manualInputBySlot.value = {
+    ...manualInputBySlot.value,
+    [targetSlot]: resolveInitialManualInput(props.fonts[targetSlot]),
+  };
+  manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
+}
+
 function setWeightConflict(target: FontSlot, conflict: boolean) {
   weightConflicts.value = { ...weightConflicts.value, [target]: conflict };
 }
@@ -180,7 +309,8 @@ async function handleFileChange(event: Event) {
   if (!file) return;
 
   const targetSlot = slot.value;
-  if (busySlot[targetSlot]) return;
+  const both = applyToBoth.value;
+  if (busySlot[targetSlot] || (both && busySlot[otherSlot.value]) || reusing.value) return;
   uploadErrorBySlot.value = { ...uploadErrorBySlot.value, [targetSlot]: "" };
 
   if (!ALLOWED_FONT_EXT.test(file.name)) {
@@ -198,18 +328,22 @@ async function handleFileChange(event: Event) {
     return;
   }
 
-  busySlot[targetSlot] = true;
-  const seq = ++slotReqSeq[targetSlot];
-  uploadingBySlot.value = { ...uploadingBySlot.value, [targetSlot]: true };
+  const affectedSlots: FontSlot[] = both ? ["reading", "ui"] : [targetSlot];
+  for (const s of affectedSlots) {
+    busySlot[s] = true;
+    slotReqSeq[s] += 1;
+  }
+  const seq = slotReqSeq[targetSlot];
+  uploadingBySlot.value = {
+    ...uploadingBySlot.value,
+    ...(both ? { reading: true, ui: true } : { [targetSlot]: true }),
+  };
   try {
-    const res = await adminApi.uploadFont(targetSlot, file);
+    const res = await adminApi.uploadFont(targetSlot, file, { applyToBoth: both });
     if (seq !== slotReqSeq[targetSlot]) return;
-    setWeightConflict(targetSlot, false);
-    emit("slotUpdated", targetSlot, res.font);
-    weightInputsBySlot.value = {
-      ...weightInputsBySlot.value,
-      [targetSlot]: weightsToStrings(resolveInitialWeights(res.font)),
-    };
+    for (const s of affectedSlots) setWeightConflict(s, false);
+    emit("fontsUpdated", res.fonts);
+    syncSlotInputs(res.fonts, affectedSlots, true);
     if (res.font.isVariable && res.font.weightRange) {
       toast(
         tf(locale.value, "fontsUploadVariableSuccess", {
@@ -234,10 +368,100 @@ async function handleFileChange(event: Event) {
       };
     }
   } finally {
-    busySlot[targetSlot] = false;
+    for (const s of affectedSlots) busySlot[s] = false;
     if (seq === slotReqSeq[targetSlot]) {
-      uploadingBySlot.value = { ...uploadingBySlot.value, [targetSlot]: false };
+      uploadingBySlot.value = {
+        ...uploadingBySlot.value,
+        ...(both ? { reading: false, ui: false } : { [targetSlot]: false }),
+      };
     }
+  }
+}
+
+async function handleSaveManual() {
+  const targetSlot = slot.value;
+  const both = applyToBoth.value;
+  if (busySlot[targetSlot] || (both && busySlot[otherSlot.value]) || reusing.value) return;
+
+  const normalized = normalizeManualFontFamily(manualInputBySlot.value[targetSlot]);
+  if (!normalized) {
+    manualErrorBySlot.value = {
+      ...manualErrorBySlot.value,
+      [targetSlot]: t(locale.value, "fontsManualInvalid"),
+    };
+    return;
+  }
+
+  manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
+  const affectedSlots: FontSlot[] = both ? ["reading", "ui"] : [targetSlot];
+  for (const s of affectedSlots) {
+    busySlot[s] = true;
+    slotReqSeq[s] += 1;
+  }
+  const seq = slotReqSeq[targetSlot];
+  savingManualBySlot.value = {
+    ...savingManualBySlot.value,
+    ...(both ? { reading: true, ui: true } : { [targetSlot]: true }),
+  };
+  try {
+    const res = await adminApi.setManualFont(targetSlot, {
+      fontFamily: normalized,
+      applyToBoth: both,
+    });
+    if (seq !== slotReqSeq[targetSlot]) return;
+    for (const s of affectedSlots) setWeightConflict(s, false);
+    emit("fontsUpdated", res.fonts);
+    syncSlotInputs(res.fonts, affectedSlots, true);
+    toast(t(locale.value, "fontsManualSaved"), "success");
+  } catch (err) {
+    if (err instanceof AdminApiError && err.status === 401) {
+      emit("unauthorized");
+      return;
+    }
+    if (seq === slotReqSeq[targetSlot]) {
+      manualErrorBySlot.value = {
+        ...manualErrorBySlot.value,
+        [targetSlot]:
+          err instanceof AdminApiError ? err.message : t(locale.value, "fontsManualInvalid"),
+      };
+    }
+  } finally {
+    for (const s of affectedSlots) busySlot[s] = false;
+    if (seq === slotReqSeq[targetSlot]) {
+      savingManualBySlot.value = {
+        ...savingManualBySlot.value,
+        ...(both ? { reading: false, ui: false } : { [targetSlot]: false }),
+      };
+    }
+  }
+}
+
+async function handleReuseFont(targetSlot: FontSlot, sourceSlot: FontSlot) {
+  const sourceFont = props.fonts[sourceSlot];
+  if (!sourceFont || busySlot.reading || busySlot.ui || reusing.value) return;
+  reusing.value = true;
+  busySlot[targetSlot] = true;
+  const seq = ++slotReqSeq[targetSlot];
+  uploadErrorBySlot.value = { ...uploadErrorBySlot.value, [targetSlot]: "" };
+  manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
+  try {
+    const expectedBundleId = isUploadedFont(sourceFont) ? sourceFont.bundleId : undefined;
+    const res = await adminApi.reuseFont(targetSlot, sourceSlot, expectedBundleId);
+    if (seq !== slotReqSeq[targetSlot]) return;
+    setWeightConflict(targetSlot, false);
+    emit("fontsUpdated", res.fonts);
+    syncSlotInputs(res.fonts, [targetSlot], true);
+    toast(
+      tf(locale.value, "fontsReusedSuccess", {
+        slot: t(locale.value, targetSlot === "reading" ? "fontsSlotReading" : "fontsSlotUi"),
+      }),
+      "success",
+    );
+  } catch (err) {
+    handleFontError(err, targetSlot);
+  } finally {
+    busySlot[targetSlot] = false;
+    reusing.value = false;
   }
 }
 
@@ -270,7 +494,10 @@ function handleDiscardWeights() {
 function handleFontError(err: unknown, targetSlot: FontSlot) {
   if (err instanceof AdminApiError && err.code === "font_bundle_conflict") {
     setWeightConflict(targetSlot, true);
-    emit("slotUpdated", targetSlot, err.details!.currentFont as CustomFontSlotConfig | null);
+    emit("fontsUpdated", {
+      ...props.fonts,
+      [targetSlot]: err.details!.currentFont as CustomFontSlotConfig | null,
+    });
     return;
   }
   if (err instanceof AdminApiError && err.status === 401) {
@@ -283,7 +510,7 @@ function handleFontError(err: unknown, targetSlot: FontSlot) {
 async function handleUpdateWeights(reset: boolean) {
   const targetSlot = slot.value;
   const targetFont = props.fonts[targetSlot];
-  if (!targetFont?.isVariable || busySlot[targetSlot]) return;
+  if (!isUploadedFont(targetFont) || !targetFont.isVariable || busySlot[targetSlot]) return;
   const targetBundleId = targetFont.bundleId;
 
   busySlot[targetSlot] = true;
@@ -294,19 +521,18 @@ async function handleUpdateWeights(reset: boolean) {
       expectedBundleId: targetBundleId,
       ...(reset ? { resetToDefaults: true } : { weights: getDraftWeightsFor(targetSlot) }),
     });
+    const currentAfter = props.fonts[targetSlot];
     if (
       seq !== slotReqSeq[targetSlot] ||
-      props.fonts[targetSlot]?.bundleId !== targetBundleId ||
+      !isUploadedFont(currentAfter) ||
+      currentAfter.bundleId !== targetBundleId ||
       res.font.bundleId !== targetBundleId
     ) {
       return;
     }
     setWeightConflict(targetSlot, false);
-    emit("slotUpdated", targetSlot, res.font);
-    weightInputsBySlot.value = {
-      ...weightInputsBySlot.value,
-      [targetSlot]: weightsToStrings(resolveInitialWeights(res.font)),
-    };
+    emit("fontsUpdated", res.fonts);
+    syncSlotInputs(res.fonts, [targetSlot]);
     toast(t(locale.value, "saved"), "success");
   } catch (err) {
     handleFontError(err, targetSlot);
@@ -326,15 +552,13 @@ async function handleRestoreDefault() {
   const seq = ++slotReqSeq[targetSlot];
   removingBySlot.value = { ...removingBySlot.value, [targetSlot]: true };
   try {
-    await adminApi.deleteFont(targetSlot, bundleId);
+    const res = await adminApi.deleteFont(targetSlot, bundleId);
     if (seq !== slotReqSeq[targetSlot]) return;
     setWeightConflict(targetSlot, false);
-    emit("slotUpdated", targetSlot, null);
-    weightInputsBySlot.value = {
-      ...weightInputsBySlot.value,
-      [targetSlot]: weightsToStrings({ ...DEFAULT_FONT_WEIGHTS }),
-    };
+    emit("fontsUpdated", res.fonts);
+    syncSlotInputs(res.fonts, [targetSlot]);
     uploadErrorBySlot.value = { ...uploadErrorBySlot.value, [targetSlot]: "" };
+    manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
     restoreTarget.value = null;
     toast(t(locale.value, "saved"), "success");
   } catch (err) {
@@ -350,7 +574,7 @@ async function handleRestoreDefault() {
 <template>
   <section
     id="typography-fonts"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[calc(var(--header-height)+var(--settings-bar-height,0px)+12px)] lg:scroll-mt-[calc(var(--header-height)+16px)] focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-fonts-heading"
   >
@@ -382,17 +606,20 @@ async function handleRestoreDefault() {
           {{ t(locale, "fontsCurrentActive") }} · {{ activeSlotLabel }}
         </span>
 
-        <template v-if="activeFont">
+        <template v-if="activeUploadedFont">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <strong>{{ activeFont.familyName || activeFont.originalName }}</strong>
+            <strong>{{ activeUploadedFont.familyName || activeUploadedFont.originalName }}</strong>
             <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-              {{ activeFont.originalName }} · {{ activeFont.format.toUpperCase() }}
+              {{ activeUploadedFont.originalName }} · {{ activeUploadedFont.format.toUpperCase() }}
             </span>
-            <SemanticStamp v-if="activeFont.isVariable && activeFont.weightRange" tone="success">
+            <SemanticStamp
+              v-if="activeUploadedFont.isVariable && activeUploadedFont.weightRange"
+              tone="success"
+            >
               {{
                 tf(locale, "fontsVariableBadge", {
-                  min: activeFont.weightRange[0],
-                  max: activeFont.weightRange[1],
+                  min: activeUploadedFont.weightRange[0],
+                  max: activeUploadedFont.weightRange[1],
                 })
               }}
             </SemanticStamp>
@@ -400,25 +627,31 @@ async function handleRestoreDefault() {
               {{ t(locale, "fontsStaticBadge") }}
             </SemanticStamp>
             <SemanticStamp
-              v-if="activeFont.isVariable && !isStandardFontWeightMap(activeFont.defaultWeights)"
+              v-if="
+                activeUploadedFont.isVariable &&
+                !isStandardFontWeightMap(activeUploadedFont.defaultWeights)
+              "
               tone="info"
             >
               {{ t(locale, "fontsNonStandardBadge") }}
+            </SemanticStamp>
+            <SemanticStamp v-if="sharedAcrossSlots" tone="success">
+              {{ t(locale, "fontsSharedAcrossSlots") }}
             </SemanticStamp>
           </div>
 
           <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
             {{
               tf(locale, "fontsChunkSummary", {
-                count: activeFont.chunkCount,
-                avgKb: Math.max(1, Math.round(activeFont.avgChunkBytes / 1024)),
+                count: activeUploadedFont.chunkCount,
+                avgKb: Math.max(1, Math.round(activeUploadedFont.avgChunkBytes / 1024)),
               })
             }}
-            · {{ formatByteSize(activeFont.totalBytes) }}
+            · {{ formatByteSize(activeUploadedFont.totalBytes) }}
           </p>
 
           <p
-            v-if="activeFont.isVariable"
+            v-if="activeUploadedFont.isVariable"
             class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
           >
             {{ t(locale, "fontsActiveWeights") }}{{
@@ -431,9 +664,53 @@ async function handleRestoreDefault() {
 
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <Button
+              v-if="!sharedAcrossSlots"
+              :disabled="anyBusy"
+              @click="handleReuseFont(otherSlot, slot)"
+            >
+              <Icon :icon="Copy" :size="15" />
+              <span>{{ tf(locale, "fontsApplyToOtherSlot", { slot: otherSlotLabel }) }}</span>
+            </Button>
+            <Button
               tone="error"
               :disabled="slotBusy"
-              @click="restoreTarget = { slot, bundleId: activeFont.bundleId }"
+              @click="
+                restoreTarget = { slot, bundleId: activeUploadedFont.bundleId, isManual: false }
+              "
+            >
+              {{ t(locale, "fontsRestoreDefault") }}
+            </Button>
+          </div>
+        </template>
+
+        <template v-else-if="activeManualFont">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <strong class="wrap-anywhere">{{ activeManualFont.fontFamily }}</strong>
+            <SemanticStamp tone="info">
+              {{ t(locale, "fontsManualBadge") }}
+            </SemanticStamp>
+            <SemanticStamp v-if="sharedAcrossSlots" tone="success">
+              {{ t(locale, "fontsSharedAcrossSlots") }}
+            </SemanticStamp>
+          </div>
+
+          <p class="text-[13px]/[1.65] font-sans text-metadata">
+            {{ t(locale, "fontsManualActiveNote") }}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <Button
+              v-if="!sharedAcrossSlots"
+              :disabled="anyBusy"
+              @click="handleReuseFont(otherSlot, slot)"
+            >
+              <Icon :icon="Copy" :size="15" />
+              <span>{{ tf(locale, "fontsApplyToOtherSlot", { slot: otherSlotLabel }) }}</span>
+            </Button>
+            <Button
+              tone="error"
+              :disabled="slotBusy"
+              @click="restoreTarget = { slot, isManual: true }"
             >
               {{ t(locale, "fontsRestoreDefault") }}
             </Button>
@@ -453,43 +730,180 @@ async function handleRestoreDefault() {
       </div>
 
       <div class="border-t border-hairline pt-3 grid gap-4 content-start">
-        <Field
-          :label="`${activeFont ? t(locale, 'fontsReplaceLabel') : t(locale, 'fontsUploadLabel')} · ${t(locale, 'fontsApplyToSlot')}`"
-          :html-for="`font-file-${slot}`"
-          :hint="t(locale, 'fontsUploadHint')"
-          :error="uploadError || undefined"
-        >
-          <input
-            :id="`font-file-${slot}`"
-            class="max-w-full"
-            type="file"
-            accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2"
-            :disabled="slotBusy"
-            :aria-invalid="uploadError ? 'true' : undefined"
-            :aria-describedby="
-              getFieldDescribedBy(`font-file-${slot}`, {
-                hint: true,
-                error: Boolean(uploadError),
-              })
-            "
-            @change="handleFileChange"
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <SegmentedControl
+            group-id="font-mode"
+            :label="t(locale, 'fontsModeLabel')"
+            :model-value="currentMode"
+            :options="modeOptions"
+            @update:model-value="setCurrentMode($event)"
+          />
+        </div>
+
+        <template v-if="currentMode === 'upload'">
+          <Field
+            :label="`${activeUploadedFont ? t(locale, 'fontsReplaceLabel') : t(locale, 'fontsUploadLabel')} · ${t(locale, 'fontsApplyToSlot')}`"
+            :hint="t(locale, 'fontsUploadHint')"
+            :hint-id="`font-file-${slot}-hint`"
+            :error="uploadError || undefined"
+            :error-id="`font-file-${slot}-error`"
           >
-        </Field>
-        <FeedbackNote v-if="uploading" tone="info">{{ t(locale, "fontsProcessing") }}</FeedbackNote>
-        <p v-else-if="!activeFont" class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
-          {{ t(locale, "fontsUploadIntroNote") }}
-        </p>
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <input
+                :id="`font-file-${slot}`"
+                ref="fileInputRef"
+                type="file"
+                hidden
+                accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2"
+                :disabled="slotBusy"
+                @change="handleFileChange"
+              >
+              <Button
+                :disabled="slotBusy || (applyToBoth && anyBusy)"
+                :aria-describedby="
+                  getFieldDescribedBy(`font-file-${slot}`, {
+                    hint: true,
+                    error: Boolean(uploadError),
+                  })
+                "
+                @click="fileInputRef?.click()"
+              >
+                <Icon :icon="Upload" :size="15" />
+                <span>
+                  {{
+                    uploading
+                      ? t(locale, "fontsProcessing")
+                      : activeUploadedFont
+                        ? t(locale, "fontsReplaceLabel")
+                        : t(locale, "fontsUploadLabel")
+                  }}
+                </span>
+              </Button>
+              <Button
+                v-if="otherFont && !sharedAcrossSlots"
+                :disabled="anyBusy"
+                @click="handleReuseFont(slot, otherSlot)"
+              >
+                <Icon :icon="Copy" :size="15" />
+                <span>
+                  {{
+                    tf(locale, "fontsReuseOtherSlot", {
+                      slot: otherSlotLabel,
+                      name: getFontDisplayName(otherFont),
+                    })
+                  }}
+                </span>
+              </Button>
+            </div>
+          </Field>
+          <Checkline
+            :id="`font-apply-both-${slot}`"
+            v-model="applyToBoth"
+            :disabled="anyBusy"
+            :label="t(locale, 'fontsApplyToBoth')"
+          />
+          <FeedbackNote v-if="uploading" tone="info">{{
+            t(locale, "fontsProcessing")
+          }}</FeedbackNote>
+          <p
+            v-else-if="!activeFont"
+            class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+          >
+            {{ t(locale, "fontsUploadIntroNote") }}
+          </p>
+        </template>
+
+        <template v-else>
+          <Field
+            :label="`${t(locale, 'fontsManualLabel')} · ${t(locale, 'fontsApplyToSlot')}`"
+            :html-for="`font-manual-${slot}`"
+            :hint="t(locale, 'fontsManualHint')"
+            :hint-id="`font-manual-${slot}-hint`"
+            :error="manualError || undefined"
+            :error-id="`font-manual-${slot}-error`"
+          >
+            <input
+              :id="`font-manual-${slot}`"
+              type="text"
+              maxlength="200"
+              autocomplete="off"
+              spellcheck="false"
+              :disabled="slotBusy || (applyToBoth && anyBusy)"
+              :value="manualInput"
+              :placeholder="
+                slot === 'reading'
+                  ? t(locale, 'fontsManualPlaceholderReading')
+                  : t(locale, 'fontsManualPlaceholderUi')
+              "
+              :aria-describedby="
+                getFieldDescribedBy(`font-manual-${slot}`, {
+                  hint: true,
+                  error: Boolean(manualError),
+                })
+              "
+              @input="handleManualInput(($event.target as HTMLInputElement).value)"
+              @keydown.enter.prevent="canSaveManual && handleSaveManual()"
+            >
+          </Field>
+          <Checkline
+            :id="`font-manual-apply-both-${slot}`"
+            v-model="applyToBoth"
+            :disabled="anyBusy"
+            :label="t(locale, 'fontsApplyToBoth')"
+          />
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <Button
+              type="button"
+              variant="primary"
+              :disabled="slotBusy || (applyToBoth && anyBusy) || !canSaveManual"
+              @click="handleSaveManual"
+            >
+              {{ savingManual ? t(locale, "saving") : t(locale, "fontsManualSave") }}
+            </Button>
+            <Button
+              v-if="manualDirty"
+              type="button"
+              :disabled="slotBusy"
+              @click="handleDiscardManual"
+            >
+              {{ t(locale, "discardChanges") }}
+            </Button>
+            <Button
+              v-if="otherFont && !sharedAcrossSlots"
+              type="button"
+              :disabled="anyBusy"
+              @click="handleReuseFont(slot, otherSlot)"
+            >
+              <Icon :icon="Copy" :size="15" />
+              <span>
+                {{
+                  tf(locale, "fontsReuseOtherSlot", {
+                    slot: otherSlotLabel,
+                    name: getFontDisplayName(otherFont),
+                  })
+                }}
+              </span>
+            </Button>
+          </div>
+        </template>
       </div>
 
       <FeedbackNote v-if="weightConflicts[slot]" tone="error">
         {{ t(locale, "fontsBundleConflict") }}
       </FeedbackNote>
 
-      <details v-if="activeFont?.isVariable" class="border-t border-hairline pt-2.5">
+      <details
+        v-if="activeUploadedFont?.isVariable"
+        class="group/weights border-t border-hairline pt-2.5"
+      >
         <summary
           class="inline-flex items-center gap-1.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink font-sans font-ui-medium text-[14px]/[1.5] transition-colors duration-160 ease-ink"
         >
-          <Icon :icon="SlidersHorizontal" :size="14" />
+          <Icon
+            :icon="ChevronRight"
+            :size="14"
+            class="transition-transform duration-160 ease-ink group-open/weights:rotate-90"
+          />
           <span>{{ t(locale, "fontsFineTuneSummary") }}</span>
         </summary>
         <div
@@ -551,14 +965,14 @@ async function handleRestoreDefault() {
       <div class="border-t border-hairline pt-3 grid gap-4 content-start">
         <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
           {{
-            activeFont && !activeFont.isVariable
+            showStaticSpecimen
               ? t(locale, "fontsSpecimenStaticTitle")
               : t(locale, "fontsSpecimenVariableTitle")
           }}
         </p>
 
         <div
-          v-if="activeFont && !activeFont.isVariable"
+          v-if="showStaticSpecimen"
           class="grid grid-cols-2 border-y border-hairline divide-x divide-hairline"
           :style="{ '--preview-font': previewFamily }"
         >
@@ -608,13 +1022,21 @@ async function handleRestoreDefault() {
               class="font-sans font-ui-medium text-[13px]/[1.5] tabular-nums text-metadata [&>span]:block [&>span]:wrap-anywhere"
             >
               <span>{{ t(locale, `fontWeight_${key}`) }}</span>
-              <span>{{ activeFont ? draftWeights[key] : DEFAULT_FONT_WEIGHTS[key] }}</span>
+              <span>
+                {{
+                  activeUploadedFont && !previewingManualDraft
+                    ? draftWeights[key]
+                    : DEFAULT_FONT_WEIGHTS[key]
+                }}
+              </span>
             </span>
             <p
               class="text-[15px] md:text-[17px] leading-[1.45] wrap-anywhere [font-family:var(--preview-font)] [font-weight:var(--sample-weight)] [font-synthesis:weight_style] [&>span]:block"
               :style="{
                 '--sample-weight': String(
-                  activeFont ? draftWeights[key] : DEFAULT_FONT_WEIGHTS[key],
+                  activeUploadedFont && !previewingManualDraft
+                    ? draftWeights[key]
+                    : DEFAULT_FONT_WEIGHTS[key],
                 ),
               }"
             >
@@ -629,7 +1051,11 @@ async function handleRestoreDefault() {
     <ConfirmDialog
       :open="restoreTarget !== null"
       :title="t(locale, 'fontsRestoreDefault')"
-      :message="t(locale, 'fontsRestoreDefaultConfirm')"
+      :message="
+        restoreTarget?.isManual
+          ? t(locale, 'fontsRestoreManualConfirm')
+          : t(locale, 'fontsRestoreDefaultConfirm')
+      "
       :confirm-label="t(locale, 'fontsRestoreDefault')"
       destructive
       :busy="restoreTarget !== null && removingBySlot[restoreTarget.slot]"

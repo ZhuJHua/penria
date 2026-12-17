@@ -26,9 +26,11 @@ import type {
   CustomFontsSettings,
   DiscardDraftInput,
   FontSlot,
+  ManualFontSlotConfig,
   Moment,
   PageDto,
   PublishPostInput,
+  SetManualFontInput,
   SetupCompleteInput,
   SetupCompleteResponse,
   SetupStateResponse,
@@ -42,6 +44,7 @@ import type {
   UpdatePostDraftInput,
   UpdateSiteSettingsInput,
   UpdateTagInput,
+  UploadedFontSlotConfig,
   WithdrawPostInput,
 } from "#shared/schema";
 
@@ -327,23 +330,47 @@ export const adminApi = {
       body: JSON.stringify(patch),
     }),
 
-  uploadFont: (slot: FontSlot, file: File) => {
+  uploadFont: (slot: FontSlot, file: File, options?: { applyToBoth?: boolean }) => {
     const form = new FormData();
     form.append("file", file);
+    const qs = options?.applyToBoth ? "?applyToBoth=1" : "";
     return requestJson<{
       slot: FontSlot;
-      font: CustomFontSlotConfig;
+      font: UploadedFontSlotConfig;
       fonts: CustomFontsSettings;
-    }>(`/api/admin/fonts/${slot}`, {
+    }>(`/api/admin/fonts/${slot}${qs}`, {
       method: "POST",
       body: form,
     });
   },
 
-  updateFontWeights: (slot: FontSlot, body: UpdateFontWeightsInput) =>
+  setManualFont: (slot: FontSlot, body: SetManualFontInput) =>
+    requestJson<{
+      slot: FontSlot;
+      font: ManualFontSlotConfig;
+      fonts: CustomFontsSettings;
+    }>(`/api/admin/fonts/${slot}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  reuseFont: (slot: FontSlot, sourceSlot: FontSlot, expectedBundleId?: string) =>
     requestJson<{
       slot: FontSlot;
       font: CustomFontSlotConfig;
+      fonts: CustomFontsSettings;
+    }>(`/api/admin/fonts/${slot}/reuse`, {
+      method: "POST",
+      body: JSON.stringify({
+        sourceSlot,
+        ...(expectedBundleId === undefined ? {} : { expectedBundleId }),
+      }),
+    }),
+
+  updateFontWeights: (slot: FontSlot, body: UpdateFontWeightsInput) =>
+    requestJson<{
+      slot: FontSlot;
+      font: UploadedFontSlotConfig;
       fonts: CustomFontsSettings;
     }>(`/api/admin/fonts/${slot}`, {
       method: "PATCH",

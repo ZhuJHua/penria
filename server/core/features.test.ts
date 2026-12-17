@@ -791,6 +791,103 @@ describe("Custom font parsing, sharding, and delivery", () => {
     });
   });
 
+  it("reuses one uploaded bundle across reading and ui slots with ref-counted cleanup", async ({
+    onTestFinished,
+  }) => {
+    const { sqlite, settings, fontService } = fontFixture();
+    onTestFinished(() => sqlite.close());
+    const bytes = buildSfntFont("ttf", {
+      name: buildNameTable({ 1: "Shared Sans" }),
+      fvar: buildFvarTable({ min: 100, def: 400, max: 900 }),
+    });
+
+    const uploaded = await fontService.upload("reading", bytes, "shared.ttf", {
+      applyToBoth: true,
+    });
+    const sharedId = uploaded.font.bundleId;
+    expect(uploaded.fonts.reading).toMatchObject({ source: "upload", bundleId: sharedId });
+    expect(uploaded.fonts.ui).toMatchObject({ source: "upload", bundleId: sharedId });
+
+    // Removing one slot keeps shared bundle assets intact while the other slot references it.
+    await fontService.remove("ui", sharedId);
+    expect((await settings.getFresh()).fonts.ui).toBeNull();
+    expect(await fontService.readAsset(sharedId, "result.css")).not.toBeNull();
+
+    // One-click reuse points ui back to reading's bundle without re-uploading.
+    const reused = await fontService.reuse("ui", "reading", sharedId);
+    expect(reused.font).toMatchObject({ source: "upload", bundleId: sharedId });
+    expect(reused.fonts.ui).toMatchObject({ source: "upload", bundleId: sharedId });
+
+    // Cleaning both slots removes the bundle from disk.
+    await fontService.remove("reading", sharedId);
+    expect(await fontService.readAsset(sharedId, "result.css")).not.toBeNull();
+    await fontService.remove("ui", sharedId);
+    expect(await fontService.readAsset(sharedId, "result.css")).toBeNull();
+  });
+
+  it("sets manual font family names, supports reuse & applyToBoth, and cleans up replaced uploads", async ({
+    onTestFinished,
+  }) => {
+    const { sqlite, settings, fontService } = fontFixture();
+    onTestFinished(() => sqlite.close());
+    const bytes = buildSfntFont("ttf", {
+      name: buildNameTable({ 1: "Uploaded" }),
+    });
+
+    const uploaded = await fontService.upload("reading", bytes, "uploaded.ttf", {
+      applyToBoth: true,
+    });
+    const bundleId = uploaded.font.bundleId;
+
+    // Switching only reading to a manual font keeps the shared bundle alive for ui.
+    const manualReading = await fontService.setManual("reading", {
+      fontFamily: '"Songti SC", Georgia, serif',
+    });
+    expect(manualReading.font).toMatchObject({
+      source: "manual",
+      fontFamily: "Songti SC, Georgia, serif",
+    });
+    expect(await fontService.readAsset(bundleId, "result.css")).not.toBeNull();
+
+    // Reusing manual reading font onto ui drops the last reference to the uploaded bundle.
+    const reusedManual = await fontService.reuse("ui", "reading");
+    expect(reusedManual.font).toMatchObject({
+      source: "manual",
+      fontFamily: "Songti SC, Georgia, serif",
+    });
+    expect(await fontService.readAsset(bundleId, "result.css")).toBeNull();
+
+    // Weight tuning is rejected for manual fonts; invalid CSS syntax is rejected.
+    await expect(
+      fontService.updateWeights("reading", {
+        weights: { light: 300, regular: 400, medium: 500, semibold: 600, bold: 700 },
+      }),
+    ).rejects.toMatchObject({ code: "static_font_weights", status: 400 });
+    await expect(
+      fontService.setManual("reading", { fontFamily: "Foo; background: red" }),
+    ).rejects.toThrow();
+
+    // applyToBoth sets both slots at once, and remove restores default cleanly.
+    const both = await fontService.setManual("ui", {
+      fontFamily: "PingFang SC, sans-serif",
+      applyToBoth: true,
+    });
+    expect(both.fonts.reading).toMatchObject({
+      source: "manual",
+      fontFamily: "PingFang SC, sans-serif",
+    });
+    expect(both.fonts.ui).toMatchObject({
+      source: "manual",
+      fontFamily: "PingFang SC, sans-serif",
+    });
+    await fontService.remove("reading");
+    expect((await settings.getFresh()).fonts.reading).toBeNull();
+    expect((await settings.getFresh()).fonts.ui).toMatchObject({
+      source: "manual",
+      fontFamily: "PingFang SC, sans-serif",
+    });
+  });
+
   it("uploads independent reading/ui slots, persists weights, enforces traversal checks, and shards real font with cn-font-split", async () => {
     const { sqlite, settings, fontsDir, fontService } = fontFixture();
 
@@ -836,7 +933,10 @@ describe("Custom font parsing, sharding, and delivery", () => {
     const uiRes = await fontService.upload("ui", varFont, "MiSansVF.ttf");
     expect(uiRes.font.isVariable).toBe(true);
     expect(uiRes.font.weightRange).toEqual([150, 700]);
-    expect(uiRes.fonts.reading?.bundleId).toBe(readingRes.font.bundleId);
+    expect(uiRes.fonts.reading).toMatchObject({
+      source: "upload",
+      bundleId: readingRes.font.bundleId,
+    });
     const uiCss = await fontService.readAsset(uiRes.font.bundleId, "result.css");
     expect(Buffer.from(uiCss!.bytes).toString("utf8")).toContain("font-weight: 150 700;");
 
@@ -859,15 +959,22 @@ describe("Custom font parsing, sharding, and delivery", () => {
     expect(reset.font.weights).toEqual(uiRes.font.defaultWeights);
 
     const publicSettings = await settings.getPublic();
-    expect(publicSettings.fonts.reading?.cssUrl).toBe(
-      `/api/fonts/${readingRes.font.bundleId}/result.css`,
-    );
-    expect(publicSettings.fonts.ui?.cssUrl).toBe(`/api/fonts/${uiRes.font.bundleId}/result.css`);
+    expect(publicSettings.fonts.reading).toMatchObject({
+      source: "upload",
+      cssUrl: `/api/fonts/${readingRes.font.bundleId}/result.css`,
+    });
+    expect(publicSettings.fonts.ui).toMatchObject({
+      source: "upload",
+      cssUrl: `/api/fonts/${uiRes.font.bundleId}/result.css`,
+    });
 
     await fontService.remove("reading");
     expect(existsSync(join(fontsDir, readingRes.font.bundleId))).toBe(false);
     expect((await settings.getPublic()).fonts.reading).toBeNull();
-    expect((await settings.getPublic()).fonts.ui?.bundleId).toBe(uiRes.font.bundleId);
+    expect((await settings.getPublic()).fonts.ui).toMatchObject({
+      source: "upload",
+      bundleId: uiRes.font.bundleId,
+    });
 
     const systemTtf = [
       "/System/Library/Fonts/Supplemental/Arial.ttf",

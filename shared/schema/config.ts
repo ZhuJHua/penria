@@ -194,7 +194,64 @@ export const fontNamedInstanceSchema = z.strictObject({
 });
 export type FontNamedInstance = z.infer<typeof fontNamedInstanceSchema>;
 
-export const customFontSlotConfigSchema = z.strictObject({
+const CSS_FORBIDDEN_FONT_FAMILY_CHARS = /[{};:()<>@\\\r\n\f\0]|\/\*|\*\//;
+const CSS_FORBIDDEN_FONT_KEYWORDS = new Set([
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "revert-layer",
+  "default",
+  "none",
+  "normal",
+]);
+
+export function parseCustomFontFamilyList(raw: string): string[] | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 200 || CSS_FORBIDDEN_FONT_FAMILY_CHARS.test(trimmed)) {
+    return null;
+  }
+  const families: string[] = [];
+  for (const part of trimmed.split(/[,，]/)) {
+    let token = part.trim();
+    if (!token) continue;
+    if (
+      (token.startsWith('"') && token.endsWith('"') && token.length >= 2) ||
+      (token.startsWith("'") && token.endsWith("'") && token.length >= 2)
+    ) {
+      token = token.slice(1, -1).trim();
+    }
+    if (
+      !token ||
+      token.length > 100 ||
+      /["']/.test(token) ||
+      CSS_FORBIDDEN_FONT_KEYWORDS.has(token.toLowerCase())
+    ) {
+      return null;
+    }
+    families.push(token);
+  }
+  if (families.length === 0 || families.length > 12) return null;
+  return families;
+}
+
+export function normalizeManualFontFamily(raw: string): string | null {
+  const list = parseCustomFontFamilyList(raw);
+  return list ? list.join(", ") : null;
+}
+
+const manualFontFamilySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((value) => parseCustomFontFamilyList(value) !== null, {
+    message: "Invalid CSS font-family name or list",
+  })
+  .transform((value) => normalizeManualFontFamily(value)!);
+
+export const uploadedFontSlotConfigSchema = z.strictObject({
+  source: z.literal("upload").default("upload"),
   bundleId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
   cssUrl: z.string().regex(/^\/api\/fonts\/[A-Za-z0-9_-]{8,64}\/result\.css$/),
   fontFamily: z.string().min(1).max(120),
@@ -212,6 +269,19 @@ export const customFontSlotConfigSchema = z.strictObject({
   avgChunkBytes: z.int().positive(),
   uploadedAt: z.iso.datetime({ offset: true }),
 });
+export type UploadedFontSlotConfig = z.infer<typeof uploadedFontSlotConfigSchema>;
+
+export const manualFontSlotConfigSchema = z.strictObject({
+  source: z.literal("manual"),
+  fontFamily: manualFontFamilySchema,
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+export type ManualFontSlotConfig = z.infer<typeof manualFontSlotConfigSchema>;
+
+export const customFontSlotConfigSchema = z.union([
+  uploadedFontSlotConfigSchema,
+  manualFontSlotConfigSchema,
+]);
 export type CustomFontSlotConfig = z.infer<typeof customFontSlotConfigSchema>;
 
 export const customFontsSettingsSchema = z.strictObject({
@@ -219,6 +289,21 @@ export const customFontsSettingsSchema = z.strictObject({
   ui: customFontSlotConfigSchema.nullable().default(null),
 });
 export type CustomFontsSettings = z.infer<typeof customFontsSettingsSchema>;
+
+export const setManualFontSchema = z.strictObject({
+  fontFamily: manualFontFamilySchema,
+  applyToBoth: z.boolean().optional(),
+});
+export type SetManualFontInput = z.infer<typeof setManualFontSchema>;
+
+export const reuseFontSchema = z.strictObject({
+  sourceSlot: fontSlotSchema,
+  expectedBundleId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{8,64}$/)
+    .optional(),
+});
+export type ReuseFontInput = z.infer<typeof reuseFontSchema>;
 
 export const siteSettingsSchema = z.strictObject({
   locked: z.boolean().default(false),
