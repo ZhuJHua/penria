@@ -237,14 +237,21 @@ test("validates drafts, comments, and site settings boundaries", () => {
   ).toEqual({ expectedStatus: "draft", expectedVersion: 1, expectedDraftVersion: 2 });
   expect(discardDraftSchema.safeParse({ expectedStatus: "archived" }).success).toBe(false);
 
-  // Read schema tolerates legacy oversized title/description; update schema enforces limits
+  // Read schema tolerates legacy oversized title/description and strips retired keys; update schema enforces strict bounds
   const longDescription = "x".repeat(450);
   const longTitle = "T".repeat(81);
-  expect(
-    siteSettingsSchema.parse({ description: longDescription, title: longTitle }),
-  ).toMatchObject({ description: longDescription, title: longTitle });
+  const readWithRetired = siteSettingsSchema.safeParse({
+    description: longDescription,
+    title: longTitle,
+    captionMode: "fixed",
+    captionLines: "legacy",
+  });
+  expect(readWithRetired.success).toBe(true);
+  expect(readWithRetired.data).toMatchObject({ description: longDescription, title: longTitle });
+  expect("captionMode" in (readWithRetired.data as Record<string, unknown>)).toBe(false);
   expect(updateSiteSettingsSchema.safeParse({ description: longDescription }).success).toBe(false);
   expect(updateSiteSettingsSchema.safeParse({ title: longTitle }).success).toBe(false);
+  expect(updateSiteSettingsSchema.safeParse({ captionMode: "fixed" }).success).toBe(false);
 
   expect(
     updateSiteSettingsSchema.safeParse({
