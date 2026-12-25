@@ -1,6 +1,6 @@
 import type { Ref } from "vue";
 import { type Locale, t } from "#shared/i18n";
-import type { FeedbackTone } from "~/composables/useToast";
+import type { FeedbackTone } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { fromDatetimeLocal, isScheduledTime, isValidSlug } from "~/utils/format";
 import { extractManuscript, type PostDraftController } from "./usePostDraft";

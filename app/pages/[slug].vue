@@ -1,33 +1,33 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import type { PublicPageResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t } from "#shared/i18n";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
+import { useSiteStore } from "~/stores/site";
+import { setSsrResponseHeaders } from "~/utils/ssr";
 
 definePageMeta({ layout: "public" });
 
 const route = useRoute();
-const { ready, site, locale } = usePublicSite();
+const { site, locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
 const previewMode = computed(() => (route.query.preview === "draft" ? "draft" : undefined));
 
-const [, { data, error }] = await Promise.all([
-  ready,
-  useAsyncData<PublicPageResponse>(
-    () => `public-page-${slug.value}`,
-    () =>
-      requestFetch<PublicPageResponse>(`/api/public/pages/${encodeURIComponent(slug.value)}`, {
-        query: previewMode.value ? { preview: previewMode.value } : undefined,
-      }),
-    {
-      watch: [slug, previewMode],
-      getCachedData: (key, app) =>
-        previewMode.value ? undefined : (app.payload.data[key] ?? app.static.data[key]),
-    },
-  ),
-]);
+const { data, error } = await useAsyncData<PublicPageResponse>(
+  () => `public-page-${slug.value}`,
+  () =>
+    requestFetch<PublicPageResponse>(`/api/public/pages/${encodeURIComponent(slug.value)}`, {
+      query: previewMode.value ? { preview: previewMode.value } : undefined,
+    }),
+  {
+    watch: [slug, previewMode],
+    getCachedData: (key, app) =>
+      previewMode.value ? undefined : (app.payload.data[key] ?? app.static.data[key]),
+  },
+);
 
 if (error.value || !data.value) {
   throw createError({

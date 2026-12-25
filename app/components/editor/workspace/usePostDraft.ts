@@ -8,7 +8,7 @@ import type {
 import { countDocWords, EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
 import type { TiptapDoc } from "#shared/schema";
-import type { FeedbackTone } from "~/composables/useToast";
+import type { FeedbackTone } from "~/stores/toast";
 import { AdminApiError, adminApi, extractIdempotencyConflict } from "~/utils/admin-api";
 import {
   createIdempotencyKey,

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ChevronRight } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 const props = withDefaults(
   defineProps<{
@@ -21,7 +22,7 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 const treeId = useId();
 const collapsedIds = ref<Set<string>>(new Set());
 

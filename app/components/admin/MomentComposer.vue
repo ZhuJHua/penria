@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ImagePlus } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, ref, useId } from "vue";
 import { t } from "#shared/i18n";
 import type { Moment } from "#shared/schema";
 import { Button, Checkline, Icon } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { adminApi } from "~/utils/admin-api";
 import { momentPatch } from "./moment-patch";
 
@@ -15,7 +16,7 @@ const props = defineProps<{
   cancel?: () => void;
 }>();
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 const fieldId = useId();
 const fileRef = ref<HTMLInputElement | null>(null);
 const inputRef = ref<HTMLTextAreaElement | null>(null);

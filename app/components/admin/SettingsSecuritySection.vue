@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { onMounted, ref } from "vue";
 import { t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { authClient } from "~/utils/auth-client";
 import SecurityPasskeysCard from "./security/SecurityPasskeysCard.vue";
@@ -15,7 +16,7 @@ const emit = defineEmits<{
 }>();
 
 const sessionState = authClient.useSession();
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 
 const sessionsState = ref<SessionsState>({ status: "loading", sessions: [] });
 const overviewState = ref<OverviewState>({ status: "loading", data: null });

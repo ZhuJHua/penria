@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import SettingsView from "~/components/admin/SettingsView.vue";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 definePageMeta({
   layout: "admin",
 });
 
-const { site, locale } = useSiteState();
+const { site, locale } = storeToRefs(useSiteStore());
 useHead(() => ({
   title: `${t(locale.value, "navSettings")} · ${site.value.title}`,
 }));

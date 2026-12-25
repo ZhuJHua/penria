@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { RefreshCw } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n";
 import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
 import { Button, FeedbackNote, Icon } from "~/components/ui";
 import { useInkIndicator } from "~/composables/useInkIndicator";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { prefersReducedMotion } from "./format";
 import SessionNotice from "./SessionNotice.vue";
@@ -25,7 +26,9 @@ const SETTINGS_SECTIONS: readonly { id: SectionId; labelKey: MessageKey }[] = [
 
 const VALID_SECTION_IDS = new Set<string>(SETTINGS_SECTIONS.map((s) => s.id));
 
-const { locale, setSiteFonts, setCodeTheme } = useSiteState();
+const siteStore = useSiteStore();
+const { locale } = storeToRefs(siteStore);
+const { setSiteFonts, setCodeTheme } = siteStore;
 const settings = ref<SiteSettings | null>(null);
 const locked = ref(false);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");

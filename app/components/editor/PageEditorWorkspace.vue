@@ -3,6 +3,7 @@ import "~/assets/css/editor.css";
 
 import type { Editor } from "@tiptap/core";
 import { ArrowLeft, Eye, FileCode2, ImagePlus, SlidersHorizontal } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import {
   computed,
   defineAsyncComponent,
@@ -35,12 +36,13 @@ import {
   LinkButton,
   SemanticStamp,
 } from "~/components/ui";
-import { type FeedbackTone, useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { type FeedbackTone, useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { copyToClipboard } from "~/utils/format";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
-import { buildRichNodeLabels, EDITOR_UI, useEditorLocale } from "./editor-helpers";
+import { buildRichNodeLabels, EDITOR_UI } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
@@ -53,8 +55,8 @@ const props = defineProps<{
   initial?: PageDto;
 }>();
 
-const locale = useEditorLocale();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const saved = ref<PageDto | undefined>(props.initial);
 const title = ref(props.initial?.title ?? "");

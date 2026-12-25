@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import PublicSidebar from "~/components/public/PublicSidebar.vue";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { OPEN_SEARCH_KEY } from "~/utils/public-frame";
 
 withDefaults(
@@ -12,7 +13,9 @@ withDefaults(
   },
 );
 
-const { site, navigation, sidebar, locale, theme, cycleTheme, toggleLocale } = useSiteState();
+const siteStore = useSiteStore();
+const { site, navigation, sidebar, locale, theme } = storeToRefs(siteStore);
+const { cycleTheme, toggleLocale } = siteStore;
 const openSearch = inject(OPEN_SEARCH_KEY, () => {});
 </script>
 

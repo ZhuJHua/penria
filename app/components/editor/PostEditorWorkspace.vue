@@ -2,6 +2,7 @@
 import "~/assets/css/editor.css";
 
 import type { Editor } from "@tiptap/core";
+import { storeToRefs } from "pinia";
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
 import type {
   AdminPostDetail,
@@ -14,11 +15,12 @@ import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t, tf } from "#shared/i18n";
 import type { TiptapDoc } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { copyToClipboard, isValidSlug } from "~/utils/format";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
-import { buildRichNodeLabels, EDITOR_UI, useEditorLocale } from "./editor-helpers";
+import { buildRichNodeLabels, EDITOR_UI } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
@@ -49,8 +51,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{ created: [id: string] }>();
 
-const locale = useEditorLocale();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const editor = shallowRef<Editor | null>(null);
 const selectionTick = ref(0);

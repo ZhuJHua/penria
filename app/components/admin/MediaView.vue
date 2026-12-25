@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Copy, RefreshCw, Trash2, Upload } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminMediaItem } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n";
@@ -12,16 +13,16 @@ import {
   Icon,
   SemanticStamp,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { copyToClipboard, formatByteSize } from "./format";
 import SessionNotice from "./SessionNotice.vue";
 
 type MediaFilter = "all" | "public" | "private";
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const filter = ref<MediaFilter>("all");
 const items = ref<AdminMediaItem[]>([]);

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Copy } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import { Button, Checkline, FeedbackNote, Icon } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 const props = defineProps<{
   codes: readonly string[];
@@ -15,7 +16,7 @@ const emit = defineEmits<{
   done: [];
 }>();
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 </script>
 
 <template>

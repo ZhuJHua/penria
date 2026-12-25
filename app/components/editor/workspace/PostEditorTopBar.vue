@@ -21,7 +21,7 @@ import {
   LinkButton,
   SemanticStamp,
 } from "~/components/ui";
-import type { FeedbackTone } from "~/composables/useToast";
+import type { FeedbackTone } from "~/stores/toast";
 import { EDITOR_UI } from "../editor-helpers";
 import type { SavePhase } from "./usePostDraft";
 

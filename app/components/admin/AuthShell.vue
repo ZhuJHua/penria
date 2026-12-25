@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t } from "#shared/i18n";
 import { LocaleToggle, ThemeToggle } from "~/components/ui";
 import { useStickyHeaderMetrics } from "~/composables/useInkIndicator";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 const props = withDefaults(
   defineProps<{
@@ -18,7 +19,7 @@ const props = withDefaults(
   },
 );
 
-const { site, locale } = useSiteState();
+const { site, locale } = storeToRefs(useSiteStore());
 useStickyHeaderMetrics();
 
 const isSetup = computed(() => props.variant === "setup");

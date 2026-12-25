@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, ChevronRight, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n";
@@ -15,8 +16,8 @@ import {
   Icon,
   SemanticStamp,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   type CommentStatusTab,
@@ -28,8 +29,8 @@ import {
 } from "./comments-helpers";
 import SessionNotice from "./SessionNotice.vue";
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const status = ref<CommentStatusTab>("pending");
 const statusFilterRef = { current: "pending" as CommentStatusTab };

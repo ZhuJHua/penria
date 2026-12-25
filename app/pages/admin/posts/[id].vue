@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RefreshCw } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, onMounted, ref, watch } from "vue";
 import type {
   AdminPostDetail,
@@ -9,9 +10,10 @@ import type {
 } from "#shared/contracts";
 import { t } from "#shared/i18n";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
-import { EDITOR_UI, useEditorLocale } from "~/components/editor/editor-helpers";
+import { EDITOR_UI } from "~/components/editor/editor-helpers";
 import PostEditorWorkspace from "~/components/editor/PostEditorWorkspace.vue";
 import { Button, FeedbackNote, LinkButton } from "~/components/ui";
+import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 
 definePageMeta({
@@ -21,7 +23,7 @@ definePageMeta({
 
 const route = useRoute();
 const router = useRouter();
-const locale = useEditorLocale();
+const { locale } = storeToRefs(useSiteStore());
 
 const postId = computed(() => {
   const id = String(route.params.id ?? "");

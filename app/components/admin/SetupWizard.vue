@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch } from "vue";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { OpenSetupState, SetupCompleteResponse } from "#shared/schema";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { isValidSchemeUrl } from "./format";
 import SetupInfraStep from "./setup/SetupInfraStep.vue";
@@ -30,7 +31,9 @@ const props = defineProps<{
   initialState: OpenSetupState;
 }>();
 
-const { locale, setLocale } = useSiteState();
+const siteStore = useSiteStore();
+const { locale } = storeToRefs(siteStore);
+const { setLocale } = siteStore;
 
 const step = ref<SetupStep>(1);
 const setupClosed = ref(false);

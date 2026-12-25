@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import { type EngagementMessages, t } from "#shared/i18n";
 import { interpolate } from "#shared/i18n/format";
-import { useSiteState } from "~/composables/useSiteState";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
+import { useSiteStore } from "~/stores/site";
 import {
   type FormFieldErrors,
   generateClientSubmissionId,
@@ -52,7 +53,7 @@ const submitFeedback = ref<SubmitFeedback | null>(null);
 const retryingToken = ref(false);
 const cooldownActive = ref(false);
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 
 const emailLabel = computed(() => t(locale.value, "setupFieldEmail"));
 const emailHint = computed(() =>

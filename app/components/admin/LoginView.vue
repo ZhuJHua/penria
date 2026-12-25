@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, KeyRound } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n";
 import { isNetworkError, isPasskeyCancelledError } from "~/components/admin/format";
@@ -11,13 +12,13 @@ import {
   getFieldDescribedBy,
   Icon,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { isSafeAdminRedirect } from "~/utils/admin-api";
 import { authClient } from "~/utils/auth-client";
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const email = ref("");
 const password = ref("");

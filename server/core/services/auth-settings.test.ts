@@ -25,8 +25,7 @@ it("respects locked settings, tolerant reads, partial comment patches, deep-merg
   // Locked fields remain read-only while operational settings & partial comment patches merge cleanly
   const updated = await app.settings.update({
     title: "尝试覆盖标题",
-    captionMode: "random",
-    captionLines: "第一句\n第二句",
+    caption: "行到水穷处",
     comments: {
       moderation: "all",
       blockedWords: ["secret-word"],
@@ -35,7 +34,7 @@ it("respects locked settings, tolerant reads, partial comment patches, deep-merg
     },
   });
   expect(updated.title).toBe(longTitle);
-  expect(updated.captionMode).toBe("random");
+  expect(updated.caption).toBe("行到水穷处");
 
   const afterPartial = await app.settings.update({ comments: { requireEmail: true } });
   expect(afterPartial.comments).toEqual({
@@ -48,7 +47,7 @@ it("respects locked settings, tolerant reads, partial comment patches, deep-merg
   });
 
   const publicSettings = await app.settings.getPublic();
-  expect(publicSettings.captionLines).toBe("第一句\n第二句");
+  expect(publicSettings.caption).toBe("行到水穷处");
   expect("blockedWords" in publicSettings.comments).toBe(false);
 
   // Partial head updates deep-merge sibling fields and clear explicit "" / null when unlocked

@@ -1,7 +1,8 @@
+import { storeToRefs } from "pinia";
 import { type MaybeRefOrGetter, toValue } from "vue";
 import { t } from "#shared/i18n";
 import { buildFontCssVars, getFontStylesheetLinks } from "#shared/lib/fonts";
-import { useSiteState } from "./useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 export interface SiteHeadOptions {
   mode?: "public" | "admin";
@@ -20,7 +21,7 @@ export interface PublicHeadOptions {
 }
 
 export function useSiteHead(options: SiteHeadOptions = {}) {
-  const { site, locale, theme, resolvedTheme, setupRequired } = useSiteState();
+  const { site, locale, theme, resolvedTheme, setupRequired } = storeToRefs(useSiteStore());
 
   useHead(() => {
     const mode = options.mode ?? "public";
@@ -140,7 +141,7 @@ export function useSiteHead(options: SiteHeadOptions = {}) {
 }
 
 export function usePublicHead(options: MaybeRefOrGetter<PublicHeadOptions> = {}) {
-  const { site, locale, baseUrl } = useSiteState();
+  const { site, locale, baseUrl } = storeToRefs(useSiteStore());
   const route = useRoute();
 
   useHead(() => {

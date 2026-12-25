@@ -1,17 +1,28 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import type { NuxtError } from "#app";
-import { t } from "#shared/i18n";
+import { parseLocale, t } from "#shared/i18n";
+import { LOCALE_COOKIE } from "#shared/lib/site";
+import { parseThemePreference, THEME_COOKIE } from "#shared/lib/theme";
 import PublicFrame from "~/components/public/PublicFrame.vue";
 import { useSiteHead } from "~/composables/useSiteHead";
-import { useSiteData } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 const props = defineProps<{
   error: NuxtError;
 }>();
 
+const siteStore = useSiteStore();
+const localeCookie = useCookie(LOCALE_COOKIE).value;
+if (localeCookie) {
+  siteStore.localeState ??= parseLocale(localeCookie, siteStore.site.defaultLocale);
+}
+const themeCookie = useCookie(THEME_COOKIE).value;
+if (themeCookie) {
+  siteStore.themeState ??= parseThemePreference(themeCookie, siteStore.site.defaultTheme);
+}
+const { site, locale } = storeToRefs(siteStore);
 useSiteHead({ mode: "public", noIndex: true });
-const { ready, site, locale } = useSiteData({ nav: true });
-await ready.catch(() => undefined);
 
 const statusCode = computed(() => props.error.statusCode || 500);
 const title = computed(() =>

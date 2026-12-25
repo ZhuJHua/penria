@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type {
   CategorySummary,
@@ -22,8 +23,8 @@ import {
   getFieldDescribedBy,
   Icon,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import CategoryBranch from "./CategoryBranch.vue";
 import {
@@ -36,8 +37,8 @@ import SessionNotice from "./SessionNotice.vue";
 
 type TaxonomyTab = "categories" | "tags";
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const tab = ref<TaxonomyTab>("categories");
 const categories = ref<CategoryWithCount[]>([]);

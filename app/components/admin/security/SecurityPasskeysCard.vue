@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { KeyRound, RefreshCw, Trash2 } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, nextTick, ref } from "vue";
 import type { AdminPasskeyItem } from "#shared/contracts";
 import { t } from "#shared/i18n";
@@ -12,8 +13,8 @@ import {
   Field,
   Icon,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { authClient } from "~/utils/auth-client";
 import { formatLocalDateTime, isPasskeyCancelledError } from "../format";
 import type { OverviewState } from "./types";
@@ -23,8 +24,8 @@ const props = defineProps<{
   reloadOverview: () => Promise<void>;
 }>();
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const addPasskeyOpen = ref(false);
 const passkeyName = ref("");

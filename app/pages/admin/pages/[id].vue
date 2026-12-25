@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { RefreshCw } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, onMounted, ref, watch } from "vue";
 import { t } from "#shared/i18n";
 import type { PageDto } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
-import { EDITOR_UI, useEditorLocale } from "~/components/editor/editor-helpers";
+import { EDITOR_UI } from "~/components/editor/editor-helpers";
 import PageEditorWorkspace from "~/components/editor/PageEditorWorkspace.vue";
 import { Button, FeedbackNote, LinkButton } from "~/components/ui";
+import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 
 definePageMeta({
@@ -14,7 +16,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const locale = useEditorLocale();
+const { locale } = storeToRefs(useSiteStore());
 const pageId = computed(() => String(route.params.id ?? ""));
 
 useHead(() => ({

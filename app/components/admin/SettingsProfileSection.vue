@@ -1,28 +1,13 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t } from "#shared/i18n";
 import type { SiteSettings, UpdateSiteSettingsInput } from "#shared/schema";
 import { Button, Checkline, FeedbackNote, Field, getFieldDescribedBy } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { isValidSchemeUrl } from "./format";
-
-const HITOKOTO_CATEGORIES = [
-  "",
-  "i",
-  "d",
-  "k",
-  "h",
-  "a",
-  "b",
-  "c",
-  "e",
-  "f",
-  "g",
-  "j",
-  "l",
-] as const;
 
 const props = defineProps<{
   settings: SiteSettings;
@@ -35,8 +20,8 @@ const emit = defineEmits<{
   unauthorized: [];
 }>();
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 // Independent saved baseline: sibling section saves never wipe dirty drafts.
 const baseline = ref<SiteSettings>(props.settings);
@@ -49,10 +34,7 @@ const defaultLocale = ref<SiteSettings["defaultLocale"]>(props.settings.defaultL
 const defaultTheme = ref<SiteSettings["defaultTheme"]>(props.settings.defaultTheme);
 const codeTheme = ref<SiteSettings["codeTheme"]>(props.settings.codeTheme);
 const slugStrategy = ref<SiteSettings["slugStrategy"]>(props.settings.slugStrategy);
-const captionMode = ref<SiteSettings["captionMode"]>(props.settings.captionMode);
-const captionLines = ref(props.settings.captionLines);
-const captionCategory = ref<SiteSettings["captionCategory"]>(props.settings.captionCategory);
-const captionFallback = ref(props.settings.captionFallback);
+const caption = ref(props.settings.caption);
 const footerHtml = ref(props.settings.footerHtml);
 const favicon = ref(props.settings.head.favicon ?? "");
 const analyticsScriptUrl = ref(props.settings.head.analytics?.scriptUrl ?? "");
@@ -74,10 +56,7 @@ function applyDraftFrom(source: SiteSettings) {
   defaultTheme.value = source.defaultTheme;
   codeTheme.value = source.codeTheme;
   slugStrategy.value = source.slugStrategy;
-  captionMode.value = source.captionMode;
-  captionLines.value = source.captionLines;
-  captionCategory.value = source.captionCategory;
-  captionFallback.value = source.captionFallback;
+  caption.value = source.caption;
   footerHtml.value = source.footerHtml;
   favicon.value = source.head.favicon ?? "";
   analyticsScriptUrl.value = source.head.analytics?.scriptUrl ?? "";
@@ -119,10 +98,7 @@ const dirty = computed(
     defaultTheme.value !== baseline.value.defaultTheme ||
     codeTheme.value !== baseline.value.codeTheme ||
     slugStrategy.value !== baseline.value.slugStrategy ||
-    captionMode.value !== baseline.value.captionMode ||
-    captionLines.value !== baseline.value.captionLines ||
-    captionCategory.value !== baseline.value.captionCategory ||
-    captionFallback.value !== baseline.value.captionFallback ||
+    caption.value !== baseline.value.caption ||
     footerHtml.value !== baseline.value.footerHtml ||
     rssFullText.value !== baseline.value.rssFullText,
 );
@@ -195,12 +171,7 @@ async function handleSubmit() {
   if (defaultTheme.value !== baseline.value.defaultTheme) patch.defaultTheme = defaultTheme.value;
   if (codeTheme.value !== baseline.value.codeTheme) patch.codeTheme = codeTheme.value;
   if (slugStrategy.value !== baseline.value.slugStrategy) patch.slugStrategy = slugStrategy.value;
-  if (captionMode.value !== baseline.value.captionMode) patch.captionMode = captionMode.value;
-  if (captionLines.value !== baseline.value.captionLines) patch.captionLines = captionLines.value;
-  if (captionCategory.value !== baseline.value.captionCategory)
-    patch.captionCategory = captionCategory.value;
-  if (captionFallback.value !== baseline.value.captionFallback)
-    patch.captionFallback = captionFallback.value;
+  if (caption.value !== baseline.value.caption) patch.caption = caption.value;
   if (footerHtml.value !== baseline.value.footerHtml) patch.footerHtml = footerHtml.value;
   if (rssFullText.value !== baseline.value.rssFullText) patch.rssFullText = rssFullText.value;
 
@@ -346,52 +317,8 @@ const lockedHint = computed(() =>
             </select>
           </Field>
 
-          <Field :label="t(locale, 'settingsEpigraphMode')" html-for="settings-caption-mode">
-            <select id="settings-caption-mode" v-model="captionMode">
-              <option value="fixed">{{ t(locale, "settingsEpigraphFixed") }}</option>
-              <option value="random">{{ t(locale, "settingsEpigraphRandom") }}</option>
-              <option value="hitokoto">{{ t(locale, "settingsEpigraphHitokoto") }}</option>
-            </select>
-          </Field>
-
-          <Field
-            v-if="captionMode === 'hitokoto'"
-            :label="t(locale, 'hitokotoCategory')"
-            html-for="settings-caption-category"
-          >
-            <select id="settings-caption-category" v-model="captionCategory">
-              <option v-for="code in HITOKOTO_CATEGORIES" :key="code" :value="code">
-                {{ code ? `${t(locale, `quoteCategory_${code}`)} · ${code}` : t(locale, "all") }}
-              </option>
-            </select>
-          </Field>
-
-          <Field
-            v-if="captionMode === 'fixed' || captionMode === 'random'"
-            :label="t(locale, 'settingsEpigraphLines')"
-            html-for="settings-caption-lines"
-            span-all
-          >
-            <textarea
-              id="settings-caption-lines"
-              v-model="captionLines"
-              rows="4"
-              maxlength="6000"
-            />
-          </Field>
-
-          <Field
-            v-if="captionMode === 'hitokoto'"
-            :label="t(locale, 'settingsEpigraphFallback')"
-            html-for="settings-caption-fallback"
-            span-all
-          >
-            <input
-              id="settings-caption-fallback"
-              v-model="captionFallback"
-              type="text"
-              maxlength="200"
-            >
+          <Field :label="t(locale, 'settingsCaption')" html-for="settings-caption" span-all>
+            <input id="settings-caption" v-model="caption" type="text" maxlength="300">
           </Field>
 
           <Field

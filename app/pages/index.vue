@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import type { PublicHomeResponse } from "#shared/contracts";
 import { t, tf } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
 import PostStream from "~/components/public/PostStream.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
+import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 
 definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
-const { ready, site, locale } = usePublicSite();
+const { site, locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const pageParam = computed(() => {
@@ -17,20 +19,17 @@ const pageParam = computed(() => {
   return Number.isSafeInteger(raw) && raw > 1 ? raw : 1;
 });
 
-const [, { data, error, pending, refresh }] = await Promise.all([
-  ready,
-  useAsyncData<PublicHomeResponse>(
-    () => `public-home-${pageParam.value}`,
-    () =>
-      requestFetch<PublicHomeResponse>("/api/public/home", {
-        query: pageParam.value > 1 ? { page: pageParam.value } : undefined,
-      }),
-    {
-      watch: [pageParam],
-      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
-    },
-  ),
-]);
+const { data, error, pending, refresh } = await useAsyncData<PublicHomeResponse>(
+  () => `public-home-${pageParam.value}`,
+  () =>
+    requestFetch<PublicHomeResponse>("/api/public/home", {
+      query: pageParam.value > 1 ? { page: pageParam.value } : undefined,
+    }),
+  {
+    watch: [pageParam],
+    getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+  },
+);
 checkListingError(error.value);
 
 watch(pageParam, () => {

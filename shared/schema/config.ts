@@ -125,22 +125,6 @@ export type SlugStrategy = z.infer<typeof slugStrategySchema>;
 export const codeThemeSchema = z.enum(["vitesse", "github", "catppuccin", "one", "monochrome"]);
 export type CodeTheme = z.infer<typeof codeThemeSchema>;
 
-export const captionCategorySchema = z.enum([
-  "",
-  "a",
-  "b",
-  "c",
-  "d",
-  "e",
-  "f",
-  "g",
-  "h",
-  "i",
-  "j",
-  "k",
-  "l",
-]);
-
 const clearableFavicon = z
   .union([http, z.string().regex(/^\/(?!\/)[^\\\s]*$/), z.literal(""), z.null()])
   .optional();
@@ -313,10 +297,7 @@ export const siteSettingsSchema = z.strictObject({
   defaultTheme: z.enum(["system", "light", "dark"]).default("system"),
   codeTheme: codeThemeSchema.default("vitesse"),
   slugStrategy: slugStrategySchema.default("short-id"),
-  captionMode: z.enum(["fixed", "random", "hitokoto"]).default("fixed"),
-  captionLines: z.string().max(6000).default(""),
-  captionCategory: captionCategorySchema.default("i"),
-  captionFallback: z.string().max(200).default(""),
+  caption: z.string().max(300).default(""),
   author: z.string().max(100).default(""),
   startedAt: z.union([z.literal(""), z.iso.date()]).default(""),
   footerHtml: z.string().max(8000).default(""),
@@ -334,10 +315,7 @@ export const updateSiteSettingsSchema = z.strictObject({
   defaultTheme: z.enum(["system", "light", "dark"]).optional(),
   codeTheme: codeThemeSchema.optional(),
   slugStrategy: slugStrategySchema.optional(),
-  captionMode: z.enum(["fixed", "random", "hitokoto"]).optional(),
-  captionLines: z.string().max(6000).optional(),
-  captionCategory: captionCategorySchema.optional(),
-  captionFallback: z.string().max(200).optional(),
+  caption: z.string().max(300).optional(),
   author: z.string().max(100).optional(),
   startedAt: z.union([z.literal(""), z.iso.date()]).optional(),
   footerHtml: z.string().max(4000).optional(),
