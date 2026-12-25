@@ -20,7 +20,8 @@ export default defineNuxtConfig({
     entryImportMap: false,
     defaults: {
       nuxtLink: {
-        prefetchOn: { visibility: false, interaction: true },
+        // Keep Nuxt's createInlineLinkVNode fast path (interaction prefetch disables it) while eliminating viewport prefetch storms.
+        prefetch: false,
       },
     },
   },

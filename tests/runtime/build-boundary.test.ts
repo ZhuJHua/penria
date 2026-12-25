@@ -504,6 +504,7 @@ interface ManifestResource {
   resourceType?: string;
   file?: string;
   isEntry?: boolean;
+  dynamicImports?: string[];
 }
 
 interface PrecomputedManifest {
@@ -511,6 +512,7 @@ interface PrecomputedManifest {
     string,
     {
       scripts?: Record<string, ManifestResource>;
+      styles?: Record<string, ManifestResource>;
       preload?: Record<string, ManifestResource>;
     }
   >;
@@ -605,6 +607,35 @@ describe.skipIf(!HAS_BUILT_CLIENT)(
         /@shikijs|\bshiki\b/i.test(readFileSync(join(NUXT_CLIENT_DIR, file), "utf8")),
       );
       expect(shikiLeaks).toEqual([]);
+    });
+
+    it("excludes admin, setup, and MotifStage from entry dynamicImports and scopes prose CSS to prose routes", async () => {
+      const loaded = (await import(pathToFileURL(CLIENT_MANIFEST_PATH).href)) as {
+        default: PrecomputedManifest;
+      };
+      const deps = loaded.default.dependencies;
+
+      const entryScript = Object.values(deps)
+        .flatMap((entry) => Object.values(entry.scripts ?? {}))
+        .find((item) => item.isEntry);
+      expect(entryScript).toBeDefined();
+
+      const dynamicImports = entryScript?.dynamicImports ?? [];
+      expect(dynamicImports).toContain("layouts/public.vue");
+      expect(dynamicImports).not.toContain("layouts/admin.vue");
+      expect(dynamicImports).not.toContain("layouts/setup.vue");
+      expect(dynamicImports).not.toContain("components/public/motif/MotifStage.vue");
+
+      const styleFiles = (key: string) =>
+        Object.values(deps[key]?.styles ?? {})
+          .map((item) => item.file)
+          .filter((file): file is string => Boolean(file));
+
+      const hasProseCss = (key: string) =>
+        styleFiles(key).some((file) => /^prose\..*\.css$/.test(file));
+      expect(hasProseCss("pages/index.vue")).toBe(false);
+      expect(hasProseCss("pages/posts/[slug].vue")).toBe(true);
+      expect(hasProseCss("pages/moments.vue")).toBe(true);
     });
   },
 );

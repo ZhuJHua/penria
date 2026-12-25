@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, Menu, Search } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import { msUntilNextMotifDay } from "#shared/lib/motif";
+import { clearPendingMotifBurst } from "~/components/public/motif/burst";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
@@ -28,6 +29,10 @@ const { cycleTheme, toggleLocale, refreshReferenceTime } = siteStore;
 useSystemThemeSync();
 
 const MotifStage = defineAsyncComponent(() => import("~/components/public/motif/MotifStage.vue"));
+
+watch(effectiveMotif, () => {
+  clearPendingMotifBurst();
+});
 
 const searchModalRef = ref<{ open: () => void } | null>(null);
 const drawerRef = ref<{ closeAndRun: (afterClose?: () => void) => void } | null>(null);
@@ -90,6 +95,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleKeydown);
   clearMotifDayTimer();
+  clearPendingMotifBurst();
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 

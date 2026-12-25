@@ -46,10 +46,6 @@ interface CalmBox {
   factor: number;
 }
 
-type IdleHandle =
-  | { kind: "idle"; id: number }
-  | { kind: "timeout"; id: ReturnType<typeof setTimeout> };
-
 const DENSITY_PRESETS: Record<MotifDensity, DensityPreset> = {
   subtle: {
     countDesktop: 22,
@@ -79,7 +75,6 @@ const BURST_COUNT = 14;
 const MAX_CANVAS_DPR = 1.5;
 // Pacing timer before rAF yields ~30fps on 60/90/120Hz screens without waking rAF on skipped frames.
 const AMBIENT_TIMER_MS = 26;
-const BURST_FRAME_MS = 15;
 const MAX_DT = 3.5;
 const IDLE_TIMEOUT_MS = 1500;
 const IDLE_FALLBACK_MS = 200;
@@ -110,35 +105,22 @@ let frameTimer: ReturnType<typeof setTimeout> | null = null;
 let measureRafId = 0;
 let resizeRafId = 0;
 let lastFrameTime = 0;
-let idleHandle: IdleHandle | null = null;
-let stageStarted = false;
-let unmounted = false;
+let cancelIdle: (() => void) | null = null;
+let canvasListenersAttached = false;
+let loadingMotif: MotifId | null = null;
 let loadToken = 0;
 let pendingBurst: MotifBurstOrigin | null = null;
 let reducedMotionQuery: MediaQueryList | null = null;
 let mainObserver: MutationObserver | null = null;
 let unsubscribeBurst: (() => void) | null = null;
 
-function scheduleIdle(callback: () => void): IdleHandle {
+function scheduleIdle(callback: () => void): () => void {
   if (typeof window.requestIdleCallback === "function") {
-    return {
-      kind: "idle",
-      id: window.requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS }),
-    };
+    const id = window.requestIdleCallback(callback, { timeout: IDLE_TIMEOUT_MS });
+    return () => window.cancelIdleCallback(id);
   }
-  return {
-    kind: "timeout",
-    id: setTimeout(callback, IDLE_FALLBACK_MS),
-  };
-}
-
-function cancelIdle(handle: IdleHandle | null) {
-  if (!handle) return;
-  if (handle.kind === "idle") {
-    window.cancelIdleCallback(handle.id);
-  } else {
-    clearTimeout(handle.id);
-  }
+  const id = setTimeout(callback, IDLE_FALLBACK_MS);
+  return () => clearTimeout(id);
 }
 
 function getCanvasDpr(): number {
@@ -155,7 +137,7 @@ function pickParticleRule(rules: readonly MotifParticleRule[]): MotifParticleRul
   return rules[0]!;
 }
 
-function bakeSprites(theme: MotifStageTheme, dpr: number): boolean {
+function bakeSprites(theme: MotifStageTheme, dpr: number) {
   spriteCache.clear();
   const isDark = props.resolvedTheme === "dark";
   const spritePx = Math.max(1, Math.round(64 * dpr));
@@ -169,18 +151,8 @@ function bakeSprites(theme: MotifStageTheme, dpr: number): boolean {
     painter.draw(ctx, isDark);
     spriteCache.set(painter.id, offscreen);
   }
-  if (spriteCache.size === 0) {
-    lastDpr = 0;
-    particles = [];
-    burstParticles = [];
-    stopLoop();
-    clearCanvas();
-    canvasReady.value = false;
-    return false;
-  }
   lastDpr = dpr;
-  canvasReady.value = true;
-  return true;
+  canvasReady.value = spriteCache.size > 0;
 }
 
 function measureCalmBox() {
@@ -295,14 +267,16 @@ function spawnBurst(origin: MotifBurstOrigin) {
 
 function handleBurst(origin: MotifBurstOrigin) {
   if (prefersReducedMotion) return;
-  if (!stageStarted || !stageTheme.value) {
-    pendingBurst = origin;
-    cancelIdle(idleHandle);
-    idleHandle = null;
-    activateStage();
+  if (stageTheme.value?.id === props.motif) {
+    spawnBurst(origin);
     return;
   }
-  spawnBurst(origin);
+  pendingBurst = origin;
+  cancelIdle?.();
+  cancelIdle = null;
+  if (loadingMotif !== props.motif) {
+    void loadTheme(props.motif);
+  }
 }
 
 function clearCanvas() {
@@ -339,7 +313,9 @@ function syncCanvasSize(reseed: boolean) {
   }
 
   const needsBake = dprChanged || spriteCache.size === 0;
-  if (needsBake && !bakeSprites(theme, dpr)) return;
+  if (needsBake) {
+    bakeSprites(theme, dpr);
+  }
 
   if (reseed || needsBake || Math.abs(w - lastSeedWidth) > 80) {
     lastSeedWidth = w;
@@ -495,16 +471,71 @@ function tick(now: number) {
   rafId = 0;
   if (!canvasCtx || document.visibilityState === "hidden") return;
 
-  if (burstParticles.length > 0 && lastFrameTime > 0 && now - lastFrameTime < BURST_FRAME_MS) {
-    rafId = window.requestAnimationFrame(tick);
-    return;
-  }
-
   const dt = lastFrameTime > 0 ? Math.min(MAX_DT, (now - lastFrameTime) / 16.667) : 1;
   lastFrameTime = now;
 
   renderFrame(dt);
   scheduleNextFrame();
+}
+
+function attachCanvasListeners() {
+  if (canvasListenersAttached) return;
+  canvasListenersAttached = true;
+  window.addEventListener("resize", handleResize);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+  const mainEl = document.getElementById("main");
+  if (mainEl && typeof MutationObserver === "function") {
+    mainObserver = new MutationObserver(scheduleMeasureCalmBox);
+    mainObserver.observe(mainEl, { childList: true });
+  }
+}
+
+function detachCanvasListeners() {
+  canvasListenersAttached = false;
+  if (measureRafId) {
+    window.cancelAnimationFrame(measureRafId);
+    measureRafId = 0;
+  }
+  if (resizeRafId) {
+    window.cancelAnimationFrame(resizeRafId);
+    resizeRafId = 0;
+  }
+  window.removeEventListener("resize", handleResize);
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
+  mainObserver?.disconnect();
+  mainObserver = null;
+}
+
+function teardownCanvas() {
+  detachCanvasListeners();
+  particles = [];
+  burstParticles = [];
+  spriteCache.clear();
+  lastDpr = 0;
+  stopLoop();
+  clearCanvas();
+  canvasReady.value = false;
+}
+
+function clearStageVisuals() {
+  stageTheme.value = null;
+  teardownCanvas();
+}
+
+function initCanvasForTheme() {
+  if (prefersReducedMotion || !stageTheme.value) return;
+  canvasCtx ??= canvasRef.value?.getContext("2d") ?? null;
+  if (!canvasCtx) return;
+
+  attachCanvasListeners();
+  spriteCache.clear();
+  syncCanvasSize(true);
+
+  if (pendingBurst) {
+    const origin = pendingBurst;
+    pendingBurst = null;
+    spawnBurst(origin);
+  }
 }
 
 function handleResize() {
@@ -527,65 +558,40 @@ function handleReducedMotionChange(event: MediaQueryListEvent) {
   prefersReducedMotion = event.matches;
   if (prefersReducedMotion) {
     pendingBurst = null;
-    burstParticles = [];
-    particles = [];
-    spriteCache.clear();
-    lastDpr = 0;
-    stopLoop();
-    clearCanvas();
-    canvasReady.value = false;
+    teardownCanvas();
   } else if (stageTheme.value) {
-    canvasCtx ??= canvasRef.value?.getContext("2d") ?? null;
-    if (canvasCtx) syncCanvasSize(true);
+    initCanvasForTheme();
+  } else if (!cancelIdle && loadingMotif !== props.motif) {
+    void loadTheme(props.motif);
   }
 }
 
 async function loadTheme(motif: MotifId) {
   const token = ++loadToken;
+  loadingMotif = motif;
   let loaded: MotifStageTheme;
   try {
     loaded = await loadMotifStageTheme(motif);
   } catch {
+    if (token !== loadToken) return;
+    loadingMotif = null;
+    pendingBurst = null;
+    clearStageVisuals();
     return;
   }
-  if (unmounted || token !== loadToken) return;
+  if (token !== loadToken) return;
 
+  loadingMotif = null;
   stageTheme.value = loaded;
-  if (prefersReducedMotion) return;
-
-  canvasCtx ??= canvasRef.value?.getContext("2d") ?? null;
-  if (!canvasCtx) return;
-
-  spriteCache.clear();
-  syncCanvasSize(true);
-
-  if (pendingBurst) {
-    const origin = pendingBurst;
-    pendingBurst = null;
-    spawnBurst(origin);
-  }
-}
-
-function activateStage() {
-  if (stageStarted || unmounted) return;
-  stageStarted = true;
-
-  window.addEventListener("resize", handleResize);
-  document.addEventListener("visibilitychange", handleVisibilityChange);
-  const mainEl = document.getElementById("main");
-  if (mainEl && typeof MutationObserver === "function") {
-    mainObserver = new MutationObserver(scheduleMeasureCalmBox);
-    mainObserver.observe(mainEl, { childList: true });
-  }
-
-  void loadTheme(props.motif);
+  initCanvasForTheme();
 }
 
 watch(
   () => props.motif,
   (nextMotif) => {
-    if (!stageStarted) return;
-    burstParticles = [];
+    pendingBurst = null;
+    if (cancelIdle) return;
+    clearStageVisuals();
     void loadTheme(nextMotif);
   },
 );
@@ -594,9 +600,12 @@ watch(
   () => props.resolvedTheme,
   () => {
     if (!canvasCtx || !stageTheme.value || prefersReducedMotion) return;
-    const hadSprites = spriteCache.size > 0;
-    if (!bakeSprites(stageTheme.value, getCanvasDpr())) return;
-    if (!hadSprites) rebuildParticles();
+    if (getCanvasDpr() !== lastDpr) {
+      spriteCache.clear();
+      syncCanvasSize(false);
+      return;
+    }
+    bakeSprites(stageTheme.value, lastDpr);
     renderFrame(0);
   },
 );
@@ -613,9 +622,9 @@ watch(
 watch(
   () => route.fullPath,
   async () => {
-    if (!canvasCtx || prefersReducedMotion) return;
+    if (!canvasListenersAttached || !canvasCtx || prefersReducedMotion) return;
     await nextTick();
-    if (!canvasCtx || unmounted) return;
+    if (!canvasListenersAttached || !canvasCtx) return;
     scheduleMeasureCalmBox();
   },
 );
@@ -626,39 +635,24 @@ onMounted(() => {
   reducedMotionQuery.addEventListener("change", handleReducedMotionChange);
   unsubscribeBurst = onMotifBurst(handleBurst);
 
-  idleHandle = scheduleIdle(() => {
-    idleHandle = null;
-    activateStage();
-  });
+  if (loadingMotif === null && !stageTheme.value) {
+    cancelIdle = scheduleIdle(() => {
+      cancelIdle = null;
+      void loadTheme(props.motif);
+    });
+  }
 });
 
 onBeforeUnmount(() => {
-  unmounted = true;
   loadToken++;
-  cancelIdle(idleHandle);
-  idleHandle = null;
-  stopLoop();
-  if (measureRafId) {
-    window.cancelAnimationFrame(measureRafId);
-    measureRafId = 0;
-  }
-  if (resizeRafId) {
-    window.cancelAnimationFrame(resizeRafId);
-    resizeRafId = 0;
-  }
-  if (stageStarted) {
-    window.removeEventListener("resize", handleResize);
-    document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }
-  reducedMotionQuery?.removeEventListener("change", handleReducedMotionChange);
-  mainObserver?.disconnect();
-  mainObserver = null;
-  unsubscribeBurst?.();
-  canvasCtx = null;
+  loadingMotif = null;
+  cancelIdle?.();
+  cancelIdle = null;
   pendingBurst = null;
-  spriteCache.clear();
-  particles = [];
-  burstParticles = [];
+  reducedMotionQuery?.removeEventListener("change", handleReducedMotionChange);
+  unsubscribeBurst?.();
+  teardownCanvas();
+  canvasCtx = null;
 });
 </script>
 

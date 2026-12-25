@@ -4,7 +4,7 @@ import type { MotifId } from "#shared/schema";
 export const MOTIF_SEAL_SVGS: Readonly<Record<MotifId, string>> = {
   christmas: `<svg viewBox="0 0 22 22" class="size-[19px]" fill="none">
     <path d="M11 14.2C6.8 14 3.6 11 3.2 6.8c4-.4 7 2.1 7.8 7.4Z" fill="#208368"/>
-    <path d="M11 14.2c4.2-.2 7.4-3.2 7.8-7.4-4-.4 7 2.1-7.8 7.4Z" fill="#29a383"/>
+    <path d="M11 14.2c4.2-.2 7.4-3.2 7.8-7.4-4-.4-7 2.1-7.8 7.4Z" fill="#29a383"/>
     <circle cx="9.3" cy="14.5" r="2.1" fill="#e5484d"/>
     <circle cx="12.6" cy="14.8" r="1.9" fill="#ce2c31"/>
     <path d="M11 2.2l.65 1.95 1.95.65-1.95.65L11 7.4l-.65-1.95-1.95-.65 1.95-.65z" fill="#e9b432"/>
