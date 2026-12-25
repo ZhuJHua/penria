@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type Locale, t, tf } from "#shared/i18n";
-import type { MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
 import { useSiteStore } from "~/stores/site";
 import { emitMotifBurst } from "./burst";
 import { MOTIF_SEAL_SVGS } from "./icons";

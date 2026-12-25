@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
 import { MOTIF_FLEURON_SVGS } from "./icons";
 
 const props = defineProps<{

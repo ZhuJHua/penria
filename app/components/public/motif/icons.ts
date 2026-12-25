@@ -1,4 +1,4 @@
-import type { MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
 
 /** Frameless 22x22 masthead emblem SVG markup */
 export const MOTIF_SEAL_SVGS: Readonly<Record<MotifId, string>> = {

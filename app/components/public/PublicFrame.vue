@@ -3,7 +3,6 @@ import { ArrowLeft, ArrowUpRight, Menu, Search } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import { msUntilNextMotifDay } from "#shared/lib/motif";
-import { clearPendingMotifBurst, onUnclaimedMotifBurst } from "~/components/public/motif/burst";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
@@ -28,29 +27,7 @@ const { site, navigation, sidebar, locale, theme, resolvedTheme, effectiveMotif,
 const { cycleTheme, toggleLocale, refreshReferenceTime } = siteStore;
 useSystemThemeSync();
 
-const stageLoadFailed = ref(false);
-const stageRetryKey = ref(0);
-
-const MotifStage = defineAsyncComponent({
-  loader: () => import("~/components/public/motif/MotifStage.vue"),
-  errorComponent: () => null,
-  onError(_error, _retry, fail) {
-    stageLoadFailed.value = true;
-    clearPendingMotifBurst();
-    fail();
-  },
-});
-
-function retryFailedStage() {
-  if (!stageLoadFailed.value) return;
-  stageLoadFailed.value = false;
-  stageRetryKey.value++;
-}
-
-watch(effectiveMotif, () => {
-  clearPendingMotifBurst();
-  retryFailedStage();
-});
+const MotifStage = defineAsyncComponent(() => import("~/components/public/motif/MotifStage.vue"));
 
 const searchModalRef = ref<{ open: () => void } | null>(null);
 const drawerRef = ref<{ closeAndRun: (afterClose?: () => void) => void } | null>(null);
@@ -104,7 +81,6 @@ function handleVisibilityChange() {
 onMounted(() => {
   window.addEventListener("keydown", handleKeydown);
   if (!props.isError) {
-    onUnclaimedMotifBurst(retryFailedStage);
     refreshReferenceTime();
     scheduleMotifDayRollover();
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -114,10 +90,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleKeydown);
   clearMotifDayTimer();
-  if (!props.isError) {
-    onUnclaimedMotifBurst(null);
-    clearPendingMotifBurst();
-  }
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 
@@ -129,7 +101,6 @@ const mobileIconBtnClass =
   <ClientOnly>
     <MotifStage
       v-if="!props.isError && effectiveMotif"
-      :key="stageRetryKey"
       :motif="effectiveMotif"
       :density="motifDensity"
       :resolved-theme="resolvedTheme"

@@ -1,5 +1,5 @@
 import { normalizeManualFontFamily, parseCustomFontFamilyList } from "../lib/fonts";
-import { MOTIF_IDS, type MotifId } from "../lib/motif";
+import { MOTIF_IDS } from "../lib/motif";
 import { z } from "./zod";
 
 const http = z.httpUrl();
@@ -180,8 +180,6 @@ export const fontNamedInstanceSchema = z.strictObject({
 });
 export type FontNamedInstance = z.infer<typeof fontNamedInstanceSchema>;
 
-export { normalizeManualFontFamily, parseCustomFontFamilyList };
-
 const manualFontFamilySchema = z
   .string()
   .trim()
@@ -247,7 +245,6 @@ export const reuseFontSchema = z.strictObject({
 });
 export type ReuseFontInput = z.infer<typeof reuseFontSchema>;
 
-export { MOTIF_IDS, type MotifId };
 export const motifIdSchema = z.enum(MOTIF_IDS);
 
 export const MOTIF_MODES = ["auto", "manual", "off"] as const;

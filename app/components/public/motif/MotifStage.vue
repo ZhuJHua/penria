@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { MotifDensity, MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
+import type { MotifDensity } from "#shared/schema";
 import { onMotifBurst } from "./burst";
 import { loadMotifStageTheme } from "./registry";
 import type { MotifBurstOrigin, MotifParticleRule, MotifStageTheme } from "./types";
@@ -107,9 +108,7 @@ let resizeRafId = 0;
 let lastFrameTime = 0;
 let cancelIdle: (() => void) | null = null;
 let canvasListenersAttached = false;
-let loadingMotif: MotifId | null = null;
 let loadToken = 0;
-let pendingBurst: MotifBurstOrigin | null = null;
 let reducedMotionQuery: MediaQueryList | null = null;
 let mainObserver: MutationObserver | null = null;
 let unsubscribeBurst: (() => void) | null = null;
@@ -151,17 +150,8 @@ function bakeSprites(theme: MotifStageTheme, dpr: number) {
     painter.draw(ctx, isDark);
     spriteCache.set(painter.id, offscreen);
   }
-  if (spriteCache.size === 0) {
-    lastDpr = 0;
-    particles = [];
-    burstParticles = [];
-    stopLoop();
-    clearCanvas();
-    canvasReady.value = false;
-    return;
-  }
   lastDpr = dpr;
-  canvasReady.value = true;
+  canvasReady.value = spriteCache.size > 0;
 }
 
 function measureCalmBox() {
@@ -231,13 +221,7 @@ function spawnParticle(
 function rebuildParticles() {
   const theme = stageTheme.value;
   const preset = DENSITY_PRESETS[props.density];
-  if (
-    !canvasCtx ||
-    !theme ||
-    spriteCache.size === 0 ||
-    prefersReducedMotion ||
-    viewportWidth <= 0
-  ) {
+  if (!canvasCtx || !theme || prefersReducedMotion || viewportWidth <= 0) {
     particles = [];
     burstParticles = [];
     stopLoop();
@@ -253,7 +237,7 @@ function rebuildParticles() {
 
 function spawnBurst(origin: MotifBurstOrigin) {
   const theme = stageTheme.value;
-  if (!canvasCtx || !theme || spriteCache.size === 0 || prefersReducedMotion) return;
+  if (!canvasCtx || !theme || prefersReducedMotion) return;
 
   for (let i = 0; i < BURST_COUNT; i++) {
     const spec = pickParticleRule(theme.particles);
@@ -275,22 +259,12 @@ function spawnBurst(origin: MotifBurstOrigin) {
 }
 
 function handleBurst(origin: MotifBurstOrigin) {
-  if (prefersReducedMotion) {
-    if (!stageTheme.value && loadingMotif !== props.motif) {
-      cancelIdle?.();
-      cancelIdle = null;
-      void loadTheme(props.motif);
-    }
-    return;
-  }
+  if (prefersReducedMotion) return;
   if (stageTheme.value?.id === props.motif) {
     spawnBurst(origin);
-    return;
-  }
-  pendingBurst = origin;
-  cancelIdle?.();
-  cancelIdle = null;
-  if (loadingMotif !== props.motif) {
+  } else if (cancelIdle) {
+    cancelIdle();
+    cancelIdle = null;
     void loadTheme(props.motif);
   }
 }
@@ -331,7 +305,6 @@ function syncCanvasSize(reseed: boolean) {
   const needsBake = dprChanged || spriteCache.size === 0;
   if (needsBake) {
     bakeSprites(theme, dpr);
-    if (spriteCache.size === 0) return;
   }
 
   if (reseed || needsBake || Math.abs(w - lastSeedWidth) > 80) {
@@ -380,7 +353,7 @@ function scheduleNextFrame() {
 }
 
 function ensureLoop() {
-  if (!canvasCtx || spriteCache.size === 0 || document.visibilityState === "hidden") return;
+  if (!canvasCtx || document.visibilityState === "hidden") return;
   if (particles.length === 0 && burstParticles.length === 0) return;
   if (rafId) return;
   if (frameTimer !== null) {
@@ -547,12 +520,6 @@ function initCanvasForTheme() {
   attachCanvasListeners();
   spriteCache.clear();
   syncCanvasSize(true);
-
-  if (pendingBurst) {
-    const origin = pendingBurst;
-    pendingBurst = null;
-    spawnBurst(origin);
-  }
 }
 
 function handleResize() {
@@ -574,31 +541,22 @@ function handleVisibilityChange() {
 function handleReducedMotionChange(event: MediaQueryListEvent) {
   prefersReducedMotion = event.matches;
   if (prefersReducedMotion) {
-    pendingBurst = null;
     teardownCanvas();
   } else if (stageTheme.value) {
     initCanvasForTheme();
-  } else if (!cancelIdle && loadingMotif !== props.motif) {
-    void loadTheme(props.motif);
   }
 }
 
 async function loadTheme(motif: MotifId) {
   const token = ++loadToken;
-  loadingMotif = motif;
   let loaded: MotifStageTheme;
   try {
     loaded = await loadMotifStageTheme(motif);
   } catch {
-    if (token !== loadToken) return;
-    loadingMotif = null;
-    pendingBurst = null;
-    clearStageVisuals();
     return;
   }
   if (token !== loadToken) return;
 
-  loadingMotif = null;
   stageTheme.value = loaded;
   initCanvasForTheme();
 }
@@ -606,7 +564,6 @@ async function loadTheme(motif: MotifId) {
 watch(
   () => props.motif,
   (nextMotif) => {
-    pendingBurst = null;
     if (cancelIdle) return;
     clearStageVisuals();
     void loadTheme(nextMotif);
@@ -623,8 +580,6 @@ watch(
       return;
     }
     bakeSprites(stageTheme.value, lastDpr);
-    if (spriteCache.size === 0) return;
-    if (particles.length === 0) rebuildParticles();
     renderFrame(0);
   },
 );
@@ -654,20 +609,16 @@ onMounted(() => {
   reducedMotionQuery.addEventListener("change", handleReducedMotionChange);
   unsubscribeBurst = onMotifBurst(handleBurst);
 
-  if (loadingMotif === null && !stageTheme.value) {
-    cancelIdle = scheduleIdle(() => {
-      cancelIdle = null;
-      void loadTheme(props.motif);
-    });
-  }
+  cancelIdle = scheduleIdle(() => {
+    cancelIdle = null;
+    void loadTheme(props.motif);
+  });
 });
 
 onBeforeUnmount(() => {
   loadToken++;
-  loadingMotif = null;
   cancelIdle?.();
   cancelIdle = null;
-  pendingBurst = null;
   reducedMotionQuery?.removeEventListener("change", handleReducedMotionChange);
   unsubscribeBurst?.();
   teardownCanvas();

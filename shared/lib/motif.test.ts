@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../i18n";
-import { MOTIF_IDS } from "../schema";
 import {
   buildMotifCssVars,
   DEFAULT_SITE_MOTIF,
   MOTIF_CATALOG,
+  MOTIF_IDS,
   MOTIF_LIST,
   matchesMotifSchedule,
   msUntilNextMotifDay,

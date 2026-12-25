@@ -1,4 +1,4 @@
-import type { MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
 import type { MotifStageTheme } from "./types";
 
 const MOTIF_STAGE_LOADERS: Readonly<Record<MotifId, () => Promise<MotifStageTheme>>> = {

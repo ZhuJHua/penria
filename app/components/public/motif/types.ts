@@ -1,4 +1,4 @@
-import type { MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
 
 export interface MotifSpritePainter {
   id: string;
