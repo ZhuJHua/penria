@@ -71,11 +71,6 @@ const DENSITY_PRESETS: Record<MotifDensity, DensityPreset> = {
 
 const CALM_FEATHER_PX = 32;
 const BURST_COUNT = 14;
-const CALM_TARGETS: readonly [string, number][] = [
-  ["#main .penria-prose", 0.18],
-  ["#main article", 0.24],
-  ["#main > div", 0.24],
-];
 
 const props = defineProps<{
   motif: MotifId;
@@ -143,7 +138,9 @@ function bakeSprites(dpr: number): boolean {
 }
 
 function measureCalmBox() {
-  for (const [selector, factor] of CALM_TARGETS) {
+  const isProse = Boolean(document.querySelector("#main .penria-prose"));
+  const factor = isProse ? 0.18 : 0.24;
+  for (const selector of ["#main [data-public-columns]", "#main .penria-prose", "#main > div"]) {
     const rect = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
     if (rect && rect.width > 0) {
       calmBox = { left: rect.left, right: rect.right, factor };
@@ -479,7 +476,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="motif-corner pointer-events-none fixed top-3 left-3 z-10 select-none opacity-20 transition-opacity duration-300 sm:top-4 sm:left-5 xl:opacity-85"
+    class="motif-corner pointer-events-none fixed top-4 left-5 z-10 hidden select-none opacity-85 xl:block"
     aria-hidden="true"
     v-html="theme.cornerSvg"
   />

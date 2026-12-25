@@ -21,6 +21,7 @@ const openSearch = inject(OPEN_SEARCH_KEY, () => {});
 
 <template>
   <div
+    data-public-columns
     class="mx-auto grid min-w-0 max-w-(--stream) grid-cols-1 items-start gap-8 lg:max-w-(--home-measure) lg:grid-cols-[minmax(0,var(--stream))_var(--bookmark-rail)] lg:justify-between lg:gap-10"
   >
     <div class="min-w-0">
