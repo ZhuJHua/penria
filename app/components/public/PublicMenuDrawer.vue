@@ -33,6 +33,7 @@ const emit = defineEmits<{
 const route = useRoute();
 const dialogRef = ref<HTMLDialogElement | null>(null);
 const visible = ref(false);
+const hasOpened = ref(props.open);
 
 let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingAfterClose: (() => void) | null = null;
@@ -140,6 +141,7 @@ watch(
   () => props.open,
   (isOpen) => {
     if (isOpen) {
+      hasOpened.value = true;
       openDrawer();
     } else if (dialogRef.value?.open) {
       requestClose();
@@ -233,7 +235,7 @@ defineExpose({ closeAndRun: requestClose });
       </header>
 
       <div class="-mx-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-1 pb-4">
-        <div class="grid gap-6">
+        <div v-if="hasOpened" class="grid gap-6">
           <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'siteNavigation')">
             <NuxtLink
               v-for="item in primaryItems"

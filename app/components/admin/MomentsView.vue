@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "~/assets/css/prose.css";
 import { Lock, Pin, RefreshCw } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";

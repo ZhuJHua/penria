@@ -5,12 +5,12 @@ import { t, tf } from "#shared/i18n";
 import {
   MOTIF_CATALOG,
   MOTIF_LIST,
+  type MotifId,
   msUntilNextMotifDay,
   resolveActiveMotif,
 } from "#shared/lib/motif";
 import type {
   MotifDensity,
-  MotifId,
   MotifMode,
   SiteMotifSettings,
   SiteSettings,

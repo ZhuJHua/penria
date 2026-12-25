@@ -1,4 +1,4 @@
-import { type MotifSpritePainter, type MotifVisualTheme, traceRoundedRect } from "../types";
+import { type MotifSpritePainter, type MotifStageTheme, traceRoundedRect } from "../types";
 
 const MID_AUTUMN_SPRITES: readonly MotifSpritePainter[] = [
   {
@@ -77,7 +77,7 @@ const MID_AUTUMN_SPRITES: readonly MotifSpritePainter[] = [
   },
 ];
 
-export const midAutumnTheme: MotifVisualTheme = {
+export const midAutumnTheme: MotifStageTheme = {
   id: "mid-autumn",
   cornerSvg: `<svg width="92" height="112" viewBox="0 0 96 116" fill="none">
     <circle cx="48" cy="46" r="28" fill="#f2c14e" fill-opacity="0.16" class="tree-twinkle"/>
@@ -91,18 +91,6 @@ export const midAutumnTheme: MotifVisualTheme = {
     <circle cx="34" cy="23" r="2" fill="#f2be42"/>
     <circle cx="45" cy="34" r="2.4" fill="#ffd45e"/>
     <circle cx="49" cy="31" r="1.9" fill="#f2be42"/>
-  </svg>`,
-  sealSvg: `<svg viewBox="0 0 22 22" class="size-[19px]" fill="none">
-    <circle cx="11" cy="11" r="8" fill="#e6a145" stroke="#cf7f29" stroke-width="1.6" stroke-dasharray="2.2 1.3"/>
-    <circle cx="11" cy="11" r="4.8" stroke="#9c5411" stroke-width="1.1"/>
-    <circle cx="11" cy="11" r="1.5" fill="#9c5411"/>
-  </svg>`,
-  pinSvg: `<svg viewBox="0 0 14 14" class="size-3"><path d="M9.8 2a5 5 0 1 0 2.2 9A4 4 0 0 1 9.8 2Z" fill="currentColor"/></svg>`,
-  fleuronSvg: `<svg viewBox="0 0 56 16" class="h-3.5 w-14" fill="none">
-    <circle cx="28" cy="8" r="4.5" stroke="currentColor" stroke-width="1.25" stroke-dasharray="2 1.2"/>
-    <circle cx="28" cy="8" r="1.4" fill="currentColor"/>
-    <circle cx="15" cy="8" r="1.3" fill="#e9b432"/>
-    <circle cx="41" cy="8" r="1.3" fill="#e9b432"/>
   </svg>`,
   sprites: MID_AUTUMN_SPRITES,
   particles: [

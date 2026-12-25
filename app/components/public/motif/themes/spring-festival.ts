@@ -1,4 +1,4 @@
-import { type MotifSpritePainter, type MotifVisualTheme, traceRoundedRect } from "../types";
+import { type MotifSpritePainter, type MotifStageTheme, traceRoundedRect } from "../types";
 
 const SPRING_FESTIVAL_SPRITES: readonly MotifSpritePainter[] = [
   {
@@ -86,7 +86,7 @@ const SPRING_FESTIVAL_SPRITES: readonly MotifSpritePainter[] = [
   },
 ];
 
-export const springFestivalTheme: MotifVisualTheme = {
+export const springFestivalTheme: MotifStageTheme = {
   id: "spring-festival",
   cornerSvg: `<svg width="88" height="114" viewBox="0 0 92 118" fill="none">
     <path d="M4 22 Q28 28 50 18 Q64 12 76 16" stroke="#6e4b3a" stroke-width="2.4" stroke-linecap="round"/>
@@ -106,18 +106,6 @@ export const springFestivalTheme: MotifVisualTheme = {
     <circle cx="21" cy="21" r="1.4" fill="#ffd363"/>
     <circle cx="68" cy="14" r="3.4" fill="#e35458"/>
     <circle cx="68" cy="14" r="1.1" fill="#ffd363"/>
-  </svg>`,
-  sealSvg: `<svg viewBox="0 0 22 22" class="size-[18px]" fill="none">
-    <rect x="3.5" y="2" width="15" height="18" rx="2.5" fill="#d93b3b"/>
-    <path d="M4.5 6.5 Q11 10.5 17.5 6.5" stroke="#f4c759" stroke-width="1.3"/>
-    <circle cx="11" cy="11.5" r="3" fill="#f4c759"/>
-  </svg>`,
-  pinSvg: `<svg viewBox="0 0 14 14" class="size-3"><rect x="2.2" y="2.2" width="9.6" height="9.6" rx="1.8" stroke="currentColor" stroke-width="1.35"/><circle cx="7" cy="7" r="1.8" fill="currentColor"/></svg>`,
-  fleuronSvg: `<svg viewBox="0 0 56 16" class="h-3.5 w-14" fill="none">
-    <rect x="22.5" y="2.5" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.25"/>
-    <rect x="26" y="6" width="4" height="4" stroke="currentColor" stroke-width="1.1"/>
-    <circle cx="14" cy="8" r="1.4" fill="#e9b432"/>
-    <circle cx="42" cy="8" r="1.4" fill="#e9b432"/>
   </svg>`,
   sprites: SPRING_FESTIVAL_SPRITES,
   particles: [

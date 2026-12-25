@@ -1,34 +1,13 @@
-import type { MotifId } from "#shared/schema";
-import { christmasTheme } from "./themes/christmas";
-import { dragonBoatTheme } from "./themes/dragon-boat";
-import { midAutumnTheme } from "./themes/mid-autumn";
-import { springFestivalTheme } from "./themes/spring-festival";
-import type { MotifBurstOrigin, MotifVisualTheme } from "./types";
+import type { MotifId } from "#shared/lib/motif";
+import type { MotifStageTheme } from "./types";
 
-export const MOTIF_VISUAL_REGISTRY: Readonly<Record<MotifId, MotifVisualTheme>> = {
-  christmas: christmasTheme,
-  "spring-festival": springFestivalTheme,
-  "dragon-boat": dragonBoatTheme,
-  "mid-autumn": midAutumnTheme,
+const MOTIF_STAGE_LOADERS: Readonly<Record<MotifId, () => Promise<MotifStageTheme>>> = {
+  christmas: () => import("./themes/christmas").then((m) => m.christmasTheme),
+  "spring-festival": () => import("./themes/spring-festival").then((m) => m.springFestivalTheme),
+  "dragon-boat": () => import("./themes/dragon-boat").then((m) => m.dragonBoatTheme),
+  "mid-autumn": () => import("./themes/mid-autumn").then((m) => m.midAutumnTheme),
 };
 
-export function getMotifVisualTheme(motif: MotifId): MotifVisualTheme {
-  return MOTIF_VISUAL_REGISTRY[motif];
-}
-
-type MotifBurstListener = (origin: MotifBurstOrigin) => void;
-
-const burstListeners = new Set<MotifBurstListener>();
-
-export function emitMotifBurst(origin: MotifBurstOrigin): void {
-  for (const listener of [...burstListeners]) {
-    listener(origin);
-  }
-}
-
-export function onMotifBurst(listener: MotifBurstListener): () => void {
-  burstListeners.add(listener);
-  return () => {
-    burstListeners.delete(listener);
-  };
+export function loadMotifStageTheme(motif: MotifId): Promise<MotifStageTheme> {
+  return MOTIF_STAGE_LOADERS[motif]();
 }

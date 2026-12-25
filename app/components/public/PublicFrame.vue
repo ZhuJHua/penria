@@ -4,7 +4,6 @@ import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import { msUntilNextMotifDay } from "#shared/lib/motif";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
-import MotifStage from "~/components/public/motif/MotifStage.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
 import SearchModal from "~/components/public/SearchModal.vue";
@@ -27,6 +26,8 @@ const { site, navigation, sidebar, locale, theme, resolvedTheme, effectiveMotif,
   storeToRefs(siteStore);
 const { cycleTheme, toggleLocale, refreshReferenceTime } = siteStore;
 useSystemThemeSync();
+
+const MotifStage = defineAsyncComponent(() => import("~/components/public/motif/MotifStage.vue"));
 
 const searchModalRef = ref<{ open: () => void } | null>(null);
 const drawerRef = ref<{ closeAndRun: (afterClose?: () => void) => void } | null>(null);
@@ -97,12 +98,14 @@ const mobileIconBtnClass =
 </script>
 
 <template>
-  <MotifStage
-    v-if="!props.isError && effectiveMotif"
-    :motif="effectiveMotif"
-    :density="motifDensity"
-    :resolved-theme="resolvedTheme"
-  />
+  <ClientOnly>
+    <MotifStage
+      v-if="!props.isError && effectiveMotif"
+      :motif="effectiveMotif"
+      :density="motifDensity"
+      :resolved-theme="resolvedTheme"
+    />
+  </ClientOnly>
 
   <a
     href="#main"

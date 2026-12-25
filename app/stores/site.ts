@@ -1,7 +1,7 @@
 import { defineStore, skipHydrate } from "pinia";
 import { computed, ref } from "vue";
 import { type Locale, t } from "#shared/i18n";
-import { MOTIF_CATALOG, resolveActiveMotif } from "#shared/lib/motif";
+import { MOTIF_CATALOG, type MotifId, resolveActiveMotif } from "#shared/lib/motif";
 import {
   DEFAULT_PUBLIC_SITE,
   LOCALE_COOKIE,
@@ -22,7 +22,6 @@ import type {
   CodeTheme,
   CustomFontsSettings,
   MotifDensity,
-  MotifId,
   SiteMotifSettings,
 } from "#shared/schema";
 import {

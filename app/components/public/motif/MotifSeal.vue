@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { type Locale, t, tf } from "#shared/i18n";
-import type { MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
 import { useSiteStore } from "~/stores/site";
-import { emitMotifBurst, getMotifVisualTheme } from "./registry";
+import { emitMotifBurst } from "./burst";
+import { MOTIF_SEAL_SVGS } from "./icons";
 
 const props = withDefaults(
   defineProps<{
@@ -20,7 +21,7 @@ const props = withDefaults(
 const siteStore = useSiteStore();
 const buttonRef = ref<HTMLButtonElement | null>(null);
 
-const theme = computed(() => getMotifVisualTheme(props.motif));
+const sealSvg = computed(() => MOTIF_SEAL_SVGS[props.motif]);
 const motifName = computed(() => t(props.locale, `motif_${props.motif}`));
 
 function handleActivate() {
@@ -40,7 +41,7 @@ function handleActivate() {
     v-if="props.decorative"
     class="inline-flex size-6 shrink-0 items-center justify-center"
     aria-hidden="true"
-    v-html="theme.sealSvg"
+    v-html="sealSvg"
   />
   <button
     v-else
@@ -54,7 +55,7 @@ function handleActivate() {
     <span
       class="motif-seal-art inline-flex items-center justify-center"
       aria-hidden="true"
-      v-html="theme.sealSvg"
+      v-html="sealSvg"
     />
   </button>
 </template>

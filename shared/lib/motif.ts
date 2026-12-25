@@ -1,6 +1,9 @@
 import type { MessageKey } from "../i18n";
-import { MOTIF_IDS, type MotifId, type SiteMotifSettings } from "../schema";
+import type { SiteMotifSettings } from "../schema";
 import { lunarToUtcDayNumber, toUtcDayNumber } from "./lunar";
+
+export const MOTIF_IDS = ["christmas", "spring-festival", "dragon-boat", "mid-autumn"] as const;
+export type MotifId = (typeof MOTIF_IDS)[number];
 
 export const DEFAULT_SITE_MOTIF: SiteMotifSettings = {
   mode: "auto",

@@ -1,6 +1,12 @@
 import tailwindcss from "@tailwindcss/vite";
 import { THEME_BOOT_SCRIPT } from "./shared/lib/theme";
 
+const SKIP_ENTRY_PREFETCH = new Set([
+  "layouts/admin.vue",
+  "layouts/setup.vue",
+  "components/public/motif/MotifStage.vue",
+]);
+
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-15",
   modules: ["@pinia/nuxt"],
@@ -12,6 +18,21 @@ export default defineNuxtConfig({
   experimental: {
     // Work around Nuxt stable-entry (#entry) + Vite 8 __vite__mapDeps CSS hash staleness behind immutable CDNs.
     entryImportMap: false,
+    defaults: {
+      nuxtLink: {
+        // Disable eager link prefetching to keep inline link rendering and avoid post-hydration chunk storms.
+        prefetch: false,
+      },
+    },
+  },
+  hooks: {
+    "build:manifest"(manifest) {
+      for (const chunk of Object.values(manifest)) {
+        if (chunk.isEntry && chunk.dynamicImports) {
+          chunk.dynamicImports = chunk.dynamicImports.filter((i) => !SKIP_ENTRY_PREFETCH.has(i));
+        }
+      }
+    },
   },
   app: {
     head: {

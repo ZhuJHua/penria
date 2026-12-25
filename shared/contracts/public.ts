@@ -112,8 +112,6 @@ export interface FrontPageData {
 
 export interface PublicHomeResponse {
   front: FrontPageData;
-  taxonomy: PublicTaxonomyData;
-  stats: PublicSiteStats;
 }
 
 export type PublicPostResponse =

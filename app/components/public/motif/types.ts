@@ -1,4 +1,4 @@
-import type { MotifId } from "#shared/schema";
+import type { MotifId } from "#shared/lib/motif";
 
 export interface MotifSpritePainter {
   id: string;
@@ -16,16 +16,10 @@ export interface MotifParticleRule {
   motion?: "tumble" | "pendulum" | "drift-x";
 }
 
-export interface MotifVisualTheme {
+export interface MotifStageTheme {
   id: MotifId;
   /** Top-left marginal illustration SVG markup (e.g. 96x120 Christmas Tree) */
   cornerSvg: string;
-  /** Frameless 22x22 masthead emblem SVG markup */
-  sealSvg: string;
-  /** 14x14 pinned-post micro-glyph SVG markup */
-  pinSvg: string;
-  /** 56x16 end-of-article colophon fleuron SVG markup */
-  fleuronSvg: string;
   sprites: readonly MotifSpritePainter[];
   particles: readonly MotifParticleRule[];
 }

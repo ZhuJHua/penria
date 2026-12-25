@@ -1,8 +1,6 @@
 /* Public & shared stylesheet — must never import admin, editor, or setup CSS. */
 @import "tailwindcss" source(none);
 @import "./tokens.css";
-@import "./code-themes.css";
-@import "./prose.css";
 
 @source "../../app.vue";
 @source "../../error.vue";

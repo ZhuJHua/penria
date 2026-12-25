@@ -13,13 +13,7 @@ import { hasMermaidDiagram, hasRenderedMath } from "../renderer";
 import { getAdmin, jsonError, noStoreJson } from "./access";
 import { getArticle } from "./article";
 import { getPageData } from "./page";
-import {
-  getArchiveData,
-  getCategoryPageData,
-  getFrontPageData,
-  getPublicSiteStats,
-  getTagPageData,
-} from "./posts";
+import { getArchiveData, getCategoryPageData, getFrontPageData, getTagPageData } from "./posts";
 import { getRuntime } from "./runtime";
 import { getPublicTaxonomy } from "./taxonomy";
 
@@ -32,12 +26,8 @@ export async function handlePublicHome(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const raw = Number(url.searchParams.get("page"));
   const current = Number.isSafeInteger(raw) && raw > 1 ? raw : 1;
-  const [front, taxonomy, stats] = await Promise.all([
-    getFrontPageData(current),
-    getPublicTaxonomy(),
-    getPublicSiteStats(),
-  ]);
-  return noStoreJson({ front, taxonomy, stats } satisfies PublicHomeResponse);
+  const front = await getFrontPageData(current);
+  return noStoreJson({ front } satisfies PublicHomeResponse);
 }
 
 export async function handlePublicPost(request: Request, slug: string): Promise<Response> {
