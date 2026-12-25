@@ -97,6 +97,7 @@ let rafId = 0;
 let measureRafId = 0;
 let lastFrameTime = 0;
 let reducedMotionQuery: MediaQueryList | null = null;
+let mainObserver: MutationObserver | null = null;
 let unsubscribeBurst: (() => void) | null = null;
 
 function pickParticleRule(rules: readonly MotifParticleRule[]): MotifParticleRule {
@@ -454,6 +455,11 @@ onMounted(() => {
 
   window.addEventListener("resize", handleResize);
   document.addEventListener("visibilitychange", handleVisibilityChange);
+  const mainEl = document.getElementById("main");
+  if (mainEl && typeof MutationObserver === "function") {
+    mainObserver = new MutationObserver(scheduleMeasureCalmBox);
+    mainObserver.observe(mainEl, { childList: true });
+  }
   unsubscribeBurst = onMotifBurst(spawnBurst);
 });
 
@@ -466,6 +472,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", handleResize);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
   reducedMotionQuery?.removeEventListener("change", handleReducedMotionChange);
+  mainObserver?.disconnect();
+  mainObserver = null;
   unsubscribeBurst?.();
   canvasCtx = null;
   spriteCache.clear();
@@ -476,7 +484,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="motif-corner pointer-events-none fixed top-4 left-5 z-10 hidden select-none opacity-85 xl:block"
+    class="motif-corner pointer-events-none fixed top-[16px] left-[20px] z-10 hidden select-none opacity-85 min-[1280px]:block"
     aria-hidden="true"
     v-html="theme.cornerSvg"
   />
