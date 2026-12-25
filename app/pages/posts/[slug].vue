@@ -151,6 +151,7 @@ async function handleUnlocked() {
       >
         {{ t(locale, readable.preview === "draft" ? "draftPreview" : "adminStatusPublished") }}
         <NuxtLink
+          external
           class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"
           :to="`/admin/posts/${encodeURIComponent(readable.post.id)}`"
         >

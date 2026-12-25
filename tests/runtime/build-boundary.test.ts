@@ -3,6 +3,8 @@ import { dirname, extname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { parse as parseSfc } from "vue/compiler-sfc";
+import { type DocumentZone, resolveDocumentZone } from "#shared/lib/site";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".vue"]);
@@ -202,6 +204,70 @@ function isForbiddenPublicImport(filePath: string, specifier: string): boolean {
   );
 }
 
+function extractStaticPathFromExpression(exprSource: string): string | null {
+  const sf = ts.createSourceFile("expr.ts", `(${exprSource})`, ts.ScriptTarget.Latest, true);
+  const stmt = sf.statements[0];
+  if (!stmt || !ts.isExpressionStatement(stmt)) return null;
+  let expr: ts.Expression = stmt.expression;
+  while (ts.isParenthesizedExpression(expr)) expr = expr.expression;
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return expr.text;
+  if (ts.isTemplateExpression(expr)) return expr.head.text;
+  return null;
+}
+
+function findUnsafeCrossZoneLinks(sfcSource: string, sourceZone: DocumentZone): string[] {
+  const ast = parseSfc(sfcSource).descriptor.template?.ast;
+  if (!ast) return [];
+  const violations: string[] = [];
+
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const el = node as {
+      type?: number;
+      tag?: string;
+      props?: Array<{
+        type?: number;
+        name?: string;
+        value?: { content?: string };
+        arg?: { type?: number; content?: string };
+        exp?: { type?: number; content?: string };
+      }>;
+      children?: unknown[];
+    };
+    if (el.type === 1 && (el.tag === "NuxtLink" || el.tag === "nuxt-link") && el.props) {
+      let target: string | null = null;
+      let isExternal = false;
+      for (const prop of el.props) {
+        if (prop.type === 6) {
+          if (prop.name === "to" && prop.value?.content !== undefined) {
+            target = prop.value.content;
+          } else if (prop.name === "external") {
+            const val = prop.value?.content;
+            isExternal = val === undefined || val === "" || val === "true";
+          }
+        } else if (prop.type === 7 && prop.name === "bind" && prop.arg?.type === 4) {
+          if (prop.arg.content === "to" && prop.exp?.type === 4 && prop.exp.content) {
+            target = extractStaticPathFromExpression(prop.exp.content);
+          } else if (prop.arg.content === "external" && prop.exp?.type === 4 && prop.exp.content) {
+            isExternal = prop.exp.content.trim() === "true";
+          }
+        }
+      }
+      if (target) {
+        const targetZone = resolveDocumentZone(target);
+        if (targetZone !== sourceZone && targetZone !== "external" && !isExternal) {
+          violations.push(`<${el.tag} to="${target}">`);
+        }
+      }
+    }
+    if (Array.isArray(el.children)) {
+      for (const child of el.children) visit(child);
+    }
+  };
+  visit(ast);
+  return violations;
+}
+
 describe("static architecture boundaries", () => {
   it("enforces shared/ import policy helper rules", () => {
     const sharedFile = join(ROOT, "shared/editor/schema/index.ts");
@@ -279,10 +345,12 @@ describe("static architecture boundaries", () => {
       const rel = toPosix(relative(ROOT, file));
       return !rel.startsWith("app/pages/admin/") && rel !== "app/pages/setup.vue";
     });
+    const middlewareDir = join(ROOT, "app/middleware");
     const publicFiles = [
       ...publicPages,
       join(ROOT, "app/app.vue"),
       join(ROOT, "app/layouts/public.vue"),
+      ...(existsSync(middlewareDir) ? walkSourceFiles(middlewareDir) : []),
       ...walkSourceFiles(join(ROOT, "app/components/public")),
       ...walkSourceFiles(join(ROOT, "app/components/ui")),
       ...walkSourceFiles(join(ROOT, "app/composables")),
@@ -312,6 +380,67 @@ describe("static architecture boundaries", () => {
     const violations = appFiles
       .filter((file) => hasUseStateCall(file))
       .map((file) => toPosix(relative(ROOT, file)));
+
+    expect(violations).toEqual([]);
+  });
+
+  it("requires public and setup Vue templates linking across document zones to use external navigation", () => {
+    expect(
+      findUnsafeCrossZoneLinks('<template><NuxtLink to="/admin" /></template>', "public"),
+    ).toEqual(['<NuxtLink to="/admin">']);
+    expect(
+      findUnsafeCrossZoneLinks(
+        '<template><NuxtLink to="/admin" :external="false" /></template>',
+        "public",
+      ),
+    ).toEqual(['<NuxtLink to="/admin">']);
+    expect(
+      findUnsafeCrossZoneLinks(
+        '<template><NuxtLink to="/admin" external="false" /></template>',
+        "public",
+      ),
+    ).toEqual(['<NuxtLink to="/admin">']);
+    expect(
+      findUnsafeCrossZoneLinks(`<template><NuxtLink :to="'/admin'" /></template>`, "public"),
+    ).toEqual(['<NuxtLink to="/admin">']);
+    expect(
+      findUnsafeCrossZoneLinks(
+        `<template><NuxtLink :to="\`/admin/posts/\${id}\`" /></template>`,
+        "public",
+      ),
+    ).toEqual(['<NuxtLink to="/admin/posts/">']);
+    expect(
+      findUnsafeCrossZoneLinks('<template><NuxtLink to="/posts/admin" /></template>', "public"),
+    ).toEqual([]);
+    expect(
+      findUnsafeCrossZoneLinks('<template><NuxtLink to="/admin" external /></template>', "public"),
+    ).toEqual([]);
+    expect(
+      findUnsafeCrossZoneLinks(
+        '<template><NuxtLink to="/admin" :external="true" /></template>',
+        "public",
+      ),
+    ).toEqual([]);
+
+    const publicPages = walkSourceFiles(join(ROOT, "app/pages")).filter((file) => {
+      const rel = toPosix(relative(ROOT, file));
+      return !rel.startsWith("app/pages/admin/");
+    });
+    const publicTemplates = [
+      ...publicPages,
+      join(ROOT, "app/layouts/public.vue"),
+      ...walkSourceFiles(join(ROOT, "app/components/public")),
+      join(ROOT, "app/error.vue"),
+    ].filter((file) => file.endsWith(".vue"));
+
+    const violations: string[] = [];
+    for (const file of publicTemplates) {
+      const rel = toPosix(relative(ROOT, file));
+      const zone: DocumentZone = rel === "app/pages/setup.vue" ? "setup" : "public";
+      for (const hit of findUnsafeCrossZoneLinks(readFileSync(file, "utf8"), zone)) {
+        violations.push(`${rel}: cross-zone ${hit} missing external`);
+      }
+    }
 
     expect(violations).toEqual([]);
   });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
 import { computed, resolveComponent } from "vue";
+import { resolveDocumentZone } from "#shared/lib/site";
 import { buttonVariants } from "./Button.vue";
 import { cn } from "./utils";
 
@@ -20,11 +21,13 @@ const props = withDefaults(
   },
 );
 
+const route = useRoute();
 const NuxtLinkComponent = resolveComponent("NuxtLink");
 
-const useNativeAnchor = computed(
-  () => props.external || Boolean(props.target) || !props.href.startsWith("/admin"),
-);
+const useNativeAnchor = computed(() => {
+  if (props.external || props.target) return true;
+  return resolveDocumentZone(props.href) !== "admin" || resolveDocumentZone(route.path) !== "admin";
+});
 </script>
 
 <template>

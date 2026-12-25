@@ -28,12 +28,12 @@ const {
 );
 
 if (setupState.value && !setupState.value.setupRequired) {
-  await navigateTo("/admin", { replace: true });
+  await navigateTo("/admin", { replace: true, external: true });
 }
 
 watch(setupState, (next) => {
   if (next && !next.setupRequired) {
-    void navigateTo("/admin", { replace: true });
+    void navigateTo("/admin", { replace: true, external: true });
   }
 });
 </script>

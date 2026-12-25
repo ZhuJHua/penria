@@ -66,6 +66,32 @@ export interface PageData {
   baseUrl: string;
 }
 
+export type DocumentZone = "public" | "admin" | "auth" | "setup" | "api" | "external";
+
+export function normalizePagePath(pathname: string): string {
+  return (
+    pathname
+      .toLowerCase()
+      .replace(/\/+$/, "")
+      .replace(/\/index\.html$/, "")
+      .replace(/\.html$/, "") || "/"
+  );
+}
+
+export function resolveDocumentZone(pathOrHref: string): DocumentZone {
+  const trimmed = pathOrHref.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return "external";
+  }
+  const pathname = trimmed.split(/[?#]/, 1)[0] ?? "/";
+  const path = normalizePagePath(pathname);
+  if (path === "/api" || path.startsWith("/api/")) return "api";
+  if (path === "/setup" || path.startsWith("/setup/")) return "setup";
+  if (path === "/admin/login" || path.startsWith("/admin/login/")) return "auth";
+  if (path === "/admin" || path.startsWith("/admin/")) return "admin";
+  return "public";
+}
+
 export function isSafeAdminRedirect(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();

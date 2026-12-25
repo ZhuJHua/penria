@@ -81,6 +81,7 @@ usePublicHead(() => {
       <KatexStyles v-if="data.hasMath" />
       <NuxtLink
         v-if="data.preview"
+        external
         class="mb-3 inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[13px] leading-[1.65] tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"
         :to="`/admin/pages/${encodeURIComponent(data.page.id)}`"
       >
