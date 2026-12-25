@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MotifId } from "#shared/schema";
-import {
-  emitMotifBurst,
-  getMotifVisualTheme,
-  MOTIF_VISUAL_REGISTRY,
-  onMotifBurst,
-} from "./registry";
+import { emitMotifBurst, onMotifBurst } from "./burst";
+import { MOTIF_FLEURON_SVGS, MOTIF_PIN_SVGS, MOTIF_SEAL_SVGS } from "./icons";
+import { loadMotifStageTheme } from "./registry";
 import { traceRoundedRect } from "./types";
 
 const ALL_MOTIF_IDS: readonly MotifId[] = [
@@ -62,19 +59,29 @@ function createMockCanvasContext(withRoundRect: boolean): {
   };
 }
 
-describe("MOTIF_VISUAL_REGISTRY", () => {
-  it("registers every built-in MotifId with complete SVG assets and valid particle rules", () => {
-    expect(Object.keys(MOTIF_VISUAL_REGISTRY).sort()).toEqual([...ALL_MOTIF_IDS].sort());
+describe("motif static icons", () => {
+  it("provides valid SVG markup for every built-in MotifId", () => {
+    for (const map of [MOTIF_SEAL_SVGS, MOTIF_PIN_SVGS, MOTIF_FLEURON_SVGS]) {
+      expect(Object.keys(map).sort()).toEqual([...ALL_MOTIF_IDS].sort());
+      for (const id of ALL_MOTIF_IDS) {
+        const svg = map[id].trim();
+        expect(svg.startsWith("<svg")).toBe(true);
+        expect(svg.endsWith("</svg>")).toBe(true);
+      }
+    }
+  });
+});
 
+describe("loadMotifStageTheme", () => {
+  it("lazily loads every built-in MotifId with corner SVG and valid particle rules", async () => {
     for (const id of ALL_MOTIF_IDS) {
-      const theme = getMotifVisualTheme(id);
+      const theme = await loadMotifStageTheme(id);
       expect(theme.id).toBe(id);
 
-      for (const svg of [theme.cornerSvg, theme.sealSvg, theme.pinSvg, theme.fleuronSvg]) {
-        expect(svg.trim().startsWith("<svg")).toBe(true);
-        expect(svg.trim().endsWith("</svg>")).toBe(true);
-        expect(svg).not.toMatch(/<[^>]*\sopacity="[^"]*"[^>]*class="tree-twinkle/);
-      }
+      const cornerSvg = theme.cornerSvg.trim();
+      expect(cornerSvg.startsWith("<svg")).toBe(true);
+      expect(cornerSvg.endsWith("</svg>")).toBe(true);
+      expect(cornerSvg).not.toMatch(/<[^>]*\sopacity="[^"]*"[^>]*class="tree-twinkle/);
 
       expect(theme.sprites.length).toBeGreaterThan(0);
       expect(theme.particles.length).toBeGreaterThan(0);
@@ -94,9 +101,9 @@ describe("MOTIF_VISUAL_REGISTRY", () => {
     }
   });
 
-  it("renders all sprite painters cleanly in light and dark modes with and without roundRect", () => {
+  it("renders all sprite painters cleanly in light and dark modes with and without roundRect", async () => {
     for (const id of ALL_MOTIF_IDS) {
-      const theme = getMotifVisualTheme(id);
+      const theme = await loadMotifStageTheme(id);
       for (const sprite of theme.sprites) {
         for (const isDark of [false, true]) {
           for (const withRoundRect of [true, false]) {

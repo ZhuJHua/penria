@@ -1,4 +1,4 @@
-import { type MotifSpritePainter, type MotifVisualTheme, traceRoundedRect } from "../types";
+import { type MotifSpritePainter, type MotifStageTheme, traceRoundedRect } from "../types";
 
 function traceZongziBody(ctx: CanvasRenderingContext2D): void {
   ctx.beginPath();
@@ -128,7 +128,7 @@ const DRAGON_BOAT_SPRITES: readonly MotifSpritePainter[] = [
   },
 ];
 
-export const dragonBoatTheme: MotifVisualTheme = {
+export const dragonBoatTheme: MotifStageTheme = {
   id: "dragon-boat",
   cornerSvg: `<svg width="88" height="114" viewBox="0 0 92 118" fill="none">
     <path d="M16 8 Q32 42 42 98" stroke="#2d7a5c" stroke-width="2.6" stroke-linecap="round"/>
@@ -141,17 +141,6 @@ export const dragonBoatTheme: MotifVisualTheme = {
     <path d="M52 48 C55 48 62 60 61 63.5 C60 66 44 66 43 63.5 C42 60 49 48 52 48 Z" fill="#317d5e"/>
     <path d="M44.5 59.5 Q52 62 59.5 59.5" stroke="#e8b649" stroke-width="1.8"/>
     <circle cx="52" cy="60.5" r="1.5" fill="#d94e47"/>
-  </svg>`,
-  sealSvg: `<svg viewBox="0 0 22 22" class="size-[19px]" fill="none">
-    <path d="M11 3 C14 3 19.5 14.5 18.5 17.5 C17.5 20 4.5 20 3.5 17.5 C2.5 14.5 8 3 11 3 Z" fill="#317d5e"/>
-    <path d="M4.5 13.5 Q11 16 17.5 13.5" stroke="#e8b649" stroke-width="1.8"/>
-    <circle cx="11" cy="14.5" r="1.6" fill="#d94e47"/>
-  </svg>`,
-  pinSvg: `<svg viewBox="0 0 14 14" class="size-3"><path d="M7 2 C9 2 12.5 10 11.8 11.8 C11 13.2 3 13.2 2.2 11.8 C1.5 10 5 2 7 2 Z" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>`,
-  fleuronSvg: `<svg viewBox="0 0 56 16" class="h-3.5 w-14" fill="none">
-    <path d="M28 2.5 C31 5.5 31 10.5 28 13.5 C25 10.5 25 5.5 28 2.5 Z" stroke="currentColor" stroke-width="1.25"/>
-    <circle cx="15" cy="8" r="1.4" fill="#e8b649"/>
-    <circle cx="41" cy="8" r="1.4" fill="#e8b649"/>
   </svg>`,
   sprites: DRAGON_BOAT_SPRITES,
   particles: [

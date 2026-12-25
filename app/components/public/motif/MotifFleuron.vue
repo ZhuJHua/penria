@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import type { MotifId } from "#shared/schema";
-import { getMotifVisualTheme } from "./registry";
+import { MOTIF_FLEURON_SVGS } from "./icons";
 
 const props = defineProps<{
   motif: MotifId;
 }>();
-
-const theme = computed(() => getMotifVisualTheme(props.motif));
 </script>
 
 <template>
@@ -14,7 +12,7 @@ const theme = computed(() => getMotifVisualTheme(props.motif));
     <span class="h-px w-12 bg-hairline" />
     <span
       class="inline-flex items-center text-(--motif-primary,var(--metadata))"
-      v-html="theme.fleuronSvg"
+      v-html="MOTIF_FLEURON_SVGS[props.motif]"
     />
     <span class="h-px w-12 bg-hairline" />
   </div>

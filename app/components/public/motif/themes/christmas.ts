@@ -1,4 +1,4 @@
-import type { MotifSpritePainter, MotifVisualTheme } from "../types";
+import type { MotifSpritePainter, MotifStageTheme } from "../types";
 
 function traceHollyLeaf(ctx: CanvasRenderingContext2D): void {
   ctx.beginPath();
@@ -152,7 +152,7 @@ function snowySpruce(x: number, baseY: number, scale: number, palette: [string, 
   </g>`;
 }
 
-export const christmasTheme: MotifVisualTheme = {
+export const christmasTheme: MotifStageTheme = {
   id: "christmas",
   cornerSvg: `<svg width="104" height="112" viewBox="0 0 104 112" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <defs>
@@ -190,19 +190,6 @@ export const christmasTheme: MotifVisualTheme = {
       <circle cx="63.3" cy="67.2" r="0.7" fill="#2b1b12"/>
       <ellipse cx="77.8" cy="71.4" rx="1.6" ry="1.1" fill="var(--snow-lit)"/>
     </g>
-  </svg>`,
-  sealSvg: `<svg viewBox="0 0 22 22" class="size-[19px]" fill="none">
-    <path d="M11 14.2C6.8 14 3.6 11 3.2 6.8c4-.4 7 2.1 7.8 7.4Z" fill="#208368"/>
-    <path d="M11 14.2c4.2-.2 7.4-3.2 7.8-7.4-4-.4-7 2.1-7.8 7.4Z" fill="#29a383"/>
-    <circle cx="9.3" cy="14.5" r="2.1" fill="#e5484d"/>
-    <circle cx="12.6" cy="14.8" r="1.9" fill="#ce2c31"/>
-    <path d="M11 2.2l.65 1.95 1.95.65-1.95.65L11 7.4l-.65-1.95-1.95-.65 1.95-.65z" fill="#e9b432"/>
-  </svg>`,
-  pinSvg: `<svg viewBox="0 0 14 14" class="size-3"><path d="M7 1.5v11M1.5 7h11M3.1 3.1l7.8 7.8m0-7.8-7.8 7.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`,
-  fleuronSvg: `<svg viewBox="0 0 56 16" class="h-3.5 w-14" fill="none">
-    <path d="M28 2.5v11M22.5 8h11m-9.4-3.9 7.8 7.8m0-7.8-7.8 7.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-    <circle cx="13" cy="8" r="1.4" fill="#e5484d"/>
-    <circle cx="43" cy="8" r="1.4" fill="#e5484d"/>
   </svg>`,
   sprites: CHRISTMAS_SPRITES,
   particles: [

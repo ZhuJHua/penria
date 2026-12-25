@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import type { MotifId } from "#shared/schema";
-import { getMotifVisualTheme } from "./registry";
+import { MOTIF_PIN_SVGS } from "./icons";
 
 const props = defineProps<{
   motif: MotifId;
 }>();
-
-const theme = computed(() => getMotifVisualTheme(props.motif));
 </script>
 
 <template>
   <span
     class="inline-flex items-center text-(--motif-primary,currentColor)"
     aria-hidden="true"
-    v-html="theme.pinSvg"
+    v-html="MOTIF_PIN_SVGS[props.motif]"
   />
 </template>
