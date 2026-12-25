@@ -321,7 +321,9 @@ export type SiteMotifSettings = z.infer<typeof siteMotifSettingsSchema>;
 export const updateSiteMotifSettingsSchema = siteMotifSettingsBaseSchema.partial();
 export type UpdateSiteMotifSettingsInput = z.infer<typeof updateSiteMotifSettingsSchema>;
 
-export const siteSettingsSchema = z.strictObject({
+// Read schema strips retired top-level DB keys (e.g. legacy captionMode/captionLines) in one pass;
+// write validation stays strict in updateSiteSettingsSchema.
+export const siteSettingsSchema = z.object({
   locked: z.boolean().default(false),
   title: z.string().trim().min(1).default("Penria"),
   description: z.string().default(""),

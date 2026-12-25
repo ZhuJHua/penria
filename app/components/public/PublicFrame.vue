@@ -23,17 +23,8 @@ const props = withDefaults(
 
 const route = useRoute();
 const siteStore = useSiteStore();
-const {
-  site,
-  navigation,
-  sidebar,
-  locale,
-  theme,
-  resolvedTheme,
-  effectiveMotif,
-  motifDensity,
-  motifGreeting,
-} = storeToRefs(siteStore);
+const { site, navigation, sidebar, locale, theme, resolvedTheme, effectiveMotif, motifDensity } =
+  storeToRefs(siteStore);
 const { cycleTheme, toggleLocale, refreshReferenceTime } = siteStore;
 useSystemThemeSync();
 
