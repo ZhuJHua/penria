@@ -2,6 +2,21 @@
 
 All notable changes to Penria are documented in this file.
 
+## [0.3.0] - 2026-12-25
+
+### Features
+
+- **public**: Add extensible seasonal motif theme system ([#13](https://github.com/ZhuJHua/penria/pull/13))
+
+### Bug Fixes
+
+- **settings**: Strip retired keys on read and drop unused motif ref ([#15](https://github.com/ZhuJHua/penria/pull/15))
+- **ui**: Unify elevation z-index tokens and teleport floating menus ([#14](https://github.com/ZhuJHua/penria/pull/14))
+- **routing**: Enforce full-document navigation across auth and security zones ([#12](https://github.com/ZhuJHua/penria/pull/12))
+
+### Refactor
+
+- **state**: Migrate state management to Pinia and simplify site caption ([#11](https://github.com/ZhuJHua/penria/pull/11))
 ## [0.2.1] - 2026-12-17
 
 ### Features
