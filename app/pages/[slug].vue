@@ -3,6 +3,7 @@ import { storeToRefs } from "pinia";
 import type { PublicPageResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t } from "#shared/i18n";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
+import MotifFleuron from "~/components/public/motif/MotifFleuron.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import { useSiteStore } from "~/stores/site";
 import { setSsrResponseHeaders } from "~/utils/ssr";
@@ -10,7 +11,7 @@ import { setSsrResponseHeaders } from "~/utils/ssr";
 definePageMeta({ layout: "public" });
 
 const route = useRoute();
-const { site, locale } = storeToRefs(useSiteStore());
+const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -103,6 +104,7 @@ usePublicHead(() => {
     </template>
 
     <template #after-prose>
+      <MotifFleuron v-if="effectiveMotif" :motif="effectiveMotif" />
       <ArticleEngagement
         v-if="data.comments !== null"
         :key="data.page.id"

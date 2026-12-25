@@ -178,7 +178,33 @@ test("validates drafts, comments, and site settings boundaries", () => {
     slugStrategy: "short-id",
     startedAt: "",
     comments: { moderation: "first-time" },
+    motif: {
+      mode: "auto",
+      motif: "christmas",
+      density: "balanced",
+      greeting: "",
+      expiresAt: "",
+    },
   });
+  expect(
+    updateSiteSettingsSchema.parse({
+      motif: { mode: "manual", density: "subtle", greeting: "  冬日安康  " },
+    }).motif,
+  ).toEqual({
+    mode: "manual",
+    density: "subtle",
+    greeting: "冬日安康",
+  });
+  expect(updateSiteSettingsSchema.safeParse({ motif: { expiresAt: "2026-12-31" } }).success).toBe(
+    true,
+  );
+  expect(updateSiteSettingsSchema.safeParse({ motif: { expiresAt: "2026/12/31" } }).success).toBe(
+    false,
+  );
+  expect(updateSiteSettingsSchema.safeParse({ motif: { density: "static" } }).success).toBe(false);
+  expect(updateSiteSettingsSchema.safeParse({ motif: { greeting: "a".repeat(81) } }).success).toBe(
+    false,
+  );
   expect(updateSiteSettingsSchema.parse({ caption: "Keep writing" }).caption).toBe("Keep writing");
   expect(updateSiteSettingsSchema.safeParse({ caption: "x".repeat(301) }).success).toBe(false);
   expect(updateSiteSettingsSchema.parse({ startedAt: "2023-01-20" }).startedAt).toBe("2023-01-20");

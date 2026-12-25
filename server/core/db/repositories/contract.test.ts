@@ -101,6 +101,16 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       expect(allSettings.author).toBe("Writer");
       expect("__internal_flag" in allSettings).toBe(false);
 
+      await Promise.all([
+        repos.settings.update((cur) => ({
+          motif: { ...((cur.motif as Record<string, unknown>) ?? {}), mode: "manual" },
+        })),
+        repos.settings.update((cur) => ({
+          motif: { ...((cur.motif as Record<string, unknown>) ?? {}), density: "subtle" },
+        })),
+      ]);
+      expect(await repos.settings.get("motif")).toEqual({ mode: "manual", density: "subtle" });
+
       expect(await repos.admins.resetAllTwoFactor()).toBe(0);
     });
 

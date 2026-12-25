@@ -1,6 +1,7 @@
 import { defineStore, skipHydrate } from "pinia";
 import { computed, ref } from "vue";
-import type { Locale } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n";
+import { MOTIF_CATALOG, resolveActiveMotif } from "#shared/lib/motif";
 import {
   DEFAULT_PUBLIC_SITE,
   LOCALE_COOKIE,
@@ -17,7 +18,13 @@ import {
   THEME_COOKIE,
   type ThemePreference,
 } from "#shared/lib/theme";
-import type { CodeTheme, CustomFontsSettings } from "#shared/schema";
+import type {
+  CodeTheme,
+  CustomFontsSettings,
+  MotifDensity,
+  MotifId,
+  SiteMotifSettings,
+} from "#shared/schema";
 import {
   applyFontsToDocument,
   applyThemeToDocument,
@@ -51,14 +58,30 @@ export const useSiteStore = defineStore("site", () => {
   const setupRequired = ref<boolean>(false);
   const baseUrl = ref<string>("http://localhost:3000");
   const referenceTime = ref<Date | null>(null);
+  const motifGreetingDismissed = ref<boolean>(false);
 
   const locale = computed<Locale>(() => localeState.value ?? site.value.defaultLocale);
   const theme = computed<ThemePreference>(() => themeState.value ?? site.value.defaultTheme);
   const resolvedTheme = computed<ResolvedTheme>(() => resolveTheme(theme.value, systemDark.value));
+  const effectiveMotif = computed<MotifId | null>(() =>
+    resolveActiveMotif(site.value.motif, referenceTime.value ?? undefined),
+  );
+  const motifDensity = computed<MotifDensity>(() => site.value.motif.density);
+  const motifGreeting = computed<string>(() => {
+    const id = effectiveMotif.value;
+    if (!id) return "";
+    return (
+      site.value.motif.greeting.trim() || t(locale.value, MOTIF_CATALOG[id].defaultGreetingKey)
+    );
+  });
 
   function ensureReferenceTime(): Date {
     referenceTime.value ??= new Date();
     return referenceTime.value;
+  }
+
+  function refreshReferenceTime(): void {
+    referenceTime.value = new Date();
   }
 
   function applySiteData(page: PageData) {
@@ -121,6 +144,11 @@ export const useSiteStore = defineStore("site", () => {
     }
   }
 
+  function setSiteMotif(motif: SiteMotifSettings) {
+    site.value = { ...site.value, motif };
+    motifGreetingDismissed.value = false;
+  }
+
   function bindSystemTheme() {
     if (typeof window === "undefined") return () => {};
     const media = window.matchMedia(DARK_MEDIA_QUERY);
@@ -143,10 +171,15 @@ export const useSiteStore = defineStore("site", () => {
     setupRequired,
     baseUrl,
     referenceTime,
+    motifGreetingDismissed,
     ensureReferenceTime,
+    refreshReferenceTime,
     locale,
     theme,
     resolvedTheme,
+    effectiveMotif,
+    motifDensity,
+    motifGreeting,
     applySiteData,
     fetchSite,
     setLocale,
@@ -155,6 +188,7 @@ export const useSiteStore = defineStore("site", () => {
     cycleTheme,
     setSiteFonts,
     setCodeTheme,
+    setSiteMotif,
     bindSystemTheme,
   };
 });

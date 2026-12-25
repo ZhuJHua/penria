@@ -12,14 +12,21 @@ import { prefersReducedMotion } from "./format";
 import SessionNotice from "./SessionNotice.vue";
 import SettingsCommentsSection from "./SettingsCommentsSection.vue";
 import SettingsFontsSection from "./SettingsFontsSection.vue";
+import SettingsMotifSection from "./SettingsMotifSection.vue";
 import SettingsProfileSection from "./SettingsProfileSection.vue";
 import SettingsSecuritySection from "./SettingsSecuritySection.vue";
 
-type SectionId = "site-profile" | "typography-fonts" | "comment-policy" | "account-security";
+type SectionId =
+  | "site-profile"
+  | "typography-fonts"
+  | "seasonal-motifs"
+  | "comment-policy"
+  | "account-security";
 
 const SETTINGS_SECTIONS: readonly { id: SectionId; labelKey: MessageKey }[] = [
   { id: "site-profile", labelKey: "settingsGroupProfile" },
   { id: "typography-fonts", labelKey: "settingsGroupFonts" },
+  { id: "seasonal-motifs", labelKey: "settingsGroupMotif" },
   { id: "comment-policy", labelKey: "settingsGroupComments" },
   { id: "account-security", labelKey: "settingsGroupSecurity" },
 ];
@@ -28,7 +35,7 @@ const VALID_SECTION_IDS = new Set<string>(SETTINGS_SECTIONS.map((s) => s.id));
 
 const siteStore = useSiteStore();
 const { locale } = storeToRefs(siteStore);
-const { setSiteFonts, setCodeTheme } = siteStore;
+const { setSiteFonts, setCodeTheme, setSiteMotif } = siteStore;
 const settings = ref<SiteSettings | null>(null);
 const locked = ref(false);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
@@ -39,6 +46,7 @@ const activeSection = ref<SectionId>("site-profile");
 const dirtyMap = ref<Record<SectionId, boolean>>({
   "site-profile": false,
   "typography-fonts": false,
+  "seasonal-motifs": false,
   "comment-policy": false,
   "account-security": false,
 });
@@ -80,6 +88,7 @@ watch(settings, (next) => {
   if (!next) return;
   setSiteFonts(next.fonts);
   setCodeTheme(next.codeTheme);
+  setSiteMotif(next.motif);
 });
 
 watch(settings, async (next) => {
@@ -175,12 +184,22 @@ onUnmounted(() => {
   }
 });
 
-// Section-scoped merges so sibling Profile/Comments saves never clobber newer Fonts state.
+// Section-scoped merges so sibling Profile/Motif/Comments saves never clobber newer state.
 function handleProfileUpdated(next: SiteSettings) {
   sessionExpired.value = false;
   settings.value = settings.value
-    ? { ...next, fonts: settings.value.fonts, comments: settings.value.comments }
+    ? {
+        ...next,
+        fonts: settings.value.fonts,
+        motif: settings.value.motif,
+        comments: settings.value.comments,
+      }
     : next;
+}
+
+function handleMotifUpdated(next: SiteSettings) {
+  sessionExpired.value = false;
+  settings.value = settings.value ? { ...settings.value, motif: next.motif } : next;
 }
 
 function handleCommentsUpdated(next: SiteSettings) {
@@ -295,6 +314,12 @@ function jumpToSection(id: SectionId) {
             :fonts="settings.fonts"
             @fonts-updated="handleFontsUpdated"
             @dirty-change="setSectionDirty('typography-fonts', $event)"
+            @unauthorized="sessionExpired = true"
+          />
+          <SettingsMotifSection
+            :motif="settings.motif"
+            @updated="handleMotifUpdated"
+            @dirty-change="setSectionDirty('seasonal-motifs', $event)"
             @unauthorized="sessionExpired = true"
           />
           <SettingsCommentsSection

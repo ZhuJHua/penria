@@ -26,6 +26,7 @@ export const LOCK_POST_SEQ = 7015201;
 export const LOCK_MEDIA_VISIBILITY = 7015202;
 export const LOCK_ADMIN_CLAIM = 7015203;
 export const LOCK_TAXONOMY = 7015204;
+export const LOCK_SETTINGS = 7015205;
 
 export function isPgUniqueViolation(error: unknown, constraintHint?: string): boolean {
   const err = error as {

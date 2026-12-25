@@ -322,6 +322,93 @@ describe("useSiteStore & useSiteHead", () => {
       fatal: true,
     });
   });
+
+  it("hydrates seasonal motif state, freezes auto resolution across SSR/CSR midnight, and emits data-motif only on public routes", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-23T15:59:59.000Z"));
+
+    const serverPinia = createPinia();
+    setActivePinia(serverPinia);
+    const serverStore = useSiteStore(serverPinia);
+    serverStore.ensureReferenceTime();
+    expect(serverStore.effectiveMotif).toBeNull();
+
+    // Clock crosses UTC+8 midnight into Christmas before client hydration; frozen referenceTime keeps SSR/CSR aligned.
+    vi.setSystemTime(new Date("2026-12-23T16:00:05.000Z"));
+    const clientPinia = createPinia();
+    hydratePiniaState(serverPinia, clientPinia);
+    setActivePinia(clientPinia);
+    const store = useSiteStore(clientPinia);
+    expect(store.effectiveMotif).toBeNull();
+
+    // Post-hydration clock rollover updates effectiveMotif for both auto windows and manual end dates.
+    store.refreshReferenceTime();
+    expect(store.effectiveMotif).toBe("christmas");
+
+    const head = vi.fn();
+    vi.stubGlobal("useHead", head);
+
+    store.applySiteData({
+      site: {
+        ...DEFAULT_PUBLIC_SITE,
+        motif: {
+          mode: "manual",
+          motif: "dragon-boat",
+          density: "festive",
+          greeting: "",
+          expiresAt: "2026-12-24",
+        },
+      },
+      locale: "zh-CN",
+      theme: "light",
+      setupRequired: false,
+      baseUrl: "https://blog.example.com",
+    });
+
+    expect(store.effectiveMotif).toBe("dragon-boat");
+    expect(store.motifDensity).toBe("festive");
+    expect(store.motifGreeting).toBe("端午安康");
+
+    useSiteHead({ mode: "public" });
+    useSiteHead({ mode: "admin" });
+    useSiteHead({ mode: "public", noIndex: true, motif: false });
+
+    const publicHead = head.mock.calls[0]![0]();
+    expect(publicHead.htmlAttrs["data-motif"]).toBe("dragon-boat");
+    expect(publicHead.htmlAttrs.style).toBe("--motif-primary:var(--jade11)");
+
+    const adminHead = head.mock.calls[1]![0]();
+    expect(adminHead.htmlAttrs["data-motif"]).toBeUndefined();
+    expect(adminHead.htmlAttrs.style).toBeUndefined();
+
+    const errorHead = head.mock.calls[2]![0]();
+    expect(errorHead.htmlAttrs["data-motif"]).toBeUndefined();
+    expect(errorHead.htmlAttrs.style).toBeUndefined();
+
+    // Passing manual expiresAt after refreshReferenceTime deactivates the motif cleanly.
+    vi.setSystemTime(new Date("2026-12-24T16:00:01.000Z"));
+    store.refreshReferenceTime();
+    expect(store.effectiveMotif).toBeNull();
+
+    // Custom greeting overrides default and setSiteMotif resets dismissed state
+    store.motifGreetingDismissed = true;
+    store.setSiteMotif({
+      ...store.site.motif,
+      expiresAt: "",
+      greeting: "夏日清和",
+    });
+    expect(store.motifGreeting).toBe("夏日清和");
+    expect(store.motifGreetingDismissed).toBe(false);
+
+    store.setSiteMotif({
+      ...store.site.motif,
+      mode: "off",
+    });
+    expect(store.effectiveMotif).toBeNull();
+    expect(store.motifGreeting).toBe("");
+    expect(head.mock.calls[0]![0]().htmlAttrs["data-motif"]).toBeUndefined();
+    expect(head.mock.calls[0]![0]().htmlAttrs.style).toBeUndefined();
+  });
 });
 
 describe("useToastStore", () => {

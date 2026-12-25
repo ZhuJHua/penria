@@ -22,7 +22,7 @@ if (themeCookie) {
   siteStore.themeState ??= parseThemePreference(themeCookie, siteStore.site.defaultTheme);
 }
 const { site, locale } = storeToRefs(siteStore);
-useSiteHead({ mode: "public", noIndex: true });
+useSiteHead({ mode: "public", noIndex: true, motif: false });
 
 const statusCode = computed(() => props.error.statusCode || 500);
 const title = computed(() =>

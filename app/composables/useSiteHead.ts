@@ -2,12 +2,14 @@ import { storeToRefs } from "pinia";
 import { type MaybeRefOrGetter, toValue } from "vue";
 import { t } from "#shared/i18n";
 import { buildFontCssVars, getFontStylesheetLinks } from "#shared/lib/fonts";
+import { buildMotifCssVars } from "#shared/lib/motif";
 import { useSiteStore } from "~/stores/site";
 
 export interface SiteHeadOptions {
   mode?: "public" | "admin";
   noIndex?: MaybeRefOrGetter<boolean>;
   editorPreview?: MaybeRefOrGetter<boolean>;
+  motif?: boolean;
 }
 
 export interface PublicHeadOptions {
@@ -21,11 +23,14 @@ export interface PublicHeadOptions {
 }
 
 export function useSiteHead(options: SiteHeadOptions = {}) {
-  const { site, locale, theme, resolvedTheme, setupRequired } = storeToRefs(useSiteStore());
+  const { site, locale, theme, resolvedTheme, effectiveMotif, setupRequired } = storeToRefs(
+    useSiteStore(),
+  );
 
   useHead(() => {
     const mode = options.mode ?? "public";
     const isPublic = mode === "public";
+    const showMotif = options.motif ?? isPublic;
     const noIndex = toValue(options.noIndex) ?? mode === "admin";
     const isEditorPreview = Boolean(toValue(options.editorPreview));
 
@@ -35,7 +40,8 @@ export function useSiteHead(options: SiteHeadOptions = {}) {
     const favicon = head.favicon || "/favicon.svg";
     const isSvg = favicon.startsWith("data:image/svg+xml") || /\.svg(?:[?#].*)?$/i.test(favicon);
     const fontVars = buildFontCssVars(s.fonts);
-    const styleString = Object.entries(fontVars)
+    const motifVars = showMotif ? buildMotifCssVars(effectiveMotif.value) : {};
+    const styleString = Object.entries({ ...fontVars, ...motifVars })
       .map(([prop, val]) => `${prop}:${val}`)
       .join(";");
 
@@ -124,6 +130,7 @@ export function useSiteHead(options: SiteHeadOptions = {}) {
         "data-theme-pref": theme.value,
         "data-theme": resolvedTheme.value,
         "data-code-theme": s.codeTheme,
+        "data-motif": showMotif ? (effectiveMotif.value ?? undefined) : undefined,
         class: resolvedTheme.value === "dark" ? "dark" : undefined,
         style: styleString || undefined,
       },

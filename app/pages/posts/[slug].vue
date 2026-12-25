@@ -4,6 +4,7 @@ import type { PublicPostResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t, tf } from "#shared/i18n";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
+import MotifFleuron from "~/components/public/motif/MotifFleuron.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
@@ -15,7 +16,7 @@ import { recordArticleView } from "~/utils/visitor";
 definePageMeta({ layout: "public" });
 
 const route = useRoute();
-const { site, locale } = storeToRefs(useSiteStore());
+const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -198,6 +199,7 @@ async function handleUnlocked() {
     </template>
 
     <template #after-prose>
+      <MotifFleuron v-if="effectiveMotif" :motif="effectiveMotif" />
       <nav
         v-if="readable.post.neighbors.prev || readable.post.neighbors.next"
         class="mt-8 grid grid-cols-1 gap-3 border-y border-hairline py-4 font-serif font-reading-regular text-[16px] leading-normal [overflow-wrap:anywhere] transition-[border-color] duration-180 ease-out sm:grid-cols-2 sm:gap-5"
