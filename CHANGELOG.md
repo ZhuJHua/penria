@@ -2,6 +2,11 @@
 
 All notable changes to Penria are documented in this file.
 
+## [0.3.1] - 2026-12-25
+
+### Performance
+
+- **public**: Optimize public bundle size, prefetching, SSR payload, and seasonal motif rendering ([#17](https://github.com/ZhuJHua/penria/pull/17))
 ## [0.3.0] - 2026-12-25
 
 ### Features
