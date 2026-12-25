@@ -484,14 +484,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="motif-corner pointer-events-none fixed top-[16px] left-[20px] z-10 hidden select-none opacity-85 min-[1280px]:block"
+    class="motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none opacity-85 min-[1280px]:block"
     aria-hidden="true"
     v-html="theme.cornerSvg"
   />
   <canvas
     ref="canvasRef"
     :class="[
-      'pointer-events-none fixed inset-0 z-20 h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
+      'pointer-events-none fixed inset-0 z-(--z-ambient) h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
       canvasReady ? 'opacity-100' : 'opacity-0',
     ]"
     aria-hidden="true"

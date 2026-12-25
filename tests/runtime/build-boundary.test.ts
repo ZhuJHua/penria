@@ -451,6 +451,53 @@ describe("static architecture boundaries", () => {
     const matches = Array.from(sample.matchAll(STATIC_CHUNK_IMPORT_RE), (m) => m[1]);
     expect(matches).toEqual(["a.js", "b.js", "c.js", "d.js"]);
   });
+
+  it("enforces semantic --z-* elevation tokens in Vue templates instead of ad-hoc numeric z-index utilities", () => {
+    const tokensCss = readFileSync(join(ROOT, "app/assets/css/tokens.css"), "utf8");
+    const tokenValues = new Map<string, number>();
+    for (const match of tokensCss.matchAll(/(--z-[a-z-]+)\s*:\s*(-?\d+)\s*;/g)) {
+      tokenValues.set(match[1]!, Number(match[2]));
+    }
+
+    const orderedLayers = [
+      "--z-ambient",
+      "--z-sticky",
+      "--z-header",
+      "--z-popover",
+      "--z-toast",
+      "--z-skip",
+    ] as const;
+    for (const name of orderedLayers) {
+      expect(tokenValues.has(name), `missing ${name} in app/assets/css/tokens.css`).toBe(true);
+    }
+    for (let i = 1; i < orderedLayers.length; i += 1) {
+      const prev = orderedLayers[i - 1]!;
+      const curr = orderedLayers[i]!;
+      expect(tokenValues.get(prev)!).toBeLessThan(tokenValues.get(curr)!);
+    }
+
+    const vueFiles = walkSourceFiles(join(ROOT, "app")).filter((file) => file.endsWith(".vue"));
+    const rawNumericZRe =
+      /(?:^|[\s"'`])(?:[a-z0-9-[\]]+:)*-?z-(?:\d+|\[\s*-?\d+\s*\])(?=$|[\s"'`])/g;
+    const tokenZRe = /z-\((--[a-z0-9-]+)\)/g;
+    const violations: string[] = [];
+
+    for (const file of vueFiles) {
+      const rel = toPosix(relative(ROOT, file));
+      const template = parseSfc(readFileSync(file, "utf8")).descriptor.template?.content ?? "";
+      for (const match of template.matchAll(rawNumericZRe)) {
+        violations.push(`${rel}: raw numeric z-index class "${match[0].trim()}"`);
+      }
+      for (const match of template.matchAll(tokenZRe)) {
+        const token = match[1]!;
+        if (!tokenValues.has(token)) {
+          violations.push(`${rel}: undefined elevation token "${token}"`);
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });
 
 interface ManifestResource {

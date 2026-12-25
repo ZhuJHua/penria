@@ -164,7 +164,7 @@ const year = new Date().getFullYear();
 
 <template>
   <a
-    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:text-ink focus:border focus:border-hairline focus:px-4 focus:py-2 focus:no-underline"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--z-skip) focus:bg-paper focus:text-ink focus:border focus:border-hairline focus:px-4 focus:py-2 focus:no-underline"
     href="#main"
   >
     {{ t(locale, "skipToContent") }}
@@ -172,7 +172,7 @@ const year = new Date().getFullYear();
 
   <header
     id="site-header"
-    class="sticky top-0 z-30 bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
+    class="sticky top-0 z-(--z-header) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
   >
     <div
       class="min-w-0 max-w-[1040px] mx-auto flex flex-nowrap items-center justify-between lg:justify-start gap-x-4 xl:gap-x-5 min-h-[54px] lg:min-h-14"

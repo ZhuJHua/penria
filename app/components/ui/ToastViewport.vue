@@ -72,7 +72,7 @@ watch(
     <div
       ref="viewport"
       popover="manual"
-      class="fixed z-[24] inset-auto m-0 p-0 bg-transparent border-0 pointer-events-none bottom-[max(1.5rem,calc(1rem+env(safe-area-inset-bottom)))] end-[max(var(--gutter),env(safe-area-inset-right))] max-w-[calc(100%-2*var(--gutter))]"
+      class="fixed z-(--z-toast) inset-auto m-0 p-0 bg-transparent border-0 pointer-events-none bottom-[max(1.5rem,calc(1rem+env(safe-area-inset-bottom)))] end-[max(var(--gutter),env(safe-area-inset-right))] max-w-[calc(100%-2*var(--gutter))]"
       :role="isError ? 'alert' : 'status'"
       :aria-live="isError ? 'assertive' : 'polite'"
     >

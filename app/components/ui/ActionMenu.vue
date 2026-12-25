@@ -77,6 +77,7 @@ const open = ref(false);
 const rootRef = ref<HTMLDivElement | null>(null);
 const triggerRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDivElement | null>(null);
+const teleportTarget = ref<HTMLElement | string>("body");
 const menuId = useId();
 
 const visibleEntries = computed(() => props.items.filter((entry) => !entry.hidden));
@@ -95,13 +96,17 @@ function positionPanel() {
   const { left, top } = computeFloatingPosition(
     trigger.getBoundingClientRect(),
     panel.getBoundingClientRect(),
-    { placement: props.align === "end" ? "bottom-end" : "bottom-start-flip" },
+    {
+      placement: props.align === "end" ? "bottom-end" : "bottom-start-flip",
+      respectHeader: teleportTarget.value === "body",
+    },
   );
   panel.style.left = `${left}px`;
   panel.style.top = `${top}px`;
 }
 
 async function openMenu(focus: "first" | "last" = "first") {
+  teleportTarget.value = triggerRef.value?.closest<HTMLDialogElement>("dialog[open]") ?? "body";
   open.value = true;
   await nextTick();
   positionPanel();
@@ -129,7 +134,8 @@ function focusItemAt(index: number) {
 }
 
 function onPointerDown(event: PointerEvent) {
-  if (!rootRef.value?.contains(event.target as Node)) {
+  const target = event.target as Node | null;
+  if (!rootRef.value?.contains(target) && !panelRef.value?.contains(target)) {
     open.value = false;
   }
 }
@@ -212,50 +218,51 @@ function onSelectItem(entry: ActionMenuItem) {
       </slot>
     </button>
 
-    <div
-      v-if="open"
-      ref="panelRef"
-      :id="menuId"
-      role="menu"
-      :aria-label="props.label"
-      class="fixed top-0 left-0 z-[18] grid gap-0.5 w-max min-w-[min(180px,calc(100vw-24px))] max-w-[min(260px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow)"
-      @keydown="handleMenuKeyDown"
-    >
-      <template v-for="entry in visibleEntries" :key="entry.id">
-        <hr v-if="isSeparator(entry)" class="my-1 mx-0.5 border-0 border-t border-hairline">
-        <a
-          v-else-if="entry.href && !entry.disabled"
-          role="menuitem"
-          :href="entry.href"
-          :target="entry.target"
-          :rel="entry.rel"
-          :data-tone="entry.tone"
-          :class="actionMenuItemVariants({ tone: entry.tone === 'error' ? 'error' : 'default' })"
-          @click="onSelectItem(entry)"
-        >
-          <Icon v-if="entry.icon" :icon="entry.icon" :size="15" />
-          <span class="flex-1 min-w-0 wrap-anywhere">{{ entry.label }}</span>
-          <span v-if="entry.meta" class="shrink-0 text-[12px] text-metadata tabular-nums">
-            {{ entry.meta }}
-          </span>
-        </a>
-        <button
-          v-else
-          type="button"
-          role="menuitem"
-          :data-tone="entry.tone"
-          :class="actionMenuItemVariants({ tone: entry.tone === 'error' ? 'error' : 'default' })"
-          :disabled="entry.disabled"
-          :aria-disabled="entry.disabled || undefined"
-          @click="onSelectItem(entry)"
-        >
-          <Icon v-if="entry.icon" :icon="entry.icon" :size="15" />
-          <span class="flex-1 min-w-0 wrap-anywhere">{{ entry.label }}</span>
-          <span v-if="entry.meta" class="shrink-0 text-[12px] text-metadata tabular-nums">
-            {{ entry.meta }}
-          </span>
-        </button>
-      </template>
-    </div>
+    <Teleport v-if="open" :to="teleportTarget">
+      <div
+        ref="panelRef"
+        :id="menuId"
+        role="menu"
+        :aria-label="props.label"
+        class="fixed top-0 left-0 z-(--z-popover) grid gap-0.5 w-max min-w-[min(180px,calc(100vw-24px))] max-w-[min(260px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow)"
+        @keydown="handleMenuKeyDown"
+      >
+        <template v-for="entry in visibleEntries" :key="entry.id">
+          <hr v-if="isSeparator(entry)" class="my-1 mx-0.5 border-0 border-t border-hairline">
+          <a
+            v-else-if="entry.href && !entry.disabled"
+            role="menuitem"
+            :href="entry.href"
+            :target="entry.target"
+            :rel="entry.rel"
+            :data-tone="entry.tone"
+            :class="actionMenuItemVariants({ tone: entry.tone === 'error' ? 'error' : 'default' })"
+            @click="onSelectItem(entry)"
+          >
+            <Icon v-if="entry.icon" :icon="entry.icon" :size="15" />
+            <span class="flex-1 min-w-0 wrap-anywhere">{{ entry.label }}</span>
+            <span v-if="entry.meta" class="shrink-0 text-[12px] text-metadata tabular-nums">
+              {{ entry.meta }}
+            </span>
+          </a>
+          <button
+            v-else
+            type="button"
+            role="menuitem"
+            :data-tone="entry.tone"
+            :class="actionMenuItemVariants({ tone: entry.tone === 'error' ? 'error' : 'default' })"
+            :disabled="entry.disabled"
+            :aria-disabled="entry.disabled || undefined"
+            @click="onSelectItem(entry)"
+          >
+            <Icon v-if="entry.icon" :icon="entry.icon" :size="15" />
+            <span class="flex-1 min-w-0 wrap-anywhere">{{ entry.label }}</span>
+            <span v-if="entry.meta" class="shrink-0 text-[12px] text-metadata tabular-nums">
+              {{ entry.meta }}
+            </span>
+          </button>
+        </template>
+      </div>
+    </Teleport>
   </div>
 </template>

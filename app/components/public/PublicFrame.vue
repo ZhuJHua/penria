@@ -115,7 +115,7 @@ const mobileIconBtnClass =
 
   <a
     href="#main"
-    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:border focus:border-hairline focus:bg-paper focus:px-4 focus:py-2 focus:text-ink focus:no-underline"
+    class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--z-skip) focus:border focus:border-hairline focus:bg-paper focus:px-4 focus:py-2 focus:text-ink focus:no-underline"
   >
     {{ t(locale, "skipToContent") }}
   </a>

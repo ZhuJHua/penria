@@ -386,14 +386,14 @@ function onGlobalKeyDown(event: KeyboardEvent) {
 onMounted(() => {
   document.addEventListener("pointerdown", onDocumentPointerDown);
   document.addEventListener("keydown", onGlobalKeyDown);
-  window.addEventListener("scroll", syncOpenMenus, { passive: true });
+  window.addEventListener("scroll", syncOpenMenus, { passive: true, capture: true });
   window.addEventListener("resize", syncOpenMenus);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
   document.removeEventListener("keydown", onGlobalKeyDown);
-  window.removeEventListener("scroll", syncOpenMenus);
+  window.removeEventListener("scroll", syncOpenMenus, { capture: true });
   window.removeEventListener("resize", syncOpenMenus);
 });
 
@@ -404,7 +404,7 @@ const menuItemClass =
 
 <template>
   <div
-    class="bg-paper md:supports-[backdrop-filter]:bg-paper/96 md:supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline mb-6 md:mb-8 md:sticky md:top-(--header-height) md:z-20"
+    class="bg-paper md:supports-[backdrop-filter]:bg-paper/96 md:supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline mb-6 md:mb-8 md:sticky md:top-(--header-height) md:z-(--z-sticky)"
   >
     <div :class="[EDITOR_UI.desk, 'pb-2 md:py-2']">
       <div
@@ -791,7 +791,7 @@ const menuItemClass =
 
       <fieldset
         v-if="isCodeBlockActive && editor"
-        class="fixed inset-x-0 bottom-0 z-[25] bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-(--popover-shadow) min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
+        class="fixed inset-x-0 bottom-0 z-(--z-sticky) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-(--popover-shadow) min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
         :aria-label="t(locale, 'editorToolCodeBlock')"
       >
         <label :class="EDITOR_UI.meta" for="editor-code-filename">
@@ -810,7 +810,7 @@ const menuItemClass =
 
       <fieldset
         v-if="isTableActive && editor"
-        class="fixed inset-x-0 bottom-0 z-[25] bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-(--popover-shadow) min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
+        class="fixed inset-x-0 bottom-0 z-(--z-sticky) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-(--popover-shadow) min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
         :aria-label="t(locale, 'editorToolTable')"
       >
         <Button
@@ -852,11 +852,11 @@ const menuItemClass =
       </fieldset>
     </div>
 
-    <Teleport to="body">
+    <Teleport v-if="calloutMenuOpen || insertMenuOpen" to="body">
       <div
         v-if="calloutMenuOpen"
         ref="calloutMenuRef"
-        class="fixed z-[25] min-w-[180px] max-w-[min(260px,calc(100vw-24px))] p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow) grid gap-0.5"
+        class="fixed z-(--z-popover) min-w-[180px] max-w-[min(260px,calc(100vw-24px))] p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow) grid gap-0.5"
         :style="{ left: `${calloutPos.left}px`, top: `${calloutPos.top}px` }"
         role="menu"
         :aria-label="t(locale, 'editorToolCallout')"
@@ -878,7 +878,7 @@ const menuItemClass =
       <div
         v-if="insertMenuOpen"
         ref="insertMenuRef"
-        class="fixed z-[25] min-w-[220px] max-w-[min(280px,calc(100vw-24px))] max-h-[min(60dvh,360px)] overflow-y-auto p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow) grid gap-0.5"
+        class="fixed z-(--z-popover) min-w-[220px] max-w-[min(280px,calc(100vw-24px))] max-h-[min(60dvh,360px)] overflow-y-auto p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow) grid gap-0.5"
         :style="{ left: `${insertPos.left}px`, top: `${insertPos.top}px` }"
         role="menu"
         :aria-label="t(locale, 'editorInsertBlock')"

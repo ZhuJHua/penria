@@ -98,6 +98,14 @@
   --ink-theme: 180ms;
   --ink-page: 180ms;
   --ink-slide: 180ms;
+
+  /* Stacking layers (modals, drawers, lightbox, and popover toasts use the browser top layer). */
+  --z-ambient: 10;
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-popover: 40;
+  --z-toast: 45;
+  --z-skip: 50;
 }
 
 :root[data-theme="dark"],
