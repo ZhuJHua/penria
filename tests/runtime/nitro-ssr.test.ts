@@ -175,11 +175,19 @@ describe.skipIf(!HAS_BUILT_SERVER)(
       expect(html).toContain(`nonce="${nonceMatch![1]}"`);
     });
 
-    it("redirects unauthenticated GET /admin to /admin/login", async () => {
+    it("redirects unauthenticated GET /admin to /admin/login without rendering sessionExpired notice", async () => {
       const res = await fetch(`${baseUrl}/admin`, { redirect: "manual" });
       expect(res.status).toBe(302);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
       const location = res.headers.get("location") ?? "";
       expect(location.startsWith("/admin/login")).toBe(true);
+
+      const loginRes = await fetch(`${baseUrl}${location}`);
+      expect(loginRes.status).toBe(200);
+      expect(loginRes.headers.get("cache-control")).toBe("private, no-store");
+      const loginHtml = await loginRes.text();
+      expect(loginHtml).not.toContain("登录已过期");
+      expect(loginHtml).not.toContain("Session expired");
     });
 
     it("supports admin sign-in, post creation, and visibility enforcement on /posts/:slug", async () => {

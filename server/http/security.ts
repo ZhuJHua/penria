@@ -1,4 +1,4 @@
-import { isSafeAdminRedirect } from "../../shared/lib/site";
+import { isSafeAdminRedirect, normalizePagePath, resolveDocumentZone } from "../../shared/lib/site";
 import { getAdmin } from "./access";
 import { getHost, getServerConfig } from "./runtime";
 import { checkSetupWriteRequest } from "./setup-guard";
@@ -32,16 +32,6 @@ export async function checkSetupWriteCsrf(request: Request) {
   return checkSetupWriteRequest(request, await getHost());
 }
 
-function pagePath(pathname: string) {
-  return (
-    pathname
-      .toLowerCase()
-      .replace(/\/+$/, "")
-      .replace(/\/index\.html$/, "")
-      .replace(/\.html$/, "") || "/"
-  );
-}
-
 const adminPath = /^\/admin(?:\/|$)/;
 const apiPath = /^\/api(?:\/|$)/;
 
@@ -69,7 +59,7 @@ export async function pageRedirect(
   pathname: string,
   setupRequired: boolean,
 ) {
-  const path = pagePath(pathname);
+  const path = normalizePagePath(pathname);
   const admin = adminPath.test(path);
   if (setupRequired) {
     return admin ||
@@ -92,15 +82,14 @@ export async function pageRedirect(
 }
 
 export function isPublicDocument(pathname: string) {
-  const path = pagePath(pathname);
-  return !adminPath.test(path) && !apiPath.test(path) && !/^\/setup(?:\/|$)/.test(path);
+  return resolveDocumentZone(pathname) === "public";
 }
 
 export function secureResponse(response: Response, pathname: string, https: boolean) {
   const { headers } = response;
   for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value);
   if (https) headers.set("Strict-Transport-Security", hsts);
-  const path = pagePath(pathname);
+  const path = normalizePagePath(pathname);
   if (
     adminPath.test(path) ||
     /^\/setup(?:\/|$)/.test(path) ||

@@ -119,6 +119,7 @@ const iconBtnClass = computed(() =>
     <NuxtLink
       v-if="showAdmin"
       to="/admin"
+      external
       :class="iconBtnClass"
       :title="t(locale, 'navAdmin')"
       :aria-label="t(locale, 'navAdmin')"
