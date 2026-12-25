@@ -496,122 +496,124 @@ defineExpose<EditorMenusHandle>({
 
 <template>
   <div>
-    <div
-      v-if="bubble && editor"
-      ref="bubbleRef"
-      class="fixed z-[25] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) flex flex-wrap items-center gap-1"
-      :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
-      role="toolbar"
-      :aria-label="t(locale, 'editorBubbleToolbar')"
-    >
-      <button
-        type="button"
-        :class="EDITOR_UI.bubbleButton"
-        :aria-label="t(locale, 'editorToolBold')"
-        :title="t(locale, 'editorToolBold')"
-        :aria-pressed="isMarkActive('bold')"
-        @mousedown.prevent
-        @click="editor.chain().focus().toggleBold().run()"
+    <Teleport v-if="(bubble && editor) || (slash && filteredSlashItems.length > 0)" to="body">
+      <div
+        v-if="bubble && editor"
+        ref="bubbleRef"
+        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) flex flex-wrap items-center gap-1"
+        :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
+        role="toolbar"
+        :aria-label="t(locale, 'editorBubbleToolbar')"
       >
-        <Bold :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.bubbleButton"
-        :aria-label="t(locale, 'editorToolItalic')"
-        :title="t(locale, 'editorToolItalic')"
-        :aria-pressed="isMarkActive('italic')"
-        @mousedown.prevent
-        @click="editor.chain().focus().toggleItalic().run()"
-      >
-        <Italic :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.bubbleButton"
-        :aria-label="isZh ? '下划线' : 'Underline'"
-        :title="isZh ? '下划线' : 'Underline'"
-        :aria-pressed="isMarkActive('underline')"
-        @mousedown.prevent
-        @click="editor.chain().focus().toggleUnderline().run()"
-      >
-        <Underline :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.bubbleButton"
-        :aria-label="t(locale, 'editorToolStrike')"
-        :title="t(locale, 'editorToolStrike')"
-        :aria-pressed="isMarkActive('strike')"
-        @mousedown.prevent
-        @click="editor.chain().focus().toggleStrike().run()"
-      >
-        <Strikethrough :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.bubbleButton"
-        :aria-label="isZh ? '高亮' : 'Highlight'"
-        :title="isZh ? '高亮' : 'Highlight'"
-        :aria-pressed="isMarkActive('highlight')"
-        @mousedown.prevent
-        @click="editor.chain().focus().toggleHighlight().run()"
-      >
-        <Highlighter :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.bubbleButton"
-        :aria-label="t(locale, 'editorToolCode')"
-        :title="t(locale, 'editorToolCode')"
-        :aria-pressed="isMarkActive('code')"
-        @mousedown.prevent
-        @click="editor.chain().focus().toggleCode().run()"
-      >
-        <Code :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="EDITOR_UI.bubbleButton"
-        :aria-label="t(locale, 'editorToolLink')"
-        :title="t(locale, 'editorToolLink')"
-        :aria-pressed="isMarkActive('link')"
-        @mousedown.prevent
-        @click="openLinkDialog"
-      >
-        <Link2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-      </button>
-    </div>
+        <button
+          type="button"
+          :class="EDITOR_UI.bubbleButton"
+          :aria-label="t(locale, 'editorToolBold')"
+          :title="t(locale, 'editorToolBold')"
+          :aria-pressed="isMarkActive('bold')"
+          @mousedown.prevent
+          @click="editor.chain().focus().toggleBold().run()"
+        >
+          <Bold :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :class="EDITOR_UI.bubbleButton"
+          :aria-label="t(locale, 'editorToolItalic')"
+          :title="t(locale, 'editorToolItalic')"
+          :aria-pressed="isMarkActive('italic')"
+          @mousedown.prevent
+          @click="editor.chain().focus().toggleItalic().run()"
+        >
+          <Italic :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :class="EDITOR_UI.bubbleButton"
+          :aria-label="isZh ? '下划线' : 'Underline'"
+          :title="isZh ? '下划线' : 'Underline'"
+          :aria-pressed="isMarkActive('underline')"
+          @mousedown.prevent
+          @click="editor.chain().focus().toggleUnderline().run()"
+        >
+          <Underline :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :class="EDITOR_UI.bubbleButton"
+          :aria-label="t(locale, 'editorToolStrike')"
+          :title="t(locale, 'editorToolStrike')"
+          :aria-pressed="isMarkActive('strike')"
+          @mousedown.prevent
+          @click="editor.chain().focus().toggleStrike().run()"
+        >
+          <Strikethrough :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :class="EDITOR_UI.bubbleButton"
+          :aria-label="isZh ? '高亮' : 'Highlight'"
+          :title="isZh ? '高亮' : 'Highlight'"
+          :aria-pressed="isMarkActive('highlight')"
+          @mousedown.prevent
+          @click="editor.chain().focus().toggleHighlight().run()"
+        >
+          <Highlighter :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :class="EDITOR_UI.bubbleButton"
+          :aria-label="t(locale, 'editorToolCode')"
+          :title="t(locale, 'editorToolCode')"
+          :aria-pressed="isMarkActive('code')"
+          @mousedown.prevent
+          @click="editor.chain().focus().toggleCode().run()"
+        >
+          <Code :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :class="EDITOR_UI.bubbleButton"
+          :aria-label="t(locale, 'editorToolLink')"
+          :title="t(locale, 'editorToolLink')"
+          :aria-pressed="isMarkActive('link')"
+          @mousedown.prevent
+          @click="openLinkDialog"
+        >
+          <Link2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        </button>
+      </div>
 
-    <div
-      v-if="slash && filteredSlashItems.length > 0"
-      ref="slashRef"
-      class="fixed z-[25] max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
-      :style="{ left: `${slash.left}px`, top: `${slash.top}px` }"
-      role="listbox"
-      :aria-label="t(locale, 'editorBodyPlaceholder')"
-    >
-      <button
-        v-for="(item, idx) in filteredSlashItems"
-        :key="item.id"
-        type="button"
-        role="option"
-        class="flex items-center gap-2 px-2.5 py-1.5 border-0 rounded-[2px] text-start text-ink font-sans font-ui-regular text-[14px] leading-[1.45] hover:bg-inset aria-selected:bg-inset"
-        :aria-selected="idx === slashIndex % filteredSlashItems.length"
-        @mousedown.prevent
-        @mouseenter="slashIndex = idx"
-        @click="executeSlashItem(item)"
+      <div
+        v-if="slash && filteredSlashItems.length > 0"
+        ref="slashRef"
+        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
+        :style="{ left: `${slash.left}px`, top: `${slash.top}px` }"
+        role="listbox"
+        :aria-label="t(locale, 'editorBodyPlaceholder')"
       >
-        <component
-          :is="item.icon"
-          :size="15"
-          :stroke-width="1.65"
-          class="shrink-0"
-          aria-hidden="true"
-        />
-        <span>{{ item.label }}</span>
-      </button>
-    </div>
+        <button
+          v-for="(item, idx) in filteredSlashItems"
+          :key="item.id"
+          type="button"
+          role="option"
+          class="flex items-center gap-2 px-2.5 py-1.5 border-0 rounded-[2px] text-start text-ink font-sans font-ui-regular text-[14px] leading-[1.45] hover:bg-inset aria-selected:bg-inset"
+          :aria-selected="idx === slashIndex % filteredSlashItems.length"
+          @mousedown.prevent
+          @mouseenter="slashIndex = idx"
+          @click="executeSlashItem(item)"
+        >
+          <component
+            :is="item.icon"
+            :size="15"
+            :stroke-width="1.65"
+            class="shrink-0"
+            aria-hidden="true"
+          />
+          <span>{{ item.label }}</span>
+        </button>
+      </div>
+    </Teleport>
 
     <Dialog
       :open="linkOpen"

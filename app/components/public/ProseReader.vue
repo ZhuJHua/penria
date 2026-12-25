@@ -329,7 +329,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="rootRef">
     <div
-      class="reader-progress pointer-events-none fixed inset-x-0 top-0 z-40 h-[1.5px]"
+      class="reader-progress pointer-events-none fixed inset-x-0 top-0 z-(--z-header) h-[1.5px]"
       aria-hidden="true"
       :style="{ '--reading-progress': String(readingProgress) }"
     >
@@ -343,7 +343,7 @@ onBeforeUnmount(() => {
         <details
           v-if="hasToc"
           ref="mobileTocRef"
-          class="toc-inline group sticky top-(--header-height) z-20 mb-6 block border-y border-hairline bg-paper font-sans font-ui-regular text-[14px] leading-[1.55] transition-shadow duration-160 ease-ink open:shadow-[0_12px_24px_-12px_rgb(25_25_23/20%)] dark:open:shadow-[0_14px_28px_-10px_rgb(0_0_0/65%)] lg:hidden"
+          class="toc-inline group sticky top-(--header-height) z-(--z-sticky) mb-6 block border-y border-hairline bg-paper font-sans font-ui-regular text-[14px] leading-[1.55] transition-shadow duration-160 ease-ink open:shadow-[0_12px_24px_-12px_rgb(25_25_23/20%)] dark:open:shadow-[0_14px_28px_-10px_rgb(0_0_0/65%)] lg:hidden"
           @toggle="onMobileTocToggle"
         >
           <summary
