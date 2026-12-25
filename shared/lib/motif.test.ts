@@ -26,17 +26,23 @@ describe("seasonal motif catalog & resolver", () => {
     }
   });
 
-  it("supports solar windows including cross-year ranges", () => {
+  it("supports solar cross-year ranges and lunar rules crossing solar year boundaries", () => {
     const crossYear = { kind: "solar" as const, startMonthDay: "12-30", endMonthDay: "01-02" };
-    expect(matchesMotifSchedule(crossYear, 2026, "12-29")).toBe(false);
-    expect(matchesMotifSchedule(crossYear, 2026, "12-30")).toBe(true);
-    expect(matchesMotifSchedule(crossYear, 2026, "12-31")).toBe(true);
-    expect(matchesMotifSchedule(crossYear, 2027, "01-01")).toBe(true);
-    expect(matchesMotifSchedule(crossYear, 2027, "01-02")).toBe(true);
-    expect(matchesMotifSchedule(crossYear, 2027, "01-03")).toBe(false);
+    expect(matchesMotifSchedule(crossYear, 2026, 12, 29)).toBe(false);
+    expect(matchesMotifSchedule(crossYear, 2026, 12, 30)).toBe(true);
+    expect(matchesMotifSchedule(crossYear, 2026, 12, 31)).toBe(true);
+    expect(matchesMotifSchedule(crossYear, 2027, 1, 1)).toBe(true);
+    expect(matchesMotifSchedule(crossYear, 2027, 1, 2)).toBe(true);
+    expect(matchesMotifSchedule(crossYear, 2027, 1, 3)).toBe(false);
+
+    // Laba (lunar 12/8 of lunar year 2025) falls in Gregorian Jan 2026 (2026-01-26)
+    const laba = { kind: "lunar" as const, month: 12, day: 8 };
+    expect(matchesMotifSchedule(laba, 2026, 1, 25)).toBe(false);
+    expect(matchesMotifSchedule(laba, 2026, 1, 26)).toBe(true);
+    expect(matchesMotifSchedule(laba, 2026, 1, 27)).toBe(false);
   });
 
-  it("resolves auto calendar windows accurately across solar and lunar holidays in UTC+8", () => {
+  it("resolves auto calendar windows accurately across solar and lunar holidays in UTC+8 (1901–2099)", () => {
     // Christmas: Dec 24-26 in UTC+8
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-12-23T15:59:59Z"))).toBeNull();
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-12-23T16:00:00Z"))).toBe(
@@ -47,7 +53,7 @@ describe("seasonal motif catalog & resolver", () => {
     );
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-12-26T16:00:00Z"))).toBeNull();
 
-    // Spring Festival 2026: Feb 16 - Feb 21
+    // Spring Festival 2026 (29-day 12th month): Feb 16 (除夕) - Feb 21 (初五)
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-02-15T12:00:00Z"))).toBeNull();
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-02-16T04:00:00Z"))).toBe(
       "spring-festival",
@@ -57,12 +63,26 @@ describe("seasonal motif catalog & resolver", () => {
     );
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-02-22T04:00:00Z"))).toBeNull();
 
-    // Dragon Boat 2026: Jun 18 - Jun 20
+    // Spring Festival 2030 (30-day 12th month): Feb 2 (除夕) - Feb 7 (初五)
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2030-02-01T12:00:00Z"))).toBeNull();
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2030-02-02T04:00:00Z"))).toBe(
+      "spring-festival",
+    );
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2030-02-07T04:00:00Z"))).toBe(
+      "spring-festival",
+    );
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2030-02-08T04:00:00Z"))).toBeNull();
+
+    // Dragon Boat 2026: Jun 18 - Jun 20; 2028 leap 5th month (Jun 27) must NOT trigger
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-06-17T12:00:00Z"))).toBeNull();
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-06-19T04:00:00Z"))).toBe(
       "dragon-boat",
     );
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-06-21T04:00:00Z"))).toBeNull();
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2028-05-28T04:00:00Z"))).toBe(
+      "dragon-boat",
+    );
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2028-06-27T04:00:00Z"))).toBeNull();
 
     // Mid-Autumn 2026: Sep 24 - Sep 26
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-09-23T12:00:00Z"))).toBeNull();
@@ -71,9 +91,18 @@ describe("seasonal motif catalog & resolver", () => {
     );
     expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2026-09-27T04:00:00Z"))).toBeNull();
 
-    // Year outside lunar table (2040) still matches solar Christmas, returns null for lunar dates
-    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2040-02-12T04:00:00Z"))).toBeNull();
-    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2040-12-25T04:00:00Z"))).toBe(
+    // Long-horizon coverage (2040 works via bit-packed lunar table; >2099 gracefully falls back to solar-only)
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2040-02-12T04:00:00Z"))).toBe(
+      "spring-festival",
+    );
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2040-06-14T04:00:00Z"))).toBe(
+      "dragon-boat",
+    );
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2040-09-20T04:00:00Z"))).toBe(
+      "mid-autumn",
+    );
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2150-02-12T04:00:00Z"))).toBeNull();
+    expect(resolveActiveMotif(DEFAULT_SITE_MOTIF, new Date("2150-12-25T04:00:00Z"))).toBe(
       "christmas",
     );
   });
