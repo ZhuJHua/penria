@@ -1,15 +1,57 @@
-import {
-  type CustomFontSlotConfig,
-  type CustomFontsSettings,
-  type FontSlot,
-  type FontWeightMap,
-  type ManualFontSlotConfig,
-  normalizeManualFontFamily,
-  parseCustomFontFamilyList,
-  type UploadedFontSlotConfig,
+import type {
+  CustomFontSlotConfig,
+  CustomFontsSettings,
+  FontSlot,
+  FontWeightMap,
+  ManualFontSlotConfig,
+  UploadedFontSlotConfig,
 } from "../schema";
 
-export { normalizeManualFontFamily, parseCustomFontFamilyList };
+const CSS_FORBIDDEN_FONT_FAMILY_CHARS = /[{};:()<>@\\\r\n\f\0]|\/\*|\*\//;
+const CSS_FORBIDDEN_FONT_KEYWORDS = new Set([
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "revert-layer",
+  "default",
+  "none",
+  "normal",
+]);
+
+export function parseCustomFontFamilyList(raw: string): string[] | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 200 || CSS_FORBIDDEN_FONT_FAMILY_CHARS.test(trimmed)) {
+    return null;
+  }
+  const families: string[] = [];
+  for (const part of trimmed.split(/[,，]/)) {
+    let token = part.trim();
+    if (!token) continue;
+    if (
+      (token.startsWith('"') && token.endsWith('"') && token.length >= 2) ||
+      (token.startsWith("'") && token.endsWith("'") && token.length >= 2)
+    ) {
+      token = token.slice(1, -1).trim();
+    }
+    if (
+      !token ||
+      token.length > 100 ||
+      /["']/.test(token) ||
+      CSS_FORBIDDEN_FONT_KEYWORDS.has(token.toLowerCase())
+    ) {
+      return null;
+    }
+    families.push(token);
+  }
+  if (families.length === 0 || families.length > 12) return null;
+  return families;
+}
+
+export function normalizeManualFontFamily(raw: string): string | null {
+  const list = parseCustomFontFamilyList(raw);
+  return list ? list.join(", ") : null;
+}
 
 export const FONT_WEIGHT_KEYS = ["light", "regular", "medium", "semibold", "bold"] as const;
 

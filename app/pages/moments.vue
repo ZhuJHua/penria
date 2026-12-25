@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "~/assets/css/prose.css";
 import { Lock, X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import type { PublicMomentsResponse } from "#shared/contracts";

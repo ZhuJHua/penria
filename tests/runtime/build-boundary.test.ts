@@ -524,6 +524,7 @@ const FORBIDDEN_PUBLIC_BUNDLE_MARKERS: readonly { name: string; pattern: RegExp 
   { name: "@tiptap / tiptap", pattern: /tiptap/i },
   { name: "ProseMirror", pattern: /prosemirror/i },
   { name: "shiki", pattern: /@shikijs|\bshiki\b/i },
+  { name: "zod", pattern: /\$Zod/ },
 ];
 
 function collectTransitiveStaticChunks(initialFiles: Set<string>, clientDir: string): Set<string> {
@@ -551,7 +552,7 @@ describe.skipIf(!HAS_BUILT_CLIENT)(
     ? "built client bundle boundaries (.output/public/_nuxt)"
     : "built client bundle boundaries (skipped: run `pnpm build` to generate .output/public/_nuxt)",
   () => {
-    it("excludes @tiptap and shiki from public reader initial chunks", async () => {
+    it("excludes @tiptap, shiki, and zod from public reader initial chunks", async () => {
       expect(existsSync(CLIENT_MANIFEST_PATH)).toBe(true);
       const loaded = (await import(pathToFileURL(CLIENT_MANIFEST_PATH).href)) as {
         default: PrecomputedManifest;

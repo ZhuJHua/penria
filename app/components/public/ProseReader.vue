@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "~/assets/css/prose.css";
 import { ChevronDown } from "lucide-vue-next";
 import { type Locale, t } from "#shared/i18n";
 import type { TocItem } from "#shared/schema";
