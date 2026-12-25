@@ -4,12 +4,16 @@ import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as vue from "vue";
 import {
+  computed,
   createRenderer,
+  defineAsyncComponent,
+  defineComponent,
   h,
   markRaw,
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   shallowRef,
   watch,
@@ -17,7 +21,12 @@ import {
 import { compileScript, parse } from "vue/compiler-sfc";
 import type { MotifDensity, MotifId } from "#shared/schema";
 import * as burst from "./burst";
-import { clearPendingMotifBurst, emitMotifBurst, onMotifBurst } from "./burst";
+import {
+  clearPendingMotifBurst,
+  emitMotifBurst,
+  onMotifBurst,
+  onUnclaimedMotifBurst,
+} from "./burst";
 import { MOTIF_FLEURON_SVGS, MOTIF_PIN_SVGS, MOTIF_SEAL_SVGS } from "./icons";
 import { loadMotifStageTheme } from "./registry";
 import { type MotifStageTheme, traceRoundedRect } from "./types";
@@ -261,34 +270,135 @@ function compileMotifStage(loader: (id: MotifId) => Promise<MotifStageTheme>): v
   return mod.exports.default as vue.Component;
 }
 
+function compilePublicFrame(
+  loadStage: () => vue.Component,
+  motifRef: vue.Ref<MotifId | null>,
+): vue.Component {
+  const fullPath = resolve(import.meta.dirname, "../PublicFrame.vue");
+  const { descriptor } = parse(readFileSync(fullPath, "utf8"), { filename: fullPath });
+  const compiled = compileScript(descriptor, { id: "PublicFrame.vue", inlineTemplate: true });
+  const transpiled = ts.transpileModule(compiled.content, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+  const Stub = defineComponent({
+    setup:
+      (_, { slots }) =>
+      () =>
+        slots.default?.() ?? null,
+  });
+  const mod: { exports: Record<string, unknown> } = { exports: {} };
+  const localRequire = (spec: string) => {
+    if (spec === "vue") return vue;
+    if (spec === "pinia") return { storeToRefs: (store: Record<string, unknown>) => store };
+    if (spec === "lucide-vue-next")
+      return { ArrowLeft: Stub, ArrowUpRight: Stub, Menu: Stub, Search: Stub };
+    if (spec === "#shared/i18n") return { t: (_locale: string, key: string) => key };
+    if (spec === "#shared/lib/motif") return { msUntilNextMotifDay: () => 86_400_000 };
+    if (spec === "~/components/public/motif/burst") return burst;
+    if (spec === "~/components/public/motif/MotifStage.vue") {
+      return { __esModule: true, default: loadStage() };
+    }
+    if (spec === "~/composables/useSystemThemeSync") return { useSystemThemeSync: () => {} };
+    if (spec === "~/utils/public-frame") return { OPEN_SEARCH_KEY: Symbol("open-search") };
+    if (spec === "~/stores/site") {
+      return {
+        useSiteStore: () => ({
+          site: ref({ title: "Penria", footerHtml: "" }),
+          navigation: ref([]),
+          sidebar: ref({}),
+          locale: ref("en"),
+          theme: ref("light"),
+          resolvedTheme: ref<"light" | "dark">("light"),
+          effectiveMotif: motifRef,
+          motifDensity: ref<MotifDensity>("balanced"),
+          cycleTheme: () => {},
+          toggleLocale: () => {},
+          refreshReferenceTime: () => {},
+        }),
+      };
+    }
+    return { __esModule: true, default: Stub };
+  };
+  new Function(
+    "require",
+    "exports",
+    "module",
+    "ref",
+    "computed",
+    "watch",
+    "provide",
+    "onMounted",
+    "onBeforeUnmount",
+    "defineAsyncComponent",
+    "useRoute",
+    "clearError",
+    transpiled.outputText,
+  )(
+    localRequire,
+    mod.exports,
+    mod,
+    ref,
+    computed,
+    watch,
+    provide,
+    onMounted,
+    onBeforeUnmount,
+    defineAsyncComponent,
+    () => ({ fullPath: "/", meta: {} }),
+    () => {},
+  );
+  return mod.exports.default as vue.Component;
+}
+
+function findNode(root: FakeNode, predicate: (node: FakeNode) => boolean): FakeNode | undefined {
+  for (const child of root.children) {
+    if (predicate(child)) return child;
+    const nested = findNode(child, predicate);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
 async function flushMicrotasks() {
-  await Promise.resolve();
-  await Promise.resolve();
+  for (let i = 0; i < 4; i++) await Promise.resolve();
   await nextTick();
 }
 
 describe("MotifStage lifecycle", () => {
+  const activeUnmounts: Array<() => void> = [];
+
   afterEach(() => {
+    while (activeUnmounts.length > 0) activeUnmounts.pop()?.();
+    onUnclaimedMotifBurst(null);
     clearPendingMotifBurst();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  function mountStage(
-    loader: (id: MotifId) => Promise<MotifStageTheme>,
-    opts: { reducedMotion?: boolean; motif?: MotifId } = {},
+  function setupDomEnvironment(
+    opts: { reducedMotion?: boolean; allowOffscreenCtx?: boolean } = {},
   ) {
     let idleCb: (() => void) | null = null;
+    let nextRafId = 1;
+    let allowOffscreenCtx = opts.allowOffscreenCtx ?? true;
+    const rafCallbacks = new Map<number, FrameRequestCallback>();
     const drawImage = vi.fn();
+    const setTransform = vi.fn();
     const clearRect = vi.fn();
     const getBoundingClientRect = vi.fn(() => ({ left: 100, right: 700, width: 600 }));
     const resizeListeners = new Set<() => void>();
+    const reducedMotionListeners = new Set<(event: MediaQueryListEvent) => void>();
     let observedMain = false;
 
     const makeCtx = () =>
       ({
         ...createMockCanvasContext(true).ctx,
         globalAlpha: 1,
-        setTransform: vi.fn(),
+        setTransform,
         clearRect,
         drawImage,
       }) as unknown as CanvasRenderingContext2D;
@@ -299,8 +409,12 @@ describe("MotifStage lifecycle", () => {
       devicePixelRatio: 1,
       matchMedia: () => ({
         matches: Boolean(opts.reducedMotion),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
+        addEventListener: (_name: string, fn: (event: MediaQueryListEvent) => void) => {
+          reducedMotionListeners.add(fn);
+        },
+        removeEventListener: (_name: string, fn: (event: MediaQueryListEvent) => void) => {
+          reducedMotionListeners.delete(fn);
+        },
       }),
       requestIdleCallback: (cb: () => void) => {
         idleCb = cb;
@@ -309,8 +423,14 @@ describe("MotifStage lifecycle", () => {
       cancelIdleCallback: () => {
         idleCb = null;
       },
-      requestAnimationFrame: vi.fn(() => 1),
-      cancelAnimationFrame: vi.fn(),
+      requestAnimationFrame: (cb: FrameRequestCallback) => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame: (id: number) => {
+        rafCallbacks.delete(id);
+      },
       addEventListener: (name: string, fn: () => void) => {
         if (name === "resize") resizeListeners.add(fn);
       },
@@ -320,7 +440,11 @@ describe("MotifStage lifecycle", () => {
     });
     vi.stubGlobal("document", {
       visibilityState: "visible",
-      createElement: () => ({ width: 0, height: 0, getContext: makeCtx }),
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => (allowOffscreenCtx ? makeCtx() : null),
+      }),
       getElementById: (id: string) => (id === "main" ? { id } : null),
       querySelector: () => ({ getBoundingClientRect }),
       addEventListener: vi.fn(),
@@ -349,7 +473,7 @@ describe("MotifStage lifecycle", () => {
         ...(tag === "canvas" ? { getContext: makeCtx } : {}),
       });
 
-    const { createApp } = createRenderer<FakeNode, FakeNode>({
+    const renderer = createRenderer<FakeNode, FakeNode>({
       createElement: makeNode,
       createText: () => makeNode("#text"),
       createComment: () => makeNode("#comment"),
@@ -380,41 +504,112 @@ describe("MotifStage lifecycle", () => {
       },
     });
 
-    const motif = ref<MotifId>(opts.motif ?? "christmas");
-    const Stage = compileMotifStage(loader);
-    const root = makeNode("root");
-    const app = createApp({
-      setup: () => () =>
-        h(Stage, {
-          motif: motif.value,
-          density: "balanced" as MotifDensity,
-          resolvedTheme: "light" as const,
-        }),
-    });
-    app.mount(root);
-
-    const cornerHtml = () =>
-      String(root.children.find((node) => node.tag === "div")?.props.innerHTML ?? "");
     return {
-      motif,
-      cornerHtml,
+      renderer,
+      makeNode,
       drawImage,
+      setTransform,
       clearRect,
       getBoundingClientRect,
       resizeListeners,
       get observedMain() {
         return observedMain;
       },
+      pendingRafCount: () => rafCallbacks.size,
+      flushRaf: (now: number) => {
+        const queued = [...rafCallbacks.entries()];
+        rafCallbacks.clear();
+        for (const [, cb] of queued) cb(now);
+      },
+      setAllowOffscreenCtx: (allow: boolean) => {
+        allowOffscreenCtx = allow;
+      },
+      setReducedMotion: (matches: boolean) => {
+        for (const fn of [...reducedMotionListeners]) {
+          fn({ matches } as MediaQueryListEvent);
+        }
+      },
       runIdle: () => {
         const cb = idleCb;
         idleCb = null;
         cb?.();
       },
+    };
+  }
+
+  function mountStage(
+    loader: (id: MotifId) => Promise<MotifStageTheme>,
+    opts: { reducedMotion?: boolean; motif?: MotifId; allowOffscreenCtx?: boolean } = {},
+  ) {
+    const env = setupDomEnvironment(opts);
+    const motif = ref<MotifId>(opts.motif ?? "christmas");
+    const resolvedTheme = ref<"light" | "dark">("light");
+    const Stage = compileMotifStage(loader);
+    const root = env.makeNode("root");
+    const app = env.renderer.createApp({
+      setup: () => () =>
+        h(Stage, {
+          motif: motif.value,
+          density: "balanced" as MotifDensity,
+          resolvedTheme: resolvedTheme.value,
+        }),
+    });
+    app.mount(root);
+    activeUnmounts.push(() => app.unmount());
+
+    const cornerHtml = () =>
+      String(
+        findNode(root, (node) => node.tag === "div" && "innerHTML" in node.props)?.props
+          .innerHTML ?? "",
+      );
+    const canvasClass = () =>
+      String(findNode(root, (node) => node.tag === "canvas")?.props.class ?? "");
+    return {
+      ...env,
+      motif,
+      resolvedTheme,
+      cornerHtml,
+      canvasClass,
       unmount: () => app.unmount(),
     };
   }
 
-  it("consumes a pre-mount burst, retries after a failed load, and clears obsolete visuals on motif switch", async () => {
+  it("renders a buffered pre-mount burst at the queued origin and cancels frames when reduced motion enables", async () => {
+    vi.useFakeTimers();
+    const loader = vi.fn(async (id: MotifId) => makeFakeTheme(id));
+
+    emitMotifBurst({ x: 100, y: 60 });
+    const stage = mountStage(loader, { motif: "christmas" });
+    await flushMicrotasks();
+
+    // Initial ambient paint renders 38 balanced desktop particles; clear counters before stepping burst rAF.
+    expect(stage.drawImage).toHaveBeenCalledTimes(38);
+    expect(stage.pendingRafCount()).toBe(1);
+    stage.drawImage.mockClear();
+    stage.setTransform.mockClear();
+
+    stage.flushRaf(16);
+    // 38 ambient + 14 burst particles rendered on the animated frame, with burst particles near (100, 60).
+    expect(stage.drawImage).toHaveBeenCalledTimes(52);
+    const hasOriginNearClick = stage.setTransform.mock.calls.some((call) => {
+      const x = Number(call[4]);
+      const y = Number(call[5]);
+      return Math.abs(x - 100) < 10 && Math.abs(y - 60) < 10;
+    });
+    expect(hasOriginNearClick).toBe(true);
+    expect(stage.pendingRafCount()).toBe(1);
+
+    // Enabling reduced motion cancels scheduled frames/timers and detaches canvas listeners.
+    stage.setReducedMotion(true);
+    await nextTick();
+    expect(stage.pendingRafCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(stage.observedMain).toBe(false);
+    expect(stage.resizeListeners.size).toBe(0);
+    expect(stage.canvasClass()).toContain("opacity-0");
+  });
+
+  it("retries after a failed theme load, clears obsolete visuals on motif switch, and ignores stale completions", async () => {
     const deferred: Array<{
       id: MotifId;
       resolve: (t: MotifStageTheme) => void;
@@ -426,11 +621,9 @@ describe("MotifStage lifecycle", () => {
       return promise;
     });
 
-    // Click seal before MotifStage mounts; buffered burst triggers immediate load on mount.
-    emitMotifBurst({ x: 100, y: 60 });
     const stage = mountStage(loader, { motif: "christmas" });
+    stage.runIdle();
     expect(loader).toHaveBeenCalledTimes(1);
-    expect(loader).toHaveBeenLastCalledWith("christmas");
 
     // Transient failure leaves visuals empty; a subsequent seal click retries cleanly.
     deferred[0]!.reject(new Error("chunk failed"));
@@ -442,7 +635,6 @@ describe("MotifStage lifecycle", () => {
     deferred[1]!.resolve(makeFakeTheme("christmas"));
     await flushMicrotasks();
     expect(stage.cornerHtml()).toContain('data-theme="christmas"');
-    expect(stage.drawImage).toHaveBeenCalled();
 
     // Switching motif clears obsolete visuals immediately; failed replacement does not restore old theme.
     stage.motif.value = "spring-festival";
@@ -475,8 +667,111 @@ describe("MotifStage lifecycle", () => {
     deferred[5]!.resolve(makeFakeTheme("mid-autumn"));
     await flushMicrotasks();
     expect(stage.cornerHtml()).toContain('data-theme="mid-autumn"');
+  });
 
-    stage.unmount();
+  it("recovers from a failed outer MotifStage async import in PublicFrame on seal click and delivers the burst", async () => {
+    const env = setupDomEnvironment();
+    const themeLoader = vi.fn(async (id: MotifId) => makeFakeTheme(id));
+    const Stage = compileMotifStage(themeLoader);
+    let stageImports = 0;
+    const motifRef = ref<MotifId | null>("christmas");
+    const Frame = compilePublicFrame(() => {
+      stageImports++;
+      if (stageImports === 1) throw new Error("MotifStage chunk load failed");
+      return Stage;
+    }, motifRef);
+
+    const ClientOnly = defineComponent({
+      name: "ClientOnly",
+      setup:
+        (_, { slots }) =>
+        () =>
+          slots.default?.() ?? null,
+    });
+    const NuxtLink = defineComponent({
+      name: "NuxtLink",
+      setup:
+        (_, { slots }) =>
+        () =>
+          h("a", null, slots.default?.()),
+    });
+
+    const root = env.makeNode("root");
+    const app = env.renderer.createApp({ setup: () => () => h(Frame) });
+    app.config.errorHandler = () => {};
+    app.component("ClientOnly", ClientOnly);
+    app.component("NuxtLink", NuxtLink);
+    app.mount(root);
+    activeUnmounts.push(() => app.unmount());
+
+    await flushMicrotasks();
+    expect(stageImports).toBe(1);
+    expect(
+      findNode(root, (node) => node.tag === "div" && "innerHTML" in node.props)?.props.innerHTML,
+    ).toBeUndefined();
+
+    // Clicking the seal retries the failed async MotifStage import and replays the buffered burst.
+    emitMotifBurst({ x: 220, y: 75 });
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(stageImports).toBe(2);
+    expect(themeLoader).toHaveBeenCalledWith("christmas");
+    expect(
+      String(
+        findNode(root, (node) => node.tag === "div" && "innerHTML" in node.props)?.props
+          .innerHTML ?? "",
+      ),
+    ).toContain('data-theme="christmas"');
+
+    env.drawImage.mockClear();
+    env.flushRaf(16);
+    expect(env.drawImage).toHaveBeenCalledTimes(52);
+  });
+
+  it("stops the loop when sprite allocation fails and recovers on subsequent theme change", async () => {
+    vi.useFakeTimers();
+    const loader = vi.fn(async (id: MotifId) => makeFakeTheme(id));
+    const stage = mountStage(loader, { allowOffscreenCtx: true });
+
+    stage.runIdle();
+    await flushMicrotasks();
+    expect(stage.canvasClass()).toContain("opacity-100");
+    expect(stage.drawImage).toHaveBeenCalledTimes(38);
+    expect(stage.pendingRafCount()).toBe(1);
+
+    // Offscreen context failure during theme switch stops the loop and clears the canvas.
+    stage.setAllowOffscreenCtx(false);
+    stage.clearRect.mockClear();
+    stage.resolvedTheme.value = "dark";
+    await flushMicrotasks();
+    expect(stage.canvasClass()).toContain("opacity-0");
+    expect(stage.pendingRafCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(stage.clearRect).toHaveBeenCalled();
+
+    // Subsequent theme change with working offscreen canvas rebuilds particles and restarts the loop.
+    stage.setAllowOffscreenCtx(true);
+    stage.drawImage.mockClear();
+    stage.resolvedTheme.value = "light";
+    await flushMicrotasks();
+    expect(stage.canvasClass()).toContain("opacity-100");
+    expect(stage.drawImage).toHaveBeenCalledTimes(38);
+    expect(stage.pendingRafCount()).toBe(1);
+
+    // Initial mount with failing offscreen canvas also recovers on subsequent theme change.
+    const coldStage = mountStage(loader, { allowOffscreenCtx: false });
+    coldStage.runIdle();
+    await flushMicrotasks();
+    expect(coldStage.canvasClass()).toContain("opacity-0");
+    expect(coldStage.pendingRafCount()).toBe(0);
+
+    coldStage.setAllowOffscreenCtx(true);
+    coldStage.drawImage.mockClear();
+    coldStage.resolvedTheme.value = "dark";
+    await flushMicrotasks();
+    expect(coldStage.canvasClass()).toContain("opacity-100");
+    expect(coldStage.drawImage).toHaveBeenCalledTimes(38);
+    expect(coldStage.pendingRafCount()).toBe(1);
   });
 
   it("never attaches resize/MutationObserver or reads layout under prefers-reduced-motion", async () => {
@@ -490,7 +785,5 @@ describe("MotifStage lifecycle", () => {
     expect(stage.observedMain).toBe(false);
     expect(stage.resizeListeners.size).toBe(0);
     expect(stage.getBoundingClientRect).not.toHaveBeenCalled();
-
-    stage.unmount();
   });
 });

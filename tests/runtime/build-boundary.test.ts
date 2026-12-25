@@ -635,7 +635,9 @@ describe.skipIf(!HAS_BUILT_CLIENT)(
         styleFiles(key).some((file) => /^prose\..*\.css$/.test(file));
       expect(hasProseCss("pages/index.vue")).toBe(false);
       expect(hasProseCss("pages/posts/[slug].vue")).toBe(true);
+      expect(hasProseCss("pages/[slug].vue")).toBe(true);
       expect(hasProseCss("pages/moments.vue")).toBe(true);
+      expect(hasProseCss("pages/admin/moments.vue")).toBe(true);
     });
   },
 );

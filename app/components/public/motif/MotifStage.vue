@@ -151,8 +151,17 @@ function bakeSprites(theme: MotifStageTheme, dpr: number) {
     painter.draw(ctx, isDark);
     spriteCache.set(painter.id, offscreen);
   }
+  if (spriteCache.size === 0) {
+    lastDpr = 0;
+    particles = [];
+    burstParticles = [];
+    stopLoop();
+    clearCanvas();
+    canvasReady.value = false;
+    return;
+  }
   lastDpr = dpr;
-  canvasReady.value = spriteCache.size > 0;
+  canvasReady.value = true;
 }
 
 function measureCalmBox() {
@@ -315,6 +324,7 @@ function syncCanvasSize(reseed: boolean) {
   const needsBake = dprChanged || spriteCache.size === 0;
   if (needsBake) {
     bakeSprites(theme, dpr);
+    if (spriteCache.size === 0) return;
   }
 
   if (reseed || needsBake || Math.abs(w - lastSeedWidth) > 80) {
@@ -606,6 +616,8 @@ watch(
       return;
     }
     bakeSprites(stageTheme.value, lastDpr);
+    if (spriteCache.size === 0) return;
+    if (particles.length === 0) rebuildParticles();
     renderFrame(0);
   },
 );
