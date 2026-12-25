@@ -275,7 +275,14 @@ function spawnBurst(origin: MotifBurstOrigin) {
 }
 
 function handleBurst(origin: MotifBurstOrigin) {
-  if (prefersReducedMotion) return;
+  if (prefersReducedMotion) {
+    if (!stageTheme.value && loadingMotif !== props.motif) {
+      cancelIdle?.();
+      cancelIdle = null;
+      void loadTheme(props.motif);
+    }
+    return;
+  }
   if (stageTheme.value?.id === props.motif) {
     spawnBurst(origin);
     return;

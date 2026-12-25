@@ -566,6 +566,9 @@ describe("MotifStage lifecycle", () => {
       String(findNode(root, (node) => node.tag === "canvas")?.props.class ?? "");
     return {
       ...env,
+      get observedMain() {
+        return env.observedMain;
+      },
       motif,
       resolvedTheme,
       cornerHtml,
@@ -598,6 +601,8 @@ describe("MotifStage lifecycle", () => {
     });
     expect(hasOriginNearClick).toBe(true);
     expect(stage.pendingRafCount()).toBe(1);
+    expect(stage.observedMain).toBe(true);
+    expect(stage.resizeListeners.size).toBe(1);
 
     // Enabling reduced motion cancels scheduled frames/timers and detaches canvas listeners.
     stage.setReducedMotion(true);
@@ -774,16 +779,29 @@ describe("MotifStage lifecycle", () => {
     expect(coldStage.pendingRafCount()).toBe(1);
   });
 
-  it("never attaches resize/MutationObserver or reads layout under prefers-reduced-motion", async () => {
-    const loader = vi.fn(async (id: MotifId) => makeFakeTheme(id));
+  it("keeps canvas/observers idle under prefers-reduced-motion and still retries a failed static theme on seal click", async () => {
+    let attempts = 0;
+    const loader = vi.fn(async (id: MotifId) => {
+      attempts++;
+      if (attempts === 1) throw new Error("chunk failed");
+      return makeFakeTheme(id);
+    });
     const stage = mountStage(loader, { reducedMotion: true });
 
     stage.runIdle();
     await flushMicrotasks();
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(stage.cornerHtml()).toBe("");
 
+    // Clicking the seal retries static theme loading without initializing canvas or bursts.
+    emitMotifBurst({ x: 80, y: 40 });
+    await flushMicrotasks();
+    expect(loader).toHaveBeenCalledTimes(2);
     expect(stage.cornerHtml()).toContain('data-theme="christmas"');
     expect(stage.observedMain).toBe(false);
     expect(stage.resizeListeners.size).toBe(0);
     expect(stage.getBoundingClientRect).not.toHaveBeenCalled();
+    expect(stage.drawImage).not.toHaveBeenCalled();
+    expect(stage.pendingRafCount()).toBe(0);
   });
 });
