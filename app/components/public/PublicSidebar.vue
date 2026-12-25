@@ -12,6 +12,7 @@ import {
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
 import type { ThemePreference } from "#shared/lib/theme";
 import CategoryTree from "~/components/public/CategoryTree.vue";
+import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
 import { useSiteStore } from "~/stores/site";
@@ -41,7 +42,8 @@ const emit = defineEmits<{
 const route = useRoute();
 const siteStore = useSiteStore();
 siteStore.ensureReferenceTime();
-const { referenceTime } = storeToRefs(siteStore);
+const { referenceTime, effectiveMotif, motifGreeting, motifGreetingDismissed } =
+  storeToRefs(siteStore);
 const tagsExpanded = ref(false);
 const mode = ref<"toc" | "nav">(props.hasToc ? "toc" : "nav");
 const tocNavRef = ref<HTMLElement | null>(null);
@@ -165,12 +167,35 @@ const modeBtnClass =
   >
     <div :class="showToc ? 'flex min-h-0 flex-1 flex-col gap-5' : 'flex flex-col gap-6'">
       <header class="shrink-0">
-        <NuxtLink
-          to="/"
-          class="block min-w-0 font-serif font-reading-semibold text-[24px] leading-none tracking-tight text-ink no-underline [overflow-wrap:anywhere] transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
+        <div class="flex min-w-0 items-center gap-1.5">
+          <NuxtLink
+            to="/"
+            class="block min-w-0 font-serif font-reading-semibold text-[24px] leading-none tracking-tight text-ink no-underline [overflow-wrap:anywhere] transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
+          >
+            {{ site.title }}
+          </NuxtLink>
+          <MotifSeal
+            v-if="effectiveMotif"
+            :motif="effectiveMotif"
+            :locale="locale"
+            :greeting="motifGreeting"
+          />
+        </div>
+        <div
+          v-if="effectiveMotif && !showToc && motifGreeting && !motifGreetingDismissed"
+          class="mt-2.5 flex items-baseline justify-between gap-2 border-l-[1.5px] border-(--motif-primary,var(--hairline)) py-0.5 pl-2.5 font-serif text-[12.5px] leading-relaxed text-secondary"
         >
-          {{ site.title }}
-        </NuxtLink>
+          <span class="min-w-0 [overflow-wrap:anywhere]">{{ motifGreeting }}</span>
+          <button
+            type="button"
+            class="shrink-0 cursor-pointer px-1 text-xs leading-none text-metadata opacity-55 transition-opacity duration-160 hover:opacity-100"
+            :aria-label="t(locale, 'motifDismissGreeting')"
+            :title="t(locale, 'motifDismissGreeting')"
+            @click="motifGreetingDismissed = true"
+          >
+            ×
+          </button>
+        </div>
         <SiteCaption :site="site" :locale="locale" class="mt-2.5" />
       </header>
 

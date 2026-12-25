@@ -16,6 +16,14 @@ export type { PublicSiteSettings };
 
 const LOCKED_CONFIG_KEYS = new Set(["locked", "title", "description", "defaultLocale", "head"]);
 
+function mergeDefinedFields<T extends Record<string, unknown>>(current: T, patch: Partial<T>): T {
+  const next = { ...current };
+  for (const [k, v] of Object.entries(patch)) {
+    if (v !== undefined) (next as Record<string, unknown>)[k] = v;
+  }
+  return next;
+}
+
 function mergeStringRecord<K extends string>(
   current: Partial<Record<K, string>> | undefined,
   patch: Partial<Record<K, string | null>> | null | undefined,
@@ -134,6 +142,7 @@ export class SettingsService {
         gravatarEnabled: all.comments.gravatarEnabled,
       },
       fonts: all.fonts,
+      motif: all.motif,
     };
   }
 
@@ -145,34 +154,43 @@ export class SettingsService {
 
   async update(input: UpdateSiteSettingsInput): Promise<SiteSettings> {
     const patch = parseSchemaOnce(updateSiteSettingsSchema, input);
-    const current = await this.getFresh();
-    const toPersist: Settings = {};
+    let wrote = false;
+    const stored = await this.repo.update((raw) => {
+      const current = this.resolveFromRaw(raw);
+      const toPersist: Settings = {};
 
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === undefined) continue;
-      if (this.configSite.locked && LOCKED_CONFIG_KEYS.has(key)) continue;
-      if (key === "comments") {
-        const nextComments: SiteSettings["comments"] = { ...current.comments };
-        for (const [k, v] of Object.entries(value as Partial<SiteSettings["comments"]>)) {
-          if (v !== undefined) (nextComments as Record<string, unknown>)[k] = v;
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined) continue;
+        if (this.configSite.locked && LOCKED_CONFIG_KEYS.has(key)) continue;
+        if (key === "comments") {
+          toPersist.comments = mergeDefinedFields(
+            current.comments,
+            value as Partial<SiteSettings["comments"]>,
+          ) as unknown as Settings[string];
+        } else if (key === "motif") {
+          toPersist.motif = mergeDefinedFields(
+            current.motif,
+            value as Partial<SiteSettings["motif"]>,
+          ) as unknown as Settings[string];
+        } else if (key === "head") {
+          toPersist.head = mergeSiteHead(
+            current.head,
+            value as NonNullable<UpdateSiteSettingsInput["head"]>,
+          ) as unknown as Settings[string];
+        } else if (key === "footerHtml") {
+          toPersist.footerHtml = this.sanitizeFooter(value as string);
+        } else {
+          toPersist[key] = value as Settings[string];
         }
-        toPersist.comments = nextComments as unknown as Settings[string];
-      } else if (key === "head") {
-        toPersist.head = mergeSiteHead(
-          current.head,
-          value as NonNullable<UpdateSiteSettingsInput["head"]>,
-        ) as unknown as Settings[string];
-      } else if (key === "footerHtml") {
-        toPersist.footerHtml = this.sanitizeFooter(value as string);
-      } else {
-        toPersist[key] = value as Settings[string];
       }
-    }
 
-    if (Object.keys(toPersist).length > 0) {
-      await this.repo.setMany(toPersist);
+      wrote = Object.keys(toPersist).length > 0;
+      return toPersist;
+    });
+
+    if (wrote) {
       await this.readCache.invalidate("settings");
     }
-    return this.getFresh();
+    return this.resolveFromRaw(stored);
   }
 }

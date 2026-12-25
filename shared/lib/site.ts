@@ -1,7 +1,8 @@
 import type { CategoryTreeNode, PublicSiteStats, TagWithCount } from "../contracts";
 import type { Locale } from "../i18n";
-import type { CodeTheme, CustomFontsSettings, SiteSettings } from "../schema";
+import type { CodeTheme, CustomFontsSettings, SiteMotifSettings, SiteSettings } from "../schema";
 import { EMPTY_CUSTOM_FONTS } from "./fonts";
+import { DEFAULT_SITE_MOTIF } from "./motif";
 import type { ThemePreference } from "./theme";
 export const LOCALE_COOKIE = "penria_locale";
 
@@ -23,6 +24,7 @@ export interface PublicSiteSummary {
     gravatarEnabled: boolean;
   };
   fonts: CustomFontsSettings;
+  motif: SiteMotifSettings;
 }
 
 export const DEFAULT_PUBLIC_SITE: PublicSiteSummary = {
@@ -43,6 +45,7 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSummary = {
     gravatarEnabled: false,
   },
   fonts: EMPTY_CUSTOM_FONTS,
+  motif: DEFAULT_SITE_MOTIF,
 };
 
 export interface PublicSidebarSummary {

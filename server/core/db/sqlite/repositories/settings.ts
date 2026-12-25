@@ -15,6 +15,16 @@ export function createSqliteSettingsRepository(
     setMany: async (values) => {
       runTx((tx) => writeSettingsTx(tx, values), "immediate");
     },
+    update: async (compute) =>
+      runTx((tx) => {
+        const current = getAllSettingsTx(tx);
+        const patch = compute(current);
+        if (Object.keys(patch).length > 0) {
+          writeSettingsTx(tx, patch);
+          return { ...current, ...patch };
+        }
+        return current;
+      }, "immediate"),
     seedIfEmpty: async (values) => {
       runTx((tx) => {
         if (

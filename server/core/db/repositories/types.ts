@@ -545,6 +545,7 @@ export interface SettingsRepository {
   getAll(): Promise<Settings>;
   get(key: string): Promise<Settings[string] | undefined>;
   setMany(values: Settings): Promise<void>;
+  update(compute: (current: Settings) => Settings): Promise<Settings>;
   seedIfEmpty(values: Settings): Promise<void>;
 }
 

@@ -36,7 +36,10 @@ it("respects locked settings, tolerant reads, partial comment patches, deep-merg
   expect(updated.title).toBe(longTitle);
   expect(updated.caption).toBe("行到水穷处");
 
-  const afterPartial = await app.settings.update({ comments: { requireEmail: true } });
+  const afterPartial = await app.settings.update({
+    comments: { requireEmail: true },
+    motif: { mode: "manual", motif: "mid-autumn", greeting: "中秋快乐" },
+  });
   expect(afterPartial.comments).toEqual({
     moderation: "all",
     requireEmail: true,
@@ -45,9 +48,40 @@ it("respects locked settings, tolerant reads, partial comment patches, deep-merg
     blockedIpHashes: ["hash-alpha"],
     maxLinks: 1,
   });
+  expect(afterPartial.motif).toEqual({
+    mode: "manual",
+    motif: "mid-autumn",
+    density: "balanced",
+    greeting: "中秋快乐",
+    expiresAt: "",
+  });
+
+  const afterMotifPartial = await app.settings.update({ motif: { density: "subtle" } });
+  expect(afterMotifPartial.motif).toEqual({
+    mode: "manual",
+    motif: "mid-autumn",
+    density: "subtle",
+    greeting: "中秋快乐",
+    expiresAt: "",
+  });
+
+  // Concurrent overlapping partial motif patches preserve independent fields atomically.
+  await Promise.all([
+    app.settings.update({ motif: { mode: "off" } }),
+    app.settings.update({ motif: { density: "festive" } }),
+  ]);
+  expect((await app.settings.getFresh()).motif).toEqual({
+    mode: "off",
+    motif: "mid-autumn",
+    density: "festive",
+    greeting: "中秋快乐",
+    expiresAt: "",
+  });
+  await app.settings.update({ motif: { mode: "manual", density: "subtle" } });
 
   const publicSettings = await app.settings.getPublic();
   expect(publicSettings.caption).toBe("行到水穷处");
+  expect(publicSettings.motif).toEqual(afterMotifPartial.motif);
   expect("blockedWords" in publicSettings.comments).toBe(false);
 
   // Partial head updates deep-merge sibling fields and clear explicit "" / null when unlocked

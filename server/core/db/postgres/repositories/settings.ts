@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { SettingsRepository } from "../../repositories/types";
 import type { PenriaPostgresDatabase } from "../client";
 import { siteSettings } from "../schema";
-import { getAllSettingsTx, writeSettingsTx } from "./shared";
+import { getAllSettingsTx, LOCK_SETTINGS, writeSettingsTx } from "./shared";
 
 export function createPostgresSettingsRepository(db: PenriaPostgresDatabase): SettingsRepository {
   return {
@@ -18,6 +18,17 @@ export function createPostgresSettingsRepository(db: PenriaPostgresDatabase): Se
     setMany: async (values) => {
       await db.transaction((tx) => writeSettingsTx(tx, values));
     },
+    update: (compute) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_SETTINGS})`);
+        const current = await getAllSettingsTx(tx);
+        const patch = compute(current);
+        if (Object.keys(patch).length > 0) {
+          await writeSettingsTx(tx, patch);
+          return { ...current, ...patch };
+        }
+        return current;
+      }),
     seedIfEmpty: async (values) => {
       await db.transaction(async (tx) => {
         const [existing] = await tx

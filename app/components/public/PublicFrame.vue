@@ -2,6 +2,9 @@
 import { ArrowLeft, ArrowUpRight, Menu, Search } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
+import { msUntilNextMotifDay } from "#shared/lib/motif";
+import MotifSeal from "~/components/public/motif/MotifSeal.vue";
+import MotifStage from "~/components/public/motif/MotifStage.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
 import SearchModal from "~/components/public/SearchModal.vue";
@@ -20,8 +23,18 @@ const props = withDefaults(
 
 const route = useRoute();
 const siteStore = useSiteStore();
-const { site, navigation, sidebar, locale, theme } = storeToRefs(siteStore);
-const { cycleTheme, toggleLocale } = siteStore;
+const {
+  site,
+  navigation,
+  sidebar,
+  locale,
+  theme,
+  resolvedTheme,
+  effectiveMotif,
+  motifDensity,
+  motifGreeting,
+} = storeToRefs(siteStore);
+const { cycleTheme, toggleLocale, refreshReferenceTime } = siteStore;
 useSystemThemeSync();
 
 const searchModalRef = ref<{ open: () => void } | null>(null);
@@ -49,12 +62,43 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
+let motifDayTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearMotifDayTimer() {
+  if (motifDayTimer !== null) {
+    clearTimeout(motifDayTimer);
+    motifDayTimer = null;
+  }
+}
+
+function scheduleMotifDayRollover() {
+  clearMotifDayTimer();
+  motifDayTimer = setTimeout(() => {
+    refreshReferenceTime();
+    scheduleMotifDayRollover();
+  }, msUntilNextMotifDay());
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === "visible") {
+    refreshReferenceTime();
+    scheduleMotifDayRollover();
+  }
+}
+
 onMounted(() => {
   window.addEventListener("keydown", handleKeydown);
+  if (!props.isError) {
+    refreshReferenceTime();
+    scheduleMotifDayRollover();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+  }
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleKeydown);
+  clearMotifDayTimer();
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 
 const mobileIconBtnClass =
@@ -62,6 +106,13 @@ const mobileIconBtnClass =
 </script>
 
 <template>
+  <MotifStage
+    v-if="!props.isError && effectiveMotif"
+    :motif="effectiveMotif"
+    :density="motifDensity"
+    :resolved-theme="resolvedTheme"
+  />
+
   <a
     href="#main"
     class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:border focus:border-hairline focus:bg-paper focus:px-4 focus:py-2 focus:text-ink focus:no-underline"
@@ -91,20 +142,22 @@ const mobileIconBtnClass =
         />
         <span class="min-w-0 truncate">{{ site.title }}</span>
       </a>
-      <NuxtLink
-        v-else
-        to="/"
-        class="inline-flex min-h-11 min-w-0 items-center gap-2 font-serif font-reading-semibold text-[19px] leading-none text-ink no-underline transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
-      >
-        <ArrowLeft
-          v-if="!isListingPage"
-          :size="19"
-          :stroke-width="1.75"
-          class="shrink-0 text-metadata"
-          aria-hidden="true"
-        />
-        <span class="min-w-0 truncate">{{ site.title }}</span>
-      </NuxtLink>
+      <div v-else class="flex min-w-0 items-center gap-1.5">
+        <NuxtLink
+          to="/"
+          class="inline-flex min-h-11 min-w-0 items-center gap-2 font-serif font-reading-semibold text-[19px] leading-none text-ink no-underline transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
+        >
+          <ArrowLeft
+            v-if="!isListingPage"
+            :size="19"
+            :stroke-width="1.75"
+            class="shrink-0 text-metadata"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 truncate">{{ site.title }}</span>
+        </NuxtLink>
+        <MotifSeal v-if="effectiveMotif" :motif="effectiveMotif" :locale="locale" decorative />
+      </div>
 
       <div class="-mr-2 flex shrink-0 items-center gap-0.5">
         <button

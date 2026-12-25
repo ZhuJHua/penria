@@ -6,6 +6,7 @@ import { SITE_ONCE_KEY, useSiteStore } from "~/stores/site";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 
 const siteStore = useSiteStore();
+siteStore.ensureReferenceTime();
 const { navigation } = storeToRefs(siteStore);
 useSiteHead({ mode: "public" });
 await callOnce(SITE_ONCE_KEY, () => siteStore.fetchSite(true));

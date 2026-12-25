@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { Lock } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import type { PublicPostSummary } from "#shared/contracts";
 import { detectTextLang, formatIsoDate, type Locale, t } from "#shared/i18n";
+import MotifPinIcon from "~/components/public/motif/MotifPinIcon.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
+import { useSiteStore } from "~/stores/site";
 
 defineProps<{
   posts: readonly PublicPostSummary[];
   locale: Locale;
   showPins?: boolean;
 }>();
+
+const { effectiveMotif } = storeToRefs(useSiteStore());
 </script>
 
 <template>
@@ -23,6 +28,7 @@ defineProps<{
         v-if="showPins && !post.passwordProtected && post.pinned"
         class="mb-2 inline-flex items-center text-[12px] leading-normal tracking-[0.08em] text-metadata"
       >
+        <MotifPinIcon v-if="effectiveMotif" :motif="effectiveMotif" class="mr-1.5" />
         {{ t(locale, "pinnedNote") }}
       </p>
       <h2

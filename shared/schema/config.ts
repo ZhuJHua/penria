@@ -289,6 +289,38 @@ export const reuseFontSchema = z.strictObject({
 });
 export type ReuseFontInput = z.infer<typeof reuseFontSchema>;
 
+export const MOTIF_IDS = ["christmas", "spring-festival", "dragon-boat", "mid-autumn"] as const;
+export const motifIdSchema = z.enum(MOTIF_IDS);
+export type MotifId = z.infer<typeof motifIdSchema>;
+
+export const MOTIF_MODES = ["auto", "manual", "off"] as const;
+export const motifModeSchema = z.enum(MOTIF_MODES);
+export type MotifMode = z.infer<typeof motifModeSchema>;
+
+export const MOTIF_DENSITIES = ["subtle", "balanced", "festive"] as const;
+export const motifDensitySchema = z.enum(MOTIF_DENSITIES);
+export type MotifDensity = z.infer<typeof motifDensitySchema>;
+
+export const siteMotifSettingsBaseSchema = z.strictObject({
+  mode: motifModeSchema,
+  motif: motifIdSchema,
+  density: motifDensitySchema,
+  greeting: z.string().trim().max(80),
+  expiresAt: z.union([z.literal(""), z.iso.date()]),
+});
+
+export const siteMotifSettingsSchema = z.strictObject({
+  mode: motifModeSchema.default("auto"),
+  motif: motifIdSchema.default("christmas"),
+  density: motifDensitySchema.default("balanced"),
+  greeting: z.string().trim().max(80).default(""),
+  expiresAt: z.union([z.literal(""), z.iso.date()]).default(""),
+});
+export type SiteMotifSettings = z.infer<typeof siteMotifSettingsSchema>;
+
+export const updateSiteMotifSettingsSchema = siteMotifSettingsBaseSchema.partial();
+export type UpdateSiteMotifSettingsInput = z.infer<typeof updateSiteMotifSettingsSchema>;
+
 export const siteSettingsSchema = z.strictObject({
   locked: z.boolean().default(false),
   title: z.string().trim().min(1).default("Penria"),
@@ -305,6 +337,7 @@ export const siteSettingsSchema = z.strictObject({
   head: siteHeadSchema.prefault({}),
   comments: commentSettingsSchema.prefault({}),
   fonts: customFontsSettingsSchema.prefault({}),
+  motif: siteMotifSettingsSchema.prefault({}),
 });
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 
@@ -322,5 +355,6 @@ export const updateSiteSettingsSchema = z.strictObject({
   rssFullText: z.boolean().optional(),
   head: updateSiteHeadSchema.optional(),
   comments: commentSettingsBaseSchema.partial().optional(),
+  motif: updateSiteMotifSettingsSchema.optional(),
 });
 export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsSchema>;
