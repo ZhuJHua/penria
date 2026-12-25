@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t } from "#shared/i18n";
 import type { CommentModerationPolicy, CommentSettings, SiteSettings } from "#shared/schema";
 import { Button, Checkline, FeedbackNote, Field, getFieldDescribedBy } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { parseBlockedWords } from "./format";
 
@@ -18,8 +19,8 @@ const emit = defineEmits<{
   unauthorized: [];
 }>();
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const baseline = ref<CommentSettings>(props.comments);
 const moderation = ref<CommentModerationPolicy>(props.comments.moderation);

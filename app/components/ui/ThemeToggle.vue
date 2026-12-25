@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
 import { Monitor, Moon, Sun } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t, tf } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
 import { cn } from "./utils";
@@ -12,7 +13,9 @@ const props = defineProps<{
   class?: ClassValue;
 }>();
 
-const { locale, theme, cycleTheme } = useSiteState();
+const siteStore = useSiteStore();
+const { locale, theme } = storeToRefs(siteStore);
+const { cycleTheme } = siteStore;
 
 const label = computed(() =>
   theme.value === "light"

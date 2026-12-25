@@ -262,9 +262,18 @@ describe.skipIf(!HAS_BUILT_SERVER)(
       expect(privateHtml).not.toContain(privateSecret);
     });
 
-    it("returns 404 for unknown routes", async () => {
-      const res = await fetch(`${baseUrl}/does-not-exist-404`);
+    it("returns 404 for unknown routes and respects locale/theme cookies on error.vue", async () => {
+      const res = await fetch(`${baseUrl}/does-not-exist-404`, {
+        headers: {
+          Accept: "text/html",
+          Cookie: "penria_locale=en; penria_theme=dark",
+        },
+      });
       expect(res.status).toBe(404);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      const html = await res.text();
+      expect(html).toContain('lang="en"');
+      expect(html).toContain('data-theme="dark"');
     });
   },
 );

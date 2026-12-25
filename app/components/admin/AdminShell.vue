@@ -12,11 +12,12 @@ import {
   Tags,
   X,
 } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t } from "#shared/i18n";
 import { Icon, LocaleToggle, ThemeToggle } from "~/components/ui";
 import { useInkIndicator, useStickyHeaderMetrics } from "~/composables/useInkIndicator";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { prefersReducedMotion } from "~/utils/format";
 
 const EXIT_FALLBACK_MS = 220;
@@ -45,7 +46,7 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const { site, locale } = useSiteState();
+const { site, locale } = storeToRefs(useSiteStore());
 
 const activeNavId = computed(() => {
   const pathname = route.path.replace(/\/$/, "");

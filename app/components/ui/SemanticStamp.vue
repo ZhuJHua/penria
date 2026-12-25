@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
-import type { FeedbackTone } from "~/composables/useToast";
+import type { FeedbackTone } from "~/stores/toast";
 import SemanticIcon from "./SemanticIcon.vue";
 import { cn } from "./utils";
 

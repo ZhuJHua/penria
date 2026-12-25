@@ -1,28 +1,25 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import type { PublicTagDetailResponse } from "#shared/contracts";
-import { t } from "#shared/i18n";
 import PostStream from "~/components/public/PostStream.vue";
+import { useSiteStore } from "~/stores/site";
 
 definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
-const { ready, locale } = usePublicSite();
+const { locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
 
-const [, { data, error }] = await Promise.all([
-  ready,
-  useAsyncData<PublicTagDetailResponse>(
-    () => `public-tag-${slug.value}`,
-    () =>
-      requestFetch<PublicTagDetailResponse>(`/api/public/tags/${encodeURIComponent(slug.value)}`),
-    {
-      watch: [slug],
-      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
-    },
-  ),
-]);
+const { data, error } = await useAsyncData<PublicTagDetailResponse>(
+  () => `public-tag-${slug.value}`,
+  () => requestFetch<PublicTagDetailResponse>(`/api/public/tags/${encodeURIComponent(slug.value)}`),
+  {
+    watch: [slug],
+    getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+  },
+);
 
 if (error.value || !data.value) {
   throw createError({

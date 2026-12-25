@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t, tf } from "#shared/i18n";
 import { ActionMenu, Button, Icon } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 const props = withDefaults(
   defineProps<{
@@ -25,7 +26,7 @@ const emit = defineEmits<{
   delete: [payload: { cat: CategoryTreeNode; nextFocusId: string | null }];
 }>();
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 
 function nextFocusFor(id: string) {
   const flatIdx = props.flatCategoryIds.indexOf(id);

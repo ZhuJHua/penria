@@ -11,10 +11,7 @@ export interface PublicSiteSummary {
   defaultLocale: Locale;
   defaultTheme: ThemePreference;
   codeTheme: CodeTheme;
-  captionMode: SiteSettings["captionMode"];
-  captionLines: string;
-  captionCategory: SiteSettings["captionCategory"];
-  captionFallback: string;
+  caption: string;
   author: string;
   startedAt: string;
   footerHtml: string;
@@ -34,10 +31,7 @@ export const DEFAULT_PUBLIC_SITE: PublicSiteSummary = {
   defaultLocale: "zh-CN",
   defaultTheme: "system",
   codeTheme: "vitesse",
-  captionMode: "fixed",
-  captionLines: "",
-  captionCategory: "i",
-  captionFallback: "",
+  caption: "",
   author: "",
   startedAt: "",
   footerHtml: "",

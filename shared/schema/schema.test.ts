@@ -174,11 +174,13 @@ test("validates drafts, comments, and site settings boundaries", () => {
 
   const settings = siteSettingsSchema.parse({});
   expect(settings).toMatchObject({
-    captionMode: "fixed",
+    caption: "",
     slugStrategy: "short-id",
     startedAt: "",
     comments: { moderation: "first-time" },
   });
+  expect(updateSiteSettingsSchema.parse({ caption: "Keep writing" }).caption).toBe("Keep writing");
+  expect(updateSiteSettingsSchema.safeParse({ caption: "x".repeat(301) }).success).toBe(false);
   expect(updateSiteSettingsSchema.parse({ startedAt: "2023-01-20" }).startedAt).toBe("2023-01-20");
   expect(updateSiteSettingsSchema.parse({ startedAt: "" }).startedAt).toBe("");
   expect(updateSiteSettingsSchema.safeParse({ startedAt: "2024-02-30" }).success).toBe(false);

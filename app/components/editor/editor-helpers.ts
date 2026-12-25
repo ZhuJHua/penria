@@ -1,5 +1,4 @@
 import { type Locale, t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
 import type { RichNodeLabels } from "~/lib/editor/rich-nodes";
 import { getRichNodeLabels } from "~/utils/format";
 
@@ -28,8 +27,4 @@ export function buildRichNodeLabels(locale: Locale): RichNodeLabels {
     tabsRename: t(locale, "editorRenameTab"),
     calloutVariantLabel: t(locale, "editorCalloutVariant"),
   };
-}
-
-export function useEditorLocale() {
-  return useSiteState().locale;
 }

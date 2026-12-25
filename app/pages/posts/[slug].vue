@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import type { PublicPostResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t, tf } from "#shared/i18n";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
@@ -7,12 +8,14 @@ import PostMetadata from "~/components/public/PostMetadata.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import UnlockCard from "~/components/public/UnlockCard.vue";
+import { useSiteStore } from "~/stores/site";
+import { setSsrResponseHeaders } from "~/utils/ssr";
 import { recordArticleView } from "~/utils/visitor";
 
 definePageMeta({ layout: "public" });
 
 const route = useRoute();
-const { ready, site, locale } = usePublicSite();
+const { site, locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -20,23 +23,20 @@ const previewMode = computed(() =>
   typeof route.query.preview === "string" && route.query.preview ? route.query.preview : undefined,
 );
 
-const [, { data, error, refresh }] = await Promise.all([
-  ready,
-  useAsyncData<PublicPostResponse>(
-    () => `public-post-${slug.value}`,
-    () =>
-      requestFetch<PublicPostResponse>(`/api/public/posts/${encodeURIComponent(slug.value)}`, {
-        query: previewMode.value ? { preview: previewMode.value } : undefined,
-      }),
-    {
-      watch: [slug, previewMode],
-      getCachedData: (key, app, ctx) =>
-        previewMode.value || ctx.cause !== "initial"
-          ? undefined
-          : (app.payload.data[key] ?? app.static.data[key]),
-    },
-  ),
-]);
+const { data, error, refresh } = await useAsyncData<PublicPostResponse>(
+  () => `public-post-${slug.value}`,
+  () =>
+    requestFetch<PublicPostResponse>(`/api/public/posts/${encodeURIComponent(slug.value)}`, {
+      query: previewMode.value ? { preview: previewMode.value } : undefined,
+    }),
+  {
+    watch: [slug, previewMode],
+    getCachedData: (key, app, ctx) =>
+      previewMode.value || ctx.cause !== "initial"
+        ? undefined
+        : (app.payload.data[key] ?? app.static.data[key]),
+  },
+);
 
 if (error.value || !data.value) {
   throw createError({

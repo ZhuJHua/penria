@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Archive, ArrowUpRight, BookOpen, Sparkles } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import {
   formatIsoDate,
   formatRelativeActivity,
@@ -13,6 +14,7 @@ import type { ThemePreference } from "#shared/lib/theme";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
+import { useSiteStore } from "~/stores/site";
 
 const COMPACT_TAG_LIMIT = 8;
 
@@ -37,7 +39,9 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const now = useState("penria:sidebar:now", () => new Date());
+const siteStore = useSiteStore();
+siteStore.ensureReferenceTime();
+const { referenceTime } = storeToRefs(siteStore);
 const tagsExpanded = ref(false);
 const mode = ref<"toc" | "nav">(props.hasToc ? "toc" : "nav");
 const tocNavRef = ref<HTMLElement | null>(null);
@@ -121,12 +125,18 @@ const visibleTags = computed(() =>
 const hasMoreTags = computed(() => nonEmptyTags.value.length > COMPACT_TAG_LIMIT);
 
 const runningDays = computed(() =>
-  props.site.startedAt ? formatRunningDays(props.site.startedAt, props.locale, now.value) : null,
+  props.site.startedAt
+    ? formatRunningDays(props.site.startedAt, props.locale, referenceTime.value ?? undefined)
+    : null,
 );
 
 const lastActivity = computed(() =>
   props.sidebar.stats.latestActivityAt
-    ? formatRelativeActivity(props.sidebar.stats.latestActivityAt, props.locale, now.value)
+    ? formatRelativeActivity(
+        props.sidebar.stats.latestActivityAt,
+        props.locale,
+        referenceTime.value ?? undefined,
+      )
     : null,
 );
 

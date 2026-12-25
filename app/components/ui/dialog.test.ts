@@ -1,13 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import * as cva from "class-variance-authority";
+import * as pinia from "pinia";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as vue from "vue";
 import { createRenderer, defineComponent, h, markRaw, nextTick, ref } from "vue";
 import { compileScript, parse } from "vue/compiler-sfc";
 import * as sharedI18n from "#shared/i18n";
-import * as siteState from "~/composables/useSiteState";
+import * as siteStore from "~/stores/site";
 import * as format from "~/utils/format";
 import * as uiUtils from "./utils";
 
@@ -108,7 +109,7 @@ function setConnected(node: FakeNode, connected: boolean) {
   }
 }
 
-const { createApp } = createRenderer<FakeNode, FakeElement>({
+const { createApp: createRendererApp } = createRenderer<FakeNode, FakeElement>({
   createElement: (tag) => new FakeElement(tag),
   createText: (text) => ({ kind: "text", parent: null, text }),
   createComment: (text) => ({ kind: "comment", parent: null, text }),
@@ -227,14 +228,16 @@ function loadSfc(filename: string): vue.Component {
     switch (specifier) {
       case "vue":
         return vue;
+      case "pinia":
+        return pinia;
       case "class-variance-authority":
         return cva;
       case "lucide-vue-next":
         return { __esModule: true, X: StubIcon };
       case "#shared/i18n":
         return sharedI18n;
-      case "~/composables/useSiteState":
-        return siteState;
+      case "~/stores/site":
+        return siteStore;
       case "~/utils/format":
         return format;
       case "./utils":
@@ -259,12 +262,19 @@ function loadSfc(filename: string): vue.Component {
   return component;
 }
 
+let activePinia: pinia.Pinia | null = null;
+
+function createApp(...args: Parameters<typeof createRendererApp>) {
+  const app = createRendererApp(...args);
+  const instance = activePinia ?? pinia.createPinia();
+  pinia.setActivePinia(instance);
+  app.use(instance);
+  return app;
+}
+
 function setupTestEnv() {
-  const state = new Map<string, ReturnType<typeof ref>>();
-  vi.stubGlobal("useState", (key: string, init: () => unknown) => {
-    if (!state.has(key)) state.set(key, ref(init()));
-    return state.get(key);
-  });
+  activePinia = pinia.createPinia();
+  pinia.setActivePinia(activePinia);
   activeElementRef.current = null;
   vi.stubGlobal("HTMLElement", FakeElement);
   vi.stubGlobal("document", {
@@ -278,6 +288,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   activeElementRef.current = null;
+  activePinia = null;
 });
 
 describe("Dialog.vue", () => {

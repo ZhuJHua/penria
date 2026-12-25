@@ -1,26 +1,24 @@
 <script setup lang="ts">
 import { Lock } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import type { PublicArchivesResponse } from "#shared/contracts";
 import { formatArchiveMonth, formatMonthDay, t } from "#shared/i18n";
-
 import ListingError from "~/components/public/ListingError.vue";
+import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 
 definePageMeta({ layout: "public", publicRail: "sidebar" });
 
-const { ready, locale } = usePublicSite();
+const { locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
-const [, { data, error, refresh }] = await Promise.all([
-  ready,
-  useAsyncData<PublicArchivesResponse>(
-    "public-archives",
-    () => requestFetch<PublicArchivesResponse>("/api/public/archives"),
-    {
-      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
-    },
-  ),
-]);
+const { data, error, refresh } = await useAsyncData<PublicArchivesResponse>(
+  "public-archives",
+  () => requestFetch<PublicArchivesResponse>("/api/public/archives"),
+  {
+    getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+  },
+);
 checkListingError(error.value);
 
 const yearGroups = computed(() => {

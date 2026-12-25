@@ -2,9 +2,10 @@
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
 import { X } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { prefersReducedMotion } from "~/utils/format";
 import { buttonVariants } from "./Button.vue";
 import FeedbackNote from "./FeedbackNote.vue";
@@ -66,7 +67,7 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 const rendered = ref(props.open);
 const dialogRef = ref<HTMLDialogElement | null>(null);
 const bodyRef = ref<HTMLDivElement | null>(null);

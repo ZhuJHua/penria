@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { Lock, Pin, RefreshCw } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";
 import { formatIsoDate, t } from "#shared/i18n";
 import type { Moment } from "#shared/schema";
 import { Button, ConfirmDialog, FeedbackNote, Icon } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import MomentComposer from "./MomentComposer.vue";
 import SessionNotice from "./SessionNotice.vue";
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 const items = ref<Moment[]>([]);
 const editing = ref<Moment | null>(null);
 const conflict = ref(false);

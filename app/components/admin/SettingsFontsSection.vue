@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight, Copy, Upload } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n";
 import {
@@ -31,8 +32,8 @@ import {
   SegmentedControl,
   SemanticStamp,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { formatByteSize } from "./format";
 
@@ -103,8 +104,8 @@ const emit = defineEmits<{
   unauthorized: [];
 }>();
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 const slot = ref<FontSlot>("reading");
 const applyToBoth = ref(false);
 

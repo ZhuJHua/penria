@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { cva } from "class-variance-authority";
 import { X } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import SemanticIcon from "./SemanticIcon.vue";
 
 const toastVariants = cva(
@@ -27,8 +28,10 @@ const toastVariants = cva(
   },
 );
 
-const { locale } = useSiteState();
-const { toastItem, dismissToast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const toastStore = useToastStore();
+const { toastItem } = storeToRefs(toastStore);
+const { dismissToast } = toastStore;
 const viewport = ref<HTMLElement | null>(null);
 const modal = ref<HTMLDialogElement | null>(null);
 const isError = computed(() => toastItem.value?.tone === "error");

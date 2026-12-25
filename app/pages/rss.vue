@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
+import { useSiteStore } from "~/stores/site";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 
 definePageMeta({ layout: "public", publicRail: "sidebar" });
 
-const { ready, locale, baseUrl } = usePublicSite();
-await ready;
+const { locale, baseUrl } = storeToRefs(useSiteStore());
 
 const copyButtonRefs = ref<HTMLButtonElement[]>([]);
 

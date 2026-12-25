@@ -1,3 +1,6 @@
+import { defineStore } from "pinia";
+import { onScopeDispose, ref } from "vue";
+
 export type FeedbackTone = "info" | "success" | "warning" | "error";
 
 export interface ToastItem {
@@ -7,24 +10,25 @@ export interface ToastItem {
   leaving: boolean;
 }
 
-let toastTimer: number | null = null;
-let toastExitTimer: number | null = null;
-let toastSeq = 0;
+export const useToastStore = defineStore("toast", () => {
+  const toastItem = ref<ToastItem | null>(null);
+  let toastTimer: number | null = null;
+  let toastExitTimer: number | null = null;
+  let toastSeq = 0;
 
-function clearToastTimers() {
-  if (typeof window === "undefined") return;
-  if (toastTimer !== null) {
-    window.clearTimeout(toastTimer);
-    toastTimer = null;
+  function clearToastTimers() {
+    if (typeof window === "undefined") return;
+    if (toastTimer !== null) {
+      window.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    if (toastExitTimer !== null) {
+      window.clearTimeout(toastExitTimer);
+      toastExitTimer = null;
+    }
   }
-  if (toastExitTimer !== null) {
-    window.clearTimeout(toastExitTimer);
-    toastExitTimer = null;
-  }
-}
 
-export function useToast() {
-  const toastItem = useState<ToastItem | null>("penria:toast", () => null);
+  onScopeDispose(clearToastTimers);
 
   function dismissToast() {
     clearToastTimers();
@@ -59,4 +63,4 @@ export function useToast() {
     toast,
     dismissToast,
   };
-}
+});

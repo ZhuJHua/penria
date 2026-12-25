@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowUpRight, Menu, Search } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
 import SearchModal from "~/components/public/SearchModal.vue";
-import { useSiteState, useSystemThemeSync } from "~/composables/useSiteState";
+import { useSystemThemeSync } from "~/composables/useSystemThemeSync";
+import { useSiteStore } from "~/stores/site";
 import { OPEN_SEARCH_KEY } from "~/utils/public-frame";
 
 const props = withDefaults(
@@ -17,7 +19,9 @@ const props = withDefaults(
 );
 
 const route = useRoute();
-const { site, navigation, sidebar, locale, theme, cycleTheme, toggleLocale } = useSiteState();
+const siteStore = useSiteStore();
+const { site, navigation, sidebar, locale, theme } = storeToRefs(siteStore);
+const { cycleTheme, toggleLocale } = siteStore;
 useSystemThemeSync();
 
 const searchModalRef = ref<{ open: () => void } | null>(null);

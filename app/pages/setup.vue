@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { RefreshCw } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { watch } from "vue";
 import { t } from "#shared/i18n";
 import type { SetupStateResponse } from "#shared/schema";
 import SetupWizard from "~/components/admin/SetupWizard.vue";
 import { Button, FeedbackNote, Icon } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 
 definePageMeta({
   layout: "setup",
 });
 
-const { site, locale } = useSiteState();
+const { site, locale } = storeToRefs(useSiteStore());
 useHead(() => ({
   title: `${t(locale.value, "setupHeading")} · ${site.value.title}`,
 }));

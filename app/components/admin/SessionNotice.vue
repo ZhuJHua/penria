@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t } from "#shared/i18n";
 import { FeedbackNote, LinkButton } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { buildLoginRedirectHref } from "~/utils/admin-api";
 
 const props = withDefaults(
@@ -15,7 +16,7 @@ const props = withDefaults(
   },
 );
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 const href = computed(() => buildLoginRedirectHref());
 </script>
 

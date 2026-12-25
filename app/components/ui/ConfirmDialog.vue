@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import Button from "./Button.vue";
 import Dialog, { type DialogFeedback, type FocusReturnTarget } from "./Dialog.vue";
 import FeedbackNote from "./FeedbackNote.vue";
@@ -31,7 +32,7 @@ const emit = defineEmits<{
   confirm: [];
 }>();
 
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 const canDismiss = computed(() => props.dismissible ?? !props.busy);
 </script>
 

@@ -192,7 +192,7 @@ describe("Nitro v3 render:html CSP nonce plugin", () => {
       ],
     };
     const event = new H3Event(new Request("https://blog.example.org/"));
-    const nonce = applyCspNonceToHtml(html, event, { allowHitokoto: true, allowTurnstile: true });
+    const nonce = applyCspNonceToHtml(html, event, { allowTurnstile: true });
 
     expect(nonce.length).toBeGreaterThanOrEqual(20);
     expect(event.context.cspNonce).toBe(nonce);
@@ -208,7 +208,7 @@ describe("Nitro v3 render:html CSP nonce plugin", () => {
 
     const csp = event.res.headers.get("content-security-policy");
     expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com`);
-    expect(csp).toContain("connect-src 'self' https://v1.hitokoto.cn");
+    expect(csp).toContain("connect-src 'self'");
     expect(csp).toContain("frame-src https://challenges.cloudflare.com");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
@@ -224,7 +224,7 @@ describe("Nitro v3 render:html CSP nonce plugin", () => {
     expect(docResponse.headers.get("content-security-policy")).toBe(csp);
   });
 
-  it("includes SPA entry documents in the public caption policy", () => {
+  it("includes SPA entry documents in the public document policy", () => {
     for (const path of ["/", "/posts/example", "/categories", "/custom"]) {
       expect(isPublicDocument(path)).toBe(true);
     }
@@ -240,7 +240,6 @@ describe("Nitro v3 render:html CSP nonce plugin", () => {
     const tight = buildDocumentCsp({ nonce: "abc" });
     expect(tight).toContain("script-src 'self' 'nonce-abc'");
     expect(tight).toContain("connect-src 'self'");
-    expect(tight).not.toContain("hitokoto");
     expect(tight).not.toContain("cloudflare");
     expect(tight).toContain("frame-ancestors 'none'");
   });

@@ -1,31 +1,30 @@
 <script setup lang="ts">
+import { storeToRefs } from "pinia";
 import type { PublicCategoryDetailResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import PostStream from "~/components/public/PostStream.vue";
+import { useSiteStore } from "~/stores/site";
 
 definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
-const { ready, locale } = usePublicSite();
+const { locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
 
-const [, { data, error }] = await Promise.all([
-  ready,
-  useAsyncData<PublicCategoryDetailResponse>(
-    () => `public-category-${slug.value}`,
-    () =>
-      requestFetch<PublicCategoryDetailResponse>(
-        `/api/public/categories/${encodeURIComponent(slug.value)}`,
-      ),
-    {
-      watch: [slug],
-      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
-    },
-  ),
-]);
+const { data, error } = await useAsyncData<PublicCategoryDetailResponse>(
+  () => `public-category-${slug.value}`,
+  () =>
+    requestFetch<PublicCategoryDetailResponse>(
+      `/api/public/categories/${encodeURIComponent(slug.value)}`,
+    ),
+  {
+    watch: [slug],
+    getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+  },
+);
 
 if (error.value || !data.value) {
   throw createError({

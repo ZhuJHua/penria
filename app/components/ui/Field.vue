@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
 import { Eye, EyeOff, X } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { cloneVNode, computed, h, ref, type Slots, useId, useSlots, vModelText } from "vue";
 import { t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import FieldError from "./FieldError.vue";
 import { cn } from "./utils";
 
@@ -48,7 +49,7 @@ const props = defineProps<{
 defineOptions({ inheritAttrs: false });
 const fallbackId = useId();
 const model = defineModel<string>();
-const { locale } = useSiteState();
+const { locale } = storeToRefs(useSiteStore());
 const revealed = ref(false);
 const slots = useSlots();
 const resolvedHintId = computed(

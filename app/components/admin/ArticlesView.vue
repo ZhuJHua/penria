@@ -12,6 +12,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type {
   AdminPostSummary,
@@ -32,8 +33,8 @@ import {
   Icon,
   SemanticStamp,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { type FeedbackTone, useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { type FeedbackTone, useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { collectCategoryBranchIds, flattenCategoryTree } from "./format";
 import SessionNotice from "./SessionNotice.vue";
@@ -61,8 +62,8 @@ interface ArticlesSearch {
 
 const route = useRoute();
 const router = useRouter();
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 function parseRouteQuery(): ArticlesSearch {
   const rawStatus =

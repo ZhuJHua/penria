@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { Lock, X } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import type { PublicMomentsResponse } from "#shared/contracts";
 import { formatIsoDate, t } from "#shared/i18n";
-
 import ListingError from "~/components/public/ListingError.vue";
+import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 
 definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
-const { ready, locale } = usePublicSite();
+const { locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
 
 const queryParams = computed(() => {
@@ -20,17 +21,14 @@ const queryParams = computed(() => {
   return query;
 });
 
-const [, { data, error, pending, refresh }] = await Promise.all([
-  ready,
-  useAsyncData<PublicMomentsResponse>(
-    () => `public-moments-${queryParams.value.tag ?? ""}-${queryParams.value.page ?? "1"}`,
-    () => requestFetch<PublicMomentsResponse>("/api/public/moments", { query: queryParams.value }),
-    {
-      watch: [queryParams],
-      getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
-    },
-  ),
-]);
+const { data, error, pending, refresh } = await useAsyncData<PublicMomentsResponse>(
+  () => `public-moments-${queryParams.value.tag ?? ""}-${queryParams.value.page ?? "1"}`,
+  () => requestFetch<PublicMomentsResponse>("/api/public/moments", { query: queryParams.value }),
+  {
+    watch: [queryParams],
+    getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
+  },
+);
 checkListingError(error.value);
 
 watch(

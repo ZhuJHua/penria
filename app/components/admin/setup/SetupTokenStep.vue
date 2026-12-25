@@ -3,7 +3,7 @@ import { Copy, Eye, EyeOff } from "lucide-vue-next";
 import { computed, ref } from "vue";
 import { type Locale, t } from "#shared/i18n";
 import { Button, Field, FieldLine, FormGroup, getFieldDescribedBy, Icon } from "~/components/ui";
-import { useToast } from "~/composables/useToast";
+import { useToastStore } from "~/stores/toast";
 import { copyToClipboard } from "../format";
 
 const props = defineProps<{
@@ -23,7 +23,7 @@ const emit = defineEmits<{
   submit: [];
 }>();
 
-const { toast } = useToast();
+const { toast } = useToastStore();
 const showToken = ref(false);
 const tokenInputRef = ref<HTMLInputElement | null>(null);
 const tokenCommand = computed(() => `cat ${props.tokenHintPath}`);

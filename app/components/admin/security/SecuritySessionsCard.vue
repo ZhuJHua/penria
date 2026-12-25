@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RefreshCw } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed, ref } from "vue";
 import { t } from "#shared/i18n";
 import {
@@ -10,8 +11,8 @@ import {
   Icon,
   SemanticStamp,
 } from "~/components/ui";
-import { useSiteState } from "~/composables/useSiteState";
-import { useToast } from "~/composables/useToast";
+import { useSiteStore } from "~/stores/site";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { formatLocalDateTime, summarizeUserAgent } from "../format";
 import type { SessionsState } from "./types";
@@ -25,8 +26,8 @@ const emit = defineEmits<{
   unauthorized: [];
 }>();
 
-const { locale } = useSiteState();
-const { toast } = useToast();
+const { locale } = storeToRefs(useSiteStore());
+const { toast } = useToastStore();
 
 const confirmRevokeSessions = ref(false);
 const revokingSessions = ref(false);

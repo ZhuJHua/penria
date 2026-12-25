@@ -101,6 +101,29 @@ function collectDomGlobalRefs(filePath: string): string[] {
   return hits;
 }
 
+function hasUseStateCall(filePath: string): boolean {
+  for (const { text, kind } of extractScriptSources(filePath)) {
+    const sf = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true, kind);
+    let found = false;
+    const visit = (node: ts.Node) => {
+      if (found) return;
+      if (
+        ts.isCallExpression(node) &&
+        ((ts.isIdentifier(node.expression) && node.expression.text === "useState") ||
+          (ts.isPropertyAccessExpression(node.expression) &&
+            node.expression.name.text === "useState"))
+      ) {
+        found = true;
+        return;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    if (found) return true;
+  }
+  return false;
+}
+
 function resolvesInside(filePath: string, specifier: string, targetDir: string): boolean {
   if (!specifier.startsWith(".")) return false;
   const target = toPosix(relative(ROOT, resolve(dirname(filePath), specifier)));
@@ -140,6 +163,8 @@ function isEditorLibImport(filePath: string, specifier: string): boolean {
 const FORBIDDEN_SHARED_PACKAGES = [
   "vue",
   "@vue",
+  "pinia",
+  "@pinia",
   "nuxt",
   "#app",
   "#imports",
@@ -182,6 +207,8 @@ describe("static architecture boundaries", () => {
     const sharedFile = join(ROOT, "shared/editor/schema/index.ts");
 
     for (const forbidden of [
+      "pinia",
+      "@pinia/nuxt",
       "pg",
       "pg/lib/client",
       "node:sqlite",
@@ -259,6 +286,7 @@ describe("static architecture boundaries", () => {
       ...walkSourceFiles(join(ROOT, "app/components/public")),
       ...walkSourceFiles(join(ROOT, "app/components/ui")),
       ...walkSourceFiles(join(ROOT, "app/composables")),
+      ...walkSourceFiles(join(ROOT, "app/stores")),
       ...walkSourceFiles(join(ROOT, "app/utils")),
       join(ROOT, "app/error.vue"),
     ];
@@ -273,6 +301,17 @@ describe("static architecture boundaries", () => {
         }
       }
     }
+
+    expect(violations).toEqual([]);
+  });
+
+  it("forbids Nuxt useState calls anywhere in app/", () => {
+    const appFiles = walkSourceFiles(join(ROOT, "app"));
+    expect(appFiles.length).toBeGreaterThan(0);
+
+    const violations = appFiles
+      .filter((file) => hasUseStateCall(file))
+      .map((file) => toPosix(relative(ROOT, file)));
 
     expect(violations).toEqual([]);
   });

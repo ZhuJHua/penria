@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
 import { Globe } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t } from "#shared/i18n";
-import { useSiteState } from "~/composables/useSiteState";
+import { useSiteStore } from "~/stores/site";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
 import { cn } from "./utils";
@@ -12,7 +13,9 @@ const props = defineProps<{
   class?: ClassValue;
 }>();
 
-const { locale, toggleLocale } = useSiteState();
+const siteStore = useSiteStore();
+const { locale } = storeToRefs(siteStore);
+const { toggleLocale } = siteStore;
 
 const isZh = computed(() => locale.value === "zh-CN");
 const ariaLabel = computed(() =>
