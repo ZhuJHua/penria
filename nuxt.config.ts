@@ -1,7 +1,11 @@
 import tailwindcss from "@tailwindcss/vite";
 import { THEME_BOOT_SCRIPT } from "./shared/lib/theme";
 
-const SKIP_ENTRY_PREFETCH = new Set(["layouts/admin.vue", "layouts/setup.vue"]);
+const SKIP_ENTRY_PREFETCH = new Set([
+  "layouts/admin.vue",
+  "layouts/setup.vue",
+  "components/public/motif/MotifStage.vue",
+]);
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-15",
