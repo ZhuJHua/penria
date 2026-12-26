@@ -78,9 +78,9 @@
   --interface-weight-semibold: var(--weight-semibold);
   --interface-weight-bold: var(--weight-bold);
 
-  --stream: 760px;
-  --home-measure: 1100px;
-  --bookmark-rail: 260px;
+  --stream: 840px;
+  --home-measure: 1200px;
+  --bookmark-rail: 280px;
   --gutter: 32px;
   --top-gap: 56px;
   --header-height: 0px;
