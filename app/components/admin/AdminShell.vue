@@ -175,7 +175,7 @@ const year = new Date().getFullYear();
     class="sticky top-0 z-(--z-header) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
   >
     <div
-      class="min-w-0 max-w-[1040px] mx-auto flex flex-nowrap items-center justify-between lg:justify-start gap-x-4 xl:gap-x-5 min-h-[54px] lg:min-h-14"
+      class="min-w-0 max-w-[1100px] mx-auto flex flex-nowrap items-center justify-between lg:justify-start gap-x-4 xl:gap-x-5 min-h-[54px] lg:min-h-14"
     >
       <NuxtLink
         to="/admin"
@@ -340,7 +340,7 @@ const year = new Date().getFullYear();
     tabindex="-1"
   >
     <slot v-if="props.uncontained" />
-    <div v-else class="min-w-0 max-w-[920px] mx-auto">
+    <div v-else class="min-w-0 max-w-[1100px] mx-auto">
       <slot />
     </div>
   </main>
@@ -349,7 +349,7 @@ const year = new Date().getFullYear();
     class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
   >
     <div
-      class="min-w-0 max-w-[920px] mx-auto border-t border-hairline flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4"
+      class="min-w-0 max-w-[1100px] mx-auto border-t border-hairline flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4"
     >
       <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
         <span>{{ site.title }}</span> · {{ t(locale, "editorialDesk") }}

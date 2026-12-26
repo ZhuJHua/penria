@@ -629,7 +629,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     :class="[
-      'motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1280px]:block',
+      'motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1400px]:block',
       stageTheme ? 'opacity-85' : 'opacity-0',
     ]"
     aria-hidden="true"

@@ -26,11 +26,9 @@ const isSetup = computed(() => props.variant === "setup");
 const resolvedShowSiteLink = computed(() => props.showSiteLink ?? !isSetup.value);
 const resolvedHideLocaleToggle = computed(() => props.hideLocaleToggle ?? isSetup.value);
 const resolvedCompactHeader = computed(() => props.compactHeader ?? isSetup.value);
-const measureClass = computed(() =>
-  isSetup.value ? "min-w-0 max-w-[680px] mx-auto" : "min-w-0 max-w-[660px] mx-auto",
-);
+const measureClass = "min-w-0 max-w-(--stream) mx-auto";
 const bodyClass = computed(() =>
-  isSetup.value ? "min-w-0 max-w-[680px] mx-auto" : "min-w-0 max-w-[420px] mx-auto",
+  isSetup.value ? "min-w-0 max-w-(--stream) mx-auto" : "min-w-0 max-w-[420px] mx-auto",
 );
 const label = computed(
   () =>

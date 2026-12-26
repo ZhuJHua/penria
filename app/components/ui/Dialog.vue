@@ -156,7 +156,7 @@ function handleCancel(event: Event) {
     :class="
       cn(
         dialogVariants({ variant: props.variant }),
-        props.variant === 'dialog' && props.size === 'wide' && 'sm:w-[min(740px,calc(100%-40px))]',
+        props.variant === 'dialog' && props.size === 'wide' && 'sm:w-[min(840px,calc(100%-40px))]',
         props.class,
       )
     "

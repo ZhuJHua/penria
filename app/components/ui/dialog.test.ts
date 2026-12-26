@@ -313,7 +313,7 @@ describe("Dialog.vue", () => {
       app.mount(root);
       await nextTick();
       const dialog = root.querySelector("dialog")!;
-      expect(dialog.props.class).toContain("740px");
+      expect(dialog.props.class).toContain("840px");
       expect(dialog.querySelector("[role]")?.props.role).toBe("status");
       open.value = false;
       await nextTick();
