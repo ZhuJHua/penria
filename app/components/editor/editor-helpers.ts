@@ -3,7 +3,7 @@ import type { RichNodeLabels } from "~/lib/editor/rich-nodes";
 import { getRichNodeLabels } from "~/utils/format";
 
 export const EDITOR_UI = {
-  desk: "min-w-0 max-w-[920px] mx-auto",
+  desk: "min-w-0 max-w-[1200px] mx-auto",
   actionButton:
     "px-2.5 py-[5px] min-h-11 text-[13.5px] md:px-3 md:py-1.5 md:min-h-9 md:text-[14px]",
   toolButton:
