@@ -2,7 +2,7 @@ import { brotliDecompressSync } from "node:zlib";
 import type { FontNamedInstance, FontWeightMap } from "../../../shared/schema";
 import { FontError } from "../errors";
 
-export interface InspectedFont {
+interface InspectedFont {
   format: "ttf" | "otf" | "woff2";
   familyName: string;
   isVariable: boolean;

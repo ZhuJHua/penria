@@ -21,7 +21,7 @@
     "check": "biome check --write .",
     "db:generate:sqlite": "drizzle-kit generate --config ./drizzle.sqlite.config.ts",
     "db:generate:postgres": "drizzle-kit generate --config ./drizzle.postgres.config.ts",
-    "schema:generate": "node --input-type=module -e \"import { generateConfigJsonSchema } from './shared/schema/config.ts'; console.log(JSON.stringify(generateConfigJsonSchema(), null, 2))\" > penria.config.schema.json && biome format --write penria.config.schema.json"
+    "schema:generate": "vitest run shared/schema/schema.test.ts --update"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.32",
@@ -51,7 +51,6 @@
     "nuxt": "^4.7.1",
     "pg": "^8.23.1",
     "pinia": "^4.1.1",
-    "redis": "^6.4.0",
     "sanitize-html": "^2.19.0",
     "sharp": "^0.35.6",
     "shiki": "^4.8.2",

@@ -1,4 +1,4 @@
-import { fontWeightMapSchema, meilisearchUrlSchema, redisUrlSchema, sslModeSchema } from "./config";
+import { fontWeightMapSchema, meilisearchUrlSchema, sslModeSchema } from "./config";
 import { validateTiptapDoc } from "./tiptap";
 import { z } from "./zod";
 
@@ -265,12 +265,6 @@ export const postgresConnectionInputSchema = z.union([
 ]);
 export type PostgresConnectionInput = z.infer<typeof postgresConnectionInputSchema>;
 
-export const redisConnectionInputSchema = z.strictObject({
-  driver: z.literal("redis"),
-  url: redisUrlSchema,
-});
-export type RedisConnectionInput = z.infer<typeof redisConnectionInputSchema>;
-
 export const meilisearchConnectionInputSchema = z.strictObject({
   driver: z.literal("meilisearch"),
   url: meilisearchUrlSchema,
@@ -308,14 +302,12 @@ const openSetupStateSchema = z.strictObject({
   detectedBaseUrl: z.string(),
   lockedByEnv: z.strictObject({
     database: z.boolean(),
-    cache: z.boolean(),
     search: z.boolean(),
     baseUrl: z.boolean(),
     authSecret: z.boolean(),
   }),
   envDrivers: z.strictObject({
     database: z.enum(["sqlite", "postgres"]).optional(),
-    cache: z.enum(["memory", "redis"]).optional(),
     search: z.enum(["minisearch", "meilisearch"]).optional(),
   }),
   existingTwoFactor: z.boolean().optional(),
@@ -341,12 +333,6 @@ export const setupTestConnectionSchema = z.discriminatedUnion("service", [
     config: z.union([sqliteConnectionInputSchema, postgresConnectionInputSchema]).optional(),
   }),
   z.strictObject({
-    service: z.literal("cache"),
-    token: z.string().trim().min(1).max(256),
-    useEnv: z.boolean().optional(),
-    config: redisConnectionInputSchema.optional(),
-  }),
-  z.strictObject({
     service: z.literal("search"),
     token: z.string().trim().min(1).max(256),
     useEnv: z.boolean().optional(),
@@ -357,8 +343,8 @@ export type SetupTestConnectionInput = z.infer<typeof setupTestConnectionSchema>
 
 export const setupTestConnectionResponseSchema = z.strictObject({
   ok: z.boolean(),
-  service: z.enum(["database", "cache", "search"]),
-  driver: z.enum(["sqlite", "postgres", "redis", "meilisearch"]),
+  service: z.enum(["database", "search"]),
+  driver: z.enum(["sqlite", "postgres", "meilisearch"]),
   status: setupProbeStatusSchema,
   latencyMs: z.number().nonnegative(),
   existingSite: z
@@ -380,11 +366,6 @@ export const setupCompleteSchema = z.strictObject({
     database: z.union([
       z.strictObject({ driver: z.literal("sqlite") }),
       postgresConnectionInputSchema,
-      z.strictObject({ driver: z.literal("env") }),
-    ]),
-    cache: z.union([
-      z.strictObject({ driver: z.literal("memory") }),
-      redisConnectionInputSchema,
       z.strictObject({ driver: z.literal("env") }),
     ]),
     search: z.union([

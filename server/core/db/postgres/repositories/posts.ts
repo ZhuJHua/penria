@@ -14,25 +14,37 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { extractReferencedMediaIds, plainText } from "../../../../../shared/editor/schema";
-import { type DraftSnapshot, type PostVisibility, slugSchema } from "../../../../../shared/schema";
+import { extractReferencedMediaIds } from "../../../../../shared/editor/schema";
+import type { PostVisibility } from "../../../../../shared/schema";
 import { PostError } from "../../../errors";
-import { draftProtection, resolveAccess } from "../../../services/post-access";
+import { resolveAccess } from "../../../services/post-access";
 import {
-  assertPostVersions,
-  autoExcerpt,
-  checkWithdrawVersions,
-  countWords,
   escapeLikePattern,
   generateShortId,
   POST_SLUG_SEQ_KEY,
-  resolveDraftSnapshotSlug,
-  resolveIdempotentPostCreate,
   resolvePostNeighbors,
-  resolvePublishDate,
   splitSearchTerms,
-  throwPostConcurrencyError,
 } from "../../repositories/helpers";
+import {
+  assertActivePost,
+  assertPostVersions,
+  assertTagsExist,
+  checkWithdrawVersions,
+  clearedDraft,
+  draftPatch,
+  draftProtection,
+  isPinOnlySave,
+  mergeDraftSnapshot,
+  newPostFields,
+  parsePostSlug,
+  pinPatch,
+  postCreateRecord,
+  publishPatch,
+  resolveIdempotentPostCreate,
+  throwPostConcurrencyError,
+  withdrawPatch,
+  withdrawSlugCandidate,
+} from "../../repositories/post-rules";
 import type {
   AdminPostFilterStatus,
   CreatePostAtomicInput,
@@ -40,7 +52,6 @@ import type {
   Post,
   PostRepository,
   PostSearchSummary,
-  PublishedPost,
   PublishPostAtomicInput,
   SaveDraftAtomicInput,
 } from "../../repositories/types";
@@ -76,12 +87,10 @@ import {
   setPostTagsTx,
 } from "./shared";
 
-const {
-  passwordHash: _passwordHash,
-  draftPasswordHash: _draftPasswordHash,
-  draftSnapshotJson: _snapshot,
-  ...publishedColumns
-} = getTableColumns(posts);
+const chronologicalOrder = [
+  desc(sql`coalesce(${posts.publishedAt}, ${posts.createdAt})`),
+  desc(posts.id),
+];
 
 const {
   contentJson: _contentJson,
@@ -154,14 +163,6 @@ function buildAdminStatusCondition(status: AdminPostFilterStatus, now: Date) {
   return ne(posts.status, "deleted");
 }
 
-async function listPublishedTx(tx: PgExecutor, now: Date): Promise<PublishedPost[]> {
-  return tx
-    .select(publishedColumns)
-    .from(posts)
-    .where(indexable(now))
-    .orderBy(desc(posts.pinned), publishedAtDescNullsLast, asc(posts.id));
-}
-
 async function nextPostSequenceTx(tx: PgExecutor): Promise<number> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_POST_SEQ})`);
   const [storedRow] = await tx
@@ -198,13 +199,12 @@ async function resolveSlugTx(
 ): Promise<string> {
   const trimmed = explicitSlug?.trim();
   if (trimmed) {
-    const parsed = slugSchema.safeParse(trimmed);
-    if (!parsed.success) throw new PostError("invalid_slug", 400, "Invalid slug format");
-    const existing = await findPostBySlugTx(tx, parsed.data);
+    const slug = parsePostSlug(trimmed);
+    const existing = await findPostBySlugTx(tx, slug);
     if (existing && existing.id !== excludePostId) {
       throw new PostError("slug_conflict", 409, "Slug already in use");
     }
-    return parsed.data;
+    return slug;
   }
   const [strategyRow] = await tx
     .select({ valueJson: siteSettings.valueJson })
@@ -258,13 +258,7 @@ async function resolveAndValidateTagIdsTx(
   const explicitIds = tagIds === undefined && tagNames === undefined ? fallback : (tagIds ?? []);
   const uniqueExplicit = [...new Set(explicitIds)];
   if (uniqueExplicit.length > 0) {
-    const existing = new Set(await findExistingTagIdsTx(tx, uniqueExplicit));
-    const missingTagIds = uniqueExplicit.filter((id) => !existing.has(id));
-    if (missingTagIds.length > 0) {
-      throw new PostError("stale_tags", 409, "One or more selected tags no longer exist", {
-        missingTagIds,
-      });
-    }
+    assertTagsExist(uniqueExplicit, await findExistingTagIdsTx(tx, uniqueExplicit));
   }
   const resolved = new Set<string>(uniqueExplicit);
   if (tagNames?.length) {
@@ -290,45 +284,6 @@ async function lookupIdempotentCreateTx(
   const postId = (existingKey.responseJson as { postId?: string } | null)?.postId;
   const existingPost = postId ? await findPostByIdTx(tx, postId) : undefined;
   return resolveIdempotentPostCreate(existingKey, existingPost, idempotency.requestHash);
-}
-
-async function setPinnedWithVersionTx(
-  tx: PgExecutor,
-  id: string,
-  version: number,
-  pinned: boolean,
-  expectedDraftVersion?: number,
-): Promise<boolean> {
-  const conditions = [eq(posts.id, id), eq(posts.version, version)];
-  if (expectedDraftVersion !== undefined) {
-    conditions.push(eq(posts.draftVersion, expectedDraftVersion));
-  }
-  const whereClause = and(...conditions);
-  const [current] = await tx
-    .select({
-      draftSnapshotJson: posts.draftSnapshotJson,
-      draftBaseVersion: posts.draftBaseVersion,
-    })
-    .from(posts)
-    .where(whereClause)
-    .limit(1);
-  if (!current) return false;
-  const nextSnapshot = current.draftSnapshotJson ? { ...current.draftSnapshotJson, pinned } : null;
-  const nextBaseVersion =
-    current.draftBaseVersion === version ? version + 1 : current.draftBaseVersion;
-  const updated = await tx
-    .update(posts)
-    .set({
-      pinned,
-      draftSnapshotJson: nextSnapshot,
-      draftBaseVersion: nextBaseVersion,
-      draftVersion: sql`${posts.draftVersion} + 1`,
-      updatedAt: new Date(),
-      version: version + 1,
-    })
-    .where(whereClause)
-    .returning({ id: posts.id });
-  return updated.length === 1;
 }
 
 export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRepository {
@@ -402,13 +357,6 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         .limit(1);
       return row;
     },
-    count: async () => {
-      const [row] = await db
-        .select({ total: count() })
-        .from(posts)
-        .where(ne(posts.status, "deleted"));
-      return Number(row?.total ?? 0);
-    },
     getPublishedStats: async (now = new Date()) => {
       const [row] = await db
         .select({
@@ -425,7 +373,23 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         latestPublishedAt: raw instanceof Date ? raw : raw ? new Date(raw) : null,
       };
     },
-    listPublished: (now = new Date()) => listPublishedTx(db, now),
+    listFeedPosts: async (limit, now = new Date()) =>
+      db
+        .select({
+          id: posts.id,
+          slug: posts.slug,
+          title: posts.title,
+          excerpt: posts.excerpt,
+          contentHtml: posts.contentHtml,
+          categoryId: posts.categoryId,
+          publishedAt: posts.publishedAt,
+          createdAt: posts.createdAt,
+          updatedAt: posts.updatedAt,
+        })
+        .from(posts)
+        .where(indexable(now))
+        .orderBy(...chronologicalOrder)
+        .limit(limit),
     listPublishedSummaries: async ({
       now = new Date(),
       limit,
@@ -439,7 +403,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         .where(includeLocked ? discoverable(now) : indexable(now))
         .orderBy(
           ...(orderBy === "chronological"
-            ? [desc(sql`coalesce(${posts.publishedAt}, ${posts.createdAt})`), desc(posts.id)]
+            ? chronologicalOrder
             : [desc(posts.pinned), publishedAtDescNullsLast, asc(posts.id)]),
         );
       if (limit !== undefined && offset !== undefined) {
@@ -476,12 +440,6 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         .innerJoin(posts, eq(posts.id, postTags.postId))
         .where(and(eq(postTags.tagId, tagId), discoverable(now)))
         .orderBy(desc(posts.pinned), publishedAtDescNullsLast, asc(posts.id)),
-    listAdmin: async ({ status = "all", now = new Date() } = {}) =>
-      db
-        .select()
-        .from(posts)
-        .where(buildAdminStatusCondition(status, now))
-        .orderBy(desc(posts.updatedAt), desc(posts.id)),
     listAdminSummaries: async ({
       status = "all",
       categoryIds,
@@ -589,13 +547,6 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         archived: Number(row?.archived ?? 0),
       };
     },
-    listAllActive: () =>
-      db
-        .select()
-        .from(posts)
-        .where(ne(posts.status, "deleted"))
-        .orderBy(desc(posts.updatedAt), desc(posts.id)),
-    findNextScheduledAt: (now = new Date()) => findNextScheduledTx(db, now),
     findNeighbors: async (postId, now = new Date()) => {
       const chronological = await db
         .select({ id: posts.id, slug: posts.slug, title: posts.title })
@@ -714,112 +665,30 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           [],
         );
 
-        if (params.input.status === "published" && params.rendered) {
-          const publishedAt = params.input.publishedAt ? new Date(params.input.publishedAt) : now;
-          const excerpt = params.input.excerpt.trim() || autoExcerpt(params.rendered.text);
-          let post: Post;
-          try {
-            const [inserted] = await tx
-              .insert(posts)
-              .values({
-                authorId: params.authorId,
-                visibility: params.input.visibility,
-                passwordHash: params.passwordHash,
-                slug,
-                title: params.title,
-                excerpt,
-                coverMediaId,
-                categoryId,
-                contentJson: params.contentJson,
-                contentHtml: params.rendered.html,
-                contentText: params.rendered.text,
-                tocJson: params.rendered.toc,
-                rendererVersion: params.rendered.rendererVersion,
-                wordCount: params.rendered.wordCount,
-                readingTimeMinutes: params.rendered.readingTimeMinutes,
-                status: "published",
-                pinned: params.input.pinned,
-                allowComments: params.input.allowComments,
-                publishedAt,
-              })
-              .returning();
-            post = inserted!;
-          } catch (error) {
-            mapSlugError(error);
-          }
-          await setPostTagsTx(tx, post.id, tagIds);
-          await enqueueSearchTx(tx, post.id);
-          await reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
-          if (params.idempotency) {
-            await setIdempotencyTx(tx, {
-              scopeKey: params.idempotency.scopeKey,
-              requestHash: params.idempotency.requestHash,
-              statusCode: 201,
-              responseJson: {
-                postId: post.id,
-                initialVersion: post.version,
-                initialDraftVersion: post.draftVersion,
-              },
-              expiresAt: new Date(now.getTime() + 86_400_000),
-            });
-          }
-          return {
-            kind: "created",
-            post: (await findPostByIdTx(tx, post.id))!,
-            initialVersion: post.version,
-            initialDraftVersion: post.draftVersion,
-            nextScheduledAt: await findNextScheduledTx(tx, now),
-          };
-        }
-
-        const stats = params.draftStats ?? countWords(plainText(params.contentJson));
+        const fields = newPostFields(params, { slug, coverMediaId, categoryId }, now);
         let post: Post;
         try {
-          const [inserted] = await tx
-            .insert(posts)
-            .values({
-              authorId: params.authorId,
-              visibility: params.input.visibility,
-              passwordHash: params.passwordHash,
-              slug,
-              title: params.title,
-              excerpt: params.input.excerpt,
-              coverMediaId,
-              categoryId,
-              contentJson: params.contentJson,
-              wordCount: stats.wordCount,
-              readingTimeMinutes: stats.readingTimeMinutes,
-              status: "draft",
-              pinned: params.input.pinned,
-              allowComments: params.input.allowComments,
-              publishedAt: params.input.publishedAt ? new Date(params.input.publishedAt) : null,
-              draftVersion: 1,
-              draftUpdatedAt: now,
-            })
-            .returning();
+          const [inserted] = await tx.insert(posts).values(fields).returning();
           post = inserted!;
         } catch (error) {
           mapSlugError(error);
         }
         await setPostTagsTx(tx, post.id, tagIds);
+        if (fields.status === "published") {
+          await enqueueSearchTx(tx, post.id);
+          await reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
+        }
         if (params.idempotency) {
-          await setIdempotencyTx(tx, {
-            scopeKey: params.idempotency.scopeKey,
-            requestHash: params.idempotency.requestHash,
-            statusCode: 201,
-            responseJson: {
-              postId: post.id,
-              initialVersion: post.version,
-              initialDraftVersion: post.draftVersion,
-            },
-            expiresAt: new Date(now.getTime() + 86_400_000),
-          });
+          await setIdempotencyTx(tx, postCreateRecord(params.idempotency, post, now));
         }
         return {
           kind: "created",
           post: (await findPostByIdTx(tx, post.id))!,
           initialVersion: post.version,
           initialDraftVersion: post.draftVersion,
+          ...(fields.status === "published"
+            ? { nextScheduledAt: await findNextScheduledTx(tx, now) }
+            : {}),
         };
       }),
     saveDraftAtomic: ({
@@ -832,33 +701,31 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         // Acquire media visibility lock before reading post so a concurrent publish/withdraw cannot race our branch decision.
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_MEDIA_VISIBILITY})`);
         const post = await findPostByIdTx(tx, id);
-        if (!post || post.status === "deleted") {
-          throw new PostError("not_found", 404, "Post not found");
-        }
+        assertActivePost(post);
 
         const protection = draftProtection(post, input.visibility, passwordHash);
-        const keys = Object.keys(input).filter(
-          (k) => k !== "expectedVersion" && k !== "expectedDraftVersion",
-        );
-        if (
-          post.status === "published" &&
-          passwordHash === undefined &&
-          keys.length === 1 &&
-          keys[0] === "pinned"
-        ) {
+        if (isPinOnlySave(post, input, passwordHash)) {
           const expectedVersion = input.expectedVersion ?? post.version;
           assertPostVersions(post, {
             expectedVersion,
             expectedDraftVersion: input.expectedDraftVersion,
           });
-          const updated = await setPinnedWithVersionTx(
-            tx,
-            post.id,
-            expectedVersion,
-            input.pinned!,
-            post.draftVersion,
-          );
-          if (!updated) {
+          const updated = await tx
+            .update(posts)
+            .set({
+              ...pinPatch(post, input.pinned!),
+              draftVersion: sql`${posts.draftVersion} + 1`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(posts.id, post.id),
+                eq(posts.version, expectedVersion),
+                eq(posts.draftVersion, post.draftVersion),
+              ),
+            )
+            .returning({ id: posts.id });
+          if (updated.length !== 1) {
             const latest = await findPostByIdTx(tx, id);
             throwPostConcurrencyError(
               latest,
@@ -877,48 +744,29 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
 
         if (post.status === "published") {
           const prev = post.draftSnapshotJson;
-          const nextCoverId =
+          const coverMediaId =
             input.coverMediaId !== undefined
               ? await assertCoverValidTx(tx, input.coverMediaId)
-              : prev
-                ? prev.coverMediaId
-                : post.coverMediaId;
-          const nextCategoryId =
+              : (prev ?? post).coverMediaId;
+          const categoryId =
             input.categoryId !== undefined
               ? await assertCategoryValidTx(tx, input.categoryId)
-              : prev
-                ? prev.categoryId
-                : post.categoryId;
-          const nextDoc = input.contentJson ?? prev?.contentJson ?? post.contentJson;
-          await assertInlineMediaValidTx(tx, nextDoc, baseOrigin);
-          const nextTagIds = await resolveAndValidateTagIdsTx(
+              : (prev ?? post).categoryId;
+          const contentJson = input.contentJson ?? prev?.contentJson ?? post.contentJson;
+          await assertInlineMediaValidTx(tx, contentJson, baseOrigin);
+          const tagIds = await resolveAndValidateTagIdsTx(
             tx,
             input.tagIds,
             input.tags,
             prev ? prev.tagIds : existingLiveTagIds,
           );
-          const nextPublishedAt =
-            input.publishedAt !== undefined
-              ? input.publishedAt
-              : prev && prev.publishedAt !== undefined
-                ? prev.publishedAt
-                : (post.publishedAt?.toISOString() ?? null);
-
-          const nextSnapshotSlug = resolveDraftSnapshotSlug(input.slug, prev?.slug, post.slug);
-
-          const snapshot: DraftSnapshot = {
-            title: input.title ?? prev?.title ?? post.title,
-            slug: nextSnapshotSlug,
-            excerpt: input.excerpt ?? prev?.excerpt ?? post.excerpt,
-            coverMediaId: nextCoverId,
-            categoryId: nextCategoryId,
-            tagIds: nextTagIds,
-            publishedAt: nextPublishedAt,
+          const snapshot = mergeDraftSnapshot(post, input, {
+            coverMediaId,
+            categoryId,
+            tagIds,
             visibility: protection.visibility,
-            allowComments: input.allowComments ?? prev?.allowComments ?? post.allowComments,
-            pinned: input.pinned ?? prev?.pinned ?? post.pinned,
-            contentJson: nextDoc,
-          };
+            contentJson,
+          });
 
           const saved = await tx
             .update(posts)
@@ -949,24 +797,28 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           return (await findPostByIdTx(tx, id))!;
         }
 
-        const nextTitle = input.title ?? post.title;
         const trimmedDraftSlug = input.slug?.trim();
-        const nextSlug =
+        const slug =
           trimmedDraftSlug && trimmedDraftSlug.toLowerCase() !== post.slug
             ? await resolveSlugTx(tx, trimmedDraftSlug, post.id)
             : post.slug;
-        const nextCoverId =
+        const coverMediaId =
           input.coverMediaId !== undefined
             ? await assertCoverValidTx(tx, input.coverMediaId)
             : post.coverMediaId;
-        const nextCategoryId =
+        const categoryId =
           input.categoryId !== undefined
             ? await assertCategoryValidTx(tx, input.categoryId)
             : post.categoryId;
-        const nextDoc = input.contentJson ?? post.contentJson;
-        await assertInlineMediaValidTx(tx, nextDoc, baseOrigin);
-        const stats = countWords(plainText(nextDoc));
-        const nextTagIds = await resolveAndValidateTagIdsTx(
+        const contentJson = input.contentJson ?? post.contentJson;
+        await assertInlineMediaValidTx(tx, contentJson, baseOrigin);
+        const patch = draftPatch(
+          post,
+          input,
+          { slug, coverMediaId, categoryId, contentJson },
+          protection,
+        );
+        const tagIds = await resolveAndValidateTagIdsTx(
           tx,
           input.tagIds,
           input.tags,
@@ -979,26 +831,10 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           savedRows = await tx
             .update(posts)
             .set({
-              title: nextTitle,
-              slug: nextSlug,
-              excerpt: input.excerpt ?? post.excerpt,
-              coverMediaId: nextCoverId,
-              categoryId: nextCategoryId,
-              contentJson: nextDoc,
-              wordCount: stats.wordCount,
-              readingTimeMinutes: stats.readingTimeMinutes,
-              ...protection,
-              allowComments: input.allowComments ?? post.allowComments,
-              publishedAt:
-                input.publishedAt !== undefined
-                  ? input.publishedAt
-                    ? new Date(input.publishedAt)
-                    : null
-                  : post.publishedAt,
-              pinned: input.pinned ?? post.pinned,
-              draftVersion: sql`${posts.draftVersion} + 1`,
+              ...patch,
               draftUpdatedAt: now,
               updatedAt: now,
+              draftVersion: sql`${posts.draftVersion} + 1`,
             })
             .where(
               and(
@@ -1020,15 +856,13 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
               (latest.version !== post.version || latest.status !== post.status),
           );
         }
-        await setPostTagsTx(tx, post.id, nextTagIds);
+        await setPostTagsTx(tx, post.id, tagIds);
         return (await findPostByIdTx(tx, id))!;
       }),
     publishAtomic: (params: PublishPostAtomicInput) =>
       db.transaction(async (tx) => {
         const post = await findPostByIdTx(tx, params.id);
-        if (!post || post.status === "deleted") {
-          throw new PostError("not_found", 404, "Post not found");
-        }
+        assertActivePost(post);
         assertPostVersions(post, {
           expectedVersion: params.expectedVersion,
           expectedDraftVersion: params.expectedDraftVersion,
@@ -1049,37 +883,13 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           snap ? snap.tagIds : liveTagIds,
         );
 
-        const publishedAt = resolvePublishDate(post, params.candidatePublishedAt, now);
-
-        const excerpt = params.candidateExcerptRaw || autoExcerpt(params.rendered.text);
         let updatedRows: { id: string }[];
         try {
           updatedRows = await tx
             .update(posts)
             .set({
-              slug,
-              title: params.candidateTitle,
-              excerpt,
-              coverMediaId,
-              categoryId,
-              contentJson: params.candidateDoc,
-              contentHtml: params.rendered.html,
-              contentText: params.rendered.text,
-              tocJson: params.rendered.toc,
-              rendererVersion: params.rendered.rendererVersion,
-              wordCount: params.rendered.wordCount,
-              readingTimeMinutes: params.rendered.readingTimeMinutes,
-              status: "published",
-              ...draftProtection(post, params.candidateVisibility, params.candidatePasswordHash),
-              allowComments: params.candidateAllowComments,
-              pinned: params.candidatePinned,
-              publishedAt,
-              draftSnapshotJson: null,
-              draftPasswordHash: null,
-              draftBaseVersion: null,
-              draftUpdatedAt: null,
+              ...publishPatch(post, params, { slug, coverMediaId, categoryId }, now),
               draftVersion: sql`${posts.draftVersion} + 1`,
-              updatedAt: now,
               version: sql`${posts.version} + 1`,
             })
             .where(
@@ -1116,22 +926,11 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         const now = new Date();
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_MEDIA_VISIBILITY})`);
         const [post] = await tx.select().from(posts).where(eq(posts.id, id)).for("update");
-        if (!post || post.status === "deleted") {
-          throw new PostError("not_found", 404, "Post not found");
-        }
+        assertActivePost(post);
         checkWithdrawVersions(post, input);
         const snap = post.draftSnapshotJson;
-        const nextTitle = snap?.title ?? post.title;
-        let nextSlug = post.slug;
-        if (snap?.slug?.trim()) {
-          const parsedSnapSlug = slugSchema.safeParse(snap.slug);
-          if (parsedSnapSlug.success && parsedSnapSlug.data !== post.slug) {
-            const existing = await findPostBySlugTx(tx, parsedSnapSlug.data);
-            if (!existing || existing.id === post.id) nextSlug = parsedSnapSlug.data;
-          }
-        }
-        const nextDoc = snap?.contentJson ?? post.contentJson;
-        const stats = countWords(plainText(nextDoc));
+        const candidateSlug = withdrawSlugCandidate(post);
+        const slugOwner = candidateSlug ? await findPostBySlugTx(tx, candidateSlug) : undefined;
         const candidateCoverId = snap ? snap.coverMediaId : post.coverMediaId;
         let survivingCoverId: string | null = null;
         if (candidateCoverId) {
@@ -1158,25 +957,10 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           updatedRows = await tx
             .update(posts)
             .set({
-              status: "draft",
-              pinned: false,
-              publishedAt: null,
-              title: nextTitle,
-              slug: nextSlug,
-              excerpt: snap?.excerpt ?? post.excerpt,
+              ...withdrawPatch(post, candidateSlug, slugOwner, now),
               coverMediaId: survivingCoverId,
               categoryId: survivingCategoryId,
-              ...draftProtection(post),
-              allowComments: snap?.allowComments ?? post.allowComments,
-              contentJson: nextDoc,
-              wordCount: stats.wordCount,
-              readingTimeMinutes: stats.readingTimeMinutes,
-              draftSnapshotJson: null,
-              draftPasswordHash: null,
-              draftBaseVersion: null,
-              draftUpdatedAt: null,
               draftVersion: sql`${posts.draftVersion} + 1`,
-              updatedAt: now,
               version: sql`${posts.version} + 1`,
             })
             .where(
@@ -1215,9 +999,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         const now = new Date();
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_MEDIA_VISIBILITY})`);
         const post = await findPostByIdTx(tx, id);
-        if (!post || post.status === "deleted") {
-          throw new PostError("not_found", 404, "Post not found");
-        }
+        assertActivePost(post);
         assertPostVersions(post, input, true);
 
         if (post.status === "draft") {
@@ -1226,10 +1008,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
             .set({
               status: "deleted",
               pinned: false,
-              draftSnapshotJson: null,
-              draftPasswordHash: null,
-              draftBaseVersion: null,
-              draftUpdatedAt: null,
+              ...clearedDraft,
               draftVersion: sql`${posts.draftVersion} + 1`,
               updatedAt: now,
               version: sql`${posts.version} + 1`,
@@ -1254,10 +1033,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           const cleared = await tx
             .update(posts)
             .set({
-              draftSnapshotJson: null,
-              draftPasswordHash: null,
-              draftBaseVersion: null,
-              draftUpdatedAt: null,
+              ...clearedDraft,
               draftVersion: sql`${posts.draftVersion} + 1`,
             })
             .where(
@@ -1295,10 +1071,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           .set({
             status: "deleted",
             pinned: false,
-            draftSnapshotJson: null,
-            draftPasswordHash: null,
-            draftBaseVersion: null,
-            draftUpdatedAt: null,
+            ...clearedDraft,
             draftVersion: sql`${posts.draftVersion} + 1`,
             updatedAt: now,
             version: sql`${posts.version} + 1`,

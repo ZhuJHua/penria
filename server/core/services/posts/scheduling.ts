@@ -1,30 +1,15 @@
 import type { Repositories } from "../../db/repositories/types";
-import type { PublicReadCache } from "../../providers/cache/read-cache";
-
-export interface PublishedStats {
-  totalPosts: number;
-  latestPublishedAt: string | null;
-}
+import type { ReadCache } from "../../providers/cache/read-cache";
 
 export interface PostScheduleState {
   // undefined = uninitialized; null = no future scheduled posts; number = earliest future publishedAt ms
   nextScheduledAt: number | null | undefined;
-  publishedStatsCache: PublishedStats | null;
 }
 
 export function createPostScheduleState(initialScheduledBaseline?: Date): PostScheduleState {
   return {
     nextScheduledAt: initialScheduledBaseline ? initialScheduledBaseline.getTime() : undefined,
-    publishedStatsCache: null,
   };
-}
-
-export function resolvePostCacheTtlMs(state: PostScheduleState): number {
-  if (typeof state.nextScheduledAt === "number") {
-    const remaining = state.nextScheduledAt - Date.now();
-    return remaining > 0 ? Math.min(300_000, Math.max(1_000, remaining)) : 0;
-  }
-  return 300_000;
 }
 
 export function updateNextScheduled(
@@ -42,7 +27,7 @@ export function updateNextScheduled(
 export interface ScheduleReconcileDeps {
   repositories: Repositories;
   baseOrigin?: string;
-  readCache: PublicReadCache;
+  readCache: ReadCache;
   syncSearch: (options?: { postId?: string; reindex?: boolean; now?: Date }) => Promise<void>;
 }
 
@@ -52,30 +37,17 @@ export async function reconcileScheduledIfDue(
   state: PostScheduleState,
   now = new Date(),
 ): Promise<boolean> {
-  const nowMs = now.getTime();
-  if (state.nextScheduledAt === undefined) {
-    const { nextScheduledAt } = await deps.repositories.posts.reconcileScheduledAtomic({
-      now,
-      baseOrigin: deps.baseOrigin,
-    });
-    state.nextScheduledAt = nextScheduledAt ? nextScheduledAt.getTime() : null;
-    state.publishedStatsCache = null;
-    return true;
-  }
-  if (state.nextScheduledAt === null || nowMs < state.nextScheduledAt) {
-    return false;
-  }
+  const next = state.nextScheduledAt;
+  if (next === null || (next !== undefined && now.getTime() < next)) return false;
 
-  const dueSince = new Date(state.nextScheduledAt);
   const { newlyLive, nextScheduledAt } = await deps.repositories.posts.reconcileScheduledAtomic({
     now,
-    dueSince,
+    dueSince: next === undefined ? undefined : new Date(next),
     baseOrigin: deps.baseOrigin,
   });
 
   state.nextScheduledAt = nextScheduledAt ? nextScheduledAt.getTime() : null;
-  state.publishedStatsCache = null;
-  await deps.readCache.invalidate("posts", "taxonomy");
+  deps.readCache.clear();
   if (newlyLive.length) await deps.syncSearch({ now });
   return true;
 }

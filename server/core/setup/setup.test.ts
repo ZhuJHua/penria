@@ -11,10 +11,7 @@ import {
   bootstrapPenria,
   buildPgClientConfig,
   buildPgPoolConfig,
-  createAuthSecondaryStorage,
-  createPenriaAuth,
   createPenriaHost,
-  createRedisCacheProvider,
   createSqliteRepositories,
   defaultMigrationsFolder,
   detectEnvLocks,
@@ -23,14 +20,12 @@ import {
   LocalStorageProvider,
   loadConfig,
   MeilisearchProvider,
-  MemoryCacheProvider,
   openSqlite,
   type PenriaHost,
   PostService,
   parsePostgresUrl,
   probeMeilisearch,
   resolvePgSslConfig,
-  resolveRedisKeyPrefix,
   SearchUnavailableError,
   SetupError,
   writeSetupConfigYaml,
@@ -174,7 +169,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
       token,
       infrastructure: {
         database: { driver: "sqlite" },
-        cache: { driver: "memory" },
         search: { driver: "minisearch" },
       },
       site: {
@@ -219,7 +213,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "memory" },
           search: { driver: "minisearch" },
         },
       }),
@@ -261,7 +254,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
       token,
       infrastructure: {
         database: { driver: "sqlite" },
-        cache: { driver: "memory" },
         search: { driver: "minisearch" },
       },
       site: {
@@ -342,7 +334,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
           token,
           infrastructure: {
             database: { driver: "sqlite" },
-            cache: { driver: "memory" },
             search: { driver: "minisearch" },
           },
           authSecret: customSecret,
@@ -424,7 +415,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "memory" },
           search: { driver: "minisearch" },
         },
         site: { title: "X", defaultLocale: "en", baseUrl: "http://localhost:3000" },
@@ -452,7 +442,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "memory" },
           search: { driver: "minisearch" },
         },
         site: { title: "X", defaultLocale: "en", baseUrl: "http://localhost:3000" },
@@ -469,7 +458,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const envSecret = "env-secret-must-never-touch-disk-32-chars!";
     const env = {
-      PENRIA_CACHE_DRIVER: "memory",
       PENRIA_SEARCH_DRIVER: "minisearch",
       PENRIA_BASE_URL: "https://locked.example.com",
       PENRIA_AUTH_SECRET: envSecret,
@@ -478,24 +466,22 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
     const state = host.getSetupState("http://localhost:3000");
     expect(state.lockedByEnv).toEqual({
       database: false,
-      cache: true,
       search: true,
       baseUrl: true,
       authSecret: true,
     });
-    expect(state.envDrivers).toEqual({ cache: "memory", search: "minisearch" });
+    expect(state.envDrivers).toEqual({ search: "minisearch" });
     expect(state.detectedBaseUrl).toBe("https://locked.example.com");
 
     const token = readFileSync(host.tokenPath, "utf8").trim();
 
-    // Attempting to override ENV-locked cache or authSecret returns 409 env_locked
+    // Attempting to override ENV-locked search or authSecret returns 409 env_locked
     await expect(
       host.completeSetup({
         token,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "memory" },
-          search: { driver: "env" },
+          search: { driver: "minisearch" },
         },
         site: { title: "Locked Site", defaultLocale: "en", baseUrl: "https://locked.example.com" },
         admin: { name: "Admin", email: "a@example.com", password: "password-12345" },
@@ -507,7 +493,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "env" },
           search: { driver: "env" },
         },
         site: { title: "Locked Site", defaultLocale: "en", baseUrl: "https://locked.example.com" },
@@ -522,7 +507,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "env" },
           search: { driver: "env" },
         },
         site: { title: "Locked Site", defaultLocale: "en", baseUrl: "https://locked.example.com" },
@@ -536,9 +520,33 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
     expect(yamlText).not.toContain(envSecret);
     expect(yamlText).not.toContain("locked.example.com");
     expect(yamlText).not.toContain("fallback-ignored.example.com");
-    expect(yamlText).not.toContain("cache:");
     expect(yamlText).not.toContain("search:");
     expect(existsSync(join(dataDir, ".secret"))).toBe(false);
+  });
+
+  it("ignores legacy Redis settings while preserving YAML aliases across setup", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const configPath = join(dataDir, "penria.config.yaml");
+    writeFileSync(
+      configPath,
+      "cache:\n  driver: redis\n  url: redis://127.0.0.1:1\n  keyPrefix: &prefix blog\nsite:\n  title: Legacy\n  description: *prefix\n",
+    );
+    const host = await bootHost({
+      PENRIA_CACHE_DRIVER: "redis",
+      PENRIA_CACHE_URL: "redis://127.0.0.1:1",
+      PENRIA_REDIS_KEY_PREFIX: "blog",
+    });
+    expect(host.getConfig()).not.toHaveProperty("cache");
+    expect(host.getConfig().site.description).toBe("blog");
+    const { response } = await host.completeSetup({
+      token: readFileSync(host.tokenPath, "utf8").trim(),
+      infrastructure: { database: { driver: "sqlite" }, search: { driver: "minisearch" } },
+      site: { title: "Upgraded", defaultLocale: "en", baseUrl: "http://localhost:3000" },
+      admin: { name: "Admin", email: "legacy@example.com", password: "password-12345" },
+    });
+    expect(response.ok).toBe(true);
+    expect(loadConfig(dataDir, {}).site.description).toBe("blog");
   });
 
   it("keeps preconfigured YAML on an unclaimed DB in Setup-Only Mode, and refuses to reopen /setup when configured DB is unreachable", async () => {
@@ -557,7 +565,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
       token,
       infrastructure: {
         database: { driver: "sqlite" },
-        cache: { driver: "memory" },
         search: { driver: "minisearch" },
       },
       site: { title: "Claimed Preconfig", defaultLocale: "en", baseUrl: "http://localhost:3000" },
@@ -613,22 +620,19 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
     try {
       writeFileSync(
         join(overrideDir, "penria.config.yaml"),
-        "database:\n  driver: sqlite\ncache:\n  driver: memory\nsearch:\n  driver: minisearch\n",
+        "database:\n  driver: sqlite\nsearch:\n  driver: minisearch\n",
       );
       const urlOnlyEnv = {
         PENRIA_DATABASE_URL: "postgresql://penria:secret@127.0.0.1:5432/penria",
-        PENRIA_CACHE_URL: "redis://127.0.0.1:6379/0",
         PENRIA_SEARCH_URL: "http://127.0.0.1:7700",
       };
       const cfg = loadConfig(overrideDir, urlOnlyEnv);
       const locks = detectEnvLocks(urlOnlyEnv);
       expect(cfg.database.driver).toBe("postgres");
-      expect(cfg.cache.driver).toBe("redis");
       expect(cfg.search.driver).toBe("meilisearch");
-      expect(locks.lockedByEnv).toMatchObject({ database: true, cache: true, search: true });
+      expect(locks.lockedByEnv).toMatchObject({ database: true, search: true });
       expect(locks.envDrivers).toEqual({
         database: "postgres",
-        cache: "redis",
         search: "meilisearch",
       });
 
@@ -700,7 +704,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
           token,
           infrastructure: {
             database: { driver: "sqlite" },
-            cache: { driver: "memory" },
             search: { driver: "minisearch" },
           },
           baseUrl: "https://confirmed.example.com",
@@ -843,7 +846,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
           token,
           infrastructure: {
             database: { driver: "sqlite" },
-            cache: { driver: "memory" },
             search: { driver: "minisearch" },
           },
         }),
@@ -864,7 +866,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token: mountedToken,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "memory" },
           search: { driver: "minisearch" },
         },
       });
@@ -882,7 +883,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token: explicitToken,
         infrastructure: {
           database: { driver: "sqlite" },
-          cache: { driver: "memory" },
           search: { driver: "minisearch" },
         },
         authSecret: seedSecret,
@@ -914,7 +914,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
         token: envToken,
         infrastructure: {
           database: { driver: "env" },
-          cache: { driver: "memory" },
           search: { driver: "minisearch" },
         },
       });
@@ -947,7 +946,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
           token: yamlOverrideToken,
           infrastructure: {
             database: { driver: "sqlite" },
-            cache: { driver: "memory" },
             search: { driver: "minisearch" },
           },
           authSecret: seedSecret,
@@ -975,7 +973,6 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
           token: yamlKeepToken,
           infrastructure: {
             database: { driver: "sqlite" },
-            cache: { driver: "memory" },
             search: { driver: "minisearch" },
           },
         });
@@ -995,7 +992,7 @@ describe("Setup-Only Host lifecycle & 5-state SQLite inspection", () => {
   });
 });
 
-describe("PostgreSQL URL security, SSL modes, and bounded Redis connect", () => {
+describe("PostgreSQL URL security, and SSL modes", () => {
   it("rejects dangerous pg-connection-string query parameters and maps SSL modes cleanly", () => {
     for (const badUrl of [
       "postgresql://u:p@db.internal:5432/penria?host=169.254.169.254",
@@ -1045,383 +1042,6 @@ describe("PostgreSQL URL security, SSL modes, and bounded Redis connect", () => 
         searchPath: "public; DROP SCHEMA public CASCADE",
       }),
     ).toThrow(SetupError);
-  });
-
-  it("rejects cleanly within bounded timeout when initial Redis connect fails", async () => {
-    const server = createServer();
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const closedPort = (server.address() as { port: number }).port;
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-
-    const start = performance.now();
-    await expect(
-      createRedisCacheProvider(`redis://127.0.0.1:${closedPort}/0`, { connectTimeoutMs: 400 }),
-    ).rejects.toThrow();
-    expect(performance.now() - start).toBeLessThan(2_000);
-
-    // Failed Redis startup during bootstrapPenria must NOT delete .setup-token early
-    const tokenDir = mkdtempSync(join(tmpdir(), "penria-token-keep-"));
-    try {
-      const seed = await bootstrapPenria({
-        dataDir: tokenDir,
-        env: {
-          PENRIA_ADMIN_EMAIL: "tokenkeep@example.com",
-          PENRIA_ADMIN_PASSWORD: "existing-password-123",
-        },
-      });
-      await seed.shutdown();
-      writeFileSync(join(tokenDir, ".setup-token"), "keep-me-on-redis-failure", { mode: 0o600 });
-      await expect(
-        bootstrapPenria({
-          dataDir: tokenDir,
-          env: { PENRIA_CACHE_URL: `redis://127.0.0.1:${closedPort}/0` },
-        }),
-      ).rejects.toThrow();
-      expect(existsSync(join(tokenDir, ".setup-token"))).toBe(true);
-    } finally {
-      rmSync(tokenDir, { recursive: true, force: true });
-    }
-  });
-
-  it("fails fast on runtime Redis outage (disableOfflineQueue) and never blocks close()", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const sockets = new Set<import("node:net").Socket>();
-    const fakeRedis = createServer((socket) => {
-      sockets.add(socket);
-      socket.on("close", () => sockets.delete(socket));
-      let buffer = "";
-      socket.on("data", (chunk) => {
-        buffer += chunk.toString("utf8");
-        // Minimal RESP2 responder for client handshake & PING/GET commands
-        while (buffer.startsWith("*")) {
-          const lines = buffer.split("\r\n");
-          const argc = Number(lines[0]?.slice(1));
-          if (!Number.isInteger(argc) || lines.length < argc * 2 + 2) break;
-          const cmd = (lines[2] ?? "").toUpperCase();
-          buffer = lines.slice(argc * 2 + 1).join("\r\n");
-          if (cmd === "PING") socket.write("+PONG\r\n");
-          else if (cmd === "GET") socket.write("$-1\r\n");
-          else socket.write("+OK\r\n");
-        }
-      });
-    });
-
-    await new Promise<void>((resolve) => fakeRedis.listen(0, "127.0.0.1", resolve));
-    const port = (fakeRedis.address() as { port: number }).port;
-    const cache = await createRedisCacheProvider(`redis://127.0.0.1:${port}`, {
-      connectTimeoutMs: 1_000,
-    });
-    expect(await cache.get("hello")).toBeUndefined();
-
-    // Simulate sudden Redis outage: drop sockets and close server
-    for (const s of sockets) s.destroy();
-    await new Promise<void>((resolve) => fakeRedis.close(() => resolve()));
-    await new Promise((resolve) => setTimeout(resolve, 30));
-
-    // With disableOfflineQueue: true, commands fail fast and close() does not hang
-    const opStart = performance.now();
-    await expect(cache.get("hello")).rejects.toThrow();
-    expect(performance.now() - opStart).toBeLessThan(1_000);
-
-    const closeStart = performance.now();
-    await cache.close?.();
-    expect(performance.now() - closeStart).toBeLessThan(1_000);
-  });
-
-  it("isolates Redis keys with explicit or baseUrl-derived keyPrefix and backs Better Auth secondaryStorage", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "penria-redis-prefix-"));
-    const recordedCommands: string[][] = [];
-    const fakeRedis = createServer((socket) => {
-      let buffer = "";
-      socket.on("data", (chunk) => {
-        buffer += chunk.toString("utf8");
-        while (buffer.startsWith("*")) {
-          const lines = buffer.split("\r\n");
-          const argc = Number(lines[0]?.slice(1));
-          if (!Number.isInteger(argc) || lines.length < argc * 2 + 2) break;
-          const args: string[] = [];
-          for (let i = 0; i < argc; i++) args.push(lines[i * 2 + 2] ?? "");
-          buffer = lines.slice(argc * 2 + 1).join("\r\n");
-          const cmd = (args[0] ?? "").toUpperCase();
-          recordedCommands.push([cmd, ...args.slice(1)]);
-          if (cmd === "PING") socket.write("+PONG\r\n");
-          else if (cmd === "GET") socket.write("$-1\r\n");
-          else if (cmd === "EVAL") socket.write(":1\r\n");
-          else socket.write("+OK\r\n");
-        }
-      });
-    });
-
-    try {
-      await new Promise<void>((resolve) => fakeRedis.listen(0, "127.0.0.1", resolve));
-      const port = (fakeRedis.address() as { port: number }).port;
-
-      const prefixA = resolveRedisKeyPrefix("https://a.example.com");
-      const prefixB = resolveRedisKeyPrefix("https://b.example.com");
-      expect(prefixA).toMatch(/^penria:[0-9a-f]{12}:$/);
-      expect(prefixA).not.toBe(prefixB);
-      expect(resolveRedisKeyPrefix("https://a.example.com", "custom-site")).toBe("custom-site:");
-
-      const cfg = loadConfig(dir, { PENRIA_REDIS_KEY_PREFIX: "tenant-x" });
-      expect(cfg.cache.keyPrefix).toBe("tenant-x");
-
-      const cache = await createRedisCacheProvider(`redis://127.0.0.1:${port}`, {
-        connectTimeoutMs: 1_000,
-        keyPrefix: "tenant-x",
-      });
-      await cache.set("k1", { ok: true }, 5_000);
-      await cache.get("k1");
-      await cache.del("k1");
-      await cache.close?.();
-
-      expect(recordedCommands.find((c) => c[0] === "SET")?.[1]).toBe("tenant-x:k1");
-      expect(recordedCommands.find((c) => c[0] === "GET")?.[1]).toBe("tenant-x:k1");
-      expect(recordedCommands.find((c) => c[0] === "DEL")?.[1]).toBe("tenant-x:k1");
-
-      // Better Auth secondaryStorage adapter prefixes keys with auth: and converts seconds -> ms.
-      const backing = new MemoryCacheProvider();
-      const secondary = createAuthSecondaryStorage(backing);
-      await secondary.set("session-1", "payload", 60);
-      expect(await backing.get("auth:session-1")).toBe("payload");
-      expect(await secondary.get("session-1")).toBe("payload");
-      expect(await secondary.getAndDelete("session-1")).toBe("payload");
-      expect(await secondary.get("session-1")).toBeNull();
-      expect(await secondary.increment("rl:ip", 30)).toBe(1);
-      expect(await secondary.increment("rl:ip", 30)).toBe(2);
-      await secondary.delete("rl:ip");
-      expect(await backing.get("auth:rl:ip")).toBeUndefined();
-
-      const sqlite = openSqlite(":memory:");
-      try {
-        sqlite.migrate();
-        const auth = createPenriaAuth({
-          db: sqlite.db,
-          secret: "a-sufficiently-long-test-secret-for-better-auth",
-          baseUrl: "http://localhost:3000",
-          secondaryStorage: secondary,
-        });
-        const ctx = await auth.$context;
-        expect(ctx.rateLimit.storage).toBe("secondary-storage");
-      } finally {
-        await sqlite.close();
-      }
-    } finally {
-      await new Promise<void>((resolve) => fakeRedis.close(() => resolve()));
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("invalidates Redis-backed Better Auth sessions on PENRIA_RESET_2FA=true and preserves YAML cache.keyPrefix on setup", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    const store = new Map<string, string>();
-    let failScan = false;
-
-    const encodeBulk = (val: string) => `$${Buffer.byteLength(val)}\r\n${val}\r\n`;
-    const globToRegExp = (pattern: string) => {
-      let re = "^";
-      for (let i = 0; i < pattern.length; i++) {
-        const ch = pattern[i]!;
-        if (ch === "\\" && i + 1 < pattern.length) {
-          re += pattern[++i]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        } else if (ch === "*") {
-          re += ".*";
-        } else if (ch === "?") {
-          re += ".";
-        } else {
-          re += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        }
-      }
-      return new RegExp(`${re}$`);
-    };
-
-    const fakeRedis = createServer((socket) => {
-      let buf = Buffer.alloc(0);
-      socket.on("data", (chunk) => {
-        buf = Buffer.concat([buf, chunk]);
-        while (buf.length > 0 && buf[0] === 0x2a) {
-          const firstCrLf = buf.indexOf("\r\n");
-          if (firstCrLf === -1) break;
-          const argc = Number(buf.subarray(1, firstCrLf).toString("utf8"));
-          let offset = firstCrLf + 2;
-          const args: string[] = [];
-          let complete = true;
-          for (let i = 0; i < argc; i++) {
-            const lenEnd = buf.indexOf("\r\n", offset);
-            if (lenEnd === -1) {
-              complete = false;
-              break;
-            }
-            const len = Number(buf.subarray(offset + 1, lenEnd).toString("utf8"));
-            offset = lenEnd + 2;
-            if (buf.length < offset + len + 2) {
-              complete = false;
-              break;
-            }
-            args.push(buf.subarray(offset, offset + len).toString("utf8"));
-            offset += len + 2;
-          }
-          if (!complete) break;
-          buf = buf.subarray(offset);
-
-          const cmd = (args[0] ?? "").toUpperCase();
-          if (cmd === "PING") {
-            socket.write("+PONG\r\n");
-          } else if (cmd === "SET") {
-            store.set(args[1]!, args[2]!);
-            socket.write("+OK\r\n");
-          } else if (cmd === "GET") {
-            const val = store.get(args[1]!);
-            socket.write(val === undefined ? "$-1\r\n" : encodeBulk(val));
-          } else if (cmd === "DEL") {
-            let deleted = 0;
-            for (const key of args.slice(1)) {
-              if (store.delete(key)) deleted++;
-            }
-            socket.write(`:${deleted}\r\n`);
-          } else if (cmd === "SCAN") {
-            if (failScan) {
-              socket.write("-ERR scan unavailable\r\n");
-            } else {
-              const matchIdx = args.findIndex((a) => a.toUpperCase() === "MATCH");
-              const re = matchIdx !== -1 ? globToRegExp(args[matchIdx + 1]!) : /.*/;
-              const matched = [...store.keys()].filter((k) => re.test(k));
-              socket.write(
-                `*2\r\n$1\r\n0\r\n*${matched.length}\r\n${matched.map(encodeBulk).join("")}`,
-              );
-            }
-          } else if (cmd === "EVAL") {
-            socket.write(":1\r\n");
-          } else {
-            socket.write("+OK\r\n");
-          }
-        }
-      });
-    });
-
-    const resetDir = mkdtempSync(join(tmpdir(), "penria-reset-2fa-redis-"));
-    const setupDir = mkdtempSync(join(tmpdir(), "penria-redis-prefix-setup-"));
-    try {
-      await new Promise<void>((resolve) => fakeRedis.listen(0, "127.0.0.1", resolve));
-      const port = (fakeRedis.address() as { port: number }).port;
-      const redisUrl = `redis://127.0.0.1:${port}/0`;
-
-      // 1. Existing Redis-backed Better Auth session is invalidated on PENRIA_RESET_2FA=true.
-      const rt = await bootstrapPenria({
-        dataDir: resetDir,
-        env: {
-          PENRIA_ADMIN_EMAIL: "redis2fa@example.com",
-          PENRIA_ADMIN_PASSWORD: "strong-password-123",
-          PENRIA_BASE_URL: "http://localhost:3000",
-          PENRIA_CACHE_URL: redisUrl,
-          PENRIA_REDIS_KEY_PREFIX: "blog-reset",
-        },
-      });
-      const signInRes = await rt.auth.handler(
-        new Request("http://localhost:3000/api/auth/sign-in/email", {
-          method: "POST",
-          headers: { "content-type": "application/json", origin: "http://localhost:3000" },
-          body: JSON.stringify({ email: "redis2fa@example.com", password: "strong-password-123" }),
-        }),
-      );
-      expect(signInRes.status).toBe(200);
-      const cookie = signInRes.headers
-        .getSetCookie()
-        .map((c) => c.split(";")[0])
-        .join("; ");
-      const headers = new Headers({ cookie, origin: "http://localhost:3000" });
-      expect((await rt.auth.api.getSession({ headers }))?.user.email).toBe("redis2fa@example.com");
-      await rt.cache.set("pub:keep", "preserved");
-      expect([...store.keys()].some((k) => k.startsWith("blog-reset:auth:"))).toBe(true);
-      await rt.shutdown();
-
-      // Failing Redis invalidation aborts startup instead of silently leaving sessions active.
-      failScan = true;
-      await expect(
-        bootstrapPenria({
-          dataDir: resetDir,
-          env: {
-            PENRIA_RESET_2FA: "true",
-            PENRIA_BASE_URL: "http://localhost:3000",
-            PENRIA_CACHE_URL: redisUrl,
-            PENRIA_REDIS_KEY_PREFIX: "blog-reset",
-          },
-        }),
-      ).rejects.toThrow(/scan unavailable/i);
-      failScan = false;
-
-      // Successful PENRIA_RESET_2FA=true clears auth:* keys in Redis while keeping non-auth keys.
-      const recovered = await bootstrapPenria({
-        dataDir: resetDir,
-        env: {
-          PENRIA_RESET_2FA: "true",
-          PENRIA_BASE_URL: "http://localhost:3000",
-          PENRIA_CACHE_URL: redisUrl,
-          PENRIA_REDIS_KEY_PREFIX: "blog-reset",
-        },
-      });
-      try {
-        expect(await recovered.auth.api.getSession({ headers })).toBeNull();
-        expect([...store.keys()].some((k) => k.startsWith("blog-reset:auth:"))).toBe(false);
-        expect(await recovered.cache.get("pub:keep")).toBe("preserved");
-      } finally {
-        await recovered.shutdown();
-      }
-
-      // 2. Explicit YAML cache.keyPrefix survives setup completion, while env-only prefix is not written to YAML.
-      writeFileSync(
-        join(setupDir, "penria.config.yaml"),
-        `cache:\n  driver: redis\n  url: ${redisUrl}\n  keyPrefix: yaml-kept-prefix\n`,
-        { mode: 0o600 },
-      );
-      const host = await createPenriaHost({ dataDir: setupDir, env: {} });
-      try {
-        const token = readFileSync(host.tokenPath, "utf8").trim();
-        const { runtime } = await host.completeSetup({
-          token,
-          infrastructure: {
-            database: { driver: "sqlite" },
-            cache: { driver: "redis", url: redisUrl },
-            search: { driver: "minisearch" },
-          },
-          site: {
-            title: "Prefix Site",
-            defaultLocale: "en",
-            baseUrl: "http://localhost:3000",
-          },
-          admin: {
-            name: "Admin",
-            email: "prefix@example.com",
-            password: "strong-password-456",
-          },
-        });
-        expect(runtime.config.cache.keyPrefix).toBe("yaml-kept-prefix");
-        expect(readFileSync(join(setupDir, "penria.config.yaml"), "utf8")).toContain(
-          "keyPrefix: yaml-kept-prefix",
-        );
-      } finally {
-        await host.shutdown();
-      }
-
-      // Env-only PENRIA_REDIS_KEY_PREFIX must not leak into penria.config.yaml.
-      const envPrefixDir = mkdtempSync(join(tmpdir(), "penria-env-prefix-yaml-"));
-      try {
-        writeSetupConfigYaml(
-          envPrefixDir,
-          { cache: { driver: "redis", url: redisUrl } },
-          { PENRIA_REDIS_KEY_PREFIX: "env-only-prefix" },
-        );
-        expect(readFileSync(join(envPrefixDir, "penria.config.yaml"), "utf8")).not.toContain(
-          "env-only-prefix",
-        );
-      } finally {
-        rmSync(envPrefixDir, { recursive: true, force: true });
-      }
-    } finally {
-      await new Promise<void>((resolve) => fakeRedis.close(() => resolve()));
-      rmSync(resetDir, { recursive: true, force: true });
-      rmSync(setupDir, { recursive: true, force: true });
-    }
   });
 });
 

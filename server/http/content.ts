@@ -1,8 +1,6 @@
-import { MomentConflictError, type PenriaRuntime } from "../core";
-import { jsonError, noStoreJson, requireAdmin } from "./access";
+import type { PenriaRuntime } from "../core";
+import { jsonError, noStoreJson, withAdmin } from "./access";
 import { endpoint } from "./endpoint";
-import { mapPostError } from "./posts";
-import { getRuntime } from "./runtime";
 
 export function adminContent(
   handle: (
@@ -12,16 +10,9 @@ export function adminContent(
     id: string,
   ) => Promise<Response>,
 ) {
-  return endpoint(async (request, params) => {
-    const session = await requireAdmin(request);
-    if (!session.ok) return session.response;
-    try {
-      return await handle(await getRuntime(), request, session.admin.id, params.id!);
-    } catch (error) {
-      if (error instanceof MomentConflictError) return jsonError(error.code, error.status);
-      return mapPostError(error);
-    }
-  });
+  return endpoint((request, params) =>
+    withAdmin(request, ({ runtime, admin }) => handle(runtime, request, admin.id, params.id!)),
+  );
 }
 
 export function contentResult(key: "page" | "moment" | "deleted", value: unknown, status = 200) {

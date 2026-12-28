@@ -61,7 +61,7 @@ export function buildPostgresConnectionUrl(input: PostgresConnectionInput): {
   };
 }
 
-export interface ParsedPgUrl {
+interface ParsedPgUrl {
   host: string;
   port: number;
   database: string;
@@ -140,7 +140,7 @@ export function resolvePgSslConfig(sslMode?: SslMode): ClientConfig["ssl"] {
   return undefined;
 }
 
-export function isPgSslUnsupportedError(error: unknown): boolean {
+function isPgSslUnsupportedError(error: unknown): boolean {
   const err = error as { message?: string; code?: string };
   const msg = String(err?.message ?? "");
   return /does not support SSL|server does not support SSL|SSL is not supported/i.test(msg);

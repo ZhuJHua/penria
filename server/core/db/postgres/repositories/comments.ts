@@ -2,9 +2,13 @@ import { and, asc, count, desc, eq, getTableColumns, inArray, ne, or, sql } from
 import { CommentError } from "../../../errors";
 import {
   assertCommentableEntity,
+  assertReplayableComment,
+  commentAuthorFields,
+  creationRecord,
+  initialCommentStatus,
   mapCommentStatusCounts,
+  replayCommentId,
   validateCommentReplyParent,
-  validateCommentSubmissionPolicy,
 } from "../../repositories/helpers";
 import type {
   Comment,
@@ -62,29 +66,11 @@ export function createPostgresCommentRepository(db: PenriaPostgresDatabase): Com
         if (params.idempotency) {
           const record = await getIdempotencyTx(tx, params.idempotency.scopeKey, now);
           if (record) {
-            if (record.requestHash !== params.idempotency.requestHash) {
-              throw new CommentError(
-                "comment_idempotency_mismatch",
-                409,
-                "Submission payload differs for existing submission ID",
-              );
-            }
-            const commentId = (record.responseJson as { commentId?: string } | null)?.commentId;
+            const commentId = replayCommentId(record, params.idempotency.requestHash);
             const existing = commentId
               ? (await tx.select().from(comments).where(eq(comments.id, commentId)).limit(1))[0]
               : undefined;
-            if (
-              !existing ||
-              existing[column] !== target.id ||
-              existing.status === "deleted" ||
-              existing.status === "spam"
-            ) {
-              throw new CommentError(
-                "comment_already_processed",
-                409,
-                "This comment submission was already processed",
-              );
-            }
+            assertReplayableComment(existing, column, target.id);
             const parent = existing.replyToId
               ? (
                   await tx
@@ -103,7 +89,7 @@ export function createPostgresCommentRepository(db: PenriaPostgresDatabase): Com
           }
         }
 
-        const flaggedForModeration = isAdmin ? false : validateCommentSubmissionPolicy(params, cfg);
+        let status = initialCommentStatus(params, cfg);
 
         let resolvedRootId: string | null = null;
         let resolvedReplyToId: string | null = null;
@@ -133,14 +119,7 @@ export function createPostgresCommentRepository(db: PenriaPostgresDatabase): Com
           replyToAuthorName = resolved.replyToAuthorName;
         }
 
-        let status: "approved" | "pending";
-        if (isAdmin) {
-          status = "approved";
-        } else if (flaggedForModeration || cfg.moderation === "all") {
-          status = "pending";
-        } else if (cfg.moderation === "none") {
-          status = "approved";
-        } else {
+        if (!status) {
           const [approvedRow] = await tx
             .select({ id: comments.id })
             .from(comments)
@@ -160,14 +139,7 @@ export function createPostgresCommentRepository(db: PenriaPostgresDatabase): Com
             [column]: target.id,
             rootId: resolvedRootId,
             replyToId: resolvedReplyToId,
-            userId: isAdmin ? params.adminUser!.id : null,
-            isAuthor: isAdmin,
-            authorName: isAdmin ? params.adminUser!.name : data.authorName,
-            authorEmail: params.authorEmail,
-            authorEmailHash: params.authorEmailHash,
-            authorUrl: data.authorUrl ?? null,
-            visitorTokenHash: isAdmin ? null : params.visitorTokenHash,
-            ipHash: params.ipHash,
+            ...commentAuthorFields(params),
             contentMd: data.contentMd,
             contentHtml: params.renderedHtml,
             status,
@@ -175,13 +147,10 @@ export function createPostgresCommentRepository(db: PenriaPostgresDatabase): Com
           .returning();
 
         if (params.idempotency) {
-          await setIdempotencyTx(tx, {
-            scopeKey: params.idempotency.scopeKey,
-            requestHash: params.idempotency.requestHash,
-            statusCode: 201,
-            responseJson: { commentId: inserted!.id },
-            expiresAt: new Date(now.getTime() + 86_400_000),
-          });
+          await setIdempotencyTx(
+            tx,
+            creationRecord(params.idempotency, { commentId: inserted!.id }, now),
+          );
         }
 
         return {

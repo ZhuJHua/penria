@@ -34,14 +34,6 @@ export interface User {
   updatedAt: Date;
 }
 
-export interface PostProtectionSummary {
-  visibility: PostVisibility;
-  passwordProtected: boolean;
-  draftVisibility: PostVisibility;
-  draftPasswordProtected: boolean;
-  hasProtectionChanges: boolean;
-}
-
 export interface Post {
   visibility: PostVisibility;
   passwordHash: string | null;
@@ -75,7 +67,18 @@ export interface Post {
   updatedAt: Date;
 }
 
-export type PublishedPost = Omit<Post, "passwordHash" | "draftPasswordHash" | "draftSnapshotJson">;
+export type FeedPost = Pick<
+  Post,
+  | "id"
+  | "slug"
+  | "title"
+  | "excerpt"
+  | "contentHtml"
+  | "categoryId"
+  | "publishedAt"
+  | "createdAt"
+  | "updatedAt"
+>;
 
 export type PostSummary = Omit<
   Post,
@@ -296,7 +299,6 @@ export interface CreatePostAtomicInput {
   title: string;
   contentJson: TiptapDoc;
   rendered?: RenderedPostPayload;
-  draftStats?: { wordCount: number; readingTimeMinutes: number };
   idempotency?: { scopeKey: string; requestHash: string };
   baseOrigin?: string;
   now?: Date;
@@ -456,9 +458,8 @@ export interface PostRepository {
   findById(id: string): Promise<Post | undefined>;
   findBySlug(slug: string): Promise<Post | undefined>;
   findPublishedBySlug(slug: string, now?: Date): Promise<Post | undefined>;
-  count(): Promise<number>;
   getPublishedStats(now?: Date): Promise<{ totalPosts: number; latestPublishedAt: Date | null }>;
-  listPublished(now?: Date): Promise<PublishedPost[]>;
+  listFeedPosts(limit: number, now?: Date): Promise<FeedPost[]>;
   listPublishedSummaries(options?: {
     now?: Date;
     limit?: number;
@@ -472,13 +473,10 @@ export interface PostRepository {
     now?: Date,
   ): Promise<PostSummary[]>;
   listPublishedSummariesByTag(tagId: string, now?: Date): Promise<PostSummary[]>;
-  listAdmin(filter?: { status?: AdminPostFilterStatus; now?: Date }): Promise<Post[]>;
   listAdminSummaries(
     filter?: AdminPostListFilter,
   ): Promise<{ rows: AdminPostSummaryRow[]; total: number }>;
   countAdminByStatus(now?: Date): Promise<AdminPostStatusCounts>;
-  listAllActive(): Promise<Post[]>;
-  findNextScheduledAt(now?: Date): Promise<Date | null>;
   findNeighbors(
     postId: string,
     now?: Date,
@@ -527,11 +525,9 @@ export interface MediaRepository {
   findById(id: string): Promise<Media | undefined>;
   findByIds(ids: readonly string[]): Promise<Map<string, Media>>;
   findBySha256(hash: string): Promise<Media | undefined>;
-  findReadyByHashes(hashes: string[]): Promise<Media[]>;
   listReady(): Promise<Media[]>;
   claimPending(row: NewMedia): Promise<Media>;
   markReady(id: string): Promise<Media | undefined>;
-  markDeleting(id: string): Promise<boolean>;
   markDeletingIfUnusedAtomic(id: string, baseOrigin?: string): Promise<Media | null>;
   deleteById(id: string): Promise<boolean>;
 }
@@ -548,8 +544,6 @@ export interface TaxonomyRepository {
   listCategories(): Promise<Category[]>;
   listTags(): Promise<Tag[]>;
   findCategoryById(id: string): Promise<Category | undefined>;
-  findCategoryBySlug(slug: string): Promise<Category | undefined>;
-  findTagById(id: string): Promise<Tag | undefined>;
   findTagBySlug(slug: string): Promise<Tag | undefined>;
   listCategoriesWithCounts(options?: {
     publishedOnly?: boolean;
@@ -577,11 +571,9 @@ export interface TaxonomyRepository {
   createTag(input: { name: string; slug?: string }): Promise<Tag>;
   updateTag(id: string, input: { name?: string; slug?: string }): Promise<Tag | undefined>;
   deleteTag(id: string): Promise<boolean>;
-  ensureCategory(name: string, slug?: string): Promise<Category>;
   ensureTags(names: string[]): Promise<Tag[]>;
   getPostTags(postId: string): Promise<Tag[]>;
   getTagsForPosts(postIds: readonly string[]): Promise<Map<string, Tag[]>>;
-  setPostTags(postId: string, tagIds: string[]): Promise<void>;
 }
 
 export interface CommentRepository {
@@ -610,7 +602,6 @@ export interface CommentRepository {
 
 export interface IdempotencyRepository {
   get(scopeKey: string, now?: Date): Promise<IdempotencyRecord | undefined>;
-  set(record: IdempotencyRecord): Promise<void>;
 }
 
 export interface AdminRepository {

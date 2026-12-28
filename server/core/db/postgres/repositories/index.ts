@@ -7,7 +7,7 @@ import { createPostgresMomentRepository } from "./moments";
 import { createPostgresPageRepository } from "./pages";
 import { createPostgresPostRepository } from "./posts";
 import { createPostgresSettingsRepository } from "./settings";
-import { getIdempotencyTx, setIdempotencyTx } from "./shared";
+import { getIdempotencyTx } from "./shared";
 import { createPostgresTaxonomyRepository } from "./taxonomy";
 
 export function createPostgresRepositories(db: PenriaPostgresDatabase): Repositories {
@@ -21,7 +21,6 @@ export function createPostgresRepositories(db: PenriaPostgresDatabase): Reposito
     comments: createPostgresCommentRepository(db),
     idempotency: {
       get: (scopeKey, now = new Date()) => getIdempotencyTx(db, scopeKey, now),
-      set: (record) => setIdempotencyTx(db, record),
     },
     admins: createPostgresAdminRepository(db),
   };

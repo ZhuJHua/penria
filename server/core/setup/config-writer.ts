@@ -11,22 +11,22 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseDocument } from "yaml";
-import { type PenriaConfig, penriaConfigSchema, type SslMode } from "../../../shared/schema";
-import { inferEnvDrivers, loadConfig } from "../config";
+import type { PenriaConfig, SslMode } from "../../../shared/schema";
+import {
+  type InferredEnvDrivers,
+  inferEnvDrivers,
+  loadConfig,
+  parseConfigDocument,
+} from "../config";
 
 export interface EnvLockState {
   lockedByEnv: {
     database: boolean;
-    cache: boolean;
     search: boolean;
     baseUrl: boolean;
     authSecret: boolean;
   };
-  envDrivers: {
-    database?: "sqlite" | "postgres";
-    cache?: "memory" | "redis";
-    search?: "minisearch" | "meilisearch";
-  };
+  envDrivers: InferredEnvDrivers;
 }
 
 export function detectEnvLocks(env = process.env): EnvLockState {
@@ -36,7 +36,6 @@ export function detectEnvLocks(env = process.env): EnvLockState {
       env.PENRIA_DATABASE_MIGRATION_URL ||
       env.PENRIA_DATABASE_SSL_MODE,
   );
-  const cache = Boolean(env.PENRIA_CACHE_DRIVER || env.PENRIA_CACHE_URL);
   const search = Boolean(
     env.PENRIA_SEARCH_DRIVER ||
       env.PENRIA_SEARCH_URL ||
@@ -46,15 +45,9 @@ export function detectEnvLocks(env = process.env): EnvLockState {
   const baseUrl = Boolean(env.PENRIA_BASE_URL);
   const authSecret = Boolean(env.PENRIA_AUTH_SECRET);
 
-  const inferred = inferEnvDrivers(env);
-  const envDrivers: EnvLockState["envDrivers"] = {};
-  if (database && inferred.database) envDrivers.database = inferred.database;
-  if (cache && inferred.cache) envDrivers.cache = inferred.cache;
-  if (search && inferred.search) envDrivers.search = inferred.search;
-
   return {
-    lockedByEnv: { database, cache, search, baseUrl, authSecret },
-    envDrivers,
+    lockedByEnv: { database, search, baseUrl, authSecret },
+    envDrivers: inferEnvDrivers(env),
   };
 }
 
@@ -98,7 +91,6 @@ export function atomicWriteFileSync(targetPath: string, content: string, mode = 
 export interface SetupConfigPatch {
   baseUrl?: string;
   database?: { driver: "sqlite" } | { driver: "postgres"; url: string; sslMode?: SslMode };
-  cache?: { driver: "memory" } | { driver: "redis"; url: string };
   search?:
     | { driver: "minisearch" }
     | { driver: "meilisearch"; url: string; apiKey?: string; indexName: string };
@@ -154,20 +146,6 @@ export function writeSetupConfigYaml(
       });
     }
   }
-  if (!lockedByEnv.cache && patch.cache) {
-    if (patch.cache.driver === "memory") {
-      document.setIn(["cache"], { driver: "memory" });
-    } else {
-      const existingKeyPrefix = document.getIn(["cache", "keyPrefix"]);
-      document.setIn(["cache"], {
-        driver: "redis",
-        url: patch.cache.url,
-        ...(typeof existingKeyPrefix === "string" && existingKeyPrefix.trim()
-          ? { keyPrefix: existingKeyPrefix }
-          : {}),
-      });
-    }
-  }
   if (!lockedByEnv.search && patch.search) {
     if (patch.search.driver === "minisearch") {
       document.setIn(["search"], { driver: "minisearch" });
@@ -205,7 +183,7 @@ export function writeSetupConfigYaml(
   }
 
   // Validate YAML payload alone before committing to disk.
-  penriaConfigSchema.parse(document.toJS() ?? {});
+  parseConfigDocument(document);
   atomicWriteFileSync(configPath, document.toString(), 0o600);
   onWritten?.();
   return loadConfig(dataDir, env);

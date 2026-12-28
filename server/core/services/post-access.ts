@@ -6,12 +6,13 @@ const options = { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 };
 const format = "scrypt$131072$8$1";
 const MAX_SCRYPT_QUEUE = 16;
 const SCRYPT_QUEUE_TIMEOUT_MS = 10_000;
+const serviceBusy = (message: string) => new PostError("service_busy", 503, message, undefined, 5);
 let active = 0;
 const waiting: Array<() => void> = [];
 async function withPasswordSlot<T>(run: () => Promise<T>) {
   if (active >= 2) {
     if (waiting.length >= MAX_SCRYPT_QUEUE) {
-      throw new PostError("service_busy", 503, "Too many concurrent password operations");
+      throw serviceBusy("Too many concurrent password operations");
     }
     await new Promise<void>((resolve, reject) => {
       const entry = () => {
@@ -21,7 +22,7 @@ async function withPasswordSlot<T>(run: () => Promise<T>) {
       const timer = setTimeout(() => {
         const idx = waiting.indexOf(entry);
         if (idx !== -1) waiting.splice(idx, 1);
-        reject(new PostError("service_busy", 503, "Password operation timed out"));
+        reject(serviceBusy("Password operation timed out"));
       }, SCRYPT_QUEUE_TIMEOUT_MS);
       timer.unref();
       waiting.push(entry);
@@ -68,13 +69,10 @@ export interface PostViewer {
   isAdmin?: boolean;
   unlockToken?: string | null;
 }
-export type AccessPost = Pick<
-  Post,
-  "id" | "status" | "publishedAt" | "visibility" | "passwordHash"
->;
-export type PostAccess =
+type AccessPost = Pick<Post, "id" | "status" | "publishedAt" | "visibility" | "passwordHash">;
+type PostAccess =
   { kind: "missing" } | { kind: "locked"; id: string } | { kind: "readable"; id: string };
-export function isLive(post: Pick<Post, "status" | "publishedAt">, now: Date) {
+function isLive(post: Pick<Post, "status" | "publishedAt">, now: Date) {
   return post.status === "published" && (!post.publishedAt || post.publishedAt <= now);
 }
 export function isIndexable(post: AccessPost, now: Date) {
@@ -145,24 +143,4 @@ export class PostAccessService {
       .update(JSON.stringify(input))
       .digest("hex");
   }
-}
-
-export function draftProtection(
-  post: Post,
-  visibility = post.draftSnapshotJson?.visibility ?? post.visibility,
-  passwordHash?: string | null,
-) {
-  const hash =
-    passwordHash === undefined
-      ? post.draftSnapshotJson
-        ? post.draftPasswordHash
-        : post.passwordHash
-      : passwordHash;
-  if (visibility === "private" && hash)
-    throw new PostError(
-      "invalid_password",
-      400,
-      "Remove the password before making the post private",
-    );
-  return { visibility, passwordHash: hash };
 }

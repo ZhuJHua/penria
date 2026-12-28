@@ -208,6 +208,48 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       for (const tag of tags) await repos.taxonomy.deleteTag(tag.id);
     });
 
+    it("limits feeds to the newest indexable posts regardless of pinning", async () => {
+      const { posts } = harness.repos;
+      const authorId = (await ensureAdmin()).id;
+      const now = new Date("2025-01-03");
+      const recent = new Date("2025-01-02");
+      const entries = [
+        { slug: "pinned", pinned: true, publishedAt: new Date("2025-01-01") },
+        { slug: "recent-a", publishedAt: recent },
+        { slug: "recent-b", publishedAt: null, createdAt: recent },
+        { slug: "protected", passwordHash: "hash" },
+        { slug: "private", visibility: "private" },
+        { slug: "unlisted", visibility: "unlisted" },
+        { slug: "future", publishedAt: new Date("2025-01-04") },
+      ] as const;
+      for (const entry of entries) {
+        await posts.create({
+          authorId,
+          id: entry.slug,
+          title: entry.slug,
+          status: "published",
+          contentJson: sampleDoc,
+          publishedAt: now,
+          ...entry,
+        });
+      }
+      const feed = await posts.listFeedPosts(20, now);
+      expect(feed.map((post) => post.id)).toEqual(["recent-b", "recent-a", "pinned"]);
+      expect(Object.keys(feed[0]!).sort()).toEqual([
+        "categoryId",
+        "contentHtml",
+        "createdAt",
+        "excerpt",
+        "id",
+        "publishedAt",
+        "slug",
+        "title",
+        "updatedAt",
+      ]);
+      expect(await posts.listFeedPosts(1, now)).toEqual(feed.slice(0, 1));
+      for (const entry of entries) await posts.deleteAtomic(entry.slug);
+    });
+
     it("manages post lifecycle, sequence slugs, idempotency, engagement, media visibility, and withdrawal", async () => {
       const { repos } = harness;
       const admin = await ensureAdmin();

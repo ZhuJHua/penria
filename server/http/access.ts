@@ -29,7 +29,7 @@ export async function getAdmin(headers: Headers, options?: { disableRefresh?: bo
   return session?.user.role === "admin" ? session.user : null;
 }
 
-export async function requireAdmin(request: Request, options?: { disableRefresh?: boolean }) {
+async function requireAdmin(request: Request, options?: { disableRefresh?: boolean }) {
   const admin = await getAdmin(request.headers, options);
   if (!admin) {
     return {

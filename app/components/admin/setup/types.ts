@@ -22,11 +22,7 @@ export type ServiceUpdatePayload = {
 const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function serviceTitle(locale: Locale, key: ServiceKey): string {
-  return key === "database"
-    ? t(locale, "setupServiceDb")
-    : key === "cache"
-      ? t(locale, "setupServiceCache")
-      : t(locale, "setupServiceSearch");
+  return t(locale, key === "database" ? "setupServiceDb" : "setupServiceSearch");
 }
 
 export function validateSiteForm(

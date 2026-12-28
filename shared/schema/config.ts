@@ -4,7 +4,6 @@ import { z } from "./zod";
 
 const http = z.httpUrl();
 const https = z.url({ protocol: /^https$/ });
-export const redisUrlSchema = z.url({ protocol: /^rediss?$/, hostname: /.+/ });
 const serviceHttp = z.url({ protocol: /^https?$/ });
 export const meilisearchUrlSchema = serviceHttp.refine(
   (raw) => /^https?:\/\/[^/?#@\\]+(?:\/[^?#]*)?$/i.test(raw) && !/[\s\\]/.test(raw),
@@ -55,13 +54,6 @@ export const penriaConfigSchema = z.strictObject({
       url: key.optional(),
       migrationUrl: key.optional(),
       sslMode: sslModeSchema.optional(),
-    })
-    .prefault({}),
-  cache: z
-    .strictObject({
-      driver: z.enum(["memory", "redis"]).default("memory"),
-      url: redisUrlSchema.optional(),
-      keyPrefix: key.optional(),
     })
     .prefault({}),
   search: z

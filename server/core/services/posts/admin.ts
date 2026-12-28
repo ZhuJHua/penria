@@ -8,7 +8,7 @@ import type { Post, Repositories, Tag } from "../../db/repositories/types";
 import type { StorageProvider } from "../../providers/storage/types";
 import { toMediaSummary } from "./queries";
 
-export function getEffectivePostStatus(
+function getEffectivePostStatus(
   post: Pick<Post, "status" | "publishedAt">,
   now = new Date(),
 ): EffectivePostStatus {

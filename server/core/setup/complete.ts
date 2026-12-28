@@ -14,13 +14,13 @@ import { createPostgresRepositories } from "../db/postgres/repositories";
 import { defaultMigrationsFolder, openSqlite } from "../db/sqlite/client";
 import { createSqliteRepositories } from "../db/sqlite/repositories";
 import { SetupError } from "../errors";
+import { probeMeilisearch } from "../providers/search/meilisearch";
 import { detectEnvLocks } from "./config-writer";
 import {
   checkConnection,
   createConfigPersistenceTransaction,
   hasValidSecretFile,
   inspectDatabaseTarget,
-  probeExternalInfrastructure,
   resolveInfrastructureTargets,
 } from "./infrastructure";
 import type { DnsLookupFn } from "./ssrf";
@@ -117,7 +117,9 @@ export async function executeCompleteSetup(params: CompleteSetupParams): Promise
   const envConfig = loadConfig(dataDir, env);
   const targets = resolveInfrastructureTargets(input, envConfig, lockedByEnv);
 
-  await probeExternalInfrastructure(targets, probeTimeoutMs, dnsLookup);
+  if (targets.search.driver === "meilisearch") {
+    checkConnection("search", await probeMeilisearch(targets.search, probeTimeoutMs, dnsLookup));
+  }
 
   const inspectTargetDb = () =>
     inspectDatabaseTarget(targets.database, dataDir, env, probeTimeoutMs, dnsLookup);

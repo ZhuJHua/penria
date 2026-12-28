@@ -1,31 +1,29 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { PostRepository } from "../db/repositories/types";
+import { MemoryCache } from "../providers/cache/memory";
 import type { RateLimiter } from "../providers/cache/rate-limit";
-import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../providers/cache/read-cache";
-import type { CacheProvider } from "../providers/cache/types";
 import { type PostViewer, resolveAccess } from "./post-access";
 
 const BOT_UA_PATTERN =
   /bot|crawl|spider|slurp|mediapartners|headless|phantom|playwright|puppeteer|selenium|curl|wget|python-requests|go-http-client|node-fetch|axios|lighthouse|pingdom|uptime|facebookexternalhit|twitterbot|slackbot|discordbot|whatsapp|telegrambot|bytespider|gptbot|claudebot/i;
 
 const VIEW_DEDUP_TTL_MS = 60 * 60 * 1000;
+const VIEW_DEDUP_CAPACITY = 10_000;
 const FLUSH_INTERVAL_MS = 15_000;
 
 export class EngagementService {
+  private readonly recentViews = new MemoryCache<true>(VIEW_DEDUP_CAPACITY);
   private readonly pendingViews = new Map<string, number>();
   private readonly flushTimer: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly posts: PostRepository,
-    private readonly cache: CacheProvider,
     private readonly rateLimit: RateLimiter,
     private readonly secret: string,
-    flushIntervalMs = FLUSH_INTERVAL_MS,
-    private readonly readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE,
   ) {
     this.flushTimer = setInterval(() => {
       void this.flushViews().catch((error) => console.error("Failed to flush view counts", error));
-    }, flushIntervalMs);
+    }, FLUSH_INTERVAL_MS);
     this.flushTimer.unref();
   }
 
@@ -56,22 +54,11 @@ export class EngagementService {
     if (resolveAccess(post, viewer, this.secret).kind !== "readable") {
       return { counted: false };
     }
-    const visitorKey = this.hash("view", visitorId);
-    const dedupKey = `view:${postId}:${visitorKey}`;
-    let fresh = false;
-    try {
-      const limit = await this.rateLimit(
-        "view",
-        this.hash("ip", clientIp || "unknown"),
-        120,
-        60_000,
-      );
-      if (!limit.allowed) return { counted: false };
-      fresh = await this.cache.setIfAbsent(dedupKey, true, VIEW_DEDUP_TTL_MS);
-    } catch {
-      return { counted: false };
-    }
-    if (!fresh) return { counted: false };
+    const limit = this.rateLimit("view", this.hash("ip", clientIp || "unknown"), 120, 60_000);
+    if (!limit.allowed) return { counted: false };
+    const dedupKey = `${postId}:${this.hash("view", visitorId)}`;
+    if (this.recentViews.get(dedupKey)) return { counted: false };
+    this.recentViews.set(dedupKey, true, VIEW_DEDUP_TTL_MS);
     this.pendingViews.set(postId, (this.pendingViews.get(postId) ?? 0) + 1);
     return { counted: true };
   }
@@ -84,7 +71,6 @@ export class EngagementService {
     for (const delta of batch.values()) total += delta;
     try {
       await this.posts.incrementViewsBatch(batch);
-      await this.readCache.invalidate("posts");
       return total;
     } catch (error) {
       // Re-merge unsaved view counts so transient DB failures retry on the next tick.
@@ -106,14 +92,12 @@ export class EngagementService {
       return null;
     }
     const visitorHash = this.hash("like", visitorId);
-    const updated = await this.posts.setLike(
+    return this.posts.setLike(
       postId,
       visitorHash,
       liked,
       (current) => resolveAccess(current, viewer, this.secret).kind === "readable",
     );
-    await this.readCache.invalidate("posts");
-    return updated;
   }
 
   async hasLiked(postId: string, visitorId: string, viewer: PostViewer = {}): Promise<boolean> {

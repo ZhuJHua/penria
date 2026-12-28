@@ -15,7 +15,6 @@ import { getArticle } from "./article";
 import { getPageData } from "./page";
 import { getArchiveData, getCategoryPageData, getFrontPageData, getTagPageData } from "./posts";
 import { getRuntime } from "./runtime";
-import { getPublicTaxonomy } from "./taxonomy";
 
 export async function handlePublicSite(request: Request): Promise<Response> {
   const page = await getPageData(request);
@@ -105,7 +104,7 @@ export async function handlePublicArchives(): Promise<Response> {
 export async function handlePublicCategories(): Promise<Response> {
   const runtime = await getRuntime();
   const [taxonomy, posts] = await Promise.all([
-    getPublicTaxonomy(),
+    runtime.taxonomy.getPublic(),
     runtime.posts.listAllPublicSummaries(),
   ]);
   return noStoreJson({ taxonomy, posts } satisfies PublicCategoriesResponse);

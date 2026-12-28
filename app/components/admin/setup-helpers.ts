@@ -12,8 +12,8 @@ import { meilisearchUrlSchema, postgresHostSchema } from "#shared/schema";
 import type { FeedbackTone } from "~/stores/toast";
 import { isValidSchemeUrl } from "./format";
 
-export type ServiceKey = "database" | "cache" | "search";
-export const SERVICE_KEYS: readonly ServiceKey[] = ["database", "cache", "search"];
+export type ServiceKey = "database" | "search";
+export const SERVICE_KEYS: readonly ServiceKey[] = ["database", "search"];
 export const DEFAULT_POSTGRES_PORT = "5432";
 export const DEFAULT_MEILISEARCH_INDEX = "penria_posts";
 export const SSL_MODES: readonly SslMode[] = [
@@ -43,14 +43,6 @@ interface DatabaseServiceForm {
   revision: number;
 }
 
-interface CacheServiceForm {
-  driver: "builtIn" | "external";
-  url: string;
-  probe: LocalProbeState;
-  latencyMs: number | null;
-  revision: number;
-}
-
 interface SearchServiceForm {
   driver: "builtIn" | "external";
   url: string;
@@ -63,7 +55,6 @@ interface SearchServiceForm {
 
 export interface ServicesFormState {
   database: DatabaseServiceForm;
-  cache: CacheServiceForm;
   search: SearchServiceForm;
 }
 
@@ -90,7 +81,6 @@ function detectFallbackBaseUrl(detectedBaseUrl: string): string {
 function isEnvExternalService(state: OpenSetupState, key: ServiceKey): boolean {
   if (!state.lockedByEnv[key]) return false;
   if (key === "database") return state.envDrivers.database === "postgres";
-  if (key === "cache") return state.envDrivers.cache === "redis";
   return state.envDrivers.search === "meilisearch";
 }
 
@@ -110,7 +100,7 @@ export function isServiceExternal(
   return isEnvExternalService(setupState, key) || isUserExternalService(setupState, services, key);
 }
 
-/** Database is always probed (both built-in SQLite and external/ENV Postgres); cache/search when external. */
+/** Database is always probed (both built-in SQLite and external/ENV Postgres); search when external. */
 export function serviceNeedsProbe(
   setupState: OpenSetupState,
   services: ServicesFormState,
@@ -133,11 +123,10 @@ export function isPassingProbeStatus(key: ServiceKey, probe: LocalProbeState): b
       probe === "empty" || probe === "existing_penria_admin" || probe === "existing_penria_no_users"
     );
   }
-  if (key === "cache") return probe === "connected";
   return probe === "connected" || probe === "reachable_missing_index";
 }
 
-export function isErrorProbeStatus(probe: LocalProbeState): boolean {
+function isErrorProbeStatus(probe: LocalProbeState): boolean {
   return (
     probe === "existing_penria_non_admin_users" ||
     probe === "foreign_or_incompatible" ||
@@ -175,11 +164,6 @@ export function getEffectiveDriverLabel(
       ? t(locale, "setupDriverPostgres")
       : t(locale, withBuiltInSuffix ? "setupDriverSqliteDefault" : "setupDriverSqlite");
   }
-  if (key === "cache") {
-    return external
-      ? t(locale, "setupDriverRedis")
-      : t(locale, withBuiltInSuffix ? "setupDriverMemoryDefault" : "setupDriverMemory");
-  }
   return external
     ? t(locale, "setupDriverMeilisearch")
     : t(locale, withBuiltInSuffix ? "setupDriverMiniSearchDefault" : "setupDriverMiniSearch");
@@ -202,13 +186,6 @@ export function createInitialServicesState(): ServicesFormState {
       existingSite: null,
       revision: 0,
     },
-    cache: {
-      driver: "builtIn",
-      url: "",
-      probe: "untested",
-      latencyMs: null,
-      revision: 0,
-    },
     search: {
       driver: "builtIn",
       url: "",
@@ -221,26 +198,24 @@ export function createInitialServicesState(): ServicesFormState {
   };
 }
 
+export function resetProbe(service: ServicesFormState[ServiceKey]) {
+  return {
+    probe: "untested" as const,
+    latencyMs: null,
+    ...("existingSite" in service ? { existingSite: null } : {}),
+    revision: service.revision + 1,
+  };
+}
+
 export function invalidateAllProbes(prev: ServicesFormState): ServicesFormState {
   return {
     database: {
       ...prev.database,
-      probe: "untested",
-      latencyMs: null,
-      existingSite: null,
-      revision: prev.database.revision + 1,
-    },
-    cache: {
-      ...prev.cache,
-      probe: "untested",
-      latencyMs: null,
-      revision: prev.cache.revision + 1,
+      ...resetProbe(prev.database),
     },
     search: {
       ...prev.search,
-      probe: "untested",
-      latencyMs: null,
-      revision: prev.search.revision + 1,
+      ...resetProbe(prev.search),
     },
   };
 }
@@ -303,13 +278,6 @@ export function buildProbeRequest(
           : { driver: "sqlite" },
     };
   }
-  if (key === "cache") {
-    return {
-      service: "cache",
-      token,
-      config: { driver: "redis", url: services.cache.url.trim() },
-    };
-  }
   return {
     service: "search",
     token,
@@ -335,12 +303,11 @@ export function formatMaskedServiceEndpoint(key: ServiceKey, services: ServicesF
       return "postgresql://";
     }
   }
-  const rawUrl = key === "cache" ? services.cache.url.trim() : services.search.url.trim();
   try {
-    const parsed = new URL(rawUrl);
+    const parsed = new URL(services.search.url.trim());
     return `${parsed.protocol}//${parsed.host}`;
   } catch {
-    return key === "cache" ? "redis://" : "https://";
+    return "https://";
   }
 }
 
@@ -461,12 +428,6 @@ export function validateServiceConfig(
     if (!db.password) return { valid: false, focusId: "setup-db-password" };
     return { valid: true };
   }
-  if (key === "cache") {
-    if (services.cache.driver !== "external") return { valid: true };
-    return isValidSchemeUrl(services.cache.url, ["redis:", "rediss:"])
-      ? { valid: true }
-      : { valid: false, focusId: "setup-cache-url" };
-  }
   if (services.search.driver !== "external") return { valid: true };
   return meilisearchUrlSchema.safeParse(services.search.url).success
     ? { valid: true }
@@ -489,12 +450,6 @@ export function buildCompletePayload(params: {
       ? buildDatabaseConfig(services.database)
       : { driver: "sqlite" };
 
-  const cache: SetupCompleteInput["infrastructure"]["cache"] = setupState.lockedByEnv.cache
-    ? { driver: "env" }
-    : services.cache.driver === "external"
-      ? { driver: "redis", url: services.cache.url.trim() }
-      : { driver: "memory" };
-
   const search: SetupCompleteInput["infrastructure"]["search"] = setupState.lockedByEnv.search
     ? { driver: "env" }
     : services.search.driver === "external"
@@ -511,7 +466,7 @@ export function buildCompletePayload(params: {
 
   return {
     token,
-    infrastructure: { database, cache, search },
+    infrastructure: { database, search },
     ...(reuse
       ? !setupState.lockedByEnv.baseUrl && trimmedBaseUrl
         ? { baseUrl: trimmedBaseUrl }

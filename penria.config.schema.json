@@ -29,7 +29,11 @@
         "clientIpHeader": {
           "default": "x-forwarded-for",
           "type": "string",
-          "enum": ["x-forwarded-for", "cf-connecting-ip", "x-real-ip"]
+          "enum": [
+            "x-forwarded-for",
+            "cf-connecting-ip",
+            "x-real-ip"
+          ]
         }
       },
       "additionalProperties": false
@@ -41,7 +45,10 @@
         "driver": {
           "default": "sqlite",
           "type": "string",
-          "enum": ["sqlite", "postgres"]
+          "enum": [
+            "sqlite",
+            "postgres"
+          ]
         },
         "url": {
           "type": "string",
@@ -53,27 +60,13 @@
         },
         "sslMode": {
           "type": "string",
-          "enum": ["disable", "prefer", "require", "verify-ca", "verify-full"]
-        }
-      },
-      "additionalProperties": false
-    },
-    "cache": {
-      "default": {},
-      "type": "object",
-      "properties": {
-        "driver": {
-          "default": "memory",
-          "type": "string",
-          "enum": ["memory", "redis"]
-        },
-        "url": {
-          "type": "string",
-          "format": "uri"
-        },
-        "keyPrefix": {
-          "type": "string",
-          "minLength": 1
+          "enum": [
+            "disable",
+            "prefer",
+            "require",
+            "verify-ca",
+            "verify-full"
+          ]
         }
       },
       "additionalProperties": false
@@ -85,7 +78,10 @@
         "driver": {
           "default": "minisearch",
           "type": "string",
-          "enum": ["minisearch", "meilisearch"]
+          "enum": [
+            "minisearch",
+            "meilisearch"
+          ]
         },
         "url": {
           "type": "string",
@@ -110,7 +106,9 @@
         "driver": {
           "default": "local",
           "type": "string",
-          "enum": ["local"]
+          "enum": [
+            "local"
+          ]
         },
         "maxUploadSizeMb": {
           "default": 25,
@@ -147,7 +145,10 @@
               "minLength": 1
             }
           },
-          "required": ["siteKey", "secretKey"],
+          "required": [
+            "siteKey",
+            "secretKey"
+          ],
           "additionalProperties": false
         }
       },
@@ -173,7 +174,10 @@
         "defaultLocale": {
           "default": "zh-CN",
           "type": "string",
-          "enum": ["zh-CN", "en"]
+          "enum": [
+            "zh-CN",
+            "en"
+          ]
         },
         "head": {
           "default": {},
@@ -242,7 +246,9 @@
                   "maxLength": 500
                 }
               },
-              "required": ["scriptUrl"],
+              "required": [
+                "scriptUrl"
+              ],
               "additionalProperties": false
             }
           },

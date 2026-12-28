@@ -15,7 +15,8 @@
       "!**/dist",
       "!res",
       "!pnpm-workspace.yaml",
-      "!pnpm-lock.yaml"
+      "!pnpm-lock.yaml",
+      "!penria.config.schema.json"
     ]
   },
   "html": {

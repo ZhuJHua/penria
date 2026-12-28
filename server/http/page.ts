@@ -11,7 +11,6 @@ import type { PenriaRuntime } from "../core";
 import { getAdmin, readCookie } from "./access";
 import { getPublicSiteStats } from "./posts";
 import { getHost } from "./runtime";
-import { getPublicTaxonomy } from "./taxonomy";
 
 export async function getPageData(request: Request): Promise<PageData> {
   const host = await getHost();
@@ -41,7 +40,7 @@ async function getSidebarSummary(
   runtime: PenriaRuntime | null,
 ): Promise<PublicSidebarSummary | undefined> {
   if (!runtime) return undefined;
-  const [taxonomy, stats] = await Promise.all([getPublicTaxonomy(), getPublicSiteStats()]);
+  const [taxonomy, stats] = await Promise.all([runtime.taxonomy.getPublic(), getPublicSiteStats()]);
   return {
     categoryTree: taxonomy.categoryTree,
     tags: taxonomy.tags,

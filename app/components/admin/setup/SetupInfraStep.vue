@@ -54,12 +54,6 @@ function driverOptions(key: ServiceKey) {
       { value: "external" as const, label: t(props.locale, "setupDriverPostgres") },
     ];
   }
-  if (key === "cache") {
-    return [
-      { value: "builtIn" as const, label: t(props.locale, "setupDriverMemoryDefault") },
-      { value: "external" as const, label: t(props.locale, "setupDriverRedis") },
-    ];
-  }
   return [
     { value: "builtIn" as const, label: t(props.locale, "setupDriverMiniSearchDefault") },
     { value: "external" as const, label: t(props.locale, "setupDriverMeilisearch") },
@@ -293,23 +287,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               </Field>
             </div>
           </div>
-
-          <Field
-            v-if="key === 'cache' && isServiceExternal(props.initialState, props.services, 'cache')"
-            :label="t(props.locale, 'setupFieldRedisUrl')"
-            html-for="setup-cache-url"
-            required
-          >
-            <input
-              id="setup-cache-url"
-              type="url"
-              autocomplete="off"
-              :spellcheck="false"
-              placeholder="redis://127.0.0.1:6379"
-              :value="props.services.cache.url"
-              @input="updateService('cache', { url: ($event.target as HTMLInputElement).value })"
-            >
-          </Field>
 
           <div
             v-if="

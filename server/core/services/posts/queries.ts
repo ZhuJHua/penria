@@ -15,10 +15,9 @@ import type {
   Repositories,
   Tag,
 } from "../../db/repositories/types";
-import type { PublicReadCache } from "../../providers/cache/read-cache";
+import type { ReadCache } from "../../providers/cache/read-cache";
 import type { StorageProvider } from "../../providers/storage/types";
 import type { PostAccessService, PostViewer } from "../post-access";
-import { type PostScheduleState, type PublishedStats, resolvePostCacheTtlMs } from "./scheduling";
 
 export function toMediaSummary(
   storage: Pick<StorageProvider, "getPublicUrl">,
@@ -35,7 +34,7 @@ export function toMediaSummary(
   };
 }
 
-export function groupPostsByMonth<T extends { publishedAt: string }>(
+function groupPostsByMonth<T extends { publishedAt: string }>(
   posts: readonly T[],
 ): { month: string; posts: T[] }[] {
   const grouped = Map.groupBy(posts, (post) => post.publishedAt.slice(0, 7));
@@ -45,9 +44,8 @@ export function groupPostsByMonth<T extends { publishedAt: string }>(
 export interface PostQueryDeps {
   repositories: Repositories;
   storage: StorageProvider;
-  readCache: PublicReadCache;
+  readCache: ReadCache;
   access: PostAccessService;
-  scheduleState: PostScheduleState;
   reconcileScheduledIfDue: (now?: Date) => Promise<boolean>;
 }
 
@@ -92,38 +90,12 @@ export async function enrichPublicSummaries(
 
 export async function getPublishedStats(
   deps: PostQueryDeps,
-  explicitNow?: Date,
-): Promise<PublishedStats> {
-  const now = explicitNow ?? new Date();
-  await deps.reconcileScheduledIfDue(now);
-  if (explicitNow !== undefined) {
-    const stats = await deps.repositories.posts.getPublishedStats(explicitNow);
-    return {
-      totalPosts: stats.totalPosts,
-      latestPublishedAt: stats.latestPublishedAt?.toISOString() ?? null,
-    };
-  }
-  if (deps.readCache.enabled) {
-    return deps.readCache.getOrLoad(
-      "posts",
-      "stats",
-      async () => {
-        const stats = await deps.repositories.posts.getPublishedStats(now);
-        return {
-          totalPosts: stats.totalPosts,
-          latestPublishedAt: stats.latestPublishedAt?.toISOString() ?? null,
-        };
-      },
-      { resolveTtlMs: () => resolvePostCacheTtlMs(deps.scheduleState) },
-    );
-  }
-  if (deps.scheduleState.publishedStatsCache) return deps.scheduleState.publishedStatsCache;
-  const stats = await deps.repositories.posts.getPublishedStats(now);
-  deps.scheduleState.publishedStatsCache = {
-    totalPosts: stats.totalPosts,
-    latestPublishedAt: stats.latestPublishedAt?.toISOString() ?? null,
-  };
-  return deps.scheduleState.publishedStatsCache;
+): Promise<{ totalPosts: number; latestPublishedAt: string | null }> {
+  await deps.reconcileScheduledIfDue();
+  return deps.readCache.getOrLoad("post-stats", async () => {
+    const { totalPosts, latestPublishedAt } = await deps.repositories.posts.getPublishedStats();
+    return { totalPosts, latestPublishedAt: latestPublishedAt?.toISOString() ?? null };
+  });
 }
 
 export async function getFrontPage(

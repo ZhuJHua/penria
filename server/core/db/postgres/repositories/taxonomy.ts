@@ -1,20 +1,16 @@
 import { asc, count, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import { TaxonomyError } from "../../../errors";
 import {
+  categoryPatch,
   enrichCategoryTree,
+  newCategorySlug,
   slugifyTaxonomy,
   validateCategoryParent,
 } from "../../repositories/helpers";
 import type { Tag, TaxonomyRepository } from "../../repositories/types";
 import type { PenriaPostgresDatabase } from "../client";
 import { categories, posts, postTags, tags } from "../schema";
-import {
-  discoverable,
-  ensureTagsTx,
-  isPgUniqueViolation,
-  LOCK_TAXONOMY,
-  setPostTagsTx,
-} from "./shared";
+import { discoverable, ensureTagsTx, isPgUniqueViolation, LOCK_TAXONOMY } from "./shared";
 
 export function createPostgresTaxonomyRepository(db: PenriaPostgresDatabase): TaxonomyRepository {
   return {
@@ -23,14 +19,6 @@ export function createPostgresTaxonomyRepository(db: PenriaPostgresDatabase): Ta
     listTags: () => db.select().from(tags).orderBy(asc(tags.name)),
     findCategoryById: async (id) => {
       const [row] = await db.select().from(categories).where(eq(categories.id, id)).limit(1);
-      return row;
-    },
-    findCategoryBySlug: async (slug) => {
-      const [row] = await db.select().from(categories).where(eq(categories.slug, slug)).limit(1);
-      return row;
-    },
-    findTagById: async (id) => {
-      const [row] = await db.select().from(tags).where(eq(tags.id, id)).limit(1);
       return row;
     },
     findTagBySlug: async (slug) => {
@@ -51,7 +39,7 @@ export function createPostgresTaxonomyRepository(db: PenriaPostgresDatabase): Ta
       for (const row of counts) {
         if (row.categoryId) countMap.set(row.categoryId, Number(row.total));
       }
-      return enrichCategoryTree(allCategories, countMap).flat;
+      return enrichCategoryTree(allCategories, countMap);
     },
     listTagsWithCounts: async ({ publishedOnly = false, now = new Date() } = {}) => {
       const postCondition = publishedOnly ? discoverable(now) : ne(posts.status, "deleted");
@@ -71,15 +59,11 @@ export function createPostgresTaxonomyRepository(db: PenriaPostgresDatabase): Ta
       db.transaction(async (tx) => {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_TAXONOMY})`);
         const all = await tx.select().from(categories);
-        const targetParentId = parentId ?? null;
-        validateCategoryParent(all, null, targetParentId);
-        const targetSlug = slug ?? slugifyTaxonomy(name);
-        if (all.some((cat) => cat.slug === targetSlug)) {
-          throw new TaxonomyError("category_exists", 409, "Category already exists");
-        }
+        validateCategoryParent(all, null, parentId);
+        const targetSlug = newCategorySlug(all, name, slug);
         const [row] = await tx
           .insert(categories)
-          .values({ name, slug: targetSlug, parentId: targetParentId, description, sortOrder })
+          .values({ name, slug: targetSlug, parentId, description, sortOrder })
           .returning();
         return row!;
       }),
@@ -87,29 +71,11 @@ export function createPostgresTaxonomyRepository(db: PenriaPostgresDatabase): Ta
       db.transaction(async (tx) => {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_TAXONOMY})`);
         const all = await tx.select().from(categories);
-        const current = all.find((cat) => cat.id === id);
-        if (!current) return undefined;
-        const nextParentId =
-          input.parentId !== undefined ? (input.parentId ?? null) : current.parentId;
-        if (input.parentId !== undefined) {
-          validateCategoryParent(all, id, nextParentId);
-        }
-        const nextSlug = input.slug !== undefined ? input.slug : current.slug;
-        if (
-          nextSlug !== current.slug &&
-          all.some((cat) => cat.id !== id && cat.slug === nextSlug)
-        ) {
-          throw new TaxonomyError("category_exists", 409, "Category slug already exists");
-        }
+        const patch = categoryPatch(all, id, input);
+        if (!patch) return undefined;
         const [row] = await tx
           .update(categories)
-          .set({
-            name: input.name ?? current.name,
-            slug: nextSlug,
-            parentId: nextParentId,
-            description: input.description ?? current.description,
-            sortOrder: input.sortOrder ?? current.sortOrder,
-          })
+          .set(patch)
           .where(eq(categories.id, id))
           .returning();
         return row;
@@ -161,20 +127,6 @@ export function createPostgresTaxonomyRepository(db: PenriaPostgresDatabase): Ta
       const rows = await db.delete(tags).where(eq(tags.id, id)).returning({ id: tags.id });
       return rows.length === 1;
     },
-    ensureCategory: async (name, slug = slugifyTaxonomy(name)) => {
-      const [inserted] = await db
-        .insert(categories)
-        .values({ name, slug })
-        .onConflictDoNothing()
-        .returning();
-      if (inserted) return inserted;
-      const [existing] = await db
-        .select()
-        .from(categories)
-        .where(eq(categories.slug, slug))
-        .limit(1);
-      return existing!;
-    },
     ensureTags: (names) => db.transaction((tx) => ensureTagsTx(tx, names)),
     getPostTags: (postId) =>
       db
@@ -198,9 +150,6 @@ export function createPostgresTaxonomyRepository(db: PenriaPostgresDatabase): Ta
         result.set(row.postId!, list);
       }
       return result;
-    },
-    setPostTags: async (postId, tagIds) => {
-      await db.transaction((tx) => setPostTagsTx(tx, postId, tagIds));
     },
   };
 }

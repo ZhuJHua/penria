@@ -1,11 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type {
   AdminPostDetail,
-  AdminPostSummary,
   AdminPostsListResponse,
   DiscardDraftResult,
   FrontPageData,
-  MediaSummary,
   PublicArchivesResponse,
   PublicPostDetail,
   PublicPostSummary,
@@ -26,17 +24,12 @@ import type {
   Repositories,
   Tag,
 } from "../../db/repositories/types";
-import { PostError } from "../../errors";
-import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../../providers/cache/read-cache";
+import { createReadCache, type ReadCache } from "../../providers/cache/read-cache";
 import type { SearchProvider } from "../../providers/search/types";
 import type { StorageProvider } from "../../providers/storage/types";
-import {
-  EMPTY_TIPTAP_DOC,
-  renderDocumentForStorage,
-  rerenderOutdatedRepoDocuments,
-} from "../documents";
+import { renderDocumentForStorage, rerenderOutdatedRepoDocuments } from "../documents";
 import { PostAccessService, type PostViewer } from "../post-access";
-import { getAdminById, getEffectivePostStatus, listAdminPosts } from "./admin";
+import { getAdminById, listAdminPosts } from "./admin";
 import {
   createPostWithIdempotency,
   deletePost,
@@ -51,7 +44,6 @@ import {
   getFrontPage,
   getPublicArchives,
   getPublishedStats,
-  groupPostsByMonth,
   listAllPublicSummaries,
   listPublicByCategorySlug,
   listPublicByTagSlug,
@@ -62,20 +54,8 @@ import {
   createPostScheduleState,
   type PostScheduleState,
   reconcileScheduledIfDue,
-  resolvePostCacheTtlMs,
 } from "./scheduling";
 import { createSearchSyncQueue, type SyncSearchOptions, searchPublicPosts } from "./search";
-
-export type {
-  AdminPostDetail,
-  AdminPostSummary,
-  DiscardDraftResult,
-  FrontPageData,
-  MediaSummary,
-  PublicPostDetail,
-  PublicPostSummary,
-};
-export { EMPTY_TIPTAP_DOC, getEffectivePostStatus, groupPostsByMonth, PostError };
 
 export class PostService {
   private readonly scheduleState: PostScheduleState;
@@ -89,7 +69,7 @@ export class PostService {
     private readonly search: SearchProvider,
     private readonly baseOrigin?: string,
     initialScheduledBaseline?: Date,
-    private readonly readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE,
+    private readonly readCache: ReadCache = createReadCache(),
     readonly access = new PostAccessService(
       repositories.posts,
       randomBytes(32).toString("hex"),
@@ -104,7 +84,6 @@ export class PostService {
       storage,
       readCache,
       access,
-      scheduleState: this.scheduleState,
       reconcileScheduledIfDue: reconcile,
     };
     this.commandDeps = {
@@ -118,22 +97,16 @@ export class PostService {
     };
   }
 
-  getPublicCacheTtlMs(): number {
-    return resolvePostCacheTtlMs(this.scheduleState);
-  }
-
   syncSearch(options: SyncSearchOptions = {}) {
     return this.runSearchSync(options);
   }
 
-  async rerenderOutdatedDocuments(batchSize = 25) {
-    const count = await rerenderOutdatedRepoDocuments(
+  rerenderOutdatedDocuments(batchSize = 25) {
+    return rerenderOutdatedRepoDocuments(
       [this.repositories.posts, this.repositories.pages],
       this.storage,
       batchSize,
     );
-    if (count) await this.readCache.invalidate("posts");
-    return count;
   }
 
   reconcileScheduledIfDue(now = new Date()): Promise<boolean> {
@@ -149,10 +122,8 @@ export class PostService {
     );
   }
 
-  getPublishedStats(
-    explicitNow?: Date,
-  ): Promise<{ totalPosts: number; latestPublishedAt: string | null }> {
-    return getPublishedStats(this.queryDeps, explicitNow);
+  getPublishedStats(): Promise<{ totalPosts: number; latestPublishedAt: string | null }> {
+    return getPublishedStats(this.queryDeps);
   }
 
   getFrontPage(options: { page?: number; pageSize?: number } = {}): Promise<FrontPageData> {

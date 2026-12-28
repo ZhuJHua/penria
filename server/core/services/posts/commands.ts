@@ -10,17 +10,17 @@ import {
   updatePostDraftSchema,
   type WithdrawPostInput,
 } from "../../../../shared/schema";
-import type { Repositories } from "../../db/repositories/types";
+import {
+  assertActivePost,
+  assertPostVersions,
+  resolveIdempotentPostCreate,
+} from "../../db/repositories/post-rules";
+import type { CreatePostAtomicResult, Repositories } from "../../db/repositories/types";
 import { PostError } from "../../errors";
-import type { PublicReadCache } from "../../providers/cache/read-cache";
+import type { ReadCache } from "../../providers/cache/read-cache";
 import type { StorageProvider } from "../../providers/storage/types";
 import { parseSchemaOnce } from "../../validation";
-import {
-  EMPTY_TIPTAP_DOC,
-  measureDocument,
-  renderDocumentForStorage,
-  resolveDocumentTitle,
-} from "../documents";
+import { EMPTY_TIPTAP_DOC, renderDocumentForStorage, resolveDocumentTitle } from "../documents";
 import { hashPostPassword, type PostAccessService } from "../post-access";
 import { toAdminDetail } from "./admin";
 import { type PostScheduleState, updateNextScheduled } from "./scheduling";
@@ -29,7 +29,7 @@ export interface PostCommandDeps {
   repositories: Repositories;
   storage: StorageProvider;
   baseOrigin?: string;
-  readCache: PublicReadCache;
+  readCache: ReadCache;
   access: PostAccessService;
   scheduleState: PostScheduleState;
   syncSearch: (options?: { postId?: string; reindex?: boolean; now?: Date }) => Promise<void>;
@@ -46,8 +46,7 @@ async function notifyPublicationChanged(
   nowMs: number,
 ) {
   updateNextScheduled(deps.scheduleState, nextScheduledAt, nowMs);
-  deps.scheduleState.publishedStatsCache = null;
-  await deps.readCache.invalidate("posts", "taxonomy");
+  deps.readCache.clear();
   await deps.syncSearch({ postId });
 }
 
@@ -56,43 +55,32 @@ async function lookupIdempotentCreate(
   scopeKey: string,
   requestHash: string,
   now: Date,
-): Promise<{
-  post: AdminPostDetail;
-  initialVersion: number;
-  initialDraftVersion: number;
-} | null> {
+) {
   const existingKey = await deps.repositories.idempotency.get(scopeKey, now);
   if (!existingKey) return null;
-  const saved = existingKey.responseJson as {
-    postId?: string;
-    initialVersion?: number;
-    initialDraftVersion?: number;
-  } | null;
-  const initialVersion = saved?.initialVersion ?? 1;
-  const initialDraftVersion = saved?.initialDraftVersion ?? 1;
-  const existingPost = saved?.postId
-    ? await deps.repositories.posts.findById(saved.postId)
-    : undefined;
-  const activeDetail =
-    existingPost && existingPost.status !== "deleted"
-      ? await toAdminDetail(deps, existingPost)
-      : null;
-  if (existingKey.requestHash !== requestHash) {
+  const postId = (existingKey.responseJson as { postId?: string } | null)?.postId;
+  const post = postId ? await deps.repositories.posts.findById(postId) : undefined;
+  return resolveIdempotentPostCreate(existingKey, post, requestHash);
+}
+
+async function createResult(deps: PostCommandDeps, result: CreatePostAtomicResult) {
+  const { initialVersion, initialDraftVersion } = result;
+  if (result.kind === "idempotency_mismatch") {
     throw new PostError(
       "idempotency_mismatch",
       409,
       "Request payload differs for existing idempotency key",
-      activeDetail ? { post: activeDetail, initialVersion, initialDraftVersion } : undefined,
+      result.post
+        ? { post: await toAdminDetail(deps, result.post), initialVersion, initialDraftVersion }
+        : undefined,
     );
   }
-  if (!activeDetail) {
-    throw new PostError(
-      "idempotency_deleted",
-      409,
-      "Post created with this idempotency key was already deleted",
-    );
-  }
-  return { post: activeDetail, initialVersion, initialDraftVersion };
+  return {
+    post: await toAdminDetail(deps, result.post),
+    replayed: result.kind === "replayed",
+    initialVersion,
+    initialDraftVersion,
+  };
 }
 
 export async function createPostWithIdempotency(
@@ -120,7 +108,7 @@ export async function createPostWithIdempotency(
 
   if (scopeKey && requestHash) {
     const preExisting = await lookupIdempotentCreate(deps, scopeKey, requestHash, new Date());
-    if (preExisting) return { ...preExisting, replayed: true };
+    if (preExisting) return createResult(deps, preExisting);
   }
 
   const contentJson = input.contentJson ?? EMPTY_TIPTAP_DOC;
@@ -133,7 +121,6 @@ export async function createPostWithIdempotency(
     input.status === "published"
       ? await renderDocumentForStorage(contentJson, title, deps.storage)
       : undefined;
-  const draftStats = input.status === "published" ? undefined : measureDocument(contentJson);
 
   const passwordHash = await passwordChange(accessPassword);
   const now = new Date();
@@ -144,38 +131,12 @@ export async function createPostWithIdempotency(
     title,
     contentJson,
     rendered,
-    draftStats,
     idempotency: scopeKey && requestHash ? { scopeKey, requestHash } : undefined,
     baseOrigin: deps.baseOrigin,
     now,
   });
 
-  if (result.kind === "idempotency_mismatch") {
-    const activeDetail = result.post ? await toAdminDetail(deps, result.post) : null;
-    throw new PostError(
-      "idempotency_mismatch",
-      409,
-      "Request payload differs for existing idempotency key",
-      activeDetail
-        ? {
-            post: activeDetail,
-            initialVersion: result.initialVersion,
-            initialDraftVersion: result.initialDraftVersion,
-          }
-        : undefined,
-    );
-  }
-
-  if (result.kind === "replayed") {
-    return {
-      post: await toAdminDetail(deps, result.post),
-      replayed: true,
-      initialVersion: result.initialVersion,
-      initialDraftVersion: result.initialDraftVersion,
-    };
-  }
-
-  if (result.post.status === "published") {
+  if (result.kind === "created" && result.post.status === "published") {
     await notifyPublicationChanged(
       deps,
       result.post.id,
@@ -184,12 +145,7 @@ export async function createPostWithIdempotency(
     );
   }
 
-  return {
-    post: await toAdminDetail(deps, result.post),
-    replayed: false,
-    initialVersion: result.initialVersion,
-    initialDraftVersion: result.initialDraftVersion,
-  };
+  return createResult(deps, result);
 }
 
 export async function savePostDraft(
@@ -204,9 +160,6 @@ export async function savePostDraft(
     input,
     baseOrigin: deps.baseOrigin,
   });
-  if (post.status === "published" && input.pinned !== undefined) {
-    await deps.readCache.invalidate("posts");
-  }
   return toAdminDetail(deps, post);
 }
 
@@ -217,25 +170,12 @@ export async function publishPost(
 ): Promise<AdminPostDetail> {
   const input = parseSchemaOnce(publishPostSchema, rawInput);
   const initial = await deps.repositories.posts.findById(id);
-  if (!initial || initial.status === "deleted") {
-    throw new PostError("not_found", 404, "Post not found");
-  }
+  assertActivePost(initial);
 
   const expectedVersion = input.expectedVersion ?? initial.version;
   const expectedDraftVersion = input.expectedDraftVersion ?? initial.draftVersion;
 
-  if (initial.version !== expectedVersion) {
-    throw new PostError("version_conflict", 409, "Post was modified concurrently", {
-      currentVersion: initial.version,
-      currentDraftVersion: initial.draftVersion,
-    });
-  }
-  if (initial.draftVersion !== expectedDraftVersion) {
-    throw new PostError("draft_conflict", 409, "Draft was modified concurrently", {
-      currentVersion: initial.version,
-      currentDraftVersion: initial.draftVersion,
-    });
-  }
+  assertPostVersions(initial, { expectedVersion, expectedDraftVersion });
 
   // Resolve the exact candidate snapshot & document BEFORE rendering so the committed payload
   // always matches what was rendered (CAS rejects any concurrent draft mutation during render).
@@ -262,23 +202,12 @@ export async function publishPost(
   const candidatePinned = input.pinned ?? snap?.pinned ?? initial.pinned;
   const candidateExcerptRaw = (input.excerpt ?? snap?.excerpt ?? initial.excerpt).trim();
   const candidatePublishedAt =
-    input.publishedAt !== undefined
-      ? input.publishedAt
-      : snap && snap.publishedAt !== undefined
-        ? snap.publishedAt
-        : undefined;
-
+    input.publishedAt !== undefined ? input.publishedAt : snap?.publishedAt;
   const assertFutureSchedule = (nowMs: number) => {
-    if (!input.requireFuture) return;
-    if (candidatePublishedAt === null || candidatePublishedAt === undefined) {
-      throw new PostError(
-        "schedule_time_past",
-        400,
-        "Scheduled publish time must be in the future",
-      );
-    }
-    const scheduledMs = Date.parse(candidatePublishedAt);
-    if (!Number.isFinite(scheduledMs) || scheduledMs <= nowMs) {
+    if (
+      input.requireFuture &&
+      !(candidatePublishedAt && Date.parse(candidatePublishedAt) > nowMs)
+    ) {
       throw new PostError(
         "schedule_time_past",
         400,

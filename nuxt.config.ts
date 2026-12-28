@@ -46,14 +46,13 @@ export default defineNuxtConfig({
     plugins: [tailwindcss()],
   },
   nitro: {
-    traceDeps: ["sharp", "cn-font-split", "koffi", "pg", "redis", "shiki"],
+    traceDeps: ["sharp", "cn-font-split", "koffi", "pg", "shiki"],
     rolldownConfig: {
       external: [
         /^sharp(?:\/|$)/,
         /^cn-font-split(?:\/|$)/,
         /^koffi(?:\/|$)/,
         /^pg(?:\/|$)/,
-        /^redis(?:\/|$)/,
         /^shiki(?:\/|$)/,
       ],
     },

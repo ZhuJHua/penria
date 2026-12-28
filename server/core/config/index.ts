@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { join, resolve } from "node:path";
-import { parseDocument, stringify } from "yaml";
-import { type ClientIpHeader, type PenriaConfig, penriaConfigSchema } from "../../../shared/schema";
-import type { Settings } from "../db/repositories/types";
+import { type Document, parseDocument } from "yaml";
+import { type ClientIpHeader, penriaConfigSchema } from "../../../shared/schema";
 
 export function resolveDataDir(env = process.env) {
   return resolve(env.PENRIA_DATA_DIR ?? "./data");
@@ -39,7 +38,6 @@ export function extractTrustedClientIp(
 
 export interface InferredEnvDrivers {
   database?: "sqlite" | "postgres";
-  cache?: "memory" | "redis";
   search?: "minisearch" | "meilisearch";
 }
 
@@ -55,12 +53,6 @@ export function inferEnvDrivers(env = process.env): InferredEnvDrivers {
     env.PENRIA_DATABASE_SSL_MODE
   ) {
     result.database = "postgres";
-  }
-
-  if (env.PENRIA_CACHE_DRIVER === "memory" || env.PENRIA_CACHE_DRIVER === "redis") {
-    result.cache = env.PENRIA_CACHE_DRIVER;
-  } else if (env.PENRIA_CACHE_URL) {
-    result.cache = "redis";
   }
 
   if (env.PENRIA_SEARCH_DRIVER === "minisearch" || env.PENRIA_SEARCH_DRIVER === "meilisearch") {
@@ -81,9 +73,6 @@ const fields = {
   DATABASE_URL: "database.url",
   DATABASE_MIGRATION_URL: "database.migrationUrl",
   DATABASE_SSL_MODE: "database.sslMode",
-  CACHE_DRIVER: "cache.driver",
-  CACHE_URL: "cache.url",
-  REDIS_KEY_PREFIX: "cache.keyPrefix",
   SEARCH_DRIVER: "search.driver",
   SEARCH_URL: "search.url",
   SEARCH_API_KEY: "search.apiKey",
@@ -100,6 +89,8 @@ const fields = {
   SITE_LOCKED: "site.locked",
 };
 
+let warnedRedisRemoved = false;
+
 export function loadConfig(dataDir: string, env = process.env) {
   let source = "";
   try {
@@ -109,6 +100,19 @@ export function loadConfig(dataDir: string, env = process.env) {
   }
   const document = parseDocument(source);
   if (document.errors.length) throw document.errors[0];
+
+  // Configs written before Redis support was removed carry a `cache` section.
+  if (
+    !warnedRedisRemoved &&
+    (env.PENRIA_CACHE_URL ||
+      env.PENRIA_CACHE_DRIVER === "redis" ||
+      document.getIn(["cache", "driver"]) === "redis")
+  ) {
+    warnedRedisRemoved = true;
+    console.warn(
+      "[Penria] Redis support has been removed; the `cache` config and PENRIA_CACHE_* / PENRIA_REDIS_KEY_PREFIX are ignored and can be deleted.",
+    );
+  }
 
   const yamlUrl = document.getIn(["database", "url"]);
   if (
@@ -136,24 +140,16 @@ export function loadConfig(dataDir: string, env = process.env) {
   if (!env.PENRIA_DATABASE_DRIVER && inferred.database) {
     document.setIn(["database", "driver"], inferred.database);
   }
-  if (!env.PENRIA_CACHE_DRIVER && inferred.cache) {
-    document.setIn(["cache", "driver"], inferred.cache);
-  }
   if (!env.PENRIA_SEARCH_DRIVER && inferred.search) {
     document.setIn(["search", "driver"], inferred.search);
   }
 
-  return penriaConfigSchema.parse(document.toJS() ?? {});
+  return parseConfigDocument(document);
 }
 
-export function exportSanitizedSiteYaml({
-  locked,
-  title,
-  description,
-  defaultLocale,
-  head,
-}: PenriaConfig["site"] | Settings) {
-  return stringify({
-    site: penriaConfigSchema.shape.site.parse({ locked, title, description, defaultLocale, head }),
-  });
+export function parseConfigDocument(document: Document) {
+  // Resolve aliases before removing the legacy section that may hold their anchors.
+  const config = document.toJS() ?? {};
+  delete config.cache;
+  return penriaConfigSchema.parse(config);
 }
