@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import { Archive, BookOpen, FileText, Sparkles, X } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
@@ -31,7 +30,6 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const { prefetchLink } = usePublicPrefetch();
 const dialogRef = ref<HTMLDialogElement | null>(null);
 const visible = ref(false);
 const hasOpened = ref(props.open);
@@ -219,7 +217,6 @@ defineExpose({ closeAndRun: requestClose });
     >
       <header class="mb-4 flex shrink-0 items-center justify-between gap-4">
         <NuxtLink
-          v-foresight="prefetchLink('/')"
           to="/"
           class="inline-flex min-h-11 min-w-0 items-center font-serif font-reading-semibold text-[20px] leading-none text-ink no-underline hover:no-underline"
           @click="requestClose()"
@@ -242,7 +239,6 @@ defineExpose({ closeAndRun: requestClose });
             <NuxtLink
               v-for="item in primaryItems"
               :key="item.href"
-              v-foresight="prefetchLink(item.href)"
               :to="item.href"
               :aria-current="item.exact ? 'page' : undefined"
               :class="[
@@ -278,7 +274,6 @@ defineExpose({ closeAndRun: requestClose });
               <NuxtLink
                 v-for="pg in navigation.pages"
                 :key="pg.slug"
-                v-foresight="prefetchLink(`/${pg.slug}`)"
                 :to="`/${pg.slug}`"
                 :aria-current="normalizedPath === `/${pg.slug}` ? 'page' : undefined"
                 :class="[
@@ -314,7 +309,6 @@ defineExpose({ closeAndRun: requestClose });
               <NuxtLink
                 v-for="tag in nonEmptyTags"
                 :key="tag.id"
-                v-foresight="prefetchLink(`/tags/${encodeURIComponent(tag.slug)}`, 4)"
                 :to="`/tags/${encodeURIComponent(tag.slug)}`"
                 :aria-current="
                   normalizedPath === `/tags/${encodeURIComponent(tag.slug)}` ? 'page' : undefined

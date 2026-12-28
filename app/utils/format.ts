@@ -1,6 +1,5 @@
 import type { CategorySummary, CategoryTreeNode } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n";
-import { safeReference, slugSchema, taxonomySlugSchema } from "#shared/schema";
+import type { Locale } from "#shared/i18n";
 
 export const ALLOWED_IMAGE_MIME = new Set([
   "image/jpeg",
@@ -27,40 +26,7 @@ export const AUDIO_ACCEPT =
   "audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,audio/aac,.mp3,.m4a,.ogg,.wav,.webm,.aac";
 export const VIDEO_ACCEPT = "video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv";
 
-export function getRichNodeLabels(locale: Locale) {
-  return {
-    audioTitlePlaceholder: t(locale, "editorAudioTitle"),
-    audioArtistPlaceholder: t(locale, "editorAudioArtist"),
-    audioReplace: t(locale, "editorAudioReplace"),
-    audioCover: t(locale, "editorAudioCover"),
-    audioClearCover: t(locale, "editorAudioClearCover"),
-    videoCaptionPlaceholder: t(locale, "editorVideoCaption"),
-    videoPoster: t(locale, "editorVideoPoster"),
-    videoClearPoster: t(locale, "editorVideoClearPoster"),
-    videoReplace: t(locale, "editorVideoReplace"),
-    detailsDefaultOpen: t(locale, "editorDetailsDefaultOpen"),
-    detailsSummaryPlaceholder: t(locale, "editorDetailsSummary"),
-    tabsAdd: t(locale, "editorTabsAdd"),
-    tabsRenamePrompt: t(locale, "editorTabsRename"),
-    tabsDelete: t(locale, "editorTabsDelete"),
-    tabsMoveLeft: t(locale, "editorTabsMoveLeft"),
-    tabsMoveRight: t(locale, "editorTabsMoveRight"),
-    columnsTwo: t(locale, "editorColumnsTwo"),
-    columnsThree: t(locale, "editorColumnsThree"),
-    columnsSwap: t(locale, "editorColumnsSwap"),
-  };
-}
-
 const SHORT_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-
-export function isValidSlug(value: string): boolean {
-  const trimmed = value.trim();
-  return trimmed === trimmed.toLowerCase() && slugSchema.safeParse(trimmed).success;
-}
-
-export function isValidTaxonomySlug(value: string): boolean {
-  return taxonomySlugSchema.safeParse(value).success;
-}
 
 export function generateShortIdSlug(length = 8): string {
   const maxByte = Math.floor(256 / SHORT_ID_ALPHABET.length) * SHORT_ID_ALPHABET.length;
@@ -180,20 +146,6 @@ export function getCategorySubtreeHeight(
   };
   walk(rootId, 0);
   return maxDepth;
-}
-
-export function isSafeLinkUrl(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!safeReference.safeParse(trimmed).success) return false;
-  if (trimmed.startsWith("/")) return true;
-  try {
-    const parsed = new URL(trimmed);
-    return (
-      parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "mailto:"
-    );
-  } catch {
-    return false;
-  }
 }
 
 export function isValidSchemeUrl(

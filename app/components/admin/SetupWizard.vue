@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch } from "vue";
-import { type Locale, t, tf } from "#shared/i18n";
+import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { OpenSetupState, SetupCompleteResponse } from "#shared/schema";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";

@@ -2,7 +2,7 @@
 import { RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { onMounted, ref } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import type { PageDto } from "#shared/schema";
 import {
   Button,

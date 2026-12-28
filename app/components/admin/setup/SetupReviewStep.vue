@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ChevronRight } from "@lucide/vue";
 import { ref } from "vue";
-import { type Locale, t, tf } from "#shared/i18n";
+import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { OpenSetupState } from "#shared/schema";
 import { Button, FeedbackNote, Field, getFieldDescribedBy, Icon } from "~/components/ui";
 import {

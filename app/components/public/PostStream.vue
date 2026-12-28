@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import { Lock } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { PublicPostSummary } from "#shared/contracts";
@@ -16,7 +15,6 @@ const props = defineProps<{
 }>();
 
 const { effectiveMotif } = storeToRefs(useSiteStore());
-const { prefetchLink } = usePublicPrefetch();
 
 // Rise on first load and pagination; page transitions already animate in-app entries.
 const rising = ref(import.meta.server || useNuxtApp().isHydrating === true);
@@ -54,10 +52,7 @@ watch(
           morphingPostSlug === post.slug && 'vt-post-title',
         ]"
       >
-        <NuxtLink
-          v-foresight="prefetchLink(`/posts/${encodeURIComponent(post.slug)}`, 12)"
-          :to="`/posts/${encodeURIComponent(post.slug)}`"
-        >
+        <NuxtLink :to="`/posts/${encodeURIComponent(post.slug)}`">
           <span
             v-if="post.passwordProtected"
             class="mr-2 inline-flex align-baseline text-metadata"

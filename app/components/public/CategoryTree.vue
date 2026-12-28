@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import { ChevronRight } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
@@ -24,7 +23,6 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());
-const { prefetchLink } = usePublicPrefetch();
 const treeId = useId();
 const collapsedIds = ref<Set<string>>(new Set());
 
@@ -100,7 +98,6 @@ function toggleExpanded(id: string) {
             />
           </button>
           <NuxtLink
-            v-foresight="prefetchLink(entry.href, 4)"
             :to="entry.href"
             :aria-current="normalizedPath === entry.href ? 'page' : undefined"
             :class="[
@@ -148,7 +145,6 @@ function toggleExpanded(id: string) {
       </template>
       <NuxtLink
         v-else
-        v-foresight="prefetchLink(entry.href, 4)"
         :aria-current="normalizedPath === entry.href ? 'page' : undefined"
         :class="[
           'group/row flex items-center no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink',

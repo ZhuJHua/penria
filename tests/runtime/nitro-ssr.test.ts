@@ -159,6 +159,19 @@ describe.skipIf(!HAS_BUILT_SERVER)(
       expect(body.setupRequired).toBe(false);
     });
 
+    it("compresses public documents and shared JSON but not token-bearing APIs", async () => {
+      const headersOf = async (path: string) =>
+        (await fetch(`${baseUrl}${path}`, { headers: { "Accept-Encoding": "br" } })).headers;
+      for (const path of ["/", "/api/public/home"]) {
+        const headers = await headersOf(path);
+        expect(headers.get("content-encoding")).toBe("br");
+        expect(headers.get("vary")).toMatch(/accept-encoding/i);
+      }
+      expect((await headersOf("/api/public/home")).get("cdn-cache-control")).toContain("public");
+      expect((await headersOf("/api/public/site")).has("cdn-cache-control")).toBe(false);
+      expect((await headersOf("/api/health")).has("content-encoding")).toBe(false);
+    });
+
     it("renders / with 200 HTML, CSP nonce, and required security headers", async () => {
       const res = await fetch(`${baseUrl}/`);
       expect(res.status).toBe(200);

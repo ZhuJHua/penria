@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import { storeToRefs } from "pinia";
 import type { PublicHomeResponse } from "#shared/contracts";
 import { t, tf } from "#shared/i18n";
@@ -14,7 +13,6 @@ definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true }
 
 const route = useRoute();
 const { site, locale } = storeToRefs(useSiteStore());
-const { prefetchLink } = usePublicPrefetch();
 const requestFetch = useRequestFetch();
 
 const pageParam = computed(() => {
@@ -80,7 +78,6 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="current > 1"
-          v-foresight="prefetchLink(current === 2 ? '/' : `/?page=${current - 1}`)"
           class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="prev"
           :to="current === 2 ? '/' : `/?page=${current - 1}`"
@@ -94,7 +91,6 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="current < totalPages"
-          v-foresight="prefetchLink(`/?page=${current + 1}`)"
           class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="next"
           :to="`/?page=${current + 1}`"

@@ -3,7 +3,7 @@ import { KeyRound, RefreshCw, Trash2 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref } from "vue";
 import type { AdminPasskeyItem } from "#shared/contracts";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,

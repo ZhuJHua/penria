@@ -3,12 +3,10 @@ import {
   flattenCategoryTree,
   fromDatetimeLocal,
   generateShortIdSlug,
-  isSafeLinkUrl,
   isScheduledTime,
-  isValidSlug,
-  isValidTaxonomySlug,
   toDatetimeLocal,
 } from "~/utils/format";
+import { isSafeLinkUrl, isValidSlug, isValidTaxonomySlug } from "~/utils/validation";
 import { draftProtection, protectionChanged } from "./post-protection";
 
 describe("post-protection", () => {

@@ -3,7 +3,7 @@ import "~/assets/css/prose.css";
 import { Lock, Pin, RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";
-import { formatIsoDate, t } from "#shared/i18n";
+import { formatIsoDate, t } from "#shared/i18n/admin";
 import type { Moment } from "#shared/schema";
 import { Button, ConfirmDialog, FeedbackNote, Icon, PagerLabel } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";

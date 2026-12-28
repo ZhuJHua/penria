@@ -1,4 +1,5 @@
 import { defineMiddleware, type H3Event, toResponse } from "nitro/h3";
+import { compressResponse } from "../http/compression";
 import { prepareBoundedRequest } from "../http/request";
 import { duringRequest, getHost } from "../http/runtime";
 import { checkApiWriteCsrf, pageRedirect, secureResponse } from "../http/security";
@@ -75,7 +76,7 @@ export const securityMiddleware = defineMiddleware(async (event, next) => {
   });
 
   if (unhandled) return undefined;
-  return secureResponse(response, pathname, https);
+  return compressResponse(event.req, secureResponse(response, pathname, https), pathname);
 });
 
 export default securityMiddleware;

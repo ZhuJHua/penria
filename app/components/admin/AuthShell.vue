@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import { LocaleToggle, ThemeToggle } from "~/components/ui";
 import { useStickyHeaderMetrics } from "~/composables/useInkIndicator";
 import { useSiteStore } from "~/stores/site";

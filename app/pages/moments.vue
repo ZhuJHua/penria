@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
-import { vForesight } from "@foresightjs/vue";
 import { Lock, X } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { PublicMomentsResponse } from "#shared/contracts";
@@ -15,7 +14,6 @@ definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true }
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());
-const { prefetchLink } = usePublicPrefetch();
 const requestFetch = useRequestFetch();
 
 const queryParams = computed(() => {
@@ -111,7 +109,6 @@ usePublicHead(() => ({
       >
         <NuxtLink
           v-if="activeTag"
-          v-foresight="prefetchLink('/moments', 4)"
           class="inline-flex flex-wrap items-center gap-1.5 py-1 no-underline transition-colors duration-160 ease-ink hover:text-ink"
           to="/moments"
           :aria-label="t(locale, 'clearTag')"
@@ -123,7 +120,6 @@ usePublicHead(() => ({
           <NuxtLink
             v-for="name in tags"
             :key="name"
-            v-foresight="prefetchLink(buildHref(1, name), 4)"
             class="py-1 no-underline transition-colors duration-160 ease-ink hover:text-ink"
             :to="buildHref(1, name)"
           >
@@ -182,7 +178,6 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="current > 1"
-          v-foresight="prefetchLink(buildHref(current - 1, activeTag))"
           class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="prev"
           :to="buildHref(current - 1, activeTag)"
@@ -196,7 +191,6 @@ usePublicHead(() => ({
       <span>
         <NuxtLink
           v-if="hasNext"
-          v-foresight="prefetchLink(buildHref(current + 1, activeTag))"
           class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           rel="next"
           :to="buildHref(current + 1, activeTag)"

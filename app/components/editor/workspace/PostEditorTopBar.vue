@@ -13,7 +13,7 @@ import {
   Undo2,
 } from "@lucide/vue";
 import { computed } from "vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import {
   ActionMenu,
   type ActionMenuEntry,

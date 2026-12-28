@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import type { CategorySummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
 
@@ -7,8 +6,6 @@ defineProps<{
   locale: Locale;
   items: readonly CategorySummary[];
 }>();
-
-const { prefetchLink } = usePublicPrefetch();
 </script>
 
 <template>
@@ -17,7 +14,6 @@ const { prefetchLink } = usePublicPrefetch();
     :aria-label="t(locale, 'breadcrumbLabel')"
   >
     <NuxtLink
-      v-foresight="prefetchLink('/', 4)"
       class="no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
       to="/"
     >
@@ -26,7 +22,6 @@ const { prefetchLink } = usePublicPrefetch();
     <template v-for="item in items" :key="item.id">
       <span aria-hidden="true">/</span>
       <NuxtLink
-        v-foresight="prefetchLink(`/categories/${encodeURIComponent(item.slug)}`, 4)"
         class="no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
         :to="`/categories/${encodeURIComponent(item.slug)}`"
       >

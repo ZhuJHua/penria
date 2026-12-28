@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import { storeToRefs } from "pinia";
 import type { PublicPostResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t, tf } from "#shared/i18n";
@@ -19,7 +18,6 @@ definePageMeta({ layout: "public", viewTransition: true });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
-const { prefetchLink } = usePublicPrefetch();
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -36,7 +34,7 @@ const { data, error, refresh } = await useAsyncData<PublicPostResponse>(
   {
     watch: [slug, previewMode],
     getCachedData: (key, app, ctx) =>
-      previewMode.value || (ctx.cause !== "initial" && ctx.cause !== "watch")
+      previewMode.value || ctx.cause !== "initial"
         ? undefined
         : (app.payload.data[key] ?? app.static.data[key]),
   },
@@ -110,10 +108,7 @@ watch(livePostId, (nextId, prevId) => {
   }
 });
 
-const KatexStyles = defineAsyncComponent({
-  loader: () => import("~/components/public/KatexStyles.vue"),
-  suspensible: false,
-});
+const KatexStyles = defineAsyncComponent(() => import("~/components/public/KatexStyles.vue"));
 const UnlockCard = defineAsyncComponent(() => import("~/components/public/UnlockCard.vue"));
 
 usePublicHead(() => {
@@ -216,9 +211,6 @@ async function handleUnlocked() {
         <div :class="!readable.post.neighbors.prev && 'hidden sm:block'">
           <NuxtLink
             v-if="readable.post.neighbors.prev"
-            v-foresight="
-              prefetchLink(`/posts/${encodeURIComponent(readable.post.neighbors.prev.slug)}`, 12)
-            "
             class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.prev.slug)}`"
           >
@@ -243,9 +235,6 @@ async function handleUnlocked() {
         >
           <NuxtLink
             v-if="readable.post.neighbors.next"
-            v-foresight="
-              prefetchLink(`/posts/${encodeURIComponent(readable.post.neighbors.next.slug)}`, 12)
-            "
             class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.next.slug)}`"
           >

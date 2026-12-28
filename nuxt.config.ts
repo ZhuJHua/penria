@@ -49,6 +49,7 @@ export default defineNuxtConfig({
     plugins: [tailwindcss()],
   },
   nitro: {
+    compressPublicAssets: { gzip: true, brotli: true },
     traceDeps: ["sharp", "cn-font-split", "koffi", "pg", "shiki"],
     rolldownConfig: {
       external: [

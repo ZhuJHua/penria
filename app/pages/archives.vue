@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import { Lock } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { PublicArchivesResponse } from "#shared/contracts";
@@ -12,7 +11,6 @@ import { morphingPostSlug } from "~/utils/post-morph";
 definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const { locale } = storeToRefs(useSiteStore());
-const { prefetchLink } = usePublicPrefetch();
 const requestFetch = useRequestFetch();
 
 const { data, error, refresh } = await useAsyncData<PublicArchivesResponse>(
@@ -80,7 +78,6 @@ usePublicHead(() => ({ title: title.value }));
               class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
             >
               <NuxtLink
-                v-foresight="prefetchLink(`/posts/${encodeURIComponent(post.slug)}`, 4)"
                 class="w-fit font-serif font-reading-semibold text-[19px] leading-[1.45] [overflow-wrap:anywhere]"
                 :class="morphingPostSlug === post.slug && 'vt-post-title'"
                 :to="`/posts/${encodeURIComponent(post.slug)}`"

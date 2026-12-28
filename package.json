@@ -26,7 +26,6 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.32",
     "@better-auth/passkey": "^1.7.32",
-    "@foresightjs/vue": "^5.0.0",
     "@lucide/vue": "^1.96.0",
     "@pinia/nuxt": "^1.0.4",
     "@tailwindcss/vite": "^4.3.5",
@@ -45,7 +44,6 @@
     "clsx": "^2.1.1",
     "cn-font-split": "^8.0.0",
     "drizzle-orm": "1.0.0-rc.6",
-    "js.foresight": "^5.0.0",
     "katex": "^0.19.2",
     "mermaid": "^12.4.1",
     "minisearch": "^7.3.0",

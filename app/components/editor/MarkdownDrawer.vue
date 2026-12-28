@@ -3,7 +3,7 @@ import { Copy, Download, FileUp } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { docToMarkdown, markdownToPenriaDoc } from "#shared/editor/markdown";
 import { countDocWords, normalizePenriaDoc } from "#shared/editor/tiptap";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import { Button, Dialog, Field, SegmentedControl, type SegmentedOption } from "~/components/ui";
 import { copyToClipboard } from "~/utils/format";

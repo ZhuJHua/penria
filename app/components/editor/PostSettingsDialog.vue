@@ -2,7 +2,7 @@
 import { Image as ImageIcon, Plus, RefreshCw, Upload } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, CategoryTreeNode, MediaSummary, TagSummary } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import type { PostVisibility } from "#shared/schema";
 import {
   Button,

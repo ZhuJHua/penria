@@ -2,7 +2,7 @@
 import { RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, ref, watch } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import type { PageDto } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { EDITOR_UI } from "~/components/editor/editor-helpers";

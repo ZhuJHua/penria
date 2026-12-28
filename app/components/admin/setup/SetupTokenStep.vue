@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Copy, Eye, EyeOff } from "@lucide/vue";
 import { computed, ref } from "vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { Button, Field, FieldLine, FormGroup, getFieldDescribedBy, Icon } from "~/components/ui";
 import { useToastStore } from "~/stores/toast";
 import { copyToClipboard } from "../format";

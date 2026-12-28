@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import type { SiteSettings, UpdateSiteSettingsInput } from "#shared/schema";
 import { Button, Checkline, FeedbackNote, Field, getFieldDescribedBy } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";

@@ -1,5 +1,5 @@
 import type { AdminCommentDTO } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 
 export type CommentStatusTab = AdminCommentDTO["status"];

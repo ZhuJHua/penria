@@ -2,7 +2,7 @@
 import { ExternalLink } from "@lucide/vue";
 import { ref, watch } from "vue";
 import type { MediaSummary, PreviewResponse } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import { Dialog, FeedbackNote, LinkButton } from "~/components/ui";
 import { AdminApiError, adminApi } from "~/utils/admin-api";

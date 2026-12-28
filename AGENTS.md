@@ -8,14 +8,14 @@ Single-repository Nuxt 4 (Vue 3 + Nitro v3 + Vite 8 + Tailwind CSS v4) applicati
   - `shared/schema/`: pure TypeScript + Zod 4 schemas. Zero DB, DOM, Vue, or Nitro imports.
   - `shared/contracts/`: single source of truth for wire DTOs shared between Nitro HTTP handlers and Nuxt `app/`.
   - `shared/editor/`: `schema/`, `markdown/`, and `tiptap/` (pure framework-agnostic Tiptap schema/doc helpers; browser NodeViews live in `app/lib/editor/`).
-  - `shared/i18n/` & `shared/lib/`: isomorphic pure helpers (zero DOM/Window) and locale dictionaries.
+  - `shared/i18n/` & `shared/lib/`: isomorphic pure helpers (zero DOM/Window) and locale dictionaries. Admin, setup, and editor copy lives in `*.admin.json` and is read through `#shared/i18n/admin`; public code imports `#shared/i18n` only.
 - `server/` (Nitro v3 server runtime, never imported by `app/`):
   - `server/renderer/`: Shiki + KaTeX + sanitize-html server-only rendering pipeline.
   - `server/core/`: Drizzle SQLite + PostgreSQL dual drivers, Better Auth (2FA + Passkey), cache/search/storage providers, domain services, SSRF-safe setup host & probes. Database access goes through `Repository` interfaces.
   - `server/http/`, `server/middleware/`, `server/plugins/`, `server/api/`, `server/routes/`: Web-standard `Request`/`Response` HTTP handlers, security middleware (trusted IP, bounded body limits, default-enforced CSRF, redirects, security/cache headers), CSP nonce `render:html` plugin, and API/feed routes.
 - `app/` (Vue 3 + Nuxt 4 UI):
   - Never imports `server/`. Data flows through Nitro `/api/*` endpoints (`useRequestFetch` / `useAsyncData` / `$fetch`).
-  - Public pages (`app/pages/` outside `admin/` and `setup.vue`), `app/app.vue`, `app/error.vue`, `app/layouts/public.vue`, `app/components/{public,ui}/`, `app/composables/`, and `app/utils/` must never import `@tiptap/*`, `shiki`, or `~/lib/editor`.
+  - Public pages (`app/pages/` outside `admin/` and `setup.vue`), `app/app.vue`, `app/error.vue`, `app/layouts/public.vue`, `app/components/{public,ui}/`, `app/composables/`, and `app/utils/` must never import `@tiptap/*`, `shiki`, or `~/lib/editor`. Public chunks must also stay free of Zod: import `#shared/schema` there as types only.
 
 ## Code Style & Taste
 

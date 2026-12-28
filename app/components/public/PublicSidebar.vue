@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vForesight } from "@foresightjs/vue";
 import { Archive, ArrowUpRight, BookOpen, Sparkles } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import {
@@ -41,7 +40,6 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const siteStore = useSiteStore();
-const { prefetchLink } = usePublicPrefetch();
 siteStore.ensureReferenceTime();
 const { referenceTime, effectiveMotif, motifGreeting, motifGreetingDismissed } =
   storeToRefs(siteStore);
@@ -170,7 +168,6 @@ const modeBtnClass =
       <header class="shrink-0">
         <div class="flex min-w-0 items-center gap-1.5">
           <NuxtLink
-            v-foresight="prefetchLink('/')"
             to="/"
             class="block min-w-0 font-serif font-reading-semibold text-[24px] leading-none tracking-tight text-ink no-underline [overflow-wrap:anywhere] transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
           >
@@ -245,7 +242,6 @@ const modeBtnClass =
           <NuxtLink
             v-for="item in primaryItems"
             :key="item.href"
-            v-foresight="prefetchLink(item.href)"
             :to="item.href"
             :aria-current="item.exact ? 'page' : undefined"
             :class="[
@@ -303,7 +299,6 @@ const modeBtnClass =
             <NuxtLink
               v-for="tag in visibleTags"
               :key="tag.id"
-              v-foresight="prefetchLink(`/tags/${encodeURIComponent(tag.slug)}`, 4)"
               :aria-current="
                 normalizedPath === `/tags/${encodeURIComponent(tag.slug)}` ? 'page' : undefined
               "
@@ -350,7 +345,6 @@ const modeBtnClass =
             <template v-for="(pg, index) in navigation.pages" :key="pg.slug">
               <span v-if="index > 0" class="text-sand-9" aria-hidden="true">·</span>
               <NuxtLink
-                v-foresight="prefetchLink(`/${pg.slug}`, 4)"
                 :to="`/${pg.slug}`"
                 :aria-current="normalizedPath === `/${pg.slug}` ? 'page' : undefined"
                 :class="[

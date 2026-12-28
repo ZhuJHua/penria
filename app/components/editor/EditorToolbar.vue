@@ -34,7 +34,7 @@ import {
 import type { Editor } from "@tiptap/core";
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { Button } from "~/components/ui";
 import { computeFloatingPosition } from "~/utils/floating";
 import { EDITOR_UI } from "./editor-helpers";

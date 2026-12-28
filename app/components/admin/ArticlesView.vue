@@ -20,7 +20,7 @@ import type {
   CategorySummary,
   CategoryTreeNode,
 } from "#shared/contracts";
-import { formatIsoDate, t, tf } from "#shared/i18n";
+import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import {
   ActionMenu,
   type ActionMenuEntry,

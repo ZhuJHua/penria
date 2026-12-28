@@ -16,7 +16,7 @@ import {
 } from "vue";
 import { docToMarkdown } from "#shared/editor/markdown";
 import { EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import {
   type PageDto,
   type PageStatus,

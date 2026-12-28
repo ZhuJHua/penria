@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Copy } from "@lucide/vue";
 import { storeToRefs } from "pinia";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import { Button, Checkline, FeedbackNote, Icon } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 

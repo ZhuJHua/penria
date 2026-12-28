@@ -3,7 +3,7 @@ import { Check, ChevronRight, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
-import { formatIsoDate, t, tf } from "#shared/i18n";
+import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import {
   ActionMenu,
   type ActionMenuEntry,

@@ -8,7 +8,7 @@ import type {
   CategoryTreeNode,
   TagSummary,
 } from "#shared/contracts";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { EDITOR_UI } from "~/components/editor/editor-helpers";
 import PostEditorWorkspace from "~/components/editor/PostEditorWorkspace.vue";

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import SettingsView from "~/components/admin/SettingsView.vue";
 import { useSiteStore } from "~/stores/site";
 
