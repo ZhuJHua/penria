@@ -2,6 +2,31 @@
 
 All notable changes to Penria are documented in this file.
 
+## [0.4.0] - 2026-12-28
+
+### Bug Fixes
+
+- **ui**: Remove duplicate nested category leaf indentation and tighten compact sidebar row height
+- **ui**: Release `morphingPostSlug` when reduced motion or UA swipe-back skips View Transitions
+
+### Refactor
+
+- **core**: Remove Redis and simplify server internals ([#21](https://github.com/ZhuJHua/penria/pull/21))
+
+### Styling
+
+- **ui**: Add public page transitions and refine reading motion ([#22](https://github.com/ZhuJHua/penria/pull/22))
+- **ui**: Widen public reading stream and admin workspace containers ([#19](https://github.com/ZhuJHua/penria/pull/19))
+
+### Miscellaneous
+
+- **deps**: Upgrade dependencies and migrate to `@lucide/vue` ([#20](https://github.com/ZhuJHua/penria/pull/20))
+
+### Upgrade Notes
+
+- **Redis removed ([#21](https://github.com/ZhuJHua/penria/pull/21))**: Existing `cache` YAML sections and `PENRIA_CACHE_*` / `PENRIA_REDIS_KEY_PREFIX` env vars are ignored with a one-time startup notice so legacy configs still boot. Sessions stored in Redis are not migrated (sign in again; unexpired database sessions created before Redis was enabled become usable again—revoke them once more if previously revoked while on Redis).
+- **Feeds ([#21](https://github.com/ZhuJHua/penria/pull/21))**: RSS and Atom feeds now return the latest 20 posts in chronological order (pinned posts no longer come first; the sitemap still lists all posts).
+
 ## [0.3.1] - 2026-12-25
 
 ### Performance
