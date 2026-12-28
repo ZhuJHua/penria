@@ -84,6 +84,11 @@ export function startNavigationRequest(
   return navigation?.data;
 }
 
+/** Forgets a request whose page will not open, so a later click starts afresh. */
+export function dropNavigationRequest() {
+  navigation = undefined;
+}
+
 /** Hands the response, or its failure, to the opened page once; later refreshes hit the network. */
 export function takeNavigationRequest(key: string): Promise<unknown> | undefined {
   if (navigation?.key !== key) return undefined;

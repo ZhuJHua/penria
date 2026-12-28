@@ -18,6 +18,8 @@ function isPostTitleVisible(slug: string, scrollTop: number): boolean {
 export default defineNuxtPlugin({
   // Runs before Nuxt's own page:finish hook, which lets the browser capture the new page.
   enforce: "pre",
+  // Its guard must see whether navigation-data found the navigation superseded.
+  dependsOn: ["navigation-data"],
   setup(nuxtApp) {
     if (!document.startViewTransition) return;
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  dropNavigationRequest,
   postRequest,
   resolvePublicRequest,
   startNavigationRequest,
@@ -52,6 +53,17 @@ describe("navigation request", () => {
   it("hands failures over instead of requesting again", async () => {
     startNavigationRequest(postRequest("a"), () => Promise.reject(new Error("404")));
     await expect(takeNavigationRequest("public-post-a")).rejects.toThrow("404");
+  });
+
+  it("starts afresh after a cancelled navigation left a failure behind", async () => {
+    startNavigationRequest(postRequest("a"), () => Promise.reject(new Error("502")))?.catch(
+      () => {},
+    );
+    dropNavigationRequest();
+    await expect(
+      startNavigationRequest(postRequest("a"), () => Promise.resolve("a")),
+    ).resolves.toBe("a");
+    dropNavigationRequest();
   });
 
   it("drops the previous request when another navigation starts", () => {

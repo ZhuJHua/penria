@@ -3,13 +3,18 @@ import {
   NavigationFailureType,
   type RouteLocationNormalized,
 } from "vue-router";
-import { resolvePublicRequest, startNavigationRequest } from "~/utils/public-request";
+import {
+  dropNavigationRequest,
+  resolvePublicRequest,
+  startNavigationRequest,
+} from "~/utils/public-request";
 
 /**
  * Loads a page's data alongside its chunks, and holds the navigation until both are ready. The current
  * page stays interactive meanwhile, instead of being frozen by the view transition.
  */
 export default defineNuxtPlugin({
+  name: "navigation-data",
   // Registers its guards before those that start the view transition.
   enforce: "pre",
   setup(nuxtApp) {
@@ -36,7 +41,9 @@ export default defineNuxtPlugin({
 
     router.afterEach((to, _from, failure) => {
       // Clicking a link to the current page cancels the pending navigation without running guards.
-      if (isNavigationFailure(failure, NavigationFailureType.duplicated)) latest = to;
+      if (!isNavigationFailure(failure, NavigationFailureType.duplicated)) return;
+      latest = to;
+      dropNavigationRequest();
     });
 
     router.beforeResolve(async (to) => {
