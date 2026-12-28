@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Eye, EyeOff, Lock } from "lucide-vue-next";
+import { Eye, EyeOff, Lock } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import { unlockMessage } from "#shared/lib/unlock-message";
 
@@ -56,7 +56,7 @@ async function handleSubmit() {
     <p
       class="flex flex-wrap items-center gap-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
     >
-      <Lock :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
+      <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
       {{ t(locale, "protectedPost") }}
     </p>
     <h1
@@ -88,14 +88,8 @@ async function handleSubmit() {
           :aria-pressed="showPassword"
           @click="showPassword = !showPassword"
         >
-          <EyeOff
-            v-if="showPassword"
-            :size="16"
-            :stroke-width="1.65"
-            class="size-4 shrink-0"
-            aria-hidden="true"
-          />
-          <Eye v-else :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
+          <EyeOff v-if="showPassword" :size="16" class="size-4 shrink-0" aria-hidden="true" />
+          <Eye v-else :size="16" class="size-4 shrink-0" aria-hidden="true" />
         </button>
       </div>
       <button

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, ChevronRight, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "lucide-vue-next";
+import { Check, ChevronRight, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";

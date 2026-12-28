@@ -232,7 +232,7 @@ function loadSfc(filename: string): vue.Component {
         return pinia;
       case "class-variance-authority":
         return cva;
-      case "lucide-vue-next":
+      case "@lucide/vue":
         return { __esModule: true, X: StubIcon };
       case "#shared/i18n":
         return sharedI18n;

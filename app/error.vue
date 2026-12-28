@@ -1,16 +1,20 @@
 <script setup lang="ts">
+import { setLucideProps } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { NuxtError } from "#app";
 import { parseLocale, t } from "#shared/i18n";
 import { LOCALE_COOKIE } from "#shared/lib/site";
 import { parseThemePreference, THEME_COOKIE } from "#shared/lib/theme";
 import PublicFrame from "~/components/public/PublicFrame.vue";
+import { ICON_STROKE_WIDTH } from "~/components/ui/field-utils";
 import { useSiteHead } from "~/composables/useSiteHead";
 import { useSiteStore } from "~/stores/site";
 
 const props = defineProps<{
   error: NuxtError;
 }>();
+
+setLucideProps({ strokeWidth: ICON_STROKE_WIDTH });
 
 const siteStore = useSiteStore();
 const localeCookie = useCookie(LOCALE_COOKIE).value;

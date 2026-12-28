@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, Copy, Upload } from "lucide-vue-next";
+import { ChevronRight, Copy, Upload } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n";

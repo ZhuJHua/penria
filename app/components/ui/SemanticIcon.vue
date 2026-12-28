@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "@lucide/vue";
 import type { ClassValue } from "clsx";
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-vue-next";
 import { type Component, computed } from "vue";
 import type { FeedbackTone } from "~/stores/toast";
 import Icon from "./Icon.vue";

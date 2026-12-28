@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowUpRight, Menu, Search } from "lucide-vue-next";
+import { ArrowLeft, ArrowUpRight, Menu, Search } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import { msUntilNextMotifDay } from "#shared/lib/motif";

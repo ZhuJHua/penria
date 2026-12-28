@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronRight } from "lucide-vue-next";
+import { ArrowLeft, ChevronRight } from "@lucide/vue";
 import { ref } from "vue";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { OpenSetupState } from "#shared/schema";

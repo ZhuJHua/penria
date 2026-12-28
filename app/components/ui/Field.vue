@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Eye, EyeOff, X } from "@lucide/vue";
 import type { ClassValue } from "clsx";
-import { Eye, EyeOff, X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { cloneVNode, computed, h, ref, type Slots, useId, useSlots, vModelText } from "vue";
 import { t } from "#shared/i18n";

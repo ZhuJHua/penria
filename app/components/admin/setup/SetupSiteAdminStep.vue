@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft } from "lucide-vue-next";
+import { ArrowLeft } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import { Button, Field, FormGroup, getFieldDescribedBy, Icon } from "~/components/ui";
 import type { SiteFormState } from "../setup-helpers";

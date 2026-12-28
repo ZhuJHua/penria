@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ExternalLink } from "lucide-vue-next";
+import { ExternalLink } from "@lucide/vue";
 import { ref, watch } from "vue";
 import type { MediaSummary, PreviewResponse } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
@@ -160,7 +160,7 @@ watch(
           target="_blank"
           rel="noopener noreferrer"
         >
-          <ExternalLink :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <ExternalLink :size="14" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorViewPublished") }}
         </LinkButton>
       </div>

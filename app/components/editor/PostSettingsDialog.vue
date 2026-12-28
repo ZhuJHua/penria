@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Image as ImageIcon, Plus, RefreshCw, Upload } from "lucide-vue-next";
+import { Image as ImageIcon, Plus, RefreshCw, Upload } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, CategoryTreeNode, MediaSummary, TagSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
@@ -420,7 +420,7 @@ defineExpose({ focusSlug });
                 :disabled="tagBusy || !newTagName.trim()"
                 @click="void handleCreateInlineTag()"
               >
-                <Plus :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                <Plus :size="14" class="shrink-0" aria-hidden="true" />
                 {{ t(locale, "add") }}
               </Button>
             </FieldLine>
@@ -460,7 +460,7 @@ defineExpose({ focusSlug });
               "
             >
             <Button @click="emit('change', { slug: generateShortIdSlug() })">
-              <RefreshCw :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+              <RefreshCw :size="14" class="shrink-0" aria-hidden="true" />
               {{ t(locale, "editorMetaRandomSlug") }}
             </Button>
           </FieldLine>
@@ -500,7 +500,7 @@ defineExpose({ focusSlug });
                 </option>
               </select>
               <Button @click="emit('pickCoverFromLibrary')">
-                <ImageIcon :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+                <ImageIcon :size="14" class="shrink-0" aria-hidden="true" />
                 {{ t(locale, "navMedia") }}
               </Button>
             </FieldLine>
@@ -508,7 +508,7 @@ defineExpose({ focusSlug });
 
           <div class="flex flex-wrap items-center gap-2">
             <Button :disabled="coverBusy" @click="coverFileInputRef?.click()">
-              <Upload :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+              <Upload :size="14" class="shrink-0" aria-hidden="true" />
               {{ coverBusy ? t(locale, "saving") : t(locale, "editorMetaCoverUpload") }}
             </Button>
             <input

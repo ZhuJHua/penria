@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy } from "lucide-vue-next";
+import { Copy } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import { Button, FeedbackNote } from "~/components/ui";
 import { EDITOR_UI } from "../editor-helpers";
@@ -27,7 +27,7 @@ const emit = defineEmits<{
         {{ t(locale, "editorConflictLoadServer") }}
       </Button>
       <Button :disabled="actionBusy" @click="emit('copyLocal')">
-        <Copy :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <Copy :size="14" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "editorConflictCopyMine") }}
       </Button>
       <Button tone="error" :disabled="actionBusy" @click="emit('resolve')">

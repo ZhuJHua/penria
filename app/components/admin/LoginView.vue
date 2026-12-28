@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, KeyRound } from "lucide-vue-next";
+import { ArrowLeft, KeyRound } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n";

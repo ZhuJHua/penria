@@ -198,7 +198,7 @@ function loadActionMenu(): vue.Component {
         return vue;
       case "class-variance-authority":
         return cva;
-      case "lucide-vue-next":
+      case "@lucide/vue":
         return { __esModule: true, MoreHorizontal: StubIcon };
       case "~/utils/floating":
         return floating;

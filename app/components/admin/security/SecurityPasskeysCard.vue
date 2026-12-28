@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, RefreshCw, Trash2 } from "lucide-vue-next";
+import { KeyRound, RefreshCw, Trash2 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref } from "vue";
 import type { AdminPasskeyItem } from "#shared/contracts";

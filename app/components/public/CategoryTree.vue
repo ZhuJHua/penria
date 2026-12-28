@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight } from "lucide-vue-next";
+import { ChevronRight } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t } from "#shared/i18n";
@@ -86,7 +86,6 @@ function toggleExpanded(id: string) {
           >
             <ChevronRight
               :size="14"
-              :stroke-width="1.65"
               :class="[
                 'size-3.5 shrink-0 transition-transform duration-160 ease-ink',
                 isExpanded(entry.node.id) && 'rotate-90',

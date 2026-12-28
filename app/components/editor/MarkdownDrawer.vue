@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, Download, FileUp } from "lucide-vue-next";
+import { Copy, Download, FileUp } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { docToMarkdown, markdownToPenriaDoc } from "#shared/editor/markdown";
 import { countDocWords, normalizePenriaDoc } from "#shared/editor/tiptap";
@@ -161,11 +161,11 @@ function handleApplyImport() {
 
         <div class="flex flex-wrap items-center gap-2">
           <Button variant="primary" @click="void handleCopy()">
-            <Copy :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <Copy :size="14" class="shrink-0" aria-hidden="true" />
             {{ copied ? t(locale, "copied") : t(locale, "copy") }}
           </Button>
           <Button @click="handleDownload">
-            <Download :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <Download :size="14" class="shrink-0" aria-hidden="true" />
             {{ isZh ? "下载 .md" : "Download .md" }}
           </Button>
         </div>
@@ -174,7 +174,7 @@ function handleApplyImport() {
       <template v-else>
         <div class="flex flex-wrap items-center gap-2">
           <Button :disabled="disabled" @click="fileInputRef?.click()">
-            <FileUp :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <FileUp :size="14" class="shrink-0" aria-hidden="true" />
             {{ isZh ? "选择 .md 文件" : "Choose .md file" }}
           </Button>
           <input

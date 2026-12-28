@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Lock } from "lucide-vue-next";
+import { Lock } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { PublicPostSummary } from "#shared/contracts";
 import { detectTextLang, formatIsoDate, type Locale, t } from "#shared/i18n";
@@ -50,7 +50,7 @@ const { effectiveMotif } = storeToRefs(useSiteStore());
             :aria-label="t(locale, 'protectedPost')"
             role="img"
           >
-            <Lock :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
+            <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
           </span>
           {{ post.title || t(locale, "untitled") }}
         </NuxtLink>

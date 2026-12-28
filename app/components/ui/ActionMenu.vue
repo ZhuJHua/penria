@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { MoreHorizontal } from "@lucide/vue";
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
-import { MoreHorizontal } from "lucide-vue-next";
 import { type Component, computed, nextTick, ref, useId, watch } from "vue";
 import { computeFloatingPosition } from "~/utils/floating";
 import { buttonVariants } from "./Button.vue";

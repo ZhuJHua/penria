@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "lucide-vue-next";
+import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "@lucide/vue";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { ThemePreference } from "#shared/lib/theme";
 
@@ -48,7 +48,7 @@ const nextLangAriaLabel = computed(() =>
 
 const isTouch = computed(() => props.size === "touch");
 const iconSize = computed(() => (isTouch.value ? 20 : 15));
-const iconStroke = computed(() => (isTouch.value ? 1.75 : 1.65));
+const iconStroke = computed(() => (isTouch.value ? 1.75 : undefined));
 
 const containerClass = computed(() =>
   isTouch.value

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Globe } from "@lucide/vue";
 import type { ClassValue } from "clsx";
-import { Globe } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t } from "#shared/i18n";

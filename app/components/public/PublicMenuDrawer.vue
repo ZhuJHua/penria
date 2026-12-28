@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, BookOpen, FileText, Sparkles, X } from "lucide-vue-next";
+import { Archive, BookOpen, FileText, Sparkles, X } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
 import type { ThemePreference } from "#shared/lib/theme";
@@ -254,7 +254,6 @@ defineExpose({ closeAndRun: requestClose });
                 <component
                   :is="item.icon"
                   :size="17"
-                  :stroke-width="1.65"
                   class="shrink-0 opacity-75"
                   aria-hidden="true"
                 />
@@ -286,12 +285,7 @@ defineExpose({ closeAndRun: requestClose });
                 ]"
                 @click="requestClose()"
               >
-                <FileText
-                  :size="16"
-                  :stroke-width="1.65"
-                  class="shrink-0 opacity-65"
-                  aria-hidden="true"
-                />
+                <FileText :size="16" class="shrink-0 opacity-65" aria-hidden="true" />
                 <span class="truncate">{{ pg.title }}</span>
               </NuxtLink>
             </div>

@@ -18,8 +18,7 @@ import {
 } from "../schema";
 
 export type PgExecutor =
-  | PenriaPostgresDatabase
-  | Parameters<Parameters<PenriaPostgresDatabase["transaction"]>[0]>[0];
+  PenriaPostgresDatabase | Parameters<Parameters<PenriaPostgresDatabase["transaction"]>[0]>[0];
 
 // Always acquire advisory locks in ascending ID order to avoid deadlocks.
 export const LOCK_POST_SEQ = 7015201;

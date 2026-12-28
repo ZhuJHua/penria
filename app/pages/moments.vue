@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
-import { Lock, X } from "lucide-vue-next";
+import { Lock, X } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { PublicMomentsResponse } from "#shared/contracts";
 import { formatIsoDate, t } from "#shared/i18n";
@@ -113,7 +113,7 @@ usePublicHead(() => ({
           :aria-label="t(locale, 'clearTag')"
         >
           #{{ activeTag }}
-          <X :size="15" :stroke-width="1.65" class="size-[15px] shrink-0" aria-hidden="true" />
+          <X :size="15" class="size-[15px] shrink-0" aria-hidden="true" />
         </NuxtLink>
         <template v-else>
           <NuxtLink
@@ -149,7 +149,7 @@ usePublicHead(() => ({
           v-if="note.visibility === 'private'"
           class="inline-flex flex-wrap items-center gap-1.5"
         >
-          <Lock :size="14" :stroke-width="1.65" class="size-3.5 shrink-0" aria-hidden="true" />
+          <Lock :size="14" class="size-3.5 shrink-0" aria-hidden="true" />
           {{ t(locale, "visibilityPrivate") }}
         </span>
       </header>
