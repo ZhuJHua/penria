@@ -4,7 +4,7 @@ import type { PublicTagDetailResponse } from "#shared/contracts";
 import PostStream from "~/components/public/PostStream.vue";
 import { useSiteStore } from "~/stores/site";
 
-definePageMeta({ layout: "public", publicRail: "sidebar" });
+definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());

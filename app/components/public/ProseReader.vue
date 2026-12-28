@@ -76,7 +76,7 @@ function updateMetrics() {
 
   const proseRect = prose.getBoundingClientRect();
   const end = proseRect.bottom + window.scrollY - window.innerHeight;
-  readingProgress.value = end <= 0 ? 1 : Math.min(1, Math.max(0, window.scrollY / end));
+  readingProgress.value = end <= 0 ? 0 : Math.min(1, Math.max(0, window.scrollY / end));
 
   const tocHeight = mobileTocSummaryRef.value?.getBoundingClientRect().height ?? 0;
   document.documentElement.style.setProperty("--toc-bar-height", `${tocHeight}px`);

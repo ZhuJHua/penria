@@ -152,20 +152,12 @@ describe("useSiteStore & useSiteHead", () => {
     expect(store.theme).toBe("system");
   });
 
-  it("cycles theme preferences and emits codeTheme and public-only analytics tags", () => {
+  it("emits codeTheme and public-only analytics tags", () => {
     setActivePinia(createPinia());
     const head = vi.fn();
     vi.stubGlobal("useHead", head);
 
     const store = useSiteStore();
-    expect(store.theme).toBe("system");
-    store.cycleTheme();
-    expect(store.theme).toBe("light");
-    store.cycleTheme();
-    expect(store.theme).toBe("dark");
-    store.cycleTheme();
-    expect(store.theme).toBe("system");
-
     store.applySiteData({
       site: {
         ...DEFAULT_PUBLIC_SITE,

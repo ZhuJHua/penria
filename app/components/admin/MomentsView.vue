@@ -5,7 +5,7 @@ import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";
 import { formatIsoDate, t } from "#shared/i18n";
 import type { Moment } from "#shared/schema";
-import { Button, ConfirmDialog, FeedbackNote, Icon } from "~/components/ui";
+import { Button, ConfirmDialog, FeedbackNote, Icon, PagerLabel } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import MomentComposer from "./MomentComposer.vue";
@@ -252,10 +252,10 @@ async function confirmDeleteMoment() {
         :disabled="Boolean(editing) || busy || loading"
       >
         <Button v-if="page > 1" variant="quiet" @click="page = page - 1">
-          {{ t(locale, "paginationPrev") }}
+          <PagerLabel direction="prev">{{ t(locale, "paginationPrev") }}</PagerLabel>
         </Button>
         <Button v-if="items.length === 20" variant="quiet" @click="page = page + 1">
-          {{ t(locale, "paginationNext") }}
+          <PagerLabel direction="next">{{ t(locale, "paginationNext") }}</PagerLabel>
         </Button>
       </fieldset>
     </template>

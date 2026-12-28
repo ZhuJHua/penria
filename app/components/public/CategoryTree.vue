@@ -38,6 +38,11 @@ const visibleNodes = computed(() =>
     })),
 );
 
+// Leaves reserve the chevron slot so siblings align; a flat top level stays flush with its heading.
+const indentLeaves = computed(
+  () => props.depth > 0 || visibleNodes.value.some((entry) => entry.children.length > 0),
+);
+
 function isExpanded(id: string): boolean {
   return !collapsedIds.value.has(id);
 }
@@ -51,13 +56,14 @@ function toggleExpanded(id: string) {
 </script>
 
 <template>
+  <!-- Nested margins center the guide line under the parent chevron and align text with the parent label. -->
   <ul
     :class="[
       'm-0 list-none font-sans font-ui-regular text-[14px] leading-[1.55]',
       depth > 0
         ? compact
-          ? 'mb-1.5 ml-[5px] border-l border-hairline pl-3.5 md:ml-2.5'
-          : 'ml-[5px] border-l border-hairline pl-[9px] md:ml-2.5 md:pl-3.5'
+          ? 'mb-1.5 ml-[7.5px] border-l border-hairline pl-[17.5px]'
+          : 'ml-[11.5px] border-l border-hairline pl-[23.5px] md:ml-[9.5px] md:pl-[19.5px]'
         : compact
           ? 'flex flex-col p-0'
           : 'p-0',
@@ -152,6 +158,7 @@ function toggleExpanded(id: string) {
                   : 'font-ui-regular text-ink',
               ]
             : 'min-h-11 gap-2 py-2 font-ui-medium md:min-h-[38px] md:py-1.5',
+          indentLeaves && (compact ? 'pl-[26px]' : 'pl-9 md:pl-[30px]'),
         ]"
         :to="entry.href"
         @click="emit('navigate')"

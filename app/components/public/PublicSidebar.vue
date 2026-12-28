@@ -35,7 +35,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   openSearch: [];
-  cycleTheme: [];
   toggleLocale: [];
 }>();
 
@@ -160,7 +159,7 @@ const modeBtnClass =
 <template>
   <aside
     :class="[
-      'hidden min-w-0 lg:sticky lg:top-12 lg:-mx-3.5 lg:max-h-[calc(100dvh-72px)] lg:overflow-y-auto lg:overscroll-contain lg:px-3.5 lg:py-1',
+      'vt-rail hidden min-w-0 lg:sticky lg:top-12 lg:-mx-3.5 lg:max-h-[calc(100dvh-72px)] lg:overflow-y-auto lg:overscroll-contain lg:px-3.5 lg:py-1',
       showToc ? 'lg:flex lg:flex-col lg:gap-5' : 'lg:block',
     ]"
     :aria-label="showToc ? t(locale, 'tocTitle') : t(locale, 'bookmarkIndex')"
@@ -365,7 +364,6 @@ const modeBtnClass =
           :locale="locale"
           :theme="theme"
           @open-search="emit('openSearch')"
-          @cycle-theme="emit('cycleTheme')"
           @toggle-locale="emit('toggleLocale')"
         />
 

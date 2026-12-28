@@ -157,7 +157,11 @@ function bakeSprites(theme: MotifStageTheme, dpr: number) {
 function measureCalmBox() {
   const isProse = Boolean(document.querySelector("#main .penria-prose"));
   const factor = isProse ? 0.18 : 0.24;
-  for (const selector of ["#main [data-public-columns]", "#main .penria-prose", "#main > div"]) {
+  for (const selector of [
+    "#main [data-public-columns]",
+    "#main .penria-prose",
+    "#main > div > div > div",
+  ]) {
     const rect = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
     if (rect && rect.width > 0) {
       calmBox = { left: rect.left, right: rect.right, factor };
@@ -629,7 +633,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     :class="[
-      'motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1500px]:block',
+      'motif-corner vt-motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1500px]:block',
       stageTheme ? 'opacity-85' : 'opacity-0',
     ]"
     aria-hidden="true"
@@ -638,7 +642,7 @@ onBeforeUnmount(() => {
   <canvas
     ref="canvasRef"
     :class="[
-      'pointer-events-none fixed inset-0 z-(--z-ambient) h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
+      'vt-motif-canvas pointer-events-none fixed inset-0 z-(--z-ambient) h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
       canvasReady ? 'opacity-100' : 'opacity-0',
     ]"
     aria-hidden="true"

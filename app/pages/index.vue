@@ -5,10 +5,11 @@ import { t, tf } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
 import PostStream from "~/components/public/PostStream.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
+import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 
-definePageMeta({ layout: "public", publicRail: "sidebar" });
+definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const route = useRoute();
 const { site, locale } = storeToRefs(useSiteStore());
@@ -81,7 +82,7 @@ usePublicHead(() => ({
           rel="prev"
           :to="current === 2 ? '/' : `/?page=${current - 1}`"
         >
-          {{ t(locale, "paginationPrev") }}
+          <PagerLabel direction="prev">{{ t(locale, "paginationPrev") }}</PagerLabel>
         </NuxtLink>
       </span>
       <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
@@ -94,7 +95,7 @@ usePublicHead(() => ({
           rel="next"
           :to="`/?page=${current + 1}`"
         >
-          {{ t(locale, "paginationNext") }}
+          <PagerLabel direction="next">{{ t(locale, "paginationNext") }}</PagerLabel>
         </NuxtLink>
       </span>
     </nav>

@@ -1,0 +1,137 @@
+/* Page transitions, theme reveal, and ink micro-interactions. Imported by app.css. */
+
+/* The rail and seasonal motif hold still while page content crossfades beneath them. */
+:root:not([data-theme-reveal]) {
+  .vt-rail {
+    view-transition-name: rail;
+  }
+
+  .vt-motif-corner {
+    view-transition-name: motif-corner;
+  }
+
+  .vt-motif-canvas {
+    view-transition-name: motif-canvas;
+  }
+
+  .vt-post-title {
+    view-transition-name: post-title;
+  }
+}
+
+::view-transition {
+  background: var(--paper);
+}
+
+::view-transition-old(root) {
+  mix-blend-mode: normal;
+  animation: ink-page-out 100ms var(--ink-exit) both;
+}
+
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: ink-rise 280ms var(--ink-ease) 70ms both;
+}
+
+::view-transition-group(post-title) {
+  animation-duration: 340ms;
+  animation-timing-function: var(--ink-ease);
+}
+
+::view-transition-old(post-title),
+::view-transition-new(post-title) {
+  animation-duration: 160ms;
+}
+
+/* useThemeCycle animates the clip-path of the new snapshot. */
+:root[data-theme-reveal]::view-transition-old(root),
+:root[data-theme-reveal]::view-transition-new(root) {
+  animation: none;
+}
+
+:root[data-theme-reveal],
+:root[data-theme-reveal] * {
+  transition: none;
+}
+
+@keyframes ink-page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  /* The global reduced-motion rule shortens durations but not delays, so opt out entirely. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ink-rise > * {
+      animation: ink-rise 420ms var(--ink-ease) backwards;
+      animation-delay: calc(var(--rise-index) * 45ms);
+    }
+  }
+
+  .like-heart[data-popping] {
+    animation: like-pop 420ms var(--ink-ease);
+  }
+
+  .like-heart[data-popping]::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    animation: like-ring 420ms var(--ink-ease) both;
+  }
+
+  .ink-roll {
+    display: inline-grid;
+    overflow: clip;
+  }
+
+  .ink-roll > * {
+    grid-area: 1 / 1;
+  }
+
+  .ink-roll-enter-active,
+  .ink-roll-leave-active {
+    transition:
+      transform 260ms var(--ink-ease),
+      opacity 260ms var(--ink-ease);
+  }
+
+  .ink-roll-enter-from {
+    opacity: 0;
+    transform: translateY(calc(var(--roll-direction) * 80%));
+  }
+
+  .ink-roll-leave-to {
+    opacity: 0;
+    transform: translateY(calc(var(--roll-direction) * -80%));
+  }
+}
+
+@keyframes ink-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes like-pop {
+  30% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes like-ring {
+  from {
+    opacity: 0.6;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}

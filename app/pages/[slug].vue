@@ -8,7 +8,7 @@ import ProseReader from "~/components/public/ProseReader.vue";
 import { useSiteStore } from "~/stores/site";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 
-definePageMeta({ layout: "public" });
+definePageMeta({ layout: "public", viewTransition: true });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());

@@ -26,7 +26,7 @@ function toTransform({ x, y, w, h }: InkRect): string {
 export function useInkIndicator(
   groupRef: Ref<HTMLElement | null>,
   activeKey: MaybeRefOrGetter<string | number | boolean | null | undefined>,
-  mode: "underline" | "fill" = "underline",
+  mode: "underline" | "fill" | "rail" = "underline",
 ): void {
   let observer: ResizeObserver | null = null;
   let observed: Element | null = null;
@@ -36,7 +36,11 @@ export function useInkIndicator(
     const group = groupRef.value;
     if (!group) return;
 
-    const selected = group.querySelector(':scope > [aria-current], :scope > [aria-pressed="true"]');
+    const selected = group.querySelector(
+      mode === "rail"
+        ? "[aria-current]"
+        : ':scope > [aria-current], :scope > [aria-pressed="true"]',
+    );
     if (selected !== observed) {
       if (observed) observer?.unobserve(observed);
       if (selected) observer?.observe(selected);
@@ -58,7 +62,11 @@ export function useInkIndicator(
     }
 
     const target: InkRect =
-      mode === "fill" ? rect : { x: rect.x, y: rect.y + rect.h - 1, w: rect.w, h: 1 };
+      mode === "fill"
+        ? rect
+        : mode === "rail"
+          ? { x: 0, y: rect.y, w: 1.5, h: rect.h }
+          : { x: rect.x, y: rect.y + rect.h - 1, w: rect.w, h: 1 };
 
     const transform = toTransform(target);
     if (mark && !mark.hidden && lastTransform === transform) return;

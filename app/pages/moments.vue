@@ -5,11 +5,12 @@ import { storeToRefs } from "pinia";
 import type { PublicMomentsResponse } from "#shared/contracts";
 import { formatIsoDate, t } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
+import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 
-definePageMeta({ layout: "public", publicRail: "sidebar" });
+definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());
@@ -181,7 +182,7 @@ usePublicHead(() => ({
           rel="prev"
           :to="buildHref(current - 1, activeTag)"
         >
-          {{ t(locale, "paginationPrev") }}
+          <PagerLabel direction="prev">{{ t(locale, "paginationPrev") }}</PagerLabel>
         </NuxtLink>
       </span>
       <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
@@ -194,7 +195,7 @@ usePublicHead(() => ({
           rel="next"
           :to="buildHref(current + 1, activeTag)"
         >
-          {{ t(locale, "paginationNext") }}
+          <PagerLabel direction="next">{{ t(locale, "paginationNext") }}</PagerLabel>
         </NuxtLink>
       </span>
     </nav>

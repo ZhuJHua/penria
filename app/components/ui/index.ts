@@ -20,6 +20,7 @@ export { getFieldDescribedBy, ICON_STROKE_WIDTH } from "./field-utils";
 export { default as Icon } from "./Icon.vue";
 export { default as LinkButton } from "./LinkButton.vue";
 export { default as LocaleToggle } from "./LocaleToggle.vue";
+export { default as PagerLabel } from "./PagerLabel.vue";
 export { default as SegmentedControl, type SegmentedOption } from "./SegmentedControl.vue";
 export { default as SemanticIcon } from "./SemanticIcon.vue";
 export { default as SemanticStamp } from "./SemanticStamp.vue";

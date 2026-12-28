@@ -16,6 +16,8 @@ export default defineNuxtConfig({
     inlineStyles: false,
   },
   experimental: {
+    // Registers the plugin only; public pages opt in through definePageMeta.
+    viewTransition: true,
     // Work around Nuxt stable-entry (#entry) + Vite 8 __vite__mapDeps CSS hash staleness behind immutable CDNs.
     entryImportMap: false,
     defaults: {
@@ -35,6 +37,7 @@ export default defineNuxtConfig({
     },
   },
   app: {
+    viewTransition: false,
     head: {
       charset: "utf-8",
       viewport: "width=device-width, initial-scale=1, viewport-fit=cover",

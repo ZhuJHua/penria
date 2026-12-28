@@ -24,7 +24,7 @@ const route = useRoute();
 const siteStore = useSiteStore();
 const { site, navigation, sidebar, locale, theme, resolvedTheme, effectiveMotif, motifDensity } =
   storeToRefs(siteStore);
-const { cycleTheme, toggleLocale, refreshReferenceTime } = siteStore;
+const { toggleLocale, refreshReferenceTime } = siteStore;
 useSystemThemeSync();
 
 const MotifStage = defineAsyncComponent(() => import("~/components/public/motif/MotifStage.vue"));
@@ -189,10 +189,10 @@ const mobileIconBtnClass =
     :data-copied="t(locale, 'copied')"
     :data-copy-failed="t(locale, 'copyFailed')"
   >
-    <PublicColumns v-if="isListingPage">
+    <!-- Toggle only the rail: moving the slot would mount the incoming page twice. -->
+    <PublicColumns :rail="isListingPage">
       <slot />
     </PublicColumns>
-    <slot v-else />
   </main>
 
   <footer
@@ -236,7 +236,6 @@ const mobileIconBtnClass =
     :theme="theme"
     @close="drawerOpen = false"
     @open-search="searchModalRef?.open()"
-    @cycle-theme="cycleTheme"
     @toggle-locale="toggleLocale"
   />
   <SearchModal ref="searchModalRef" :locale="locale" />

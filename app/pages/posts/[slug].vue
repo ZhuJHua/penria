@@ -9,11 +9,13 @@ import PostMetadata from "~/components/public/PostMetadata.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import UnlockCard from "~/components/public/UnlockCard.vue";
+import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
+import { morphingPostSlug } from "~/utils/post-morph";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 import { recordArticleView } from "~/utils/visitor";
 
-definePageMeta({ layout: "public" });
+definePageMeta({ layout: "public", viewTransition: true });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
@@ -164,10 +166,11 @@ async function handleUnlocked() {
         <h1
           :lang="detectTextLang(articleTitle, locale)"
           :class="[
-            'mb-3 font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
+            'penria-post-title mb-3 w-fit font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
             detectTextLang(articleTitle, locale) === 'en'
               ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
               : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
+            morphingPostSlug === slug && 'vt-post-title',
           ]"
         >
           {{ articleTitle }}
@@ -208,15 +211,17 @@ async function handleUnlocked() {
         <div :class="!readable.post.neighbors.prev && 'hidden sm:block'">
           <NuxtLink
             v-if="readable.post.neighbors.prev"
-            class="block py-1 no-underline [overflow-wrap:anywhere] hover:underline sm:py-0"
+            class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.prev.slug)}`"
           >
             <span
               class="mb-[3px] block font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
             >
-              {{ t(locale, "adjacentPrev") }}
+              <PagerLabel direction="prev">{{ t(locale, "adjacentPrev") }}</PagerLabel>
             </span>
-            {{ readable.post.neighbors.prev.title || t(locale, "untitled") }}
+            <span class="ink-link">{{
+              readable.post.neighbors.prev.title || t(locale, "untitled")
+            }}</span>
           </NuxtLink>
         </div>
         <div
@@ -230,15 +235,17 @@ async function handleUnlocked() {
         >
           <NuxtLink
             v-if="readable.post.neighbors.next"
-            class="block py-1 no-underline [overflow-wrap:anywhere] hover:underline sm:py-0"
+            class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.next.slug)}`"
           >
             <span
               class="mb-[3px] block font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
             >
-              {{ t(locale, "adjacentNext") }}
+              <PagerLabel direction="next">{{ t(locale, "adjacentNext") }}</PagerLabel>
             </span>
-            {{ readable.post.neighbors.next.title || t(locale, "untitled") }}
+            <span class="ink-link">{{
+              readable.post.neighbors.next.title || t(locale, "untitled")
+            }}</span>
           </NuxtLink>
         </div>
       </nav>

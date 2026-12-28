@@ -26,7 +26,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   close: [];
   openSearch: [];
-  cycleTheme: [];
   toggleLocale: [];
 }>();
 
@@ -330,7 +329,6 @@ defineExpose({ closeAndRun: requestClose });
           :theme="theme"
           size="touch"
           @open-search="handleOpenSearch"
-          @cycle-theme="emit('cycleTheme')"
           @toggle-locale="emit('toggleLocale')"
           @navigate="requestClose()"
         />
