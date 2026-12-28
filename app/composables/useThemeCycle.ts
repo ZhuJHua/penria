@@ -51,7 +51,9 @@ export function useThemeCycle(): (event: MouseEvent) => void {
     void reveal.finished
       .catch(() => {})
       .finally(() => {
-        if (activeReveal === reveal) delete root.dataset.themeReveal;
+        if (activeReveal !== reveal) return;
+        activeReveal = undefined;
+        delete root.dataset.themeReveal;
       });
   };
 }

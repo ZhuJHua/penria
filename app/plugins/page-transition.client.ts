@@ -18,6 +18,8 @@ export default defineNuxtPlugin({
   // Runs before Nuxt's own page:finish hook, which lets the browser capture the new page.
   enforce: "pre",
   setup(nuxtApp) {
+    if (!document.startViewTransition) return;
+
     let skipTimer: ReturnType<typeof setTimeout> | undefined;
     let active: ViewTransition | undefined;
 
