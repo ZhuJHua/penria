@@ -8,8 +8,10 @@ export const unlockToken = (request: Request, id: string) =>
   readCookie(request.headers, cookieName(id)) ?? undefined;
 
 export async function readerAccess(request: Request, target: CommentTarget) {
-  const runtime = await getRuntime();
-  const admin = await getAdmin(request.headers, { disableRefresh: true });
+  const [runtime, admin] = await Promise.all([
+    getRuntime(),
+    getAdmin(request.headers, { disableRefresh: true }),
+  ]);
   const viewer = {
     isAdmin: !!admin,
     unlockToken: target.kind === "post" ? unlockToken(request, target.id) : undefined,

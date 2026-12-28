@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vForesight } from "@foresightjs/vue";
 import { ArrowLeft, ArrowUpRight, Menu, Search } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
@@ -22,6 +23,7 @@ const props = withDefaults(
 
 const route = useRoute();
 const siteStore = useSiteStore();
+const { prefetchLink } = usePublicPrefetch();
 const { site, navigation, sidebar, locale, theme, resolvedTheme, effectiveMotif, motifDensity } =
   storeToRefs(siteStore);
 const { toggleLocale, refreshReferenceTime } = siteStore;
@@ -138,6 +140,7 @@ const mobileIconBtnClass =
       </a>
       <div v-else class="flex min-w-0 items-center gap-1.5">
         <NuxtLink
+          v-foresight="prefetchLink('/')"
           to="/"
           class="inline-flex min-h-11 min-w-0 items-center gap-2 font-serif font-reading-semibold text-[19px] leading-none text-ink no-underline transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
         >

@@ -60,6 +60,7 @@ export async function handlePublicPage(request: Request, slug: string): Promise<
   const url = new URL(request.url);
   const preview =
     url.searchParams.get("preview") === "draft" &&
+    request.headers.has("cookie") &&
     !!(await getAdmin(request.headers, { disableRefresh: true }));
   const rawDoc = preview
     ? await runtime.repositories.pages.getBySlug(slug)
@@ -80,7 +81,9 @@ export async function handlePublicPage(request: Request, slug: string): Promise<
       : rawDoc;
   const comments =
     page.allowComments && !preview
-      ? await runtime.comments.listPublic({ kind: "page", id: page.id })
+      ? await runtime.comments.listPublic({ kind: "page", id: page.id }, undefined, {
+          verifiedReadable: true,
+        })
       : null;
   return noStoreJson(
     {

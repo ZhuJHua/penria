@@ -57,7 +57,10 @@ if (data.value.preview) {
   });
 }
 
-const KatexStyles = defineAsyncComponent(() => import("~/components/public/KatexStyles.vue"));
+const KatexStyles = defineAsyncComponent({
+  loader: () => import("~/components/public/KatexStyles.vue"),
+  suspensible: false,
+});
 
 usePublicHead(() => {
   if (!data.value) return {};

@@ -205,11 +205,20 @@ export class CommentService {
   async listPublic(
     value: string,
     viewer?: PostViewer,
+    options?: { verifiedReadable?: boolean },
   ): Promise<(PublicCommentDTO & { postId: string })[]>;
-  async listPublic(value: CommentTarget, viewer?: PostViewer): Promise<PublicCommentDTO[]>;
-  async listPublic(value: TargetInput, viewer: PostViewer = {}): Promise<PublicCommentDTO[]> {
+  async listPublic(
+    value: CommentTarget,
+    viewer?: PostViewer,
+    options?: { verifiedReadable?: boolean },
+  ): Promise<PublicCommentDTO[]>;
+  async listPublic(
+    value: TargetInput,
+    viewer: PostViewer = {},
+    options?: { verifiedReadable?: boolean },
+  ): Promise<PublicCommentDTO[]> {
     const target = asTarget(value);
-    if (!(await this.readable(target, viewer))) return [];
+    if (!options?.verifiedReadable && !(await this.readable(target, viewer))) return [];
     const [{ comments: commentSettings }, rows] = await Promise.all([
       this.settings.get(),
       this.repositories.comments.listApproved(target),
@@ -222,9 +231,12 @@ export class CommentService {
     value: TargetInput,
     visitorToken: string | null,
     viewer: PostViewer = {},
+    options?: { verifiedReadable?: boolean },
   ): Promise<PublicCommentDTO[]> {
     const target = asTarget(value);
-    if (!visitorToken || !(await this.readable(target, viewer))) return [];
+    if (!visitorToken || (!options?.verifiedReadable && !(await this.readable(target, viewer)))) {
+      return [];
+    }
     const tokenHash = this.hashVisitorToken(visitorToken);
     const [{ comments: commentSettings }, pending] = await Promise.all([
       this.settings.get(),

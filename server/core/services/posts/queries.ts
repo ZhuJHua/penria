@@ -144,21 +144,23 @@ export async function getFrontPage(
 export async function getPublicArchives(deps: PostQueryDeps): Promise<PublicArchivesResponse> {
   const now = new Date();
   await deps.reconcileScheduledIfDue(now);
-  const rows = await deps.repositories.posts.listPublishedSummaries({
-    includeLocked: true,
-    now,
-    orderBy: "chronological",
+  return deps.readCache.getOrLoad("archives", async () => {
+    const rows = await deps.repositories.posts.listPublishedSummaries({
+      includeLocked: true,
+      now,
+      orderBy: "chronological",
+    });
+    return {
+      groups: groupPostsByMonth(
+        rows.map(({ slug, title, passwordProtected, publishedAt, createdAt }) => ({
+          slug,
+          title,
+          passwordProtected,
+          publishedAt: (publishedAt ?? createdAt).toISOString(),
+        })),
+      ),
+    };
   });
-  return {
-    groups: groupPostsByMonth(
-      rows.map(({ slug, title, passwordProtected, publishedAt, createdAt }) => ({
-        slug,
-        title,
-        passwordProtected,
-        publishedAt: (publishedAt ?? createdAt).toISOString(),
-      })),
-    ),
-  };
 }
 
 export async function listPublicByCategorySlug(

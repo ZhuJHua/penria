@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vForesight } from "@foresightjs/vue";
 import { storeToRefs } from "pinia";
 import type { PublicPostResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t, tf } from "#shared/i18n";
@@ -8,7 +9,6 @@ import MotifFleuron from "~/components/public/motif/MotifFleuron.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
-import UnlockCard from "~/components/public/UnlockCard.vue";
 import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { morphingPostSlug } from "~/utils/post-morph";
@@ -19,6 +19,7 @@ definePageMeta({ layout: "public", viewTransition: true });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
+const { prefetchLink } = usePublicPrefetch();
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -35,7 +36,7 @@ const { data, error, refresh } = await useAsyncData<PublicPostResponse>(
   {
     watch: [slug, previewMode],
     getCachedData: (key, app, ctx) =>
-      previewMode.value || ctx.cause !== "initial"
+      previewMode.value || (ctx.cause !== "initial" && ctx.cause !== "watch")
         ? undefined
         : (app.payload.data[key] ?? app.static.data[key]),
   },
@@ -109,7 +110,11 @@ watch(livePostId, (nextId, prevId) => {
   }
 });
 
-const KatexStyles = defineAsyncComponent(() => import("~/components/public/KatexStyles.vue"));
+const KatexStyles = defineAsyncComponent({
+  loader: () => import("~/components/public/KatexStyles.vue"),
+  suspensible: false,
+});
+const UnlockCard = defineAsyncComponent(() => import("~/components/public/UnlockCard.vue"));
 
 usePublicHead(() => {
   if (locked.value) {
@@ -211,6 +216,9 @@ async function handleUnlocked() {
         <div :class="!readable.post.neighbors.prev && 'hidden sm:block'">
           <NuxtLink
             v-if="readable.post.neighbors.prev"
+            v-foresight="
+              prefetchLink(`/posts/${encodeURIComponent(readable.post.neighbors.prev.slug)}`, 12)
+            "
             class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.prev.slug)}`"
           >
@@ -235,6 +243,9 @@ async function handleUnlocked() {
         >
           <NuxtLink
             v-if="readable.post.neighbors.next"
+            v-foresight="
+              prefetchLink(`/posts/${encodeURIComponent(readable.post.neighbors.next.slug)}`, 12)
+            "
             class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.next.slug)}`"
           >

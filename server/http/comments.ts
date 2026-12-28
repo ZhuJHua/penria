@@ -22,7 +22,9 @@ export async function handleGetPublicComments(request: Request, target: CommentT
   const access = await readerAccess(request, target);
   if (access instanceof Response) return access;
   const runtime = await getRuntime();
-  const comments = await runtime.comments.listPublic(target, access.viewer);
+  const comments = await runtime.comments.listPublic(target, access.viewer, {
+    verifiedReadable: true,
+  });
   return Response.json(
     { comments, allowComments: access.allowComments },
     {
@@ -42,7 +44,9 @@ export async function handleGetMyPendingComments(request: Request, target: Comme
   const runtime = await getRuntime();
   const visitor = await getOrCreateVisitorToken(request.headers);
   const [comments, liked] = await Promise.all([
-    runtime.comments.listMinePending(target, visitor.token, access.viewer),
+    runtime.comments.listMinePending(target, visitor.token, access.viewer, {
+      verifiedReadable: true,
+    }),
     target.kind === "post"
       ? runtime.engagement.hasLiked(target.id, visitor.token, access.viewer)
       : undefined,

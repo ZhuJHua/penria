@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vForesight } from "@foresightjs/vue";
 import { storeToRefs } from "pinia";
 import type { PublicCategoryDetailResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
@@ -10,6 +11,7 @@ definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true }
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());
+const { prefetchLink } = usePublicPrefetch();
 const requestFetch = useRequestFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -83,6 +85,7 @@ usePublicHead(() => ({
         <NuxtLink
           v-for="child in data.children"
           :key="child.id"
+          v-foresight="prefetchLink(`/categories/${encodeURIComponent(child.slug)}`, 4)"
           class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
           :to="`/categories/${encodeURIComponent(child.slug)}`"
         >
