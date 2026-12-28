@@ -20,7 +20,6 @@ import {
 } from "../db/postgres/client";
 import { defaultMigrationsFolder } from "../db/sqlite/client";
 import { SetupError } from "../errors";
-import { probeRedis } from "../providers/cache/redis";
 import { probeMeilisearch } from "../providers/search/meilisearch";
 import type { DnsLookupFn } from "./ssrf";
 
@@ -38,7 +37,7 @@ const REQUIRED_PENRIA_TABLES = [
 
 const SHA256_HEX = /^[a-f0-9]{64}$/;
 
-export interface ExistingSiteSummary {
+interface ExistingSiteSummary {
   title: string;
   postCount: number;
   adminCount: number;
@@ -435,22 +434,17 @@ export async function probeSetupService(
   const env = options.env ?? process.env;
   const timeoutMs = options.timeoutMs ?? 5_000;
 
-  const driverFor = (service: SetupTestConnectionInput["service"]) => {
-    if (service === "database") {
-      return input.service === "database" && input.config?.driver === "sqlite"
-        ? "sqlite"
-        : "postgres";
-    }
-    return service === "cache" ? "redis" : "meilisearch";
+  const driverFor = () => {
+    if (input.service === "search") return "meilisearch";
+    return input.config?.driver === "sqlite" ? "sqlite" : "postgres";
   };
 
   const fail = (
-    service: SetupTestConnectionResponse["service"],
     driver: SetupTestConnectionResponse["driver"],
     status: SetupProbeStatus = "invalid_config",
   ): SetupTestConnectionResponse => ({
     ok: false,
-    service,
+    service: input.service,
     driver,
     status,
     latencyMs: elapsed(),
@@ -469,7 +463,7 @@ export async function probeSetupService(
         const cfg = loadConfig(options.dataDir, env);
         if (cfg.database.driver === "sqlite") return inspectBuiltinSqlite();
         if (cfg.database.driver !== "postgres" || !cfg.database.url) {
-          return fail("database", "postgres");
+          return fail("postgres");
         }
         target = {
           url: cfg.database.url,
@@ -484,7 +478,7 @@ export async function probeSetupService(
           loadConfig(options.dataDir, env).database,
         );
       } else {
-        return fail("database", "postgres");
+        return fail("postgres");
       }
 
       const result = await inspectPostgresDatabase(target, {
@@ -495,29 +489,11 @@ export async function probeSetupService(
       return { service: "database", driver: "postgres", ...result };
     }
 
-    if (input.service === "cache") {
-      let url: string | undefined;
-      if (input.useEnv) {
-        const cfg = loadConfig(options.dataDir, env);
-        if (cfg.cache.driver !== "redis" || !cfg.cache.url) return fail("cache", "redis");
-        url = cfg.cache.url;
-      } else {
-        url = input.config?.url;
-      }
-      if (!url) return fail("cache", "redis");
-
-      return {
-        service: "cache",
-        driver: "redis",
-        ...(await probeRedis(url, timeoutMs, options.lookup)),
-      };
-    }
-
     let searchCfg: { url: string; apiKey?: string; indexName?: string } | undefined;
     if (input.useEnv) {
       const cfg = loadConfig(options.dataDir, env);
       if (cfg.search.driver !== "meilisearch" || !cfg.search.url) {
-        return fail("search", "meilisearch");
+        return fail("meilisearch");
       }
       searchCfg = {
         url: cfg.search.url,
@@ -528,7 +504,7 @@ export async function probeSetupService(
       searchCfg = input.config;
     }
 
-    if (!searchCfg?.url) return fail("search", "meilisearch");
+    if (!searchCfg?.url) return fail("meilisearch");
 
     return {
       service: "search",
@@ -544,6 +520,6 @@ export async function probeSetupService(
             ? "unreachable"
             : "invalid_config"
         : "unreachable";
-    return fail(input.service, driverFor(input.service), status);
+    return fail(driverFor(), status);
   }
 }

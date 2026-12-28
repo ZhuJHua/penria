@@ -9,7 +9,7 @@ import {
 } from "../../../shared/schema";
 import { sanitizeFooterHtml } from "../../renderer";
 import type { Settings, SettingsRepository } from "../db/repositories/types";
-import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../providers/cache/read-cache";
+import { createReadCache, type ReadCache } from "../providers/cache/read-cache";
 import { parseSchemaOnce } from "../validation";
 
 export type { PublicSiteSettings };
@@ -79,7 +79,7 @@ export class SettingsService {
   constructor(
     private readonly repo: SettingsRepository,
     private readonly configSite: PenriaConfig["site"],
-    private readonly readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE,
+    private readonly readCache: ReadCache = createReadCache(),
   ) {}
 
   private sanitizeFooter(raw: string): string {
@@ -118,8 +118,8 @@ export class SettingsService {
     return this.resolveFromRaw(await this.repo.getAll());
   }
 
-  async get(): Promise<SiteSettings> {
-    return this.readCache.getOrLoad("settings", "all", () => this.getFresh());
+  get(): Promise<SiteSettings> {
+    return this.readCache.getOrLoad("settings", () => this.getFresh());
   }
 
   async getPublic(): Promise<PublicSiteSettings> {
@@ -148,7 +148,7 @@ export class SettingsService {
 
   async updateFonts(fonts: CustomFontsSettings): Promise<CustomFontsSettings> {
     await this.repo.setMany({ fonts: fonts as unknown as Settings[string] });
-    await this.readCache.invalidate("settings");
+    this.readCache.clear();
     return fonts;
   }
 
@@ -188,9 +188,7 @@ export class SettingsService {
       return toPersist;
     });
 
-    if (wrote) {
-      await this.readCache.invalidate("settings");
-    }
+    if (wrote) this.readCache.clear();
     return this.resolveFromRaw(stored);
   }
 }

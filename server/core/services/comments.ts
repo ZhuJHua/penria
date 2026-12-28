@@ -14,10 +14,10 @@ import {
   moderateCommentSchema,
 } from "../../../shared/schema";
 import { renderCommentMarkdown, renderCommentMarkdownWithMeta } from "../../renderer";
+import { assertReplayableComment, replayCommentId } from "../db/repositories/helpers";
 import type { Comment, Repositories } from "../db/repositories/types";
 import { CommentError } from "../errors";
 import type { RateLimiter } from "../providers/cache/rate-limit";
-import { NOOP_PUBLIC_READ_CACHE, type PublicReadCache } from "../providers/cache/read-cache";
 import { parseSchemaOnce } from "../validation";
 import { type PostViewer, resolveAccess } from "./post-access";
 import type { SettingsService } from "./settings";
@@ -34,10 +34,8 @@ function targetOf(row: Comment): CommentTarget {
   return row.postId !== null ? { kind: "post", id: row.postId } : { kind: "page", id: row.pageId! };
 }
 
-export { CommentError };
-
 const DEFAULT_MIN_SUBMIT_MS = 2000;
-const DEFAULT_MAX_TOKEN_AGE_MS = 6 * 60 * 60 * 1000;
+const MAX_TOKEN_AGE_MS = 6 * 60 * 60 * 1000;
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const MODERATION_STATUS = {
@@ -47,22 +45,17 @@ const MODERATION_STATUS = {
   delete: "deleted",
 } as const satisfies Record<ModerateCommentInput["action"], Comment["status"]>;
 
-export type { AdminCommentDTO };
-export type PublicCommentDTO = PublicCommentItem;
+type PublicCommentDTO = PublicCommentItem;
 
 export type TurnstileVerifier = (token: string, clientIp: string) => Promise<boolean>;
 
-export interface CommentServiceOptions {
+interface CommentServiceOptions {
   turnstileSecretKey?: string;
   verifyTurnstile?: TurnstileVerifier;
   minSubmitMs?: number;
-  maxTokenAgeMs?: number;
-  rateLimitMax?: number;
-  rateLimitWindowMs?: number;
-  readCache?: PublicReadCache;
 }
 
-export function maskEmail(email: string | null | undefined): string {
+function maskEmail(email: string | null | undefined): string {
   if (!email) return "";
   const [local, host] = email.trim().split("@");
   if (!local || !host) return "";
@@ -70,7 +63,7 @@ export function maskEmail(email: string | null | undefined): string {
   return `${local[0] ?? "*"}***@${domain?.[0] ?? "*"}***${rest.length ? `.${rest.at(-1)}` : ""}`;
 }
 
-export function maskWebsite(url: string | null | undefined): string {
+function maskWebsite(url: string | null | undefined): string {
   if (!url) return "";
   try {
     return new URL(url).hostname.replace(/^[^.]+/, (part) => `${part[0] ?? "*"}***`);
@@ -102,11 +95,7 @@ async function defaultVerifyTurnstile(
 
 export class CommentService {
   private readonly minSubmitMs: number;
-  private readonly maxTokenAgeMs: number;
-  private readonly rateLimitMax: number;
-  private readonly rateLimitWindowMs: number;
   private readonly turnstileVerifier?: TurnstileVerifier;
-  private readonly readCache: PublicReadCache;
 
   constructor(
     private readonly repositories: Repositories,
@@ -116,10 +105,6 @@ export class CommentService {
     options: CommentServiceOptions = {},
   ) {
     this.minSubmitMs = options.minSubmitMs ?? DEFAULT_MIN_SUBMIT_MS;
-    this.maxTokenAgeMs = options.maxTokenAgeMs ?? DEFAULT_MAX_TOKEN_AGE_MS;
-    this.rateLimitMax = options.rateLimitMax ?? RATE_LIMIT_MAX;
-    this.rateLimitWindowMs = options.rateLimitWindowMs ?? RATE_LIMIT_WINDOW_MS;
-    this.readCache = options.readCache ?? NOOP_PUBLIC_READ_CACHE;
     if (options.verifyTurnstile) {
       this.turnstileVerifier = options.verifyTurnstile;
     } else if (options.turnstileSecretKey) {
@@ -167,7 +152,7 @@ export class CommentService {
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return "invalid";
     const elapsed = nowMs - issuedAt;
-    if (elapsed > this.maxTokenAgeMs) return "invalid";
+    if (elapsed > MAX_TOKEN_AGE_MS) return "invalid";
     if (elapsed < this.minSubmitMs) return "too_fast";
     return "ok";
   }
@@ -263,27 +248,9 @@ export class CommentService {
   ): Promise<{ comment: PublicCommentDTO; pending: boolean } | null> {
     const record = await this.repositories.idempotency.get(scopeKey, now);
     if (!record) return null;
-    if (record.requestHash !== requestHash) {
-      throw new CommentError(
-        "comment_idempotency_mismatch",
-        409,
-        "Submission payload differs for existing submission ID",
-      );
-    }
-    const commentId = (record.responseJson as { commentId?: string } | null)?.commentId;
+    const commentId = replayCommentId(record, requestHash);
     const existing = commentId ? await this.repositories.comments.findById(commentId) : undefined;
-    if (
-      !existing ||
-      targetKey(targetOf(existing)) !== targetKey(target) ||
-      existing.status === "deleted" ||
-      existing.status === "spam"
-    ) {
-      throw new CommentError(
-        "comment_already_processed",
-        409,
-        "This comment submission was already processed",
-      );
-    }
+    assertReplayableComment(existing, target.kind === "post" ? "postId" : "pageId", target.id);
     const authorLookup = new Map<string, string>();
     if (existing.replyToId) {
       const parent = await this.repositories.comments.findById(existing.replyToId);
@@ -367,13 +334,7 @@ export class CommentService {
           throw new CommentError("ip_blocked", 403, "Submissions from this network are blocked");
         }
         const nowMs = params.nowMs ?? Date.now();
-        const rl = await this.rateLimit(
-          "comment",
-          ipHash,
-          this.rateLimitMax,
-          this.rateLimitWindowMs,
-          nowMs,
-        );
+        const rl = this.rateLimit("comment", ipHash, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS, nowMs);
         if (!rl.allowed) {
           throw new CommentError(
             "rate_limited",
@@ -426,10 +387,6 @@ export class CommentService {
       resolveSettings: (stored) => this.settings.resolveFromRaw(stored),
       now: new Date(params.nowMs ?? Date.now()),
     });
-
-    if (created.comment.status === "approved") {
-      await this.readCache.invalidate("posts");
-    }
 
     const authorLookup = new Map<string, string>();
     if (created.comment.replyToId && created.replyToAuthorName) {
@@ -487,9 +444,7 @@ export class CommentService {
     if (!existing || existing.status === "deleted") {
       throw new CommentError("comment_not_found", 404, "Comment not found");
     }
-    const updated = (await this.repositories.comments.updateStatus(id, MODERATION_STATUS[action]))!;
-    await this.readCache.invalidate("posts");
-    return updated;
+    return (await this.repositories.comments.updateStatus(id, MODERATION_STATUS[action]))!;
   }
 
   async replyAsAuthor(
@@ -517,7 +472,6 @@ export class CommentService {
     if (!result) {
       throw new CommentError("comment_not_found", 404, "Parent comment not found");
     }
-    await this.readCache.invalidate("posts");
     return result;
   }
 }

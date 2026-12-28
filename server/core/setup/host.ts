@@ -29,7 +29,7 @@ import type { DnsLookupFn } from "./ssrf";
 
 const MAX_CONCURRENT_PROBES = 3;
 
-export interface PenriaHealthSnapshot {
+interface PenriaHealthSnapshot {
   ok: boolean;
   db: boolean;
   migrationsReady: boolean;
@@ -38,7 +38,7 @@ export interface PenriaHealthSnapshot {
   mode: "setup" | "active";
 }
 
-export interface PenriaHostOptions extends BootstrapOptions {
+interface PenriaHostOptions extends BootstrapOptions {
   dnsLookup?: DnsLookupFn;
   probeTimeoutMs?: number;
 }

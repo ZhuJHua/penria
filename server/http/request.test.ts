@@ -4,8 +4,20 @@ import { describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../app/utils/admin-api";
 import { unlockMessage } from "../../shared/lib/unlock-message";
 import { createPostSchema, penriaConfigSchema, updatePostDraftSchema } from "../../shared/schema";
+import deleteFont from "../api/admin/fonts/[slot].delete";
+import updateFontWeights from "../api/admin/fonts/[slot].patch";
+import withdrawPost from "../api/admin/posts/[id]/withdraw.post";
 import unlock from "../api/posts/[id]/unlock.post";
-import { CLIENT_IP_HEADER, FontError, PostError, parseSchemaOnce, resolveAccess } from "../core";
+import {
+  CLIENT_IP_HEADER,
+  CommentError,
+  FontError,
+  MediaUploadError,
+  MomentConflictError,
+  PostError,
+  parseSchemaOnce,
+  resolveAccess,
+} from "../core";
 import { securityMiddleware } from "../middleware/00-security";
 import { parseJsonBody } from "./access";
 import {
@@ -13,7 +25,7 @@ import {
   handleGetPublicComments,
   handleSubmitComment,
 } from "./comments";
-import { handleAdminDeleteFont, handleAdminUpdateFontWeights } from "./fonts";
+import { endpoint } from "./endpoint";
 import { readMedia } from "./media";
 import { getPageData } from "./page";
 import { handleAdminWithdrawPost, handleLike, handleRecordView } from "./posts";
@@ -77,6 +89,7 @@ const setupRequired = vi.fn(() => true);
 const getPublicSettings = vi.fn(async () => undefined);
 const listNavPages = vi.fn(async () => [{ slug: "about", title: "About" }]);
 const hasPublicMoments = vi.fn(async () => true);
+const taxonomy = { getPublic: async () => ({ categories: [], categoryTree: [], tags: [] }) };
 const listAdminMoments = vi.fn(async () => []);
 
 vi.mock("./runtime", async (importOriginal) => ({
@@ -84,7 +97,7 @@ vi.mock("./runtime", async (importOriginal) => ({
   getServerConfig: async () => config,
   getRuntime: async () => ({
     config,
-    getPublicTaxonomy: async () => ({ categories: [], categoryTree: [], tags: [] }),
+    taxonomy,
     posts: {
       resolveBySlug,
       withdraw,
@@ -140,6 +153,7 @@ vi.mock("./runtime", async (importOriginal) => ({
     getConfig: () => config,
     getSetupState: () => ({ lockedByEnv: { baseUrl: false } }),
     getRuntime: () => ({
+      taxonomy,
       settings: { getPublic: getPublicSettings },
       pages: { listNavPages },
       moments: { hasPublicMoments, listAdmin: listAdminMoments },
@@ -370,13 +384,17 @@ describe("admin write conflicts", () => {
     using fetch = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (url, init) =>
-        handleAdminWithdrawPost(adminRequest(String(url), init!), "a"),
+        withdrawPost(makeEvent(adminRequest(String(url), init!), { params: { id: "a" } })),
       );
-    withdraw.mockRejectedValueOnce(new PostError("conflict", 409, "Draft changed"));
+    withdraw.mockRejectedValueOnce(
+      new PostError("conflict", 409, "Draft changed", { currentVersion: 3 }),
+    );
     const versions = { expectedVersion: 2, expectedDraftVersion: 0 };
     await expect(adminApi.withdrawPost("a", versions)).rejects.toMatchObject({
       status: 409,
       code: "conflict",
+      message: "Draft changed",
+      details: { currentVersion: 3 },
     });
     expect(fetch).toHaveBeenCalledOnce();
     expect(withdraw).toHaveBeenLastCalledWith("a", versions);
@@ -386,7 +404,7 @@ describe("admin write conflicts", () => {
     using fetch = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (url, init) =>
-        handleAdminDeleteFont(adminRequest(String(url), init!), "ui"),
+        deleteFont(makeEvent(adminRequest(String(url), init!), { params: { slot: "ui" } })),
       );
     remove.mockRejectedValueOnce(new FontError("font_bundle_conflict", 409, "Font changed", null));
     await expect(adminApi.deleteFont("ui", "old+bundle")).rejects.toMatchObject({
@@ -401,7 +419,7 @@ describe("admin write conflicts", () => {
     using fetch = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (url, init) =>
-        handleAdminUpdateFontWeights(adminRequest(String(url), init!), "ui"),
+        updateFontWeights(makeEvent(adminRequest(String(url), init!), { params: { slot: "ui" } })),
       );
     updateWeights.mockRejectedValueOnce(
       new FontError("font_bundle_conflict", 409, "Font changed", null),
@@ -414,6 +432,36 @@ describe("admin write conflicts", () => {
     });
     expect(fetch).toHaveBeenCalledOnce();
     expect(updateWeights).toHaveBeenCalledWith("ui", reset);
+  });
+});
+
+describe("domain errors at the API boundary", () => {
+  const respond = (error: Error) =>
+    endpoint(async () => {
+      throw error;
+    })(makeEvent(new Request(baseUrl)));
+
+  it("keeps upload and moment conflict messages private", async () => {
+    for (const error of [
+      new MediaUploadError("invalid_image", 400, "Invalid bytes"),
+      new MomentConflictError(),
+    ]) {
+      const response = await respond(error);
+      expect(response.status).toBe(error.status);
+      expect(await response.json()).toEqual({ error: error.code });
+    }
+  });
+
+  it("returns comment retry seconds in the header", async () => {
+    const response = await respond(new CommentError("rate_limited", 429, "Wait", 10));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("10");
+    expect(await response.json()).toEqual({ error: "rate_limited", message: "Wait" });
+  });
+
+  it("propagates unknown errors", async () => {
+    const error = new Error("unexpected");
+    await expect(respond(error)).rejects.toBe(error);
   });
 });
 
@@ -443,23 +491,21 @@ describe("CSRF", () => {
     expect((await checkSameOriginWriteCsrf(write({ authorization })))?.status).toBe(403);
   });
 
-  it("rejects malformed Redis URLs before probing or completing setup", async () => {
-    const cache = { driver: "redis", url: "redis://cache:bad" };
-    expect(penriaConfigSchema.safeParse({ cache }).success).toBe(false);
+  it("rejects malformed Meilisearch URLs before probing or completing setup", async () => {
+    const search = { driver: "meilisearch", url: "http://user:pass@meili:7700" };
     const missingToken = await handleTestSetupConnection(
-      new Request(baseUrl, { method: "POST", body: JSON.stringify({ service: "cache" }) }),
+      new Request(baseUrl, { method: "POST", body: JSON.stringify({ service: "search" }) }),
     );
     expect(await missingToken.json()).toMatchObject({ error: "validation_error" });
     const request = (body: object) =>
       new Request(baseUrl, { method: "POST", body: JSON.stringify({ token: "token", ...body }) });
     for (const response of [
-      await handleTestSetupConnection(request({ service: "cache", config: cache })),
+      await handleTestSetupConnection(request({ service: "search", config: search })),
       await handleCompleteSetup(
         request({
           infrastructure: {
             database: { driver: "sqlite" },
-            cache,
-            search: { driver: "minisearch" },
+            search,
           },
         }),
       ),
@@ -845,7 +891,7 @@ describe("reader access", () => {
     const event = makeEvent(request, { remoteAddress: remote, params: { id: "id" } });
     return (await securityMiddleware(event, async () => await unlock(event))) as Response;
   };
-  it("bounds unlock bodies, checks the origin and fails closed if the limiter fails", async () => {
+  it("bounds unlock bodies, checks the origin and rate-limits attempts", async () => {
     expect(resolveMaxBodyBytes("POST", path, config)).toBe(1024);
     const result = await prepareBoundedRequest(
       new Request(baseUrl + path, { method: "POST", body: "x".repeat(1025) }),
@@ -855,20 +901,17 @@ describe("reader access", () => {
     expect(result).toMatchObject({ status: 413 });
     findById.mockResolvedValue(published);
     expect((await unlockRequest("https://cross.example")).status).toBe(403);
-    limiter
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 13 });
-    for (const retry of ["60", "13"]) {
-      const result = await unlockRequest();
-      expect(result.status).toBe(429);
-      expect(result.headers.get("retry-after")).toBe(retry);
-    }
+    limiter.mockReturnValueOnce({ allowed: false, retryAfterSeconds: 13 });
+    const limited = await unlockRequest();
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("13");
+    expect(await limited.json()).toEqual({ error: "rate_limited" });
     expect(limiter).toHaveBeenCalledWith("unlock", "id:192.0.2.10", 5, 60000);
     expect(unlockPassword).not.toHaveBeenCalled();
   });
   it("shows overload retry time separately from password errors", async () => {
     findById.mockResolvedValue(published);
-    limiter.mockResolvedValue({ allowed: true });
+    limiter.mockReturnValue({ allowed: true });
     unlockPassword.mockRejectedValueOnce(new PostError("service_busy", 503, "Busy"));
     const res = await unlockRequest();
     expect(res.status).toBe(503);
@@ -883,7 +926,7 @@ describe("reader access", () => {
   });
   it("sets an HTTPS-only per-post token only after successful verification", async () => {
     findById.mockResolvedValue(published);
-    limiter.mockResolvedValue({ allowed: true });
+    limiter.mockReturnValue({ allowed: true });
     unlockPassword
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ token: "signed", expiresAt: Date.now() + 86400000 });

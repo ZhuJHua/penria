@@ -1,7 +1,6 @@
-import { extractLeadHeading, plainText } from "../../../shared/editor/schema";
+import { extractLeadHeading } from "../../../shared/editor/schema";
 import type { TiptapDoc } from "../../../shared/schema";
 import { RENDERER_VERSION, renderDocument } from "../../renderer";
-import { countWords } from "../db/repositories/helpers";
 import type { RenderedPostPayload } from "../db/repositories/types";
 import type { StorageProvider } from "../providers/storage/types";
 
@@ -11,7 +10,7 @@ export const EMPTY_TIPTAP_DOC: TiptapDoc = {
   content: [{ type: "paragraph" }],
 };
 
-export type DocumentRenderResult = Awaited<ReturnType<typeof renderDocument>>;
+type DocumentRenderResult = Awaited<ReturnType<typeof renderDocument>>;
 
 export interface DocumentRenderer {
   renderPreview(contentJson: TiptapDoc, title?: string): Promise<DocumentRenderResult>;
@@ -35,13 +34,6 @@ export interface OutdatedDocumentRepository {
 
 export function resolveDocumentTitle(title: string, contentJson: TiptapDoc): string {
   return title.trim() || extractLeadHeading(contentJson) || "";
-}
-
-export function measureDocument(contentJson: TiptapDoc): {
-  wordCount: number;
-  readingTimeMinutes: number;
-} {
-  return countWords(plainText(contentJson));
 }
 
 export function renderDocumentForStorage(

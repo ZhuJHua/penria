@@ -1,13 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { extractMomentMediaIds } from "../../../../shared/editor/markdown/moment-media";
-import { countTextWords, extractReferencedMediaIds } from "../../../../shared/editor/schema";
 import {
-  type SiteSettings,
-  slugSchema,
-  type TiptapDoc,
-  type WithdrawPostInput,
-} from "../../../../shared/schema";
-import { CommentError, PostError, TaxonomyError } from "../../errors";
+  countTextWords,
+  extractReferencedMediaIds,
+  plainText,
+} from "../../../../shared/editor/schema";
+import type { SiteSettings, TiptapDoc, UpdateCategoryInput } from "../../../../shared/schema";
+import { CommentError, TaxonomyError } from "../../errors";
 import { resolveAccess } from "../../services/post-access";
 import type {
   Category,
@@ -15,7 +14,6 @@ import type {
   CategoryWithCount,
   Comment,
   CreateCommentAtomicInput,
-  CreatePostAtomicResult,
   IdempotencyRecord,
   PageRow,
   Post,
@@ -23,25 +21,10 @@ import type {
 } from "./types";
 
 export const POST_SLUG_SEQ_KEY = "__post_slug_seq";
-export const MAX_CATEGORY_DEPTH = 3;
+const MAX_CATEGORY_DEPTH = 3;
 
 const SHORT_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const SHORT_ID_LENGTH = 8;
-
-export function checkWithdrawVersions(
-  post: Pick<Post, "version" | "draftVersion">,
-  input: WithdrawPostInput,
-) {
-  if (
-    (input.expectedVersion !== undefined && input.expectedVersion !== post.version) ||
-    (input.expectedDraftVersion !== undefined && input.expectedDraftVersion !== post.draftVersion)
-  ) {
-    throw new PostError("conflict", 409, "Post or draft was modified concurrently", {
-      currentVersion: post.version,
-      currentDraftVersion: post.draftVersion,
-    });
-  }
-}
 
 export function generateShortId(): string {
   // Rejection sampling over multiples of 31 (248) keeps distribution uniform without modulo bias.
@@ -102,9 +85,13 @@ export function autoExcerpt(text: string, maxLength = 160): string {
     .trimEnd()}…`;
 }
 
-export function countWords(text: string): { wordCount: number; readingTimeMinutes: number } {
+function countWords(text: string): { wordCount: number; readingTimeMinutes: number } {
   const wordCount = countTextWords(text);
   return { wordCount, readingTimeMinutes: Math.max(1, Math.ceil(wordCount / 250)) };
+}
+
+export function measureDocument(contentJson: TiptapDoc) {
+  return countWords(plainText(contentJson));
 }
 
 export function extractContentMediaIds(doc: TiptapDoc | string, baseOrigin?: string): string[] {
@@ -141,91 +128,73 @@ export function resolvePostNeighbors(
   };
 }
 
-export function throwPostConcurrencyError(
-  latest: Pick<Post, "version" | "draftVersion"> | undefined,
-  isVersionMismatch: boolean,
-): never {
-  throw new PostError(
-    isVersionMismatch ? "version_conflict" : "draft_conflict",
-    409,
-    isVersionMismatch ? "Post was modified concurrently" : "Draft was modified concurrently",
-    { currentVersion: latest?.version, currentDraftVersion: latest?.draftVersion },
-  );
-}
-
-export function assertPostVersions(
-  post: Pick<Post, "status" | "version" | "draftVersion">,
-  expected: { expectedStatus?: string; expectedVersion?: number; expectedDraftVersion?: number },
-  includeStatus = false,
-): void {
-  const details = includeStatus
-    ? {
-        currentStatus: post.status,
-        currentVersion: post.version,
-        currentDraftVersion: post.draftVersion,
-      }
-    : { currentVersion: post.version, currentDraftVersion: post.draftVersion };
-  if (expected.expectedStatus !== undefined && post.status !== expected.expectedStatus) {
-    throw new PostError("version_conflict", 409, "Post status changed concurrently", details);
-  }
-  if (expected.expectedVersion !== undefined && post.version !== expected.expectedVersion) {
-    throw new PostError("version_conflict", 409, "Post was modified concurrently", details);
-  }
-  if (
-    expected.expectedDraftVersion !== undefined &&
-    post.draftVersion !== expected.expectedDraftVersion
-  ) {
-    throw new PostError("draft_conflict", 409, "Draft was modified concurrently", details);
-  }
-}
-
-export function resolveDraftSnapshotSlug(
-  inputSlug: string | undefined,
-  prevSlug: string | undefined,
-  postSlug: string,
-): string {
-  if (inputSlug === undefined) return prevSlug ?? postSlug;
-  const trimmed = inputSlug.trim();
-  if (!trimmed) return postSlug;
-  const parsed = slugSchema.safeParse(trimmed);
-  if (!parsed.success) throw new PostError("invalid_slug", 400, "Invalid slug format");
-  return parsed.data;
-}
-
-export function resolvePublishDate(
-  post: Pick<Post, "publishedAt">,
-  candidatePublishedAt: string | null | undefined,
+export function creationRecord(
+  key: { scopeKey: string; requestHash: string },
+  responseJson: unknown,
   now: Date,
-): Date {
-  const preservedLiveDate = post.publishedAt && post.publishedAt <= now ? post.publishedAt : null;
-  if (candidatePublishedAt === undefined) return post.publishedAt ?? now;
-  return candidatePublishedAt ? new Date(candidatePublishedAt) : (preservedLiveDate ?? now);
+): IdempotencyRecord {
+  return {
+    scopeKey: key.scopeKey,
+    requestHash: key.requestHash,
+    statusCode: 201,
+    responseJson,
+    expiresAt: new Date(now.getTime() + 86_400_000),
+  };
 }
 
-export function resolveIdempotentPostCreate(
-  existingKey: IdempotencyRecord,
-  existingPost: Post | undefined,
-  requestHash: string,
-): CreatePostAtomicResult {
-  const saved = existingKey.responseJson as {
-    postId?: string;
-    initialVersion?: number;
-    initialDraftVersion?: number;
-  } | null;
-  const initialVersion = saved?.initialVersion ?? 1;
-  const initialDraftVersion = saved?.initialDraftVersion ?? 1;
-  const activePost = existingPost && existingPost.status !== "deleted" ? existingPost : null;
-  if (existingKey.requestHash !== requestHash) {
-    return { kind: "idempotency_mismatch", post: activePost, initialVersion, initialDraftVersion };
-  }
-  if (!activePost) {
-    throw new PostError(
-      "idempotency_deleted",
+export function replayCommentId(record: IdempotencyRecord, requestHash: string) {
+  if (record.requestHash !== requestHash) {
+    throw new CommentError(
+      "comment_idempotency_mismatch",
       409,
-      "Post created with this idempotency key was already deleted",
+      "Submission payload differs for existing submission ID",
     );
   }
-  return { kind: "replayed", post: activePost, initialVersion, initialDraftVersion };
+  return (record.responseJson as { commentId?: string } | null)?.commentId;
+}
+
+export function assertReplayableComment(
+  comment: Comment | undefined,
+  column: "postId" | "pageId",
+  targetId: string,
+): asserts comment is Comment {
+  if (
+    !comment ||
+    comment[column] !== targetId ||
+    comment.status === "deleted" ||
+    comment.status === "spam"
+  ) {
+    throw new CommentError(
+      "comment_already_processed",
+      409,
+      "This comment submission was already processed",
+    );
+  }
+}
+
+export function initialCommentStatus(
+  params: CreateCommentAtomicInput,
+  cfg: SiteSettings["comments"],
+): "approved" | "pending" | undefined {
+  if (params.adminUser) return "approved";
+  if (validateCommentSubmissionPolicy(params, cfg) || cfg.moderation === "all") return "pending";
+  if (cfg.moderation === "none") return "approved";
+  // First-time moderation needs the visitor's approval history.
+  return undefined;
+}
+
+export function commentAuthorFields(params: CreateCommentAtomicInput) {
+  const { adminUser, data } = params;
+  return {
+    userId: adminUser?.id ?? null,
+    isAuthor: Boolean(adminUser),
+    authorName: adminUser?.name ?? data.authorName,
+    authorEmail: params.authorEmail,
+    authorEmailHash: params.authorEmailHash,
+    authorUrl: data.authorUrl ?? null,
+    visitorTokenHash: adminUser ? null : params.visitorTokenHash,
+    ipHash: params.ipHash,
+  };
 }
 
 export function assertCommentableEntity(
@@ -248,7 +217,7 @@ export function assertCommentableEntity(
   if (!entity.allowComments) throw new CommentError("comments_closed", 403, "Comments are closed");
 }
 
-export function validateCommentSubmissionPolicy(
+function validateCommentSubmissionPolicy(
   params: Pick<CreateCommentAtomicInput, "data" | "ipHash" | "linkCount">,
   cfg: SiteSettings["comments"],
 ): boolean {
@@ -363,6 +332,31 @@ export function validateCategoryParent(
   }
 }
 
+export function newCategorySlug(all: Category[], name: string, slug?: string) {
+  const target = slug ?? slugifyTaxonomy(name);
+  if (all.some((cat) => cat.slug === target)) {
+    throw new TaxonomyError("category_exists", 409, "Category already exists");
+  }
+  return target;
+}
+
+export function categoryPatch(all: Category[], id: string, input: UpdateCategoryInput) {
+  const current = all.find((cat) => cat.id === id);
+  if (!current) return;
+  if (input.parentId !== undefined) validateCategoryParent(all, id, input.parentId);
+  const slug = input.slug ?? current.slug;
+  if (slug !== current.slug && all.some((cat) => cat.slug === slug)) {
+    throw new TaxonomyError("category_exists", 409, "Category slug already exists");
+  }
+  return {
+    name: input.name ?? current.name,
+    slug,
+    parentId: input.parentId === undefined ? current.parentId : input.parentId,
+    description: input.description ?? current.description,
+    sortOrder: input.sortOrder ?? current.sortOrder,
+  };
+}
+
 export function collectCategorySubtreeIds(
   allCategories: readonly Category[],
   rootId: string,
@@ -414,7 +408,7 @@ function compareCategories(a: Category, b: Category): number {
 export function enrichCategoryTree(
   allCategories: readonly Category[],
   directCounts: ReadonlyMap<string, number>,
-): { flat: CategoryWithCount[]; tree: CategoryTreeNode[] } {
+): CategoryWithCount[] {
   const sorted = [...allCategories].sort(compareCategories);
   const byId = new Map(sorted.map((c) => [c.id, c]));
   const childrenByParent = new Map<string, Category[]>();
@@ -433,43 +427,29 @@ export function enrichCategoryTree(
   const visited = new Set<string>();
   const flat: CategoryWithCount[] = [];
 
-  const buildNode = (cat: Category, depth: number): CategoryTreeNode => {
+  const visit = (cat: Category, depth: number): number => {
     visited.add(cat.id);
     const direct = directCounts.get(cat.id) ?? 0;
-    const childNodes: CategoryTreeNode[] = [];
-    for (const child of childrenByParent.get(cat.id) ?? []) {
-      if (visited.has(child.id)) continue;
-      childNodes.push(buildNode(child, depth + 1));
-    }
-    const total = direct + childNodes.reduce((sum, child) => sum + child.totalPostCount, 0);
-    return {
+    const item = {
       ...cat,
       postCount: direct,
       directPostCount: direct,
-      totalPostCount: total,
+      totalPostCount: direct,
       depth,
-      children: childNodes,
     };
-  };
-
-  const tree: CategoryTreeNode[] = [];
-  for (const root of roots) {
-    if (!visited.has(root.id)) tree.push(buildNode(root, 1));
-  }
-  // Defensive fallback for any disconnected cycle in legacy DBs.
-  for (const cat of sorted) {
-    if (!visited.has(cat.id)) tree.push(buildNode(cat, 1));
-  }
-
-  const flatten = (nodes: readonly CategoryTreeNode[]) => {
-    for (const { children, ...item } of nodes) {
-      flat.push(item);
-      flatten(children);
+    flat.push(item);
+    for (const child of childrenByParent.get(cat.id) ?? []) {
+      if (!visited.has(child.id)) item.totalPostCount += visit(child, depth + 1);
     }
+    return item.totalPostCount;
   };
-  flatten(tree);
 
-  return { flat, tree };
+  for (const root of roots) visit(root, 1);
+  // Include disconnected cycles in legacy databases.
+  for (const cat of sorted) {
+    if (!visited.has(cat.id)) visit(cat, 1);
+  }
+  return flat;
 }
 
 export function buildCategoryTree(categories: readonly CategoryWithCount[]): CategoryTreeNode[] {

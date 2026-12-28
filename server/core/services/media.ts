@@ -3,10 +3,8 @@ import sharp from "sharp";
 import { ulid } from "ulid";
 import type { PenriaConfig } from "../../../shared/schema";
 import type { Media, Repositories } from "../db/repositories/types";
-import { MediaConflictError, MediaUploadError } from "../errors";
+import { MediaUploadError } from "../errors";
 import type { StorageProvider } from "../providers/storage/types";
-
-export { MediaConflictError, MediaUploadError };
 
 interface Upload {
   buffer: Buffer;

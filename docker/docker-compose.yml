@@ -13,9 +13,9 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
-    # Zero-config startup boots in Setup-Only Mode (SQLite, Memory cache, MiniSearch) and
-    # lets you optionally connect external PostgreSQL, Redis / Valkey, and Meilisearch via /setup
-    # or PENRIA_DATABASE_* / PENRIA_CACHE_* / PENRIA_SEARCH_* environment variables.
+    # Zero-config startup boots in Setup-Only Mode (SQLite, MiniSearch) and
+    # lets you optionally connect external PostgreSQL and Meilisearch via /setup
+    # or PENRIA_DATABASE_* / PENRIA_SEARCH_* environment variables.
 
 volumes:
   penria-data:

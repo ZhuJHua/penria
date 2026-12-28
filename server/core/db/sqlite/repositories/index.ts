@@ -7,7 +7,7 @@ import { createSqliteMomentRepository } from "./moments";
 import { createSqlitePageRepository } from "./pages";
 import { createSqlitePostRepository } from "./posts";
 import { createSqliteSettingsRepository } from "./settings";
-import { createRunSqliteTx, getIdempotencyTx, setIdempotencyTx } from "./shared";
+import { createRunSqliteTx, getIdempotencyTx } from "./shared";
 import { createSqliteTaxonomyRepository } from "./taxonomy";
 
 export function createSqliteRepositories(db: PenriaDatabase): Repositories {
@@ -22,9 +22,6 @@ export function createSqliteRepositories(db: PenriaDatabase): Repositories {
     comments: createSqliteCommentRepository(db, runTx),
     idempotency: {
       get: async (scopeKey, now = new Date()) => getIdempotencyTx(db, scopeKey, now),
-      set: async (record) => {
-        setIdempotencyTx(db, record);
-      },
     },
     admins: createSqliteAdminRepository(db, runTx),
   };

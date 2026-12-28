@@ -1,10 +1,9 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import type { BetterAuthPlugin } from "better-auth";
 import { z } from "zod";
-import { createAuthSecondaryStorage, createPenriaAuth } from "./auth";
+import { createPenriaAuth } from "./auth";
 import { loadConfig, resolveDataDir } from "./config";
 import {
   defaultPostgresMigrationsFolder,
@@ -12,19 +11,10 @@ import {
   type PenriaPostgresClient,
 } from "./db/postgres/client";
 import { createPostgresRepositories } from "./db/postgres/repositories";
-import { buildCategoryTree } from "./db/repositories/helpers";
 import { defaultMigrationsFolder, openSqlite } from "./db/sqlite/client";
 import { createSqliteRepositories } from "./db/sqlite/repositories";
-import { MemoryCacheProvider } from "./providers/cache/memory";
 import { createRateLimiter } from "./providers/cache/rate-limit";
-import {
-  createRedisReadCache,
-  NOOP_PUBLIC_READ_CACHE,
-  type PublicCacheNamespace,
-  type PublicReadCache,
-} from "./providers/cache/read-cache";
-import { createRedisCacheProvider } from "./providers/cache/redis";
-import type { CacheProvider } from "./providers/cache/types";
+import { createReadCache } from "./providers/cache/read-cache";
 import { MeilisearchProvider } from "./providers/search/meilisearch";
 import { MiniSearchProvider } from "./providers/search/minisearch";
 import type { SearchProvider } from "./providers/search/types";
@@ -39,13 +29,7 @@ import { PageService } from "./services/pages";
 import { PostAccessService } from "./services/post-access";
 import { PostService } from "./services/posts";
 import { SettingsService } from "./services/settings";
-
-export function resolveRedisKeyPrefix(baseUrl: string, configured?: string): string {
-  const explicit = configured?.trim();
-  if (explicit) return explicit.endsWith(":") ? explicit : `${explicit}:`;
-  const digest = createHash("sha256").update(baseUrl).digest("hex").slice(0, 12);
-  return `penria:${digest}:`;
-}
+import { TaxonomyService } from "./services/taxonomy";
 
 export function ensureSecretFile(path: string, onCreate?: (value: string) => void) {
   const value = randomBytes(32).toString("base64url");
@@ -66,13 +50,12 @@ const credentials = z.object({
 });
 type Credentials = z.infer<typeof credentials>;
 
-export type PenriaSqliteClient = ReturnType<typeof openSqlite>;
-export type PenriaDatabaseClient = PenriaSqliteClient | PenriaPostgresClient;
+type PenriaSqliteClient = ReturnType<typeof openSqlite>;
+type PenriaDatabaseClient = PenriaSqliteClient | PenriaPostgresClient;
 
 export interface BootstrapOptions {
   dataDir?: string;
   env?: NodeJS.ProcessEnv;
-  extraPlugins?: BetterAuthPlugin[];
   verifyTurnstile?: TurnstileVerifier;
   commentMinSubmitMs?: number;
 }
@@ -80,7 +63,6 @@ export interface BootstrapOptions {
 export async function bootstrapPenria({
   dataDir,
   env = process.env,
-  extraPlugins,
   verifyTurnstile,
   commentMinSubmitMs,
 }: BootstrapOptions = {}) {
@@ -94,9 +76,6 @@ export async function bootstrapPenria({
 
   if (config.database.driver === "postgres" && !config.database.url) {
     throw new Error("PostgreSQL driver requires database.url");
-  }
-  if (config.cache.driver === "redis" && !config.cache.url) {
-    throw new Error("Redis cache driver requires cache.url");
   }
   if (config.search.driver === "meilisearch" && !config.search.url) {
     throw new Error("Meilisearch search driver requires search.url");
@@ -114,7 +93,6 @@ export async function bootstrapPenria({
         })
       : openSqlite(join(dataDir, "penria.db"));
 
-  let cache: CacheProvider | undefined;
   let search: SearchProvider | undefined;
 
   try {
@@ -132,20 +110,9 @@ export async function bootstrapPenria({
     await repositories.settings.seedIfEmpty(config.site);
 
     const baseOrigin = new URL(config.server.baseUrl).origin;
-    let readCache: PublicReadCache = NOOP_PUBLIC_READ_CACHE;
-    if (config.cache.driver === "redis") {
-      cache = await createRedisCacheProvider(config.cache.url!, {
-        keyPrefix: resolveRedisKeyPrefix(config.server.baseUrl, config.cache.keyPrefix),
-      });
-      readCache = createRedisReadCache(cache);
-    } else {
-      cache = new MemoryCacheProvider();
-    }
+    const readCache = createReadCache();
 
     if (env.PENRIA_RESET_2FA === "true") {
-      if (config.cache.driver === "redis") {
-        await cache.deleteByPrefix("auth:");
-      }
       const cleared = await repositories.admins.resetAllTwoFactor();
       console.warn(
         `[Penria] PENRIA_RESET_2FA=true active: cleared two-factor authentication (${cleared} record(s)). Remove PENRIA_RESET_2FA after signing back in.`,
@@ -158,9 +125,6 @@ export async function bootstrapPenria({
       secret,
       baseUrl: config.server.baseUrl,
       appName: config.site.title,
-      extraPlugins,
-      secondaryStorage:
-        config.cache.driver === "redis" ? createAuthSecondaryStorage(cache) : undefined,
     });
     const authContext = await auth.$context;
 
@@ -220,7 +184,7 @@ export async function bootstrapPenria({
       }
     }
 
-    const rateLimit = createRateLimiter(config.cache.driver === "redis" ? cache : undefined);
+    const rateLimit = createRateLimiter();
     const storage = new LocalStorageProvider(uploads);
     search =
       config.search.driver === "meilisearch"
@@ -245,6 +209,7 @@ export async function bootstrapPenria({
       readCache,
       postAccess,
     );
+    const taxonomy = new TaxonomyService(repositories.taxonomy, readCache, posts);
     const moments = new MomentService(repositories.moments, readCache, baseOrigin);
     const pages = new PageService(repositories.pages, createDocumentRenderer(storage), baseOrigin);
     await posts.rerenderOutdatedDocuments();
@@ -252,24 +217,15 @@ export async function bootstrapPenria({
       turnstileSecretKey: config.auth.turnstile?.secretKey,
       verifyTurnstile,
       minSubmitMs: commentMinSubmitMs,
-      readCache,
     });
-    const engagement = new EngagementService(
-      repositories.posts,
-      cache,
-      rateLimit,
-      secret,
-      undefined,
-      readCache,
-    );
+    const engagement = new EngagementService(repositories.posts, rateLimit, secret);
 
-    // Retire .setup-token only after every runtime provider (DB, cache, search) has started.
+    // Retire .setup-token only after every runtime provider (DB, search) has started.
     if (retireSetupToken) {
       rmSync(tokenPath, { force: true });
     }
 
     const activeSearch = search;
-    const activeCache = cache;
 
     const warming = setImmediate().then(() => posts.syncSearch({ reindex: true }));
     let retrying: Promise<void> | undefined;
@@ -286,7 +242,6 @@ export async function bootstrapPenria({
       database,
       repositories,
       auth,
-      cache: activeCache,
       rateLimit,
       readCache,
       storage,
@@ -296,33 +251,13 @@ export async function bootstrapPenria({
       media,
       posts,
       postAccess,
+      taxonomy,
       moments,
       pages,
       comments,
       engagement,
       claimAdmin,
       getSiteSettings: () => settings.get(),
-      getPublicTaxonomy: async () => {
-        await posts.reconcileScheduledIfDue();
-        return readCache.getOrLoad(
-          "taxonomy",
-          "public",
-          async () => {
-            const [categories, tags] = await Promise.all([
-              repositories.taxonomy.listCategoriesWithCounts({ publishedOnly: true }),
-              repositories.taxonomy.listTagsWithCounts({ publishedOnly: true }),
-            ]);
-            return {
-              categories,
-              categoryTree: buildCategoryTree(categories),
-              tags: tags.filter((tag) => tag.postCount > 0),
-            };
-          },
-          { resolveTtlMs: () => posts.getPublicCacheTtlMs() },
-        );
-      },
-      invalidatePublicCache: (...namespaces: PublicCacheNamespace[]) =>
-        readCache.invalidate(...namespaces),
       async health() {
         const dbOk = await database.ping();
         const setupRequired = dbOk ? await repositories.admins.setupRequired() : false;
@@ -345,18 +280,11 @@ export async function bootstrapPenria({
         } catch (error) {
           console.error("Failed to flush views during shutdown", error);
         }
-        const closers: Promise<unknown>[] = [activeSearch.close?.() ?? Promise.resolve()];
-        if (activeCache.close) closers.push(activeCache.close());
-        closers.push(database.close());
-        await Promise.allSettled(closers);
+        await Promise.allSettled([activeSearch.close?.(), database.close()]);
       },
     };
   } catch (error) {
-    await Promise.allSettled([
-      search?.close?.() ?? Promise.resolve(),
-      cache?.close?.() ?? Promise.resolve(),
-      database.close(),
-    ]);
+    await Promise.allSettled([search?.close?.(), database.close()]);
     throw error;
   }
 }

@@ -22,9 +22,9 @@ import { inspectFontBuffer } from "./font-inspect";
 import type { SettingsService } from "./settings";
 
 export const MAX_FONT_UPLOAD_BYTES = 32 * 1024 * 1024;
-export const FONT_CHUNK_SIZE_BYTES = 70 * 1024;
+const FONT_CHUNK_SIZE_BYTES = 70 * 1024;
 
-export const FONT_FAMILY_BY_SLOT: Record<FontSlot, string> = {
+const FONT_FAMILY_BY_SLOT: Record<FontSlot, string> = {
   reading: "Penria Custom Reading",
   ui: "Penria Custom UI",
 };
@@ -32,13 +32,13 @@ export const FONT_FAMILY_BY_SLOT: Record<FontSlot, string> = {
 const BUNDLE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const BUNDLE_FILE_RE = /^(?:result\.css|[A-Za-z0-9._-]{1,120}\.woff2)$/;
 
-export interface SplitFontShard {
+interface SplitFontShard {
   fileName: string;
   unicodeRange: string;
   data: Uint8Array;
 }
 
-export type FontSplitterFn = (params: {
+type FontSplitterFn = (params: {
   input: Uint8Array;
   fontFamily: string;
   chunkSize: number;

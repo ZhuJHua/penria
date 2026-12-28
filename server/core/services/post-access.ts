@@ -68,13 +68,10 @@ export interface PostViewer {
   isAdmin?: boolean;
   unlockToken?: string | null;
 }
-export type AccessPost = Pick<
-  Post,
-  "id" | "status" | "publishedAt" | "visibility" | "passwordHash"
->;
-export type PostAccess =
+type AccessPost = Pick<Post, "id" | "status" | "publishedAt" | "visibility" | "passwordHash">;
+type PostAccess =
   { kind: "missing" } | { kind: "locked"; id: string } | { kind: "readable"; id: string };
-export function isLive(post: Pick<Post, "status" | "publishedAt">, now: Date) {
+function isLive(post: Pick<Post, "status" | "publishedAt">, now: Date) {
   return post.status === "published" && (!post.publishedAt || post.publishedAt <= now);
 }
 export function isIndexable(post: AccessPost, now: Date) {
@@ -145,24 +142,4 @@ export class PostAccessService {
       .update(JSON.stringify(input))
       .digest("hex");
   }
-}
-
-export function draftProtection(
-  post: Post,
-  visibility = post.draftSnapshotJson?.visibility ?? post.visibility,
-  passwordHash?: string | null,
-) {
-  const hash =
-    passwordHash === undefined
-      ? post.draftSnapshotJson
-        ? post.draftPasswordHash
-        : post.passwordHash
-      : passwordHash;
-  if (visibility === "private" && hash)
-    throw new PostError(
-      "invalid_password",
-      400,
-      "Remove the password before making the post private",
-    );
-  return { visibility, passwordHash: hash };
 }

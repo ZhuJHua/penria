@@ -50,7 +50,7 @@ async function runSetupAction<T>(
   if (!host.isSetupRequired()) {
     return jsonError("setup_closed", 409, "Setup is already completed");
   }
-  const limit = await rateLimit(
+  const limit = rateLimit(
     config.bucket,
     getClientIp(request) || "unknown",
     config.limit,

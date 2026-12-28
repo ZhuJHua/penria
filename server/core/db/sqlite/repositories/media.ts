@@ -27,14 +27,6 @@ export function createSqliteMediaRepository(
       return result;
     },
     findBySha256: async (hash) => findBySha256Sync(hash),
-    findReadyByHashes: async (hashes) =>
-      hashes.length
-        ? db
-            .select()
-            .from(media)
-            .where(and(eq(media.status, "ready"), inArray(media.sha256, hashes)))
-            .all()
-        : [],
     listReady: async () =>
       db
         .select()
@@ -56,12 +48,6 @@ export function createSqliteMediaRepository(
         .where(and(eq(media.id, id), eq(media.status, "pending")))
         .returning()
         .get(),
-    markDeleting: async (id) =>
-      db
-        .update(media)
-        .set({ status: "deleting", visibility: "private" })
-        .where(eq(media.id, id))
-        .run().changes === 1,
     markDeletingIfUnusedAtomic: async (id, baseOrigin) =>
       runTx((tx) => {
         const existing = tx.select().from(media).where(eq(media.id, id)).get();

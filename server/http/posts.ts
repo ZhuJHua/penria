@@ -8,7 +8,6 @@ import {
   updatePostDraftSchema,
   withdrawPostSchema,
 } from "../../shared/schema";
-import { PostError } from "../core";
 import { hasRenderedMath } from "../renderer";
 import {
   getClientIp,
@@ -20,13 +19,6 @@ import {
 } from "./access";
 import { readerAccess } from "./post-access";
 import { getRuntime } from "./runtime";
-
-export function mapPostError(error: unknown): Response {
-  if (error instanceof PostError) {
-    return jsonError(error.code, error.status, error.message, error.details);
-  }
-  throw error;
-}
 
 export async function getFrontPageData(page: number) {
   const runtime = await getRuntime();
@@ -129,16 +121,12 @@ export function handleAdminCreatePost(request: Request): Promise<Response> {
     const body = await parseJsonBody(request, createPostSchema);
     if (!body.ok) return body.response;
     const idempotencyKey = request.headers.get("x-idempotency-key")?.trim() || undefined;
-    try {
-      const { post, replayed, initialVersion, initialDraftVersion } =
-        await runtime.posts.createWithIdempotency(admin.id, body.data, idempotencyKey);
-      return noStoreJson(
-        replayed ? { post, initialVersion, initialDraftVersion } : { post },
-        replayed ? 200 : 201,
-      );
-    } catch (error) {
-      return mapPostError(error);
-    }
+    const { post, replayed, initialVersion, initialDraftVersion } =
+      await runtime.posts.createWithIdempotency(admin.id, body.data, idempotencyKey);
+    return noStoreJson(
+      replayed ? { post, initialVersion, initialDraftVersion } : { post },
+      replayed ? 200 : 201,
+    );
   });
 }
 
@@ -153,11 +141,7 @@ export function handleAdminSaveDraft(request: Request, id: string): Promise<Resp
   return withAdmin(request, async ({ runtime }) => {
     const body = await parseJsonBody(request, updatePostDraftSchema);
     if (!body.ok) return body.response;
-    try {
-      return noStoreJson({ post: await runtime.posts.saveDraft(id, body.data) });
-    } catch (error) {
-      return mapPostError(error);
-    }
+    return noStoreJson({ post: await runtime.posts.saveDraft(id, body.data) });
   });
 }
 
@@ -165,11 +149,7 @@ export function handleAdminPublishPost(request: Request, id: string): Promise<Re
   return withAdmin(request, async ({ runtime }) => {
     const parsed = await parseJsonBody(request, publishPostSchema, { allowEmpty: true });
     if (!parsed.ok) return parsed.response;
-    try {
-      return noStoreJson({ post: await runtime.posts.publish(id, parsed.data) });
-    } catch (error) {
-      return mapPostError(error);
-    }
+    return noStoreJson({ post: await runtime.posts.publish(id, parsed.data) });
   });
 }
 
@@ -177,11 +157,7 @@ export function handleAdminWithdrawPost(request: Request, id: string): Promise<R
   return withAdmin(request, async ({ runtime }) => {
     const parsed = await parseJsonBody(request, withdrawPostSchema, { allowEmpty: true });
     if (!parsed.ok) return parsed.response;
-    try {
-      return noStoreJson({ post: await runtime.posts.withdraw(id, parsed.data) });
-    } catch (error) {
-      return mapPostError(error);
-    }
+    return noStoreJson({ post: await runtime.posts.withdraw(id, parsed.data) });
   });
 }
 
@@ -189,11 +165,7 @@ export function handleAdminDiscardDraft(request: Request, id: string): Promise<R
   return withAdmin(request, async ({ runtime }) => {
     const parsed = await parseJsonBody(request, discardDraftSchema, { allowEmpty: true });
     if (!parsed.ok) return parsed.response;
-    try {
-      return noStoreJson(await runtime.posts.discardDraft(id, parsed.data));
-    } catch (error) {
-      return mapPostError(error);
-    }
+    return noStoreJson(await runtime.posts.discardDraft(id, parsed.data));
   });
 }
 

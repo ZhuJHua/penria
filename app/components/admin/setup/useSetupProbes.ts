@@ -8,6 +8,7 @@ import {
   type ExistingSiteInfo,
   invalidateAllProbes,
   isPassingProbeStatus,
+  resetProbe,
   SERVICE_KEYS,
   type ServiceKey,
   type ServicesFormState,
@@ -28,7 +29,6 @@ export function useSetupProbes(options: {
   const services = ref<ServicesFormState>(createInitialServicesState());
   const expandedServices = ref<Record<ServiceKey, boolean>>({
     database: false,
-    cache: false,
     search: false,
   });
   const infraBusy = ref(false);
@@ -162,23 +162,7 @@ export function useSetupProbes(options: {
         database: {
           ...prev.database,
           ...payload.patch,
-          probe: "untested",
-          latencyMs: null,
-          existingSite: null,
-          revision: prev.database.revision + 1,
-        },
-      };
-      return;
-    }
-    if (payload.key === "cache") {
-      services.value = {
-        ...prev,
-        cache: {
-          ...prev.cache,
-          ...payload.patch,
-          probe: "untested",
-          latencyMs: null,
-          revision: prev.cache.revision + 1,
+          ...resetProbe(prev.database),
         },
       };
       return;
@@ -188,9 +172,7 @@ export function useSetupProbes(options: {
       search: {
         ...prev.search,
         ...payload.patch,
-        probe: "untested",
-        latencyMs: null,
-        revision: prev.search.revision + 1,
+        ...resetProbe(prev.search),
       },
     };
   }
@@ -215,7 +197,6 @@ export function useSetupProbes(options: {
       );
       const expectedRevs: Record<ServiceKey, number> = {
         database: targetServices.database.revision,
-        cache: targetServices.cache.revision,
         search: targetServices.search.revision,
       };
       let dbStatus: SetupProbeStatus | "untested" | "testing" = targetServices.database.probe;
@@ -270,32 +251,18 @@ export function useSetupProbes(options: {
         : {
             ...prev.database,
             driver: "builtIn",
-            probe: "untested",
-            latencyMs: null,
-            existingSite: null,
-            revision: prev.database.revision + 1,
-          },
-      cache: initialState.lockedByEnv.cache
-        ? prev.cache
-        : {
-            ...prev.cache,
-            driver: "builtIn",
-            probe: "untested",
-            latencyMs: null,
-            revision: prev.cache.revision + 1,
+            ...resetProbe(prev.database),
           },
       search: initialState.lockedByEnv.search
         ? prev.search
         : {
             ...prev.search,
             driver: "builtIn",
-            probe: "untested",
-            latencyMs: null,
-            revision: prev.search.revision + 1,
+            ...resetProbe(prev.search),
           },
     };
     services.value = next;
-    expandedServices.value = { database: false, cache: false, search: false };
+    expandedServices.value = { database: false, search: false };
     await runInfraGateAndAdvance(next);
   }
 
@@ -309,7 +276,6 @@ export function useSetupProbes(options: {
     services.value = {
       ...services.value,
       database: { ...services.value.database, url: "", password: "" },
-      cache: { ...services.value.cache, url: "" },
       search: { ...services.value.search, apiKey: "" },
     };
   }

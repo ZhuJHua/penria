@@ -1,5 +1,4 @@
 import type { AdminMediaItem } from "../../shared/contracts";
-import { MediaConflictError, MediaUploadError } from "../core";
 import { getAdmin, jsonError, noStoreJson, withAdmin } from "./access";
 import { unlockToken } from "./post-access";
 import { getRuntime } from "./runtime";
@@ -129,34 +128,20 @@ export function uploadMedia(request: Request) {
     const file = form?.get("file");
     if (!(file instanceof File)) return jsonError("file_required", 400);
     if (file.size > maxBytes) return jsonError("file_too_large", 413);
-    try {
-      const media = await runtime.media.upload({
-        buffer: Buffer.from(await file.arrayBuffer()),
-        originalName: file.name,
-        mimeType: file.type || "application/octet-stream",
-        uploadedBy: admin.id,
-      });
-      return noStoreJson(serializeMedia(media, runtime.storage.getPublicUrl(media.id)), 201);
-    } catch (error) {
-      if (error instanceof MediaUploadError) {
-        return jsonError(error.code, error.status);
-      }
-      throw error;
-    }
+    const media = await runtime.media.upload({
+      buffer: Buffer.from(await file.arrayBuffer()),
+      originalName: file.name,
+      mimeType: file.type || "application/octet-stream",
+      uploadedBy: admin.id,
+    });
+    return noStoreJson(serializeMedia(media, runtime.storage.getPublicUrl(media.id)), 201);
   });
 }
 
 export function deleteMedia(request: Request, id: string) {
   return withAdmin(request, async ({ runtime }) => {
-    try {
-      const deleted = await runtime.media.delete(id);
-      if (!deleted) return jsonError("not_found", 404, "Media not found");
-      return noStoreJson({ deleted: true });
-    } catch (error) {
-      if (error instanceof MediaConflictError) {
-        return jsonError(error.code, error.status, error.message);
-      }
-      throw error;
-    }
+    const deleted = await runtime.media.delete(id);
+    if (!deleted) return jsonError("not_found", 404, "Media not found");
+    return noStoreJson({ deleted: true });
   });
 }

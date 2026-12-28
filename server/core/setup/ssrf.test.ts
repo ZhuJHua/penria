@@ -1,7 +1,6 @@
 import { Pool } from "pg";
 import { expect, it, vi } from "vitest";
 import { buildPgPoolConfig } from "../db/postgres/client";
-import { createRedisCacheProvider, probeRedis } from "../providers/cache/redis";
 import { requestMeili } from "../providers/search/http";
 import { assertSafeSetupHost, createSafeLookup, type DnsLookupFn } from "./ssrf";
 
@@ -10,7 +9,7 @@ vi.mock("node:dns/promises", () => ({ lookup }));
 const local = { address: "127.0.0.1", family: 4 };
 const blocked = { address: "::ffff:169.254.169.254", family: 6 };
 
-it("rejects a changed DNS answer on each actual pg, Redis and Meilisearch connection", async () => {
+it("rejects a changed DNS answer on each actual pg and Meilisearch connection", async () => {
   lookup.mockResolvedValueOnce([local]).mockResolvedValue([local, blocked]);
   const host = "service.test";
   await assertSafeSetupHost(host);
@@ -21,16 +20,13 @@ it("rejects a changed DNS answer on each actual pg, Redis and Meilisearch connec
   } finally {
     await pool.end();
   }
-  await expect(createRedisCacheProvider("redis://service.test")).rejects.toMatchObject({
-    code: "blocked_host",
-  });
   await expect(
     requestMeili(new URL("https://service.test/health"), {
       headers: {},
       signal: AbortSignal.timeout(1000),
     }),
   ).rejects.toMatchObject({ code: "blocked_host" });
-  expect(lookup).toHaveBeenCalledTimes(5);
+  expect(lookup).toHaveBeenCalledTimes(4);
 });
 
 it("preserves absolute names through pg connect while enforcing host and IP restrictions", async () => {
@@ -47,17 +43,6 @@ it("preserves absolute names through pg connect while enforcing host and IP rest
   }
   await expect(assertSafeSetupHost("metadata.google.internal.")).rejects.toMatchObject({
     code: "blocked_host",
-  });
-});
-
-it("classifies malformed Redis targets before connecting", async () => {
-  expect(await probeRedis("redis://cache:bad")).toMatchObject({
-    ok: false,
-    status: "invalid_config",
-  });
-  expect(await probeRedis("redis://metadata.goog")).toMatchObject({
-    ok: false,
-    status: "blocked_host",
   });
 });
 

@@ -19,6 +19,7 @@ it("respects locked settings, tolerant reads, partial comment patches, deep-merg
   expect((await app.settings.get()).title).toBe(longTitle);
   expect((await app.settings.get()).description).toBe(longDescription);
   await app.repositories.settings.setMany({ defaultLocale: "invalid-locale", author: "Editor" });
+  app.readCache.clear();
   expect((await app.settings.get()).defaultLocale).toBe("zh-CN");
   expect((await app.settings.get()).author).toBe("Editor");
 

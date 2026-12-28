@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { getRuntime } from "./runtime";
 
+const FEED_LIMIT = 20;
+
 function stripInvalidXmlChars(value: string) {
   return value.replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "");
 }
@@ -48,7 +50,7 @@ export async function rss(request: Request) {
     await Promise.all([
       runtime.getSiteSettings(),
       runtime.repositories.taxonomy.listCategories(),
-      runtime.repositories.posts.listPublished(),
+      runtime.repositories.posts.listFeedPosts(FEED_LIMIT),
     ]);
   const { baseUrl } = runtime.config.server;
   const categories = new Map(rawCategories.map((c) => [c.id, c]));
@@ -80,7 +82,7 @@ export async function atom(request: Request) {
     await Promise.all([
       runtime.getSiteSettings(),
       runtime.repositories.taxonomy.listCategories(),
-      runtime.repositories.posts.listPublished(),
+      runtime.repositories.posts.listFeedPosts(FEED_LIMIT),
       runtime.repositories.admins.findPrimaryAdmin(),
     ]);
   const { baseUrl } = runtime.config.server;
@@ -111,7 +113,7 @@ export async function sitemap(request: Request) {
   const { baseUrl } = runtime.config.server;
   const [published, { categories, tags }, pages, hasMoments] = await Promise.all([
     runtime.repositories.posts.listPublishedSummaries(),
-    runtime.getPublicTaxonomy(),
+    runtime.taxonomy.getPublic(),
     runtime.repositories.pages.list({ publishedOnly: true }),
     runtime.moments.hasPublicMoments(),
   ]);
@@ -132,9 +134,7 @@ export async function sitemap(request: Request) {
     ...categories
       .filter((c) => c.totalPostCount > 0)
       .map((c) => ({ loc: new URL(`/categories/${encodeURIComponent(c.slug)}`, baseUrl).href })),
-    ...tags
-      .filter((t) => t.postCount > 0)
-      .map((t) => ({ loc: new URL(`/tags/${encodeURIComponent(t.slug)}`, baseUrl).href })),
+    ...tags.map((t) => ({ loc: new URL(`/tags/${encodeURIComponent(t.slug)}`, baseUrl).href })),
   ];
 
   const entries = urls.map(

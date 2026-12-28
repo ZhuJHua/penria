@@ -1,14 +1,16 @@
 import { count, eq, getTableColumns, inArray, ne } from "drizzle-orm";
 import { TaxonomyError } from "../../../errors";
 import {
+  categoryPatch,
   enrichCategoryTree,
+  newCategorySlug,
   slugifyTaxonomy,
   validateCategoryParent,
 } from "../../repositories/helpers";
 import type { Tag, TaxonomyRepository } from "../../repositories/types";
 import type { PenriaDatabase } from "../client";
 import { categories, posts, postTags, tags } from "../schema";
-import { discoverable, ensureTagsTx, type RunSqliteTx, setPostTagsTx } from "./shared";
+import { discoverable, ensureTagsTx, type RunSqliteTx } from "./shared";
 
 export function createSqliteTaxonomyRepository(
   db: PenriaDatabase,
@@ -19,9 +21,6 @@ export function createSqliteTaxonomyRepository(
       db.select().from(categories).orderBy(categories.sortOrder, categories.name).all(),
     listTags: async () => db.select().from(tags).orderBy(tags.name).all(),
     findCategoryById: async (id) => db.select().from(categories).where(eq(categories.id, id)).get(),
-    findCategoryBySlug: async (slug) =>
-      db.select().from(categories).where(eq(categories.slug, slug)).get(),
-    findTagById: async (id) => db.select().from(tags).where(eq(tags.id, id)).get(),
     findTagBySlug: async (slug) => db.select().from(tags).where(eq(tags.slug, slug)).get(),
     listCategoriesWithCounts: async ({ publishedOnly = false, now = new Date() } = {}) => {
       const allCategories = db
@@ -40,7 +39,7 @@ export function createSqliteTaxonomyRepository(
       for (const row of counts) {
         if (row.categoryId) countMap.set(row.categoryId, row.total);
       }
-      return enrichCategoryTree(allCategories, countMap).flat;
+      return enrichCategoryTree(allCategories, countMap);
     },
     listTagsWithCounts: async ({ publishedOnly = false, now = new Date() } = {}) => {
       const allTags = db.select().from(tags).orderBy(tags.name).all();
@@ -58,47 +57,20 @@ export function createSqliteTaxonomyRepository(
     createCategory: async ({ name, slug, parentId = null, description = "", sortOrder = 0 }) =>
       runTx((tx) => {
         const all = tx.select().from(categories).all();
-        const targetParentId = parentId ?? null;
-        validateCategoryParent(all, null, targetParentId);
-        const targetSlug = slug ?? slugifyTaxonomy(name);
-        if (all.some((cat) => cat.slug === targetSlug)) {
-          throw new TaxonomyError("category_exists", 409, "Category already exists");
-        }
+        validateCategoryParent(all, null, parentId);
+        const targetSlug = newCategorySlug(all, name, slug);
         return tx
           .insert(categories)
-          .values({ name, slug: targetSlug, parentId: targetParentId, description, sortOrder })
+          .values({ name, slug: targetSlug, parentId, description, sortOrder })
           .returning()
           .get();
       }, "immediate"),
     updateCategory: async (id, input) =>
       runTx((tx) => {
         const all = tx.select().from(categories).all();
-        const current = all.find((cat) => cat.id === id);
-        if (!current) return undefined;
-        const nextParentId =
-          input.parentId !== undefined ? (input.parentId ?? null) : current.parentId;
-        if (input.parentId !== undefined) {
-          validateCategoryParent(all, id, nextParentId);
-        }
-        const nextSlug = input.slug !== undefined ? input.slug : current.slug;
-        if (
-          nextSlug !== current.slug &&
-          all.some((cat) => cat.id !== id && cat.slug === nextSlug)
-        ) {
-          throw new TaxonomyError("category_exists", 409, "Category slug already exists");
-        }
-        return tx
-          .update(categories)
-          .set({
-            name: input.name ?? current.name,
-            slug: nextSlug,
-            parentId: nextParentId,
-            description: input.description ?? current.description,
-            sortOrder: input.sortOrder ?? current.sortOrder,
-          })
-          .where(eq(categories.id, id))
-          .returning()
-          .get();
+        const patch = categoryPatch(all, id, input);
+        if (!patch) return undefined;
+        return tx.update(categories).set(patch).where(eq(categories.id, id)).returning().get();
       }, "immediate"),
     deleteCategory: async (id) =>
       db.delete(categories).where(eq(categories.id, id)).run().changes === 1,
@@ -137,9 +109,6 @@ export function createSqliteTaxonomyRepository(
           .get();
       }, "immediate"),
     deleteTag: async (id) => db.delete(tags).where(eq(tags.id, id)).run().changes === 1,
-    ensureCategory: async (name, slug = slugifyTaxonomy(name)) =>
-      db.insert(categories).values({ name, slug }).onConflictDoNothing().returning().get() ??
-      db.select().from(categories).where(eq(categories.slug, slug)).get()!,
     ensureTags: async (names) => runTx((tx) => ensureTagsTx(tx, names)),
     getPostTags: async (postId) =>
       db
@@ -165,9 +134,6 @@ export function createSqliteTaxonomyRepository(
         result.set(row.postId!, list);
       }
       return result;
-    },
-    setPostTags: async (postId, tagIds) => {
-      runTx((tx) => setPostTagsTx(tx, postId, tagIds));
     },
   };
 }

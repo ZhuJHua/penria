@@ -1,7 +1,7 @@
 import { unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { LocalStorageProvider, MemoryCacheProvider } from "../index";
+import { LocalStorageProvider } from "../index";
 import { createRateLimiter } from "../providers/cache/rate-limit";
 import { makeDoc, useServiceHarness } from "./test-harness";
 
@@ -103,10 +103,9 @@ it("streams the original open file after unlink and replacement", async () => {
   await next?.body?.cancel();
 });
 
-it("isolates namespace budgets in memory and with a shared store", async () => {
-  for (const rate of [createRateLimiter(), createRateLimiter(new MemoryCacheProvider())]) {
-    expect((await rate("unlock", "reader", 1, 60000)).allowed).toBe(true);
-    expect((await rate("view", "reader", 1, 60000)).allowed).toBe(true);
-    expect((await rate("unlock", "reader", 1, 60000)).allowed).toBe(false);
-  }
+it("isolates namespace budgets", () => {
+  const rate = createRateLimiter();
+  expect(rate("unlock", "reader", 1, 60000).allowed).toBe(true);
+  expect(rate("view", "reader", 1, 60000).allowed).toBe(true);
+  expect(rate("unlock", "reader", 1, 60000).allowed).toBe(false);
 });

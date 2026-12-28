@@ -56,10 +56,8 @@ export async function getArticle(request: Request, slug: string, mode: string | 
   if (!post) return null;
   const comments = readable && !preview ? await runtime.comments.listPublic(post.id, viewer) : null;
   const needsCounts = post.tags.length > 0 && readable?.visibility !== "public";
-  const taxonomy = post.category || needsCounts ? await runtime.getPublicTaxonomy() : null;
-  const linkableTags = needsCounts
-    ? new Set(taxonomy!.tags.filter((tag) => tag.postCount > 0).map((tag) => tag.id))
-    : undefined;
+  const taxonomy = post.category || needsCounts ? await runtime.taxonomy.getPublic() : null;
+  const linkableTags = needsCounts ? new Set(taxonomy!.tags.map((tag) => tag.id)) : undefined;
   const trail = post.category
     ? [...collectCategoryAncestors(taxonomy!.categories, post.category.id), post.category]
     : [];

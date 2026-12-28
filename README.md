@@ -22,7 +22,7 @@
 
 ---
 
-Penria pairs a distraction-free, server-rendered reading surface with a focused Tiptap writing desk. It boots with zero external dependencies on Node 24's native SQLite, and scales cleanly to PostgreSQL, Redis, and Meilisearch when you want them.
+Penria pairs a distraction-free, server-rendered reading surface with a focused Tiptap writing desk. It boots with zero external dependencies on Node 24's native SQLite, and plugs into an existing PostgreSQL or Meilisearch when you want them.
 
 ## Features
 
@@ -30,7 +30,7 @@ Penria pairs a distraction-free, server-rendered reading surface with a focused 
 - **Focused writing desk** — Rich-text and Markdown editing powered by Tiptap, with isolated draft snapshots for published posts, media library management, rich blocks (audio, video, callouts, details, tabs, columns), and live preview.
 - **Posts, Moments & Pages** — Long-form posts with nested categories and tags, a short-form moments stream, standalone custom pages, plus RSS, Atom, and sitemap feeds.
 - **Access control & security** — Public, unlisted, private, and password-protected posts; Better Auth with TOTP 2FA and Passkeys; CSP nonces, CSRF protection, and optional Cloudflare Turnstile on comments.
-- **Progressive infrastructure** — Start with built-in SQLite, in-memory cache, and MiniSearch in a single `/data` volume, or connect PostgreSQL, Redis / Valkey, and Meilisearch via `/setup` or environment variables.
+- **Progressive infrastructure** — Start with built-in SQLite and MiniSearch in a single `/data` volume, or connect PostgreSQL and Meilisearch via `/setup` or environment variables.
 - **Custom typography** — Upload reading and UI fonts in settings with automatic `cn-font-split` subsetting for fast CJK and Latin loading.
 
 ## Quick Start
@@ -66,17 +66,22 @@ Visit `http://localhost:3000/setup` and enter the token from `data/.setup-token`
 
 Penria works out of the box with zero configuration. To wire external services or reverse-proxy settings, use the `/setup` wizard, `data/penria.config.yaml`, or environment variables (env takes precedence over YAML):
 
-| Variable                  | Description                                                  | Default                      |
-| ------------------------- | ------------------------------------------------------------ | ---------------------------- |
-| `PENRIA_BASE_URL`         | Public site origin (e.g. `https://example.com`)              | `http://localhost:3000`      |
-| `PENRIA_DATA_DIR`         | Persistent directory for DB, uploads, fonts, and config      | `./data` (`/data` in Docker) |
-| `PENRIA_TRUST_PROXY`      | Trust reverse-proxy client IP & proto headers                | `false`                      |
-| `PENRIA_CLIENT_IP_HEADER` | `x-forwarded-for`, `cf-connecting-ip`, or `x-real-ip`        | `x-forwarded-for`            |
-| `PENRIA_DATABASE_URL`     | PostgreSQL connection URL (auto-enables Postgres driver)     | SQLite (`penria.db`)         |
-| `PENRIA_CACHE_URL`        | Redis / Valkey URL (auto-enables Redis cache & auth storage) | In-memory                    |
-| `PENRIA_SEARCH_URL`       | Meilisearch URL (pair with `PENRIA_SEARCH_API_KEY`)          | MiniSearch                   |
+| Variable                  | Description                                              | Default                      |
+| ------------------------- | -------------------------------------------------------- | ---------------------------- |
+| `PENRIA_BASE_URL`         | Public site origin (e.g. `https://example.com`)          | `http://localhost:3000`      |
+| `PENRIA_DATA_DIR`         | Persistent directory for DB, uploads, fonts, and config  | `./data` (`/data` in Docker) |
+| `PENRIA_TRUST_PROXY`      | Trust reverse-proxy client IP & proto headers            | `false`                      |
+| `PENRIA_CLIENT_IP_HEADER` | `x-forwarded-for`, `cf-connecting-ip`, or `x-real-ip`    | `x-forwarded-for`            |
+| `PENRIA_DATABASE_URL`     | PostgreSQL connection URL (auto-enables Postgres driver) | SQLite (`penria.db`)         |
+| `PENRIA_SEARCH_URL`       | Meilisearch URL (pair with `PENRIA_SEARCH_API_KEY`)      | MiniSearch                   |
 
 See [`penria.config.schema.json`](./penria.config.schema.json) for the complete YAML schema.
+
+**PostgreSQL** — Give Penria its own database. Setup rejects non-empty databases without a Penria installation. Content is not copied from SQLite when you switch.
+
+**Backup** — Keep the whole data directory, including uploads, fonts, and `.secret`. If you set `PENRIA_AUTH_SECRET` or `auth.secret`, keep that value too. Losing the active secret breaks existing 2FA. Stop the container before copying `penria.db`. With PostgreSQL, also dump the database with `pg_dump`.
+
+Run a single Penria instance per database and data directory.
 
 ## Architecture
 

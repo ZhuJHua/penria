@@ -2,8 +2,8 @@ import { and, eq, gt, inArray, isNull, lte, min, ne, notInArray, or } from "driz
 import { extractMomentMediaIds } from "../../../../../shared/editor/markdown/moment-media";
 import { extractReferencedMediaIds } from "../../../../../shared/editor/schema";
 import type { TiptapDoc } from "../../../../../shared/schema";
-import { PostError } from "../../../errors";
 import { extractContentMediaIds, slugifyTaxonomy } from "../../repositories/helpers";
+import { assertMediaReady } from "../../repositories/post-rules";
 import type { IdempotencyRecord, Post, Settings, Tag } from "../../repositories/types";
 import type { PenriaDatabase } from "../client";
 import {
@@ -100,13 +100,7 @@ export function assertInlineMediaValidTx(
     .from(media)
     .where(inArray(media.id, referenced))
     .all();
-  const readySet = new Set(rows.filter((r) => r.status === "ready").map((r) => r.id));
-  const missingMediaIds = referenced.filter((mediaId) => !readySet.has(mediaId));
-  if (missingMediaIds.length > 0) {
-    throw new PostError("stale_media", 409, "One or more referenced media files no longer exist", {
-      missingMediaIds,
-    });
-  }
+  assertMediaReady(referenced, rows);
 }
 
 export function findExistingTagIdsTx(tx: SqliteExecutor, ids: readonly string[]): string[] {

@@ -13,15 +13,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { parse } from "yaml";
 import type { TiptapDoc } from "../../shared/schema";
 import {
   bootstrapPenria,
   createSqliteRepositories,
-  exportSanitizedSiteYaml,
   LocalStorageProvider,
   loadConfig,
-  MemoryCacheProvider,
+  MemoryCache,
   MiniSearchProvider,
   openSqlite,
   runWithPasswordRotationLock,
@@ -61,7 +59,7 @@ function sqliteOf(app: Awaited<ReturnType<typeof bootstrapPenria>>) {
   return app.database;
 }
 
-it("merges ENV over YAML before generating secrets, exports only site settings and seeds once", async () => {
+it("merges ENV over YAML before generating secrets and seeds once", async () => {
   const yaml = join(dataDir, "penria.config.yaml");
   writeFileSync(
     yaml,
@@ -81,16 +79,6 @@ it("merges ENV over YAML before generating secrets, exports only site settings a
   expect(allSettings).toMatchObject({
     title: "From ENV",
     defaultLocale: "en",
-  });
-  expect(
-    parse(
-      exportSanitizedSiteYaml({
-        ...allSettings,
-        authSecret: app.config.auth.secret!,
-      }),
-    ),
-  ).toEqual({
-    site: app.config.site,
   });
   expect(existsSync(join(dataDir, ".secret"))).toBe(false);
   expect(existsSync(join(dataDir, ".setup-token"))).toBe(false);
@@ -178,7 +166,7 @@ it("admits one admin claim across connections and signs in", async () => {
   expect((await peer.auth.api.getSession({ headers }))?.user.id).toBe(signed.response.user.id);
 });
 
-it("conditionally updates the live version while preserving the saved draft and taxonomy edges", async () => {
+it("conditionally updates the live version while preserving the saved draft", async () => {
   const app = await start(headless);
   const peer = await start();
   const posts = app.repositories.posts;
@@ -213,15 +201,8 @@ it("conditionally updates the live version while preserving the saved draft and 
     draftVersion: 1,
   });
   const taxonomy = app.repositories.taxonomy;
-  const tags = await taxonomy.ensureTags(["博客", "架构", "博客"]);
+  await taxonomy.ensureTags(["博客", "架构", "博客"]);
   expect(await taxonomy.listTags()).toHaveLength(2);
-  await taxonomy.setPostTags(
-    post.id,
-    tags.map((t) => t.id),
-  );
-  await expect(taxonomy.setPostTags(post.id, ["missing"])).rejects.toThrow();
-  expect(sqliteOf(app).sqlite.prepare("SELECT COUNT(*) AS n FROM post_tags").get()?.n).toBe(2);
-  expect(await taxonomy.ensureCategory("设计")).toEqual(await taxonomy.ensureCategory("设计"));
 });
 
 it("deduplicates concurrent image uploads into a single private WebP and sniffs raster bytes", async () => {
@@ -251,7 +232,6 @@ it("deduplicates concurrent image uploads into a single private WebP and sniffs 
   const stored = await app.storage.get(row.storageKey);
   expect((await sharp(stored).metadata()).format).toBe("webp");
   expect(stored.length).toBe(row.sizeBytes);
-  expect(await app.repositories.media.findReadyByHashes([row.sha256])).toEqual([row]);
   expect(
     readdirSync(join(dataDir, "uploads"), { recursive: true, withFileTypes: true }).filter((f) =>
       f.isFile(),
@@ -335,25 +315,17 @@ it("indexes Chinese words and mixed text and filters withdrawn posts even before
   expect(await search.search("Tiptap")).toEqual([]);
 });
 
-it("expires fixed-window counters, supports atomic setIfAbsent, evicts LRU and confines storage keys", async () => {
-  const cache = new MemoryCacheProvider(2);
+it("expires entries, evicts LRU and confines storage keys", async () => {
+  const cache = new MemoryCache<number>(2);
   vi.useFakeTimers();
-  await cache.set("a", 1);
-  await cache.set("b", 2);
-  await cache.get("a");
-  await cache.set("c", 3);
-  expect(await cache.get("b")).toBeUndefined();
-  expect(await cache.setIfAbsent("nx", 1, 100)).toBe(true);
-  expect(await cache.setIfAbsent("nx", 2, 100)).toBe(false);
-  expect(await cache.get("nx")).toBe(1);
+  cache.set("a", 1, 100);
+  cache.set("b", 2, 100);
+  cache.get("a");
+  cache.set("c", 3, 100);
+  expect(cache.get("b")).toBeUndefined();
+  expect(cache.get("a")).toBe(1);
   vi.advanceTimersByTime(101);
-  expect(await cache.setIfAbsent("nx", 2, 100)).toBe(true);
-  expect(await cache.get("nx")).toBe(2);
-  expect(await cache.rateLimit("ip", 1, 100)).toBe(true);
-  vi.advanceTimersByTime(80);
-  expect(await cache.rateLimit("ip", 1, 100)).toBe(false);
-  vi.advanceTimersByTime(21);
-  expect(await cache.rateLimit("ip", 1, 100)).toBe(true);
+  expect(cache.get("a")).toBeUndefined();
   vi.useRealTimers();
   const local = new LocalStorageProvider(dataDir);
   await local.put("a/b", Buffer.from("bytes"));

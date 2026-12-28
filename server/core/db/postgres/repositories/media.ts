@@ -28,13 +28,6 @@ export function createPostgresMediaRepository(db: PenriaPostgresDatabase): Media
       return result;
     },
     findBySha256,
-    findReadyByHashes: async (hashes) =>
-      hashes.length
-        ? db
-            .select()
-            .from(media)
-            .where(and(eq(media.status, "ready"), inArray(media.sha256, hashes)))
-        : [],
     listReady: () =>
       db
         .select()
@@ -56,14 +49,6 @@ export function createPostgresMediaRepository(db: PenriaPostgresDatabase): Media
         .where(and(eq(media.id, id), eq(media.status, "pending")))
         .returning();
       return row;
-    },
-    markDeleting: async (id) => {
-      const rows = await db
-        .update(media)
-        .set({ status: "deleting", visibility: "private" })
-        .where(eq(media.id, id))
-        .returning({ id: media.id });
-      return rows.length === 1;
     },
     markDeletingIfUnusedAtomic: (id, baseOrigin) =>
       db.transaction(async (tx) => {

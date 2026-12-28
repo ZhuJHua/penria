@@ -10,8 +10,6 @@ import { ensureSecretFile } from "../bootstrap";
 import { defaultPostgresMigrationsFolder } from "../db/postgres/client";
 import { defaultMigrationsFolder } from "../db/sqlite/client";
 import { SetupError } from "../errors";
-import { probeRedis } from "../providers/cache/redis";
-import { probeMeilisearch } from "../providers/search/meilisearch";
 import {
   atomicWriteFileSync,
   type EnvLockState,
@@ -31,20 +29,17 @@ export type ResolvedDatabaseTarget =
   | { driver: "sqlite" }
   | { driver: "postgres"; url: string; migrationUrl?: string; sslMode?: SslMode };
 
-export type ResolvedCacheTarget = { driver: "memory" } | { driver: "redis"; url: string };
-
 export type ResolvedSearchTarget =
   | { driver: "minisearch" }
   | { driver: "meilisearch"; url: string; apiKey?: string; indexName: string };
 
 export interface ResolvedInfrastructureTargets {
   database: ResolvedDatabaseTarget;
-  cache: ResolvedCacheTarget;
   search: ResolvedSearchTarget;
 }
 
 export function checkConnection(
-  service: "database" | "cache" | "search",
+  service: "database" | "search",
   probe: { ok: boolean; status: SetupProbeStatus },
 ): void {
   if (probe.ok) return;
@@ -107,7 +102,6 @@ export function resolveInfrastructureTargets(
   lockedByEnv: EnvLockState["lockedByEnv"],
 ): ResolvedInfrastructureTargets {
   assertEnvLock(lockedByEnv.database, input.infrastructure.database.driver, "Database");
-  assertEnvLock(lockedByEnv.cache, input.infrastructure.cache.driver, "Cache");
   assertEnvLock(lockedByEnv.search, input.infrastructure.search.driver, "Search");
   if (lockedByEnv.authSecret && input.authSecret) {
     throw new SetupError("env_locked", 409, "AUTH_SECRET is locked by environment variables");
@@ -137,22 +131,6 @@ export function resolveInfrastructureTargets(
     database = { driver: "sqlite" };
   }
 
-  let cache: ResolvedCacheTarget;
-  if (input.infrastructure.cache.driver === "env") {
-    if (envConfig.cache.driver === "redis") {
-      if (!envConfig.cache.url) {
-        throw new SetupError("invalid_config", 422, "PENRIA_CACHE_URL is missing");
-      }
-      cache = { driver: "redis", url: envConfig.cache.url };
-    } else {
-      cache = { driver: "memory" };
-    }
-  } else if (input.infrastructure.cache.driver === "redis") {
-    cache = { driver: "redis", url: input.infrastructure.cache.url };
-  } else {
-    cache = { driver: "memory" };
-  }
-
   let search: ResolvedSearchTarget;
   if (input.infrastructure.search.driver === "env") {
     if (envConfig.search.driver === "meilisearch") {
@@ -179,20 +157,7 @@ export function resolveInfrastructureTargets(
     search = { driver: "minisearch" };
   }
 
-  return { database, cache, search };
-}
-
-export async function probeExternalInfrastructure(
-  targets: Pick<ResolvedInfrastructureTargets, "cache" | "search">,
-  probeTimeoutMs: number,
-  dnsLookup?: DnsLookupFn,
-): Promise<void> {
-  if (targets.cache.driver === "redis") {
-    checkConnection("cache", await probeRedis(targets.cache.url, probeTimeoutMs, dnsLookup));
-  }
-  if (targets.search.driver === "meilisearch") {
-    checkConnection("search", await probeMeilisearch(targets.search, probeTimeoutMs, dnsLookup));
-  }
+  return { database, search };
 }
 
 export function inspectDatabaseTarget(
@@ -254,7 +219,6 @@ export function createConfigPersistenceTransaction(params: {
             sslMode: targets.database.sslMode,
           },
         }),
-    cache: targets.cache,
     search: targets.search,
     ...(input.site
       ? {

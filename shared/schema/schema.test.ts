@@ -46,14 +46,13 @@ const doc = {
   content: [{ type: "paragraph", content: [{ type: "text", text: "中文🙂" }] }],
 };
 
-test("nested defaults and structured head are JSON Schema compatible", () => {
+test("nested defaults and structured head are JSON Schema compatible", async () => {
   expect(penriaConfigSchema.parse({ server: { port: 8080 } })).toEqual({
     ...defaultPenriaConfig,
     server: { ...defaultPenriaConfig.server, port: 8080 },
   });
   expect(defaultPenriaConfig).toMatchObject({
     database: { driver: "sqlite" },
-    cache: { driver: "memory" },
     search: { driver: "minisearch" },
     storage: { driver: "local" },
     site: { defaultLocale: "zh-CN" },
@@ -62,9 +61,10 @@ test("nested defaults and structured head are JSON Schema compatible", () => {
   const jsonSchema = generateConfigJsonSchema();
   expect(jsonSchema).toEqual(z.toJSONSchema(penriaConfigSchema, { io: "input" }));
   expect(jsonSchema.required).toBeUndefined();
-  expect(
-    penriaConfigSchema.parse({ cache: { driver: "redis", keyPrefix: "blog-a:" } }).cache.keyPrefix,
-  ).toBe("blog-a:");
+  // `pnpm schema:generate` rewrites this file.
+  await expect(`${JSON.stringify(jsonSchema, null, 2)}\n`).toMatchFileSnapshot(
+    "../../penria.config.schema.json",
+  );
   expect(penriaConfigSchema.safeParse({ storage: { driver: "s3" } }).success).toBe(false);
   expect(penriaConfigSchema.safeParse({ site: { head: { script: "anything" } } }).success).toBe(
     false,
@@ -308,13 +308,6 @@ test("validates PostgreSQL config fields and Setup API contracts", () => {
   ).toEqual({ service: "database", token: "tok", useEnv: true });
   expect(
     setupTestConnectionSchema.parse({
-      service: "cache",
-      token: "tok",
-      config: { driver: "redis", url: "rediss://cache.internal:6379/0" },
-    }),
-  ).toMatchObject({ service: "cache" });
-  expect(
-    setupTestConnectionSchema.parse({
       service: "search",
       token: "tok",
       config: { driver: "meilisearch", url: "http://meili:7700", apiKey: "master-key" },
@@ -327,7 +320,6 @@ test("validates PostgreSQL config fields and Setup API contracts", () => {
       detectedBaseUrl: "http://localhost:3000",
       lockedByEnv: {
         database: false,
-        cache: false,
         search: false,
         baseUrl: false,
         authSecret: true,
@@ -341,7 +333,6 @@ test("validates PostgreSQL config fields and Setup API contracts", () => {
       token: "tok",
       infrastructure: {
         database: { driver: "sqlite" },
-        cache: { driver: "memory" },
         search: { driver: "minisearch" },
       },
       site: {

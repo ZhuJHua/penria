@@ -4,6 +4,7 @@ import { extractReferencedMediaIds } from "../../../../../shared/editor/schema";
 import type { TiptapDoc } from "../../../../../shared/schema";
 import { PostError } from "../../../errors";
 import { extractContentMediaIds, slugifyTaxonomy } from "../../repositories/helpers";
+import { assertMediaReady } from "../../repositories/post-rules";
 import type { IdempotencyRecord, Post, Settings, Tag } from "../../repositories/types";
 import type { PenriaPostgresDatabase } from "../client";
 import {
@@ -109,13 +110,7 @@ export async function assertInlineMediaValidTx(
     .select({ id: media.id, status: media.status })
     .from(media)
     .where(inArray(media.id, referenced));
-  const readySet = new Set(rows.filter((r) => r.status === "ready").map((r) => r.id));
-  const missingMediaIds = referenced.filter((mediaId) => !readySet.has(mediaId));
-  if (missingMediaIds.length > 0) {
-    throw new PostError("stale_media", 409, "One or more referenced media files no longer exist", {
-      missingMediaIds,
-    });
-  }
+  assertMediaReady(referenced, rows);
 }
 
 export async function findExistingTagIdsTx(

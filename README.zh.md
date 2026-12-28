@@ -25,7 +25,7 @@
 
 ---
 
-Penria 将克制、专注阅读的 SSR 公开站点与顺手的 Tiptap 写作台融为一体。默认基于 Node 24 原生 SQLite 零依赖启动，需要时可平滑接入 PostgreSQL、Redis 与 Meilisearch。
+Penria 将克制、专注阅读的 SSR 公开站点与顺手的 Tiptap 写作台融为一体。默认基于 Node 24 原生 SQLite 零依赖启动，需要时可接入已有的 PostgreSQL 与 Meilisearch。
 
 ## 特性
 
@@ -33,7 +33,7 @@ Penria 将克制、专注阅读的 SSR 公开站点与顺手的 Tiptap 写作台
 - **专注的写作台** — 基于 Tiptap 的富文本 / Markdown 编辑体验，支持已发布文章独立草稿快照、媒体库管理、富内容块（音频、视频、提示框、折叠块、标签页、多栏）与实时预览。
 - **文章、随记与独立页面** — 支持多级分类与标签的长文、轻量时光机随记、自定义独立页面，内置 RSS、Atom 与 Sitemap。
 - **可见性与安全** — 支持公开、仅链接可见、私密与密码保护文章；基于 Better Auth 提供 TOTP 两步验证与 Passkey；默认启用 CSP Nonce、CSRF 校验与可选 Cloudflare Turnstile 评论防护。
-- **渐进式基础设施** — 单 `/data` 目录即可用内置 SQLite、内存缓存与 MiniSearch 跑起来，也可通过 `/setup` 向导或环境变量无缝接入 PostgreSQL、Redis / Valkey 与 Meilisearch。
+- **渐进式基础设施** — 单 `/data` 目录即可用内置 SQLite 与 MiniSearch 跑起来，也可通过 `/setup` 向导或环境变量无缝接入 PostgreSQL 与 Meilisearch。
 - **自定义字体分片** — 后台直接上传正文/界面字体，内置 `cn-font-split` 自动切片按需加载，兼顾中文字体观感与首屏速度。
 
 ## 快速开始
@@ -76,10 +76,15 @@ Penria 开箱零配置可用。如需接入外部服务或配置反向代理，�
 | `PENRIA_TRUST_PROXY`      | 是否信任反向代理传递的协议与客户端 IP 请求头                           | `false`                         |
 | `PENRIA_CLIENT_IP_HEADER` | 客户端 IP 请求头：`x-forwarded-for` / `cf-connecting-ip` / `x-real-ip` | `x-forwarded-for`               |
 | `PENRIA_DATABASE_URL`     | PostgreSQL 连接串（配置后自动切换为 PG 驱动）                          | 内置 SQLite（`penria.db`）      |
-| `PENRIA_CACHE_URL`        | Redis / Valkey 连接串（自动接管缓存与认证存储）                        | 进程内存缓存                    |
 | `PENRIA_SEARCH_URL`       | Meilisearch 地址（配合 `PENRIA_SEARCH_API_KEY`）                       | 内置 MiniSearch                 |
 
 完整配置字段定义见 [`penria.config.schema.json`](./penria.config.schema.json)。
+
+**PostgreSQL**：请给 Penria 单独建一个数据库。安装向导会拒绝非空且未安装 Penria 的数据库。从 SQLite 切换过来时，原有内容不会自动迁移。
+
+**备份**：备份整个数据目录，包括上传文件、字体和 `.secret`。如果设置了 `PENRIA_AUTH_SECRET` 或 `auth.secret`，也要保存其值。丢失当前密钥会导致已开启的两步验证失效。复制 `penria.db` 前先停止容器。使用 PostgreSQL 时，还要用 `pg_dump` 导出数据库。
+
+同一个数据库和数据目录只运行一个 Penria 实例。
 
 ## 目录架构
 

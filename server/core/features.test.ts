@@ -10,7 +10,7 @@ import {
   buildCategoryTree,
   buildFontBundleCss,
   createPenriaHost,
-  createRedisReadCache,
+  createReadCache,
   createSqliteRepositories,
   defaultMigrationsFolder,
   deriveVariableWeights,
@@ -18,9 +18,7 @@ import {
   inspectFontBuffer,
   inspectSqliteDatabase,
   LocalStorageProvider,
-  MemoryCacheProvider,
   MiniSearchProvider,
-  NOOP_PUBLIC_READ_CACHE,
   openSqlite,
   PostService,
   SettingsService,
@@ -403,159 +401,93 @@ describe("Two-factor authentication, passkeys, and emergency reset", () => {
   });
 });
 
-describe("Redis public read cache", () => {
-  let dataDir: string;
+describe("Public read cache", () => {
+  it("shares one load, retries failures, and never keeps a load that a write overtook", async () => {
+    const cache = createReadCache();
+    const load = vi.fn(async () => 1);
+    expect(await Promise.all([cache.getOrLoad("k", load), cache.getOrLoad("k", load)])).toEqual([
+      1, 1,
+    ]);
+    expect(load).toHaveBeenCalledTimes(1);
 
-  beforeEach(() => {
-    dataDir = mkdtempSync(join(tmpdir(), "penria-test-cache-"));
+    cache.clear();
+    await expect(cache.getOrLoad("k", () => Promise.reject(new Error("db")))).rejects.toThrow("db");
+
+    const stale = Promise.withResolvers<number>();
+    const overtaken = cache.getOrLoad("k", () => stale.promise);
+    cache.clear();
+    expect(await cache.getOrLoad("k", async () => 2)).toBe(2);
+    stale.resolve(1);
+    expect(await overtaken).toBe(1);
+    expect(await cache.getOrLoad("k", load)).toBe(2);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    rmSync(dataDir, { recursive: true, force: true });
-  });
-
-  it("bypasses stale entries and recovers missed invalidations after a Redis outage", async ({
-    onTestFinished,
-  }) => {
-    const sqlite = openSqlite(":memory:");
-    onTestFinished(() => sqlite.close());
-    sqlite.migrate();
-    const repos = createSqliteRepositories(sqlite.db);
-    const admin = await repos.admins.claim({ name: "Editor", email: "editor@example.com" }, "hash");
-    const cache = new MemoryCacheProvider();
-    const createPosts = () =>
-      new PostService(
-        repos,
-        new LocalStorageProvider(dataDir),
-        new MiniSearchProvider(),
-        undefined,
-        undefined,
-        createRedisReadCache(cache),
-      );
-    const posts = createPosts();
-    const post = await posts.create(admin, {
-      title: "Published",
-      slug: "cached",
-      excerpt: "",
-      contentJson: sampleDoc,
-      status: "published",
-      allowComments: true,
-      pinned: false,
-    });
-    expect((await posts.getPublishedStats()).totalPosts).toBe(1);
-    const incr = vi.spyOn(cache, "incr").mockRejectedValue(new Error("Redis offline"));
-    await posts.withdraw(post.id);
-    // While INCR fails, reads bypass the stale cached entry rather than serving old counts.
-    const get = vi.spyOn(cache, "get");
-    const set = vi.spyOn(cache, "set");
-    expect((await posts.getPublishedStats()).totalPosts).toBe(0);
-    expect(get).not.toHaveBeenCalled();
-    expect(set).not.toHaveBeenCalled();
-
-    incr.mockReset();
-    const restarted = createPosts();
-    expect((await restarted.getPublishedStats()).totalPosts).toBe(0);
-    expect((await restarted.getPublishedStats()).totalPosts).toBe(0);
-    expect(incr.mock.calls).toEqual([["pub:ver:posts", 1]]);
-    expect(set).toHaveBeenCalledTimes(1);
-  });
-
-  it("caches hot public reads, invalidates on writes, falls back gracefully on Redis outage, and stays no-op under Memory driver", async () => {
-    const memRt = await bootstrapPenria({
+  it("refreshes cached stats and taxonomy on writes and when a scheduled post goes live", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "penria-test-cache-"));
+    const app = await bootstrapPenria({
       dataDir,
       env: {
         PENRIA_ADMIN_EMAIL: "cache@example.com",
         PENRIA_ADMIN_PASSWORD: "cache-password-123",
       },
     });
-    expect(memRt.readCache.enabled).toBe(false);
-    expect(memRt.readCache).toBe(NOOP_PUBLIC_READ_CACHE);
-    await memRt.shutdown();
+    try {
+      const admin = (await app.repositories.admins.findPrimaryAdmin())!;
+      expect((await app.taxonomy.getPublic()).categories).toEqual([]);
+      const category = await app.taxonomy.createCategory({
+        name: "Essays",
+        description: "",
+        sortOrder: 0,
+      });
+      expect(category.slug).toBe("essays");
+      const cached = await app.taxonomy.getPublic();
+      expect(cached.categories).toHaveLength(1);
+      await expect(app.taxonomy.createTag({ name: "Unused" })).resolves.toMatchObject({
+        slug: "unused",
+      });
+      expect((await app.taxonomy.listAdmin()).tags).toMatchObject([{ slug: "unused" }]);
+      const refreshed = await app.taxonomy.getPublic();
+      expect(refreshed.tags).toEqual([]);
+      expect(refreshed).not.toBe(cached);
+      await expect(app.taxonomy.deleteTag("missing")).rejects.toMatchObject({ code: "not_found" });
+      expect(await app.taxonomy.getPublic()).toBe(refreshed);
+      const counts = async () => ({
+        posts: (await app.posts.getPublishedStats()).totalPosts,
+        inCategory: (await app.taxonomy.getPublic()).categories[0]?.postCount,
+      });
+      expect(await counts()).toEqual({ posts: 0, inCategory: 0 });
 
-    const sqlite = openSqlite(join(dataDir, "penria.db"));
-    const repos = createSqliteRepositories(sqlite.db);
-    const admin = (await repos.admins.findPrimaryAdmin())!;
-    const cache = new MemoryCacheProvider();
-    const readCache = createRedisReadCache(cache);
-    expect(readCache.enabled).toBe(true);
+      const input = {
+        excerpt: "",
+        contentJson: sampleDoc,
+        categoryId: category.id,
+        status: "published" as const,
+        allowComments: true,
+        pinned: false,
+      };
+      const live = await app.posts.create(admin.id, { ...input, title: "Live", slug: "live" });
+      expect(await counts()).toEqual({ posts: 1, inCategory: 1 });
+      await app.posts.create(admin.id, {
+        ...input,
+        title: "Later",
+        slug: "later",
+        publishedAt: new Date(Date.now() + 60_000).toISOString(),
+      });
+      expect(await counts()).toEqual({ posts: 1, inCategory: 1 });
 
-    const settingsGetAllSpy = vi.spyOn(repos.settings, "getAll");
-    const settingsService = new SettingsService(
-      repos.settings,
-      { locked: false, title: "Penria", description: "", defaultLocale: "zh-CN", head: {} },
-      readCache,
-    );
-
-    expect((await settingsService.get()).title).toBe("Penria");
-    expect((await settingsService.get()).title).toBe("Penria");
-    expect(settingsGetAllSpy).toHaveBeenCalledTimes(1);
-
-    await settingsService.update({ title: "Penria Press" });
-    expect((await settingsService.get()).title).toBe("Penria Press");
-
-    // Detail reads always recheck authorization and bypass shared caches.
-    const storage = new LocalStorageProvider(join(dataDir, "uploads"));
-    const search = new MiniSearchProvider();
-    const postService = new PostService(
-      repos,
-      storage,
-      search,
-      "http://localhost:3000",
-      undefined,
-      readCache,
-    );
-    const created = await postService.create(admin.id, {
-      title: "Cached Essay",
-      slug: "cached-essay",
-      excerpt: "First version",
-      contentJson: sampleDoc,
-      status: "published",
-      allowComments: true,
-      pinned: false,
-    });
-
-    const writes = vi.spyOn(cache, "set");
-    const findSlugSpy = vi.spyOn(repos.posts, "findPublishedBySlug");
-    expect((await postService.getPublicBySlug("cached-essay"))?.title).toBe("Cached Essay");
-    expect((await postService.getPublicBySlug("cached-essay"))?.title).toBe("Cached Essay");
-    expect(findSlugSpy).toHaveBeenCalledTimes(2);
-
-    await postService.publish(created.id, { title: "Updated Essay" });
-    expect((await postService.getPublicBySlug("cached-essay"))?.title).toBe("Updated Essay");
-    expect(findSlugSpy).toHaveBeenCalledTimes(3);
-    expect(writes).not.toHaveBeenCalled();
-    await postService.publish(created.id, { visibility: "private" });
-    expect(await postService.getPublicBySlug(created.slug)).toBeNull();
-    expect(await postService.getPublicBySlug(created.slug, { isAdmin: true })).toMatchObject({
-      title: "Updated Essay",
-    });
-    expect(writes).not.toHaveBeenCalled();
-    await postService.publish(created.id, { visibility: "public" });
-
-    vi.spyOn(cache, "get").mockRejectedValue(new Error("Redis connection dropped"));
-    expect((await settingsService.get()).title).toBe("Penria Press");
-    expect((await postService.getPublicBySlug("cached-essay"))?.title).toBe("Updated Essay");
-    expect((await postService.getFrontPage()).lead?.slug).toBe("cached-essay");
-
-    await sqlite.close();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+      expect(await counts()).toEqual({ posts: 2, inCategory: 2 });
+      await app.posts.withdraw(live.id);
+      expect(await counts()).toEqual({ posts: 1, inCategory: 1 });
+    } finally {
+      vi.useRealTimers();
+      await app.shutdown();
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
-  it("includes moments in startup pending invalidations and sanitizes footerHtml once on write/load", async () => {
-    const cache = new MemoryCacheProvider();
-    const incr = vi.spyOn(cache, "incr");
-    const readCache = createRedisReadCache(cache);
-    const loader = vi.fn(async () => "2026-01-01T00:00:00.000Z");
-
-    expect(await readCache.getOrLoad("moments", "latest-public-at", loader)).toBe(
-      "2026-01-01T00:00:00.000Z",
-    );
-    expect(await readCache.getOrLoad("moments", "latest-public-at", loader)).toBe(
-      "2026-01-01T00:00:00.000Z",
-    );
-    expect(incr).toHaveBeenCalledWith("pub:ver:moments", 1);
-    expect(loader).toHaveBeenCalledTimes(1);
-
+  it("caches settings until a write and sanitizes footerHtml once on write/load", async () => {
+    const readCache = createReadCache();
     const sqlite = openSqlite(":memory:");
     try {
       sqlite.migrate();
@@ -565,6 +497,12 @@ describe("Redis public read cache", () => {
         { locked: false, title: "Penria", description: "", defaultLocale: "zh-CN", head: {} },
         readCache,
       );
+      const getAll = vi.spyOn(repos.settings, "getAll");
+      await settingsService.get();
+      await settingsService.get();
+      expect(getAll).toHaveBeenCalledTimes(1);
+      await settingsService.update({ title: "Penria Press" });
+      expect((await settingsService.get()).title).toBe("Penria Press");
 
       await settingsService.update({
         footerHtml:
@@ -582,7 +520,7 @@ describe("Redis public read cache", () => {
       await repos.settings.setMany({
         footerHtml: '<img src="https://example.com/a.png" onerror="alert(1)" />',
       });
-      await readCache.invalidate("settings");
+      readCache.clear();
       expect((await settingsService.getPublic()).footerHtml).toBe(
         '<img src="https://example.com/a.png" loading="lazy" />',
       );

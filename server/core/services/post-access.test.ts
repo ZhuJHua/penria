@@ -46,7 +46,7 @@ it("gates password-protected, unlisted, and private posts across detail, comment
       commentCount: 0,
     },
   ]);
-  expect(await app.repositories.posts.listPublished()).toEqual([]);
+  expect(await app.repositories.posts.listFeedPosts(20)).toEqual([]);
   expect(await app.repositories.posts.listSearchDocuments()).toEqual([]);
 
   expect(await app.postAccess.unlock(post.id, "wrong")).toBeNull();
@@ -148,7 +148,7 @@ it("gates password-protected, unlisted, and private posts across detail, comment
   expect((await app.posts.listPublicByTagSlug(tag!.slug))?.posts).toMatchObject([
     { id: visible.id },
   ]);
-  expect((await app.getPublicTaxonomy()).tags).toMatchObject([{ postCount: 1 }]);
+  expect((await app.taxonomy.getPublic()).tags).toMatchObject([{ postCount: 1 }]);
 
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(app.search, "remove").mockRejectedValueOnce(new Error("offline"));
@@ -157,7 +157,7 @@ it("gates password-protected, unlisted, and private posts across detail, comment
   warn.mockRestore();
   expect(await app.repositories.posts.pendingSearch(10)).toHaveLength(1);
   expect((await app.posts.searchPublic("Chronicle")).results).toEqual([]);
-  expect((await app.getPublicTaxonomy()).tags).toEqual([]);
+  expect((await app.taxonomy.getPublic()).tags).toEqual([]);
   await app.posts.syncSearch();
   expect(await app.search.search("Chronicle")).toEqual([]);
 
