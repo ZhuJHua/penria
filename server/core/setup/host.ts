@@ -202,6 +202,7 @@ export async function createPenriaHost(options: PenriaHostOptions = {}): Promise
           429,
           "Too many concurrent connection tests in progress",
           { retryAfter: 2, retryAfterSeconds: 2 },
+          2,
         );
       }
       activeProbes++;

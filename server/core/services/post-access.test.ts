@@ -191,6 +191,7 @@ it("refuses overload before charging an unlock attempt", async () => {
   try {
     await expect(verifyPostPassword("pass", hash, charge)).rejects.toMatchObject({
       code: "service_busy",
+      retryAfter: 5,
     });
     expect(charge).not.toHaveBeenCalled();
   } finally {

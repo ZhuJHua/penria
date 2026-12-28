@@ -91,10 +91,9 @@ export async function enrichPublicSummaries(
 export async function getPublishedStats(
   deps: PostQueryDeps,
 ): Promise<{ totalPosts: number; latestPublishedAt: string | null }> {
-  const now = new Date();
-  await deps.reconcileScheduledIfDue(now);
+  await deps.reconcileScheduledIfDue();
   return deps.readCache.getOrLoad("post-stats", async () => {
-    const { totalPosts, latestPublishedAt } = await deps.repositories.posts.getPublishedStats(now);
+    const { totalPosts, latestPublishedAt } = await deps.repositories.posts.getPublishedStats();
     return { totalPosts, latestPublishedAt: latestPublishedAt?.toISOString() ?? null };
   });
 }

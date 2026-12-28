@@ -17,6 +17,7 @@ export function endpoint(handle: (request: Request, params: RouteParams) => Prom
         error instanceof MomentConflictError || error instanceof MediaUploadError
           ? undefined
           : error.message;
+      // Setup details can expose probe results; only the setup routes return them (mapSetupError).
       const details = error instanceof SetupError ? undefined : error.details;
       const headers = error.retryAfter ? { "Retry-After": String(error.retryAfter) } : undefined;
       return jsonError(error.code, error.status, message, details, headers);

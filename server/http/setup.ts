@@ -12,16 +12,12 @@ const rateLimit = createRateLimiter();
 
 function mapSetupError(error: unknown): Response {
   if (error instanceof SetupError) {
-    const retryAfter =
-      error.status === 429 && typeof error.details?.retryAfterSeconds === "number"
-        ? error.details.retryAfterSeconds
-        : undefined;
     return jsonError(
       error.code,
       error.status,
       error.message,
       error.details,
-      retryAfter ? { "Retry-After": String(retryAfter) } : undefined,
+      error.retryAfter ? { "Retry-After": String(error.retryAfter) } : undefined,
     );
   }
   throw error;

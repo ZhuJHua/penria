@@ -912,7 +912,7 @@ describe("reader access", () => {
   it("shows overload retry time separately from password errors", async () => {
     findById.mockResolvedValue(published);
     limiter.mockReturnValue({ allowed: true });
-    unlockPassword.mockRejectedValueOnce(new PostError("service_busy", 503, "Busy"));
+    unlockPassword.mockRejectedValueOnce(new PostError("service_busy", 503, "Busy", undefined, 5));
     const res = await unlockRequest();
     expect(res.status).toBe(503);
     expect(res.headers.get("Retry-After")).toBe("5");
