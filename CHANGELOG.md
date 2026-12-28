@@ -2,6 +2,12 @@
 
 All notable changes to Penria are documented in this file.
 
+## [0.4.1] - 2026-12-28
+
+### Performance
+
+- **public**: Open articles faster and slim the public bundle ([#24](https://github.com/ZhuJHua/penria/pull/24))
+
 ## [0.4.0] - 2026-12-28
 
 ### Bug Fixes
