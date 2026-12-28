@@ -6,10 +6,9 @@ import { formatArchiveMonth, formatMonthDay, t } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
-import { morphingPostSlug } from "~/utils/post-morph";
 import { archivesRequest } from "~/utils/public-request";
 
-definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const { locale } = storeToRefs(useSiteStore());
 const publicFetch = usePublicFetch();
@@ -79,8 +78,8 @@ usePublicHead(() => ({ title: title.value }));
               class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
             >
               <NuxtLink
-                class="w-fit font-serif font-reading-semibold text-[19px] leading-[1.45] [overflow-wrap:anywhere]"
-                :class="morphingPostSlug === post.slug && 'vt-post-title'"
+                :data-post-title="post.slug"
+                class="w-fit font-serif font-reading-semibold text-[19px] leading-[1.45] [overflow-wrap:anywhere] transition-opacity duration-120 active:opacity-65"
                 :to="`/posts/${encodeURIComponent(post.slug)}`"
               >
                 <span

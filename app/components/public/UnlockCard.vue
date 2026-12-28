@@ -2,7 +2,6 @@
 import { Eye, EyeOff, Lock } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import { unlockMessage } from "#shared/lib/unlock-message";
-import { morphingPostSlug } from "~/utils/post-morph";
 
 const props = defineProps<{
   id: string;
@@ -62,7 +61,6 @@ async function handleSubmit() {
     </p>
     <h1
       class="penria-post-title w-fit font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]"
-      :class="morphingPostSlug && 'vt-post-title'"
     >
       {{ title }}
     </h1>

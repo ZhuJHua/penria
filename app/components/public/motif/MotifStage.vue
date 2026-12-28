@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { MotifId } from "#shared/lib/motif";
 import type { MotifDensity } from "#shared/schema";
+import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
 import { onMotifBurst } from "./burst";
 import { loadMotifStageTheme } from "./registry";
 import type { MotifBurstOrigin, MotifParticleRule, MotifStageTheme } from "./types";
@@ -172,6 +173,12 @@ function measureCalmBox() {
 }
 
 function scheduleMeasureCalmBox() {
+  if (isPageTransitionActive()) {
+    void whenPageTransitionIdle().then(() => {
+      if (canvasListenersAttached && canvasCtx) scheduleMeasureCalmBox();
+    });
+    return;
+  }
   if (measureRafId) {
     window.cancelAnimationFrame(measureRafId);
   }
@@ -633,7 +640,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     :class="[
-      'motif-corner vt-motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1500px]:block',
+      'motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1500px]:block',
       stageTheme ? 'opacity-85' : 'opacity-0',
     ]"
     aria-hidden="true"
@@ -642,7 +649,7 @@ onBeforeUnmount(() => {
   <canvas
     ref="canvasRef"
     :class="[
-      'vt-motif-canvas pointer-events-none fixed inset-0 z-(--z-ambient) h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
+      'pointer-events-none fixed inset-0 z-(--z-ambient) h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
       canvasReady ? 'opacity-100' : 'opacity-0',
     ]"
     aria-hidden="true"

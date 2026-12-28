@@ -4,7 +4,7 @@ import { t } from "#shared/i18n";
 import { useSiteStore } from "~/stores/site";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 
-definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const { locale, baseUrl } = storeToRefs(useSiteStore());
 

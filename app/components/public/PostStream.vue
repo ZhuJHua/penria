@@ -6,7 +6,10 @@ import { detectTextLang, formatIsoDate, type Locale, t } from "#shared/i18n";
 import MotifPinIcon from "~/components/public/motif/MotifPinIcon.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import { useSiteStore } from "~/stores/site";
-import { morphingPostSlug } from "~/utils/post-morph";
+import { animateEntrance, type MotionHandle } from "~/utils/motion";
+import { isPageTransitionActive } from "~/utils/post-morph";
+
+const MAX_STAGGER_ITEMS = 7;
 
 const props = defineProps<{
   posts: readonly PublicPostSummary[];
@@ -15,24 +18,40 @@ const props = defineProps<{
 }>();
 
 const { effectiveMotif } = storeToRefs(useSiteStore());
+const streamRef = ref<HTMLElement | null>(null);
+let activeEntrance: MotionHandle | null = null;
 
-// Rise on first load and pagination; page transitions already animate in-app entries.
-const rising = ref(import.meta.server || useNuxtApp().isHydrating === true);
 watch(
   () => props.posts,
-  () => {
-    rising.value = true;
+  async () => {
+    if (!import.meta.client || isPageTransitionActive()) return;
+    await nextTick();
+    activeEntrance?.cancel();
+    const root = streamRef.value;
+    if (!root) return;
+    const viewportHeight = window.innerHeight;
+    const articles = [...root.querySelectorAll<HTMLElement>(":scope > article")]
+      .slice(0, MAX_STAGGER_ITEMS)
+      .filter((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.height > 0 && rect.bottom > 0 && rect.top < viewportHeight;
+      });
+    activeEntrance = animateEntrance(articles, { staggerMs: 45, duration: 340 });
   },
 );
+
+onBeforeUnmount(() => {
+  activeEntrance?.cancel();
+  activeEntrance = null;
+});
 </script>
 
 <template>
   <p v-if="posts.length === 0" class="py-5 text-metadata">{{ t(locale, "homeEmpty") }}</p>
-  <div v-else :class="['divide-y divide-hairline', rising && 'ink-rise']">
+  <div v-else ref="streamRef" class="divide-y divide-hairline">
     <article
-      v-for="(post, index) in posts"
+      v-for="post in posts"
       :key="post.id"
-      :style="{ '--rise-index': Math.min(index, 6) }"
       class="py-6 transition-[border-color] duration-180 ease-out first:pt-0 md:py-7 md:first:pt-0"
     >
       <p
@@ -43,16 +62,19 @@ watch(
         {{ t(locale, "pinnedNote") }}
       </p>
       <h2
+        :data-post-title="post.slug"
         :lang="detectTextLang(post.title, locale)"
         :class="[
           'w-fit font-serif font-reading-semibold text-[22px] leading-[1.4] [overflow-wrap:anywhere]',
           detectTextLang(post.title, locale) === 'en'
             ? 'tracking-normal md:text-[26px] md:tracking-[-0.015em] [text-wrap:pretty]'
             : 'tracking-normal md:text-[25px]',
-          morphingPostSlug === post.slug && 'vt-post-title',
         ]"
       >
-        <NuxtLink :to="`/posts/${encodeURIComponent(post.slug)}`">
+        <NuxtLink
+          class="block transition-opacity duration-120 active:opacity-65"
+          :to="`/posts/${encodeURIComponent(post.slug)}`"
+        >
           <span
             v-if="post.passwordProtected"
             class="mr-2 inline-flex align-baseline text-metadata"

@@ -18,9 +18,7 @@ import { t } from "#shared/i18n/admin";
 import { Icon, LocaleToggle, ThemeToggle } from "~/components/ui";
 import { useInkIndicator, useStickyHeaderMetrics } from "~/composables/useInkIndicator";
 import { useSiteStore } from "~/stores/site";
-import { prefersReducedMotion } from "~/utils/format";
-
-const EXIT_FALLBACK_MS = 220;
+import { animateDrawerClose, animateDrawerOpen, stopDrawerAnimation } from "~/utils/motion";
 
 const links = [
   { href: "/admin", key: "navArticles", icon: BookOpen },
@@ -60,25 +58,17 @@ useStickyHeaderMetrics();
 useInkIndicator(navRef, () => `${activeNavId.value}:${locale.value}`, "underline");
 
 const drawerOpen = ref(false);
-const drawerVisible = ref(false);
 const drawerRef = ref<HTMLDialogElement | null>(null);
 
-let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingAfterClose: (() => void) | null = null;
 let desktopMediaQuery: MediaQueryList | null = null;
 
-function clearCloseTimer() {
-  if (closeTimer !== null) {
-    clearTimeout(closeTimer);
-    closeTimer = null;
-  }
-}
-
 function finishClose() {
-  clearCloseTimer();
-  drawerVisible.value = false;
   const dialog = drawerRef.value;
-  if (dialog?.open) dialog.close();
+  if (dialog) {
+    stopDrawerAnimation(dialog);
+    if (dialog.open) dialog.close();
+  }
   drawerOpen.value = false;
   const next = pendingAfterClose;
   pendingAfterClose = null;
@@ -88,41 +78,23 @@ function finishClose() {
 function requestClose(afterClose?: () => void) {
   if (afterClose) pendingAfterClose = afterClose;
   const dialog = drawerRef.value;
-  if (!dialog?.open || !drawerVisible.value || prefersReducedMotion()) {
+  if (!dialog?.open) {
     finishClose();
     return;
   }
-  drawerVisible.value = false;
-  clearCloseTimer();
-  closeTimer = setTimeout(finishClose, EXIT_FALLBACK_MS);
+  animateDrawerClose(dialog, finishClose);
 }
 
 function openDrawer() {
-  clearCloseTimer();
   pendingAfterClose = null;
   drawerOpen.value = true;
   const dialog = drawerRef.value;
   if (!dialog) return;
-  if (!dialog.open) dialog.showModal();
-  if (prefersReducedMotion()) {
-    drawerVisible.value = true;
-    return;
-  }
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (drawerOpen.value && dialog.open) drawerVisible.value = true;
-    });
-  });
-}
-
-function onDrawerTransitionEnd(event: TransitionEvent) {
-  if (event.target !== drawerRef.value || event.propertyName !== "transform") return;
-  if (!drawerVisible.value && drawerRef.value?.open) finishClose();
+  animateDrawerOpen(dialog);
 }
 
 function onDialogClose() {
-  clearCloseTimer();
-  drawerVisible.value = false;
+  if (drawerRef.value) stopDrawerAnimation(drawerRef.value);
   drawerOpen.value = false;
 }
 
@@ -155,7 +127,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  clearCloseTimer();
+  if (drawerRef.value) stopDrawerAnimation(drawerRef.value);
   desktopMediaQuery?.removeEventListener("change", onDesktopBreakpoint);
 });
 
@@ -247,13 +219,11 @@ const year = new Date().getFullYear();
     id="admin-menu-drawer"
     ref="drawerRef"
     class="menu-drawer"
-    :data-visible="drawerVisible ? '' : undefined"
     :aria-label="t(locale, 'navMenu')"
     @cancel.prevent="requestClose()"
     @close="onDialogClose"
     @click="onBackdropClick"
     @keydown.esc.prevent="requestClose()"
-    @transitionend="onDrawerTransitionEnd"
   >
     <div
       class="flex h-full flex-col pl-6 pr-[max(24px,env(safe-area-inset-right))] pt-[calc(14px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))]"

@@ -10,7 +10,7 @@ import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 import { homeRequest, parseHomePage } from "~/utils/public-request";
 
-definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
 const { site, locale } = storeToRefs(useSiteStore());

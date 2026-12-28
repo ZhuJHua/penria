@@ -1,5 +1,7 @@
 import { type MaybeRefOrGetter, onMounted, onUnmounted, type Ref, toValue, watch } from "vue";
 import { prefersReducedMotion } from "~/utils/format";
+import { animateIndicator, cancelIndicator } from "~/utils/motion";
+import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
 
 interface InkRect {
   x: number;
@@ -49,14 +51,20 @@ export function useInkIndicator(
     let mark = group.querySelector<HTMLElement>(":scope > .ink-track > .ink-marker");
 
     if (!selected) {
-      if (mark) mark.hidden = true;
+      if (mark) {
+        cancelIndicator(mark);
+        mark.hidden = true;
+      }
       delete group.dataset.inkReady;
       return;
     }
 
     const rect = measureWithin(selected, group);
     if (!rect.w || !rect.h) {
-      if (mark) mark.hidden = true;
+      if (mark) {
+        cancelIndicator(mark);
+        mark.hidden = true;
+      }
       delete group.dataset.inkReady;
       return;
     }
@@ -78,38 +86,55 @@ export function useInkIndicator(
       mark = document.createElement("span");
       mark.className = "ink-marker";
       mark.setAttribute("aria-hidden", "true");
+      mark.style.transform = transform;
       track.append(mark);
       group.append(track);
-      animate = false;
-    }
-    if (animate && !prefersReducedMotion()) {
-      mark.style.transform = transform;
+    } else if (animate && !prefersReducedMotion()) {
+      animateIndicator(mark, transform);
     } else {
-      mark.style.transition = "none";
+      cancelIndicator(mark);
       mark.style.transform = transform;
-      mark.getBoundingClientRect();
-      mark.style.transition = "";
     }
 
     group.dataset.inkReady = "";
     mark.hidden = false;
   };
 
-  const onResize = () => sync(false);
+  let disposed = false;
+  const onResize = () => {
+    if (isPageTransitionActive()) {
+      void whenPageTransitionIdle().then(() => {
+        if (!disposed) sync(false);
+      });
+      return;
+    }
+    sync(false);
+  };
 
   watch(
     groupRef,
     (group, _, onCleanup) => {
       if (!group) return;
-      if (typeof ResizeObserver === "function") {
-        observer = new ResizeObserver(onResize);
-        observer.observe(group);
+      let active = true;
+      const start = () => {
+        if (!active || disposed) return;
+        if (typeof ResizeObserver === "function") {
+          observer = new ResizeObserver(onResize);
+          observer.observe(group);
+        }
+        sync(false);
+      };
+      if (isPageTransitionActive()) {
+        void whenPageTransitionIdle().then(start);
+      } else {
+        start();
       }
-      sync(false);
       window.addEventListener("resize", onResize);
       onCleanup(() => {
+        active = false;
         window.removeEventListener("resize", onResize);
         observer?.disconnect();
+        observer = null;
         observed = null;
       });
     },
@@ -118,10 +143,15 @@ export function useInkIndicator(
 
   watch(
     () => toValue(activeKey),
-    () => sync(true),
+    () => {
+      if (!isPageTransitionActive()) sync(true);
+    },
     { flush: "post" },
   );
   onMounted(() => void document.fonts?.ready.then(onResize));
+  onUnmounted(() => {
+    disposed = true;
+  });
 }
 
 export function useStickyHeaderMetrics(): void {

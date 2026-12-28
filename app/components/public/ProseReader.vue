@@ -8,6 +8,7 @@ import TocContents from "~/components/public/TocContents.vue";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
+import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
 import { enhanceRichBlocks, revealHashTarget } from "~/utils/rich-blocks";
 
 const props = defineProps<{
@@ -28,7 +29,7 @@ const mobileTocRef = ref<HTMLDetailsElement | null>(null);
 const mobileTocSummaryRef = ref<HTMLElement | null>(null);
 
 const readingProgress = ref(0);
-const activeHeadingId = ref<string | undefined>(undefined);
+const activeHeadingId = ref<string | undefined>(props.toc[0]?.id);
 
 const hasToc = computed(() => props.toc.length > 0);
 const tocTitle = computed(() => t(props.locale, "tocTitle"));
@@ -51,8 +52,12 @@ let disposeRichBlocks: (() => void) | undefined;
 let disposeDiagrams: (() => void) | undefined;
 let disposeLightbox: (() => void) | undefined;
 let resizeObserver: ResizeObserver | null = null;
+let cachedHeadings: HTMLElement[] = [];
+let lastTocBarHeight = "";
 let rafId = 0;
 let suppressHashWatch = false;
+let mountToken = 0;
+let unmounted = false;
 
 function revealInScroller(scroller: HTMLElement | null | undefined, id: string) {
   if (!scroller || scroller.clientHeight === 0) return;
@@ -79,12 +84,14 @@ function updateMetrics() {
   readingProgress.value = end <= 0 ? 0 : Math.min(1, Math.max(0, window.scrollY / end));
 
   const tocHeight = mobileTocSummaryRef.value?.getBoundingClientRect().height ?? 0;
-  document.documentElement.style.setProperty("--toc-bar-height", `${tocHeight}px`);
+  const nextTocBarHeight = `${tocHeight}px`;
+  if (nextTocBarHeight !== lastTocBarHeight) {
+    lastTocBarHeight = nextTocBarHeight;
+    document.documentElement.style.setProperty("--toc-bar-height", nextTocBarHeight);
+  }
 
   const top = tocHeight + 24;
-  const headings = [...prose.querySelectorAll<HTMLElement>(":is(h2,h3,h4)[id]")].filter(
-    (h) => h.getClientRects().length > 0,
-  );
+  const headings = cachedHeadings.filter((h) => h.getClientRects().length > 0);
   const atBottom =
     headings.length > 0 &&
     window.scrollY > 0 &&
@@ -207,7 +214,12 @@ function mountProseEnhancements() {
   disposeLightbox = undefined;
 
   const prose = proseRef.value;
-  if (!prose) return;
+  if (!prose) {
+    cachedHeadings = [];
+    return;
+  }
+
+  cachedHeadings = [...prose.querySelectorAll<HTMLElement>(":is(h2,h3,h4)[id]")];
 
   if (props.hasMermaid) {
     document.body.dataset.diagramSource = t(props.locale, "diagramSource");
@@ -265,26 +277,51 @@ async function onRootClick(event: MouseEvent) {
   scrollToTarget(target, true, true);
 }
 
+function attachResizeObserver() {
+  if (resizeObserver || unmounted) return;
+  resizeObserver = new ResizeObserver(scheduleUpdate);
+  if (proseRef.value) resizeObserver.observe(proseRef.value);
+  if (centerRef.value) resizeObserver.observe(centerRef.value);
+  if (mobileTocSummaryRef.value) resizeObserver.observe(mobileTocSummaryRef.value);
+}
+
+function scheduleProseSetup() {
+  const token = ++mountToken;
+  const run = () => {
+    if (unmounted || token !== mountToken) return;
+    mountProseEnhancements();
+    attachResizeObserver();
+  };
+  if (isPageTransitionActive()) {
+    void whenPageTransitionIdle().then(run);
+  } else {
+    run();
+  }
+}
+
 onMounted(() => {
-  mountProseEnhancements();
+  scheduleProseSetup();
   rootRef.value?.addEventListener("click", onRootClick);
   document.addEventListener("keydown", onDocumentKeyDown);
   document.addEventListener("click", onDocumentClick);
   window.addEventListener("hashchange", onHashChange);
   window.addEventListener("scroll", scheduleUpdate, { passive: true });
   window.addEventListener("resize", scheduleUpdate);
-
-  resizeObserver = new ResizeObserver(scheduleUpdate);
-  if (proseRef.value) resizeObserver.observe(proseRef.value);
-  if (centerRef.value) resizeObserver.observe(centerRef.value);
-  if (mobileTocSummaryRef.value) resizeObserver.observe(mobileTocSummaryRef.value);
 });
+
+watch(
+  () => props.toc,
+  (nextToc) => {
+    activeHeadingId.value = nextToc[0]?.id;
+    readingProgress.value = 0;
+  },
+);
 
 watch(
   () => props.contentHtml,
   async () => {
     await nextTick();
-    mountProseEnhancements();
+    scheduleProseSetup();
   },
 );
 
@@ -310,10 +347,14 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  unmounted = true;
+  mountToken++;
+  cachedHeadings = [];
   disposeRichBlocks?.();
   disposeDiagrams?.();
   disposeLightbox?.();
   resizeObserver?.disconnect();
+  resizeObserver = null;
   if (rafId) window.cancelAnimationFrame(rafId);
   if (import.meta.client) {
     rootRef.value?.removeEventListener("click", onRootClick);
@@ -322,7 +363,10 @@ onBeforeUnmount(() => {
     window.removeEventListener("hashchange", onHashChange);
     window.removeEventListener("scroll", scheduleUpdate);
     window.removeEventListener("resize", scheduleUpdate);
-    document.documentElement.style.setProperty("--toc-bar-height", "0px");
+    if (lastTocBarHeight !== "" && lastTocBarHeight !== "0px") {
+      document.documentElement.style.setProperty("--toc-bar-height", "0px");
+    }
+    lastTocBarHeight = "";
   }
 });
 </script>

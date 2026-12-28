@@ -11,12 +11,12 @@ import PublicColumns from "~/components/public/PublicColumns.vue";
 import UnlockCard from "~/components/public/UnlockCard.vue";
 import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
-import { morphingPostSlug } from "~/utils/post-morph";
+import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
 import { postRequest } from "~/utils/public-request";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 import { recordArticleView } from "~/utils/visitor";
 
-definePageMeta({ layout: "public", viewTransition: true });
+definePageMeta({ layout: "public" });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
@@ -101,13 +101,31 @@ watch(
   { immediate: true },
 );
 
+let unmounted = false;
+
+function scheduleRecordView(id: string) {
+  if (!isPageTransitionActive()) {
+    void recordArticleView(id);
+    return;
+  }
+  void whenPageTransitionIdle().then(() => {
+    if (!unmounted && livePostId.value === id) {
+      void recordArticleView(id);
+    }
+  });
+}
+
 onMounted(() => {
-  if (livePostId.value) void recordArticleView(livePostId.value);
+  if (livePostId.value) scheduleRecordView(livePostId.value);
+});
+
+onBeforeUnmount(() => {
+  unmounted = true;
 });
 
 watch(livePostId, (nextId, prevId) => {
   if (import.meta.client && nextId && nextId !== prevId) {
-    void recordArticleView(nextId);
+    scheduleRecordView(nextId);
   }
 });
 
@@ -172,7 +190,6 @@ async function handleUnlocked() {
             detectTextLang(articleTitle, locale) === 'en'
               ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
               : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-            morphingPostSlug === slug && 'vt-post-title',
           ]"
         >
           {{ articleTitle }}

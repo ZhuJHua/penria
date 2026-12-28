@@ -4,6 +4,7 @@ import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts"
 import type { EngagementMessages } from "#shared/i18n";
 import ArticleComments from "~/components/public/ArticleComments.vue";
 import { emitMotifBurst } from "~/components/public/motif/burst";
+import { animateLikePop, animateRollEnter, animateRollLeave } from "~/utils/motion";
 
 const props = defineProps<{
   messages: EngagementMessages;
@@ -26,7 +27,6 @@ const likes = ref(props.initialLikes);
 const count = ref(props.initialCount);
 const busy = ref(false);
 const failed = ref(false);
-const popping = ref(false);
 const heartRef = ref<HTMLElement | null>(null);
 
 watch(
@@ -39,9 +39,19 @@ watch(
 );
 
 function celebrateLike() {
-  popping.value = true;
-  const rect = heartRef.value?.getBoundingClientRect();
-  if (rect) emitMotifBurst({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+  const el = heartRef.value;
+  if (!el) return;
+  animateLikePop(el);
+  const rect = el.getBoundingClientRect();
+  emitMotifBurst({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+}
+
+function onRollEnter(el: Element, done: () => void) {
+  animateRollEnter(el, visitor.liked.value ? 1 : -1, done);
+}
+
+function onRollLeave(el: Element, done: () => void) {
+  animateRollLeave(el, visitor.liked.value ? 1 : -1, done);
 }
 
 async function toggleLike() {
@@ -86,13 +96,7 @@ function handleApprovedComment() {
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
     >
-      <span
-        ref="heartRef"
-        class="like-heart relative inline-flex shrink-0"
-        :data-popping="popping || undefined"
-        aria-hidden="true"
-        @animationend.self="popping = false"
-      >
+      <span ref="heartRef" class="relative inline-flex shrink-0" aria-hidden="true">
         <Heart
           :size="15"
           :class="[
@@ -104,10 +108,9 @@ function handleApprovedComment() {
       {{ visitor.liked.value ? messages.liked : messages.like }}
       <span
         class="ink-roll font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-        :style="{ '--roll-direction': visitor.liked.value ? 1 : -1 }"
         aria-hidden="true"
       >
-        <Transition name="ink-roll">
+        <Transition :css="false" @enter="onRollEnter" @leave="onRollLeave">
           <span :key="likes">{{ likes }}</span>
         </Transition>
       </span>

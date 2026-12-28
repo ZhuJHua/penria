@@ -1,5 +1,6 @@
 import type { MaybeRefOrGetter, Ref } from "vue";
 import type { PublicCommentItem } from "#shared/contracts";
+import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
 import { fetchVisitor, type MinePayload } from "~/utils/visitor";
 
 const TOKEN_REFRESH_AGE_MS = 5 * 60 * 60 * 1000;
@@ -34,6 +35,7 @@ export function useVisitorBootstrap(
   let seq = 0;
   let inFlight: Promise<MinePayload | null> | null = null;
   let lastFetchedAt = 0;
+  let unmounted = false;
 
   async function fetchMine(): Promise<MinePayload | null> {
     const requestedId = toValue(targetIdSource);
@@ -66,8 +68,9 @@ export function useVisitorBootstrap(
     return payload;
   }
 
-  function resetAndFetch(id: string) {
+  function resetState(id: string) {
     activeTargetId = id;
+    inFlight = null;
     ready.value = false;
     settled.value = false;
     failed.value = false;
@@ -76,7 +79,6 @@ export function useVisitorBootstrap(
     formToken.value = null;
     turnstileSiteKey.value = null;
     lastFetchedAt = 0;
-    void fetchMine();
   }
 
   function onVisibilityChange() {
@@ -89,8 +91,22 @@ export function useVisitorBootstrap(
     }
   }
 
+  function scheduleFetch(id: string) {
+    resetState(id);
+    if (!isPageTransitionActive()) {
+      void fetchMine();
+      return;
+    }
+    const mySeq = ++seq;
+    void whenPageTransitionIdle().then(() => {
+      if (!unmounted && activeTargetId === id && seq === mySeq && !inFlight && !ready.value) {
+        void fetchMine();
+      }
+    });
+  }
+
   onMounted(() => {
-    resetAndFetch(toValue(targetIdSource));
+    scheduleFetch(toValue(targetIdSource));
     document.addEventListener("visibilitychange", onVisibilityChange);
   });
 
@@ -98,12 +114,13 @@ export function useVisitorBootstrap(
     () => toValue(targetIdSource),
     (nextId, prevId) => {
       if (import.meta.client && nextId !== prevId) {
-        resetAndFetch(nextId);
+        scheduleFetch(nextId);
       }
     },
   );
 
   onBeforeUnmount(() => {
+    unmounted = true;
     seq++;
     if (import.meta.client) {
       document.removeEventListener("visibilitychange", onVisibilityChange);

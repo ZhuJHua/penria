@@ -3,6 +3,7 @@ import {
   NavigationFailureType,
   type RouteLocationNormalized,
 } from "vue-router";
+import { markSupersededNavigation } from "~/utils/post-morph";
 import {
   dropNavigationRequest,
   resolvePublicRequest,
@@ -10,12 +11,12 @@ import {
 } from "~/utils/public-request";
 
 /**
- * Loads a page's data alongside its chunks, and holds the navigation until both are ready. The current
- * page stays interactive meanwhile, instead of being frozen by the view transition.
+ * Loads a page's data alongside its chunks, and holds the navigation until both are ready.
+ * The current page stays interactive until the next view is ready to animate in.
  */
 export default defineNuxtPlugin({
   name: "navigation-data",
-  // Registers its guards before those that start the view transition.
+  // Registers its guards before those that start the page transition.
   enforce: "pre",
   setup(nuxtApp) {
     const router = useRouter();
@@ -49,7 +50,7 @@ export default defineNuxtPlugin({
     router.beforeResolve(async (to) => {
       await ready;
       // The router only drops a superseded navigation after every guard has run.
-      if (to !== latest) to.meta.viewTransition = false;
+      if (to !== latest) markSupersededNavigation(to);
     });
   },
 });

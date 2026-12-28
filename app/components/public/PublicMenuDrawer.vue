@@ -5,8 +5,7 @@ import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "
 import type { ThemePreference } from "#shared/lib/theme";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
-
-const EXIT_FALLBACK_MS = 220;
+import { animateDrawerClose, animateDrawerOpen, stopDrawerAnimation } from "~/utils/motion";
 
 const props = withDefaults(
   defineProps<{
@@ -31,10 +30,8 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const dialogRef = ref<HTMLDialogElement | null>(null);
-const visible = ref(false);
 const hasOpened = ref(props.open);
 
-let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingAfterClose: (() => void) | null = null;
 let desktopMediaQuery: MediaQueryList | null = null;
 
@@ -85,22 +82,12 @@ const nonEmptyTags = computed(() =>
     .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, props.locale)),
 );
 
-function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function clearCloseTimer() {
-  if (closeTimer !== null) {
-    clearTimeout(closeTimer);
-    closeTimer = null;
-  }
-}
-
 function finishClose() {
-  clearCloseTimer();
-  visible.value = false;
   const dialog = dialogRef.value;
-  if (dialog?.open) dialog.close();
+  if (dialog) {
+    stopDrawerAnimation(dialog);
+    if (dialog.open) dialog.close();
+  }
   if (props.open) emit("close");
   const next = pendingAfterClose;
   pendingAfterClose = null;
@@ -110,30 +97,18 @@ function finishClose() {
 function requestClose(afterClose?: () => void) {
   if (afterClose) pendingAfterClose = afterClose;
   const dialog = dialogRef.value;
-  if (!dialog?.open || !visible.value || prefersReducedMotion()) {
+  if (!dialog?.open) {
     finishClose();
     return;
   }
-  visible.value = false;
-  clearCloseTimer();
-  closeTimer = setTimeout(finishClose, EXIT_FALLBACK_MS);
+  animateDrawerClose(dialog, finishClose);
 }
 
 function openDrawer() {
-  clearCloseTimer();
   pendingAfterClose = null;
   const dialog = dialogRef.value;
   if (!dialog) return;
-  if (!dialog.open) dialog.showModal();
-  if (prefersReducedMotion()) {
-    visible.value = true;
-    return;
-  }
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (props.open && dialog.open) visible.value = true;
-    });
-  });
+  animateDrawerOpen(dialog);
 }
 
 watch(
@@ -155,14 +130,8 @@ watch(
   },
 );
 
-function onTransitionEnd(event: TransitionEvent) {
-  if (event.target !== dialogRef.value || event.propertyName !== "transform") return;
-  if (!visible.value && dialogRef.value?.open) finishClose();
-}
-
 function onDialogClose() {
-  clearCloseTimer();
-  visible.value = false;
+  if (dialogRef.value) stopDrawerAnimation(dialogRef.value);
   if (props.open) emit("close");
 }
 
@@ -192,7 +161,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  clearCloseTimer();
+  if (dialogRef.value) stopDrawerAnimation(dialogRef.value);
   desktopMediaQuery?.removeEventListener("change", onDesktopBreakpoint);
 });
 
@@ -204,13 +173,11 @@ defineExpose({ closeAndRun: requestClose });
     id="public-menu-drawer"
     ref="dialogRef"
     class="menu-drawer"
-    :data-visible="visible ? '' : undefined"
     :aria-label="t(locale, 'navMenu')"
     @cancel.prevent="requestClose()"
     @close="onDialogClose"
     @click="onBackdropClick"
     @keydown.esc.prevent="requestClose()"
-    @transitionend="onTransitionEnd"
   >
     <div
       class="flex h-full flex-col pl-6 pr-[max(24px,env(safe-area-inset-right))] pt-[calc(14px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))]"
