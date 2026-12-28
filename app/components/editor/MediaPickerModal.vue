@@ -2,7 +2,7 @@
 import { Film, Image as ImageIcon, Music, Search, Upload } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { Button, Dialog, FeedbackNote, Field } from "~/components/ui";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {

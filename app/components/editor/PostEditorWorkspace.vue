@@ -12,12 +12,13 @@ import type {
 } from "#shared/contracts";
 import { docToMarkdown } from "#shared/editor/markdown";
 import { normalizePenriaDoc } from "#shared/editor/tiptap";
-import { t, tf } from "#shared/i18n";
+import { t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
-import { copyToClipboard, isValidSlug } from "~/utils/format";
+import { copyToClipboard } from "~/utils/format";
+import { isValidSlug } from "~/utils/validation";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
 import { buildRichNodeLabels, EDITOR_UI } from "./editor-helpers";

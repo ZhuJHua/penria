@@ -1,4 +1,4 @@
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import type { ServiceKey, ServicesFormState, SiteFormState } from "../setup-helpers";
 
 export type SetupStep = 1 | 2 | 3 | 4;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Send } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
-import { type Locale, t, tf } from "#shared/i18n";
+import { type Locale, t, tf } from "#shared/i18n/admin";
 import {
   Button,
   Dialog,

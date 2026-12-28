@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { ref } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import { Button, Checkline, Dialog, Field, getFieldDescribedBy } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";

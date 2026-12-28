@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft } from "@lucide/vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { Button, Field, FormGroup, getFieldDescribedBy, Icon } from "~/components/ui";
 import type { SiteFormState } from "../setup-helpers";
 import type { SiteFieldErrors } from "./types";

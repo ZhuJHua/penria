@@ -2,7 +2,7 @@
 import { RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { type MessageKey, t } from "#shared/i18n";
+import { type MessageKey, t } from "#shared/i18n/admin";
 import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
 import { Button, FeedbackNote, Icon } from "~/components/ui";
 import { useInkIndicator } from "~/composables/useInkIndicator";

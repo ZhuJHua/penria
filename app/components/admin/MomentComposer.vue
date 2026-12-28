@@ -2,7 +2,7 @@
 import { ImagePlus } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, ref, useId } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import type { Moment } from "#shared/schema";
 import { Button, Checkline, Icon } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";

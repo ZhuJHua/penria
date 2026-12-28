@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LoaderCircle } from "@lucide/vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { FeedbackNote, Icon, LinkButton } from "~/components/ui";
 
 const props = defineProps<{

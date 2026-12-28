@@ -2,7 +2,7 @@
 import { ChevronRight, Copy, Upload } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
-import { t, tf } from "#shared/i18n";
+import { t, tf } from "#shared/i18n/admin";
 import {
   DEFAULT_FONT_WEIGHTS,
   FONT_WEIGHT_KEYS,

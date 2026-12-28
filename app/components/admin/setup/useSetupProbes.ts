@@ -1,5 +1,5 @@
 import { nextTick, type Ref, ref, watch } from "vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import type { OpenSetupState, SetupProbeStatus, SetupTestConnectionResponse } from "#shared/schema";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {

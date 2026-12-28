@@ -1,8 +1,9 @@
 import type { Ref } from "vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import type { FeedbackTone } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { fromDatetimeLocal, isScheduledTime, isValidSlug } from "~/utils/format";
+import { fromDatetimeLocal, isScheduledTime } from "~/utils/format";
+import { isValidSlug } from "~/utils/validation";
 import { extractManuscript, type PostDraftController } from "./usePostDraft";
 
 export interface UsePostActionsOptions {

@@ -978,7 +978,9 @@ describe("reader access", () => {
     const req = new Request(baseUrl);
     const page = { kind: "page", id: "message" } as const;
     expect((await handleGetPublicComments(req, page)).status).toBe(200);
-    expect(listPublic).toHaveBeenCalledWith(page, expect.objectContaining({ isAdmin: false }));
+    expect(listPublic).toHaveBeenCalledWith(page, expect.objectContaining({ isAdmin: false }), {
+      verifiedReadable: true,
+    });
     expect((await handleGetPublicComments(req, { ...page, id: "draft" })).status).toBe(404);
   });
   it("checks private media before conditional and range processing", async () => {

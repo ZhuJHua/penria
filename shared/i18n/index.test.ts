@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
-import en from "./en.json";
+import { t as adminT } from "./admin";
+import enAdmin from "./en.admin.json";
+import enPublic from "./en.json";
 import {
   formatArchiveMonth,
   formatIsoDate,
   formatRelativeActivity,
   formatRunningDays,
   parseLocale,
-  t,
   tf,
 } from "./index";
-import zhCN from "./zh-CN.json";
+import zhCNAdmin from "./zh-CN.admin.json";
+import zhCNPublic from "./zh-CN.json";
+
+const zhCN = { ...zhCNPublic, ...zhCNAdmin };
+const en = { ...enPublic, ...enAdmin };
 
 function extractPlaceholders(value: string): string[] {
   return [...value.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((m) => m[1]!).sort();
@@ -20,6 +25,9 @@ describe("i18n catalogs", () => {
     const zhKeys = Object.keys(zhCN).sort();
     const enKeys = Object.keys(en).sort();
     expect(enKeys).toEqual(zhKeys);
+    expect(Object.keys(enPublic).sort()).toEqual(Object.keys(zhCNPublic).sort());
+    // Overlapping keys would let the admin catalog silently shadow public copy.
+    expect(Object.keys(zhCNPublic).filter((key) => key in zhCNAdmin)).toEqual([]);
   });
 
   it("ensures all values are non-empty and share identical placeholders", () => {
@@ -38,8 +46,8 @@ describe("i18n catalogs", () => {
     expect(parseLocale("zh-CN")).toBe("zh-CN");
     expect(parseLocale("zh")).toBe("zh-CN");
     expect(parseLocale("fr", "en")).toBe("en");
-    expect(t("zh-CN", "editorialDesk")).toBe("管理后台");
-    expect(t("en", "editorialDesk")).toBe("Admin");
+    expect(adminT("zh-CN", "editorialDesk")).toBe("管理后台");
+    expect(adminT("en", "editorialDesk")).toBe("Admin");
     expect(tf("en", "readingMinutes", { minutes: 6 })).toBe("6 min read");
     expect(formatIsoDate("2026-11-28T12:00:00.000Z")).toBe("2026-11-28");
     expect(formatArchiveMonth("2026", "11", "zh-CN")).toBe("11 月");

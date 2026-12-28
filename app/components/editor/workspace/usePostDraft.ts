@@ -6,16 +6,12 @@ import type {
   TagSummary,
 } from "#shared/contracts";
 import { countDocWords, EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import type { FeedbackTone } from "~/stores/toast";
 import { AdminApiError, adminApi, extractIdempotencyConflict } from "~/utils/admin-api";
-import {
-  createIdempotencyKey,
-  fromDatetimeLocal,
-  isValidSlug,
-  toDatetimeLocal,
-} from "~/utils/format";
+import { createIdempotencyKey, fromDatetimeLocal, toDatetimeLocal } from "~/utils/format";
+import { isValidSlug } from "~/utils/validation";
 import type { PostSettingsValues } from "../PostSettingsDialog.vue";
 import { draftProtection, protectionChanged } from "../post-protection";
 

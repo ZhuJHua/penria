@@ -2,7 +2,7 @@
 import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
-import { t, tf } from "#shared/i18n";
+import { t, tf } from "#shared/i18n/admin";
 import { ActionMenu, Button, Icon } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 

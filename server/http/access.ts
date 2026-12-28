@@ -103,6 +103,13 @@ export function noStoreJson(
   });
 }
 
+/** Identical for every visitor, so shared caches may hold it briefly while browsers never do. */
+export function sharedJson(body: unknown): Response {
+  return noStoreJson(body, 200, {
+    "CDN-Cache-Control": "public, max-age=60, stale-while-revalidate=60",
+  });
+}
+
 export function jsonError(
   code: string,
   status: number,

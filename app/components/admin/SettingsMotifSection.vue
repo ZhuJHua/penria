@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { t, tf } from "#shared/i18n";
+import { t, tf } from "#shared/i18n/admin";
 import {
   MOTIF_CATALOG,
   MOTIF_LIST,

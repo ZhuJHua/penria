@@ -9,7 +9,7 @@ import type {
   TagSummary,
   TagWithCount,
 } from "#shared/contracts";
-import { t, tf } from "#shared/i18n";
+import { t, tf } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
@@ -26,13 +26,9 @@ import {
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
+import { isValidTaxonomySlug } from "~/utils/validation";
 import CategoryBranch from "./CategoryBranch.vue";
-import {
-  collectCategoryBranchIds,
-  flattenCategoryTree,
-  getCategorySubtreeHeight,
-  isValidTaxonomySlug,
-} from "./format";
+import { collectCategoryBranchIds, flattenCategoryTree, getCategorySubtreeHeight } from "./format";
 import SessionNotice from "./SessionNotice.vue";
 
 type TaxonomyTab = "categories" | "tags";

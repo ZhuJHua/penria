@@ -159,6 +159,19 @@ describe.skipIf(!HAS_BUILT_SERVER)(
       expect(body.setupRequired).toBe(false);
     });
 
+    it("compresses public documents but not small or token-bearing responses", async () => {
+      const headersOf = async (path: string) =>
+        (await fetch(`${baseUrl}${path}`, { headers: { "Accept-Encoding": "br" } })).headers;
+      const page = await headersOf("/");
+      expect(page.get("content-encoding")).toBe("br");
+      expect(page.get("vary")).toMatch(/accept-encoding/i);
+      const home = await headersOf("/api/public/home");
+      expect(home.has("content-encoding")).toBe(false);
+      expect(home.get("cdn-cache-control")).toContain("public");
+      expect((await headersOf("/api/public/site")).has("cdn-cache-control")).toBe(false);
+      expect((await headersOf("/api/health")).has("content-encoding")).toBe(false);
+    });
+
     it("renders / with 200 HTML, CSP nonce, and required security headers", async () => {
       const res = await fetch(`${baseUrl}/`);
       expect(res.status).toBe(200);

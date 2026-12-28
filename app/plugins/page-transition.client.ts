@@ -18,6 +18,8 @@ function isPostTitleVisible(slug: string, scrollTop: number): boolean {
 export default defineNuxtPlugin({
   // Runs before Nuxt's own page:finish hook, which lets the browser capture the new page.
   enforce: "pre",
+  // Its guard must see whether navigation-data found the navigation superseded.
+  dependsOn: ["navigation-data"],
   setup(nuxtApp) {
     if (!document.startViewTransition) return;
 
@@ -31,7 +33,9 @@ export default defineNuxtPlugin({
     let landingScrollTop = 0;
 
     const router = useRouter();
-    router.beforeEach((to, from) => {
+    router.beforeResolve(async (to, from) => {
+      // A superseded navigation must not disturb the one replacing it.
+      if (to.meta.viewTransition === false) return;
       // Only back/forward has already moved the history entry by now; other navigations land at the top.
       const target = historyPosition();
       landingScrollTop = target === position ? 0 : (scrollTops.get(target) ?? 0);
@@ -40,6 +44,7 @@ export default defineNuxtPlugin({
       active = undefined;
       const slug = prefersReducedMotion() ? null : resolveMorphingPostSlug(to, from);
       morphingPostSlug.value = slug && isPostTitleVisible(slug, window.scrollY) ? slug : null;
+      await nextTick();
     });
     router.afterEach(() => {
       position = historyPosition();

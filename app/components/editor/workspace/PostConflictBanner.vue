@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Copy } from "@lucide/vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { Button, FeedbackNote } from "~/components/ui";
 import { EDITOR_UI } from "../editor-helpers";
 

@@ -545,3 +545,44 @@ it("refreshes outdated post and page HTML on startup without modifying editorial
   }
   expect(await peer.posts.rerenderOutdatedDocuments(1)).toBe(0);
 });
+
+it("caches public archives and invalidates on publish and delete", async () => {
+  const app = await start();
+  const admin = (await app.repositories.admins.findPrimaryAdmin())!;
+  const first = await app.posts.create(admin.id, {
+    title: "Archive One",
+    slug: "archive-one",
+    excerpt: "",
+    contentJson: makeDoc(["Body"]),
+    status: "published",
+    allowComments: true,
+    pinned: false,
+  });
+
+  const snap1 = await app.posts.getPublicArchives();
+  const snap2 = await app.posts.getPublicArchives();
+  // Same cached response reference until a publication mutation clears readCache.
+  expect(snap2).toBe(snap1);
+  expect(snap1.groups.flatMap((g) => g.posts).map((p) => p.slug)).toEqual(["archive-one"]);
+
+  const second = await app.posts.create(admin.id, {
+    title: "Archive Two",
+    slug: "archive-two",
+    excerpt: "",
+    contentJson: makeDoc(["Body 2"]),
+    status: "published",
+    allowComments: true,
+    pinned: false,
+  });
+  const snap3 = await app.posts.getPublicArchives();
+  expect(snap3).not.toBe(snap1);
+  expect(snap3.groups.flatMap((g) => g.posts).map((p) => p.slug)).toEqual([
+    "archive-two",
+    "archive-one",
+  ]);
+
+  await app.posts.delete(second.id);
+  const snap4 = await app.posts.getPublicArchives();
+  expect(snap4.groups.flatMap((g) => g.posts).map((p) => p.slug)).toEqual(["archive-one"]);
+  await app.posts.delete(first.id);
+});

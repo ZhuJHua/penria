@@ -2,7 +2,7 @@
 import { RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { watch } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import type { SetupStateResponse } from "#shared/schema";
 import SetupWizard from "~/components/admin/SetupWizard.vue";
 import { Button, FeedbackNote, Icon } from "~/components/ui";

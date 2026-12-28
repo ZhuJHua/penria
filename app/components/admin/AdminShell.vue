@@ -14,7 +14,7 @@ import {
 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { t } from "#shared/i18n";
+import { t } from "#shared/i18n/admin";
 import { Icon, LocaleToggle, ThemeToggle } from "~/components/ui";
 import { useInkIndicator, useStickyHeaderMetrics } from "~/composables/useInkIndicator";
 import { useSiteStore } from "~/stores/site";

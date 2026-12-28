@@ -1,4 +1,4 @@
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 
 export {
   ALLOWED_AUDIO_MIME,
@@ -15,17 +15,14 @@ export {
   fromDatetimeLocal,
   generateShortIdSlug,
   getCategorySubtreeHeight,
-  getRichNodeLabels,
   IMAGE_ACCEPT,
-  isSafeLinkUrl,
   isScheduledTime,
   isValidSchemeUrl,
-  isValidSlug,
-  isValidTaxonomySlug,
   prefersReducedMotion,
   toDatetimeLocal,
   VIDEO_ACCEPT,
 } from "~/utils/format";
+export { isSafeLinkUrl, isValidSlug, isValidTaxonomySlug } from "~/utils/validation";
 
 export function parseBlockedWords(raw: string): string[] {
   const seen = new Set<string>();

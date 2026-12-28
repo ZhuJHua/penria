@@ -3,7 +3,7 @@ import { Copy, RefreshCw, Trash2, Upload } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminMediaItem } from "#shared/contracts";
-import { formatIsoDate, t, tf } from "#shared/i18n";
+import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,

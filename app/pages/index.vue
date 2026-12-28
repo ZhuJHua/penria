@@ -8,24 +8,19 @@ import SiteCaption from "~/components/public/SiteCaption.vue";
 import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
+import { homeRequest, parseHomePage } from "~/utils/public-request";
 
 definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const route = useRoute();
 const { site, locale } = storeToRefs(useSiteStore());
-const requestFetch = useRequestFetch();
+const publicFetch = usePublicFetch();
 
-const pageParam = computed(() => {
-  const raw = Number(route.query.page);
-  return Number.isSafeInteger(raw) && raw > 1 ? raw : 1;
-});
+const pageParam = computed(() => parseHomePage(route.query));
 
 const { data, error, pending, refresh } = await useAsyncData<PublicHomeResponse>(
-  () => `public-home-${pageParam.value}`,
-  () =>
-    requestFetch<PublicHomeResponse>("/api/public/home", {
-      query: pageParam.value > 1 ? { page: pageParam.value } : undefined,
-    }),
+  () => homeRequest(pageParam.value).key,
+  () => publicFetch(homeRequest(pageParam.value)),
   {
     watch: [pageParam],
     getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],

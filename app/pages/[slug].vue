@@ -6,21 +6,23 @@ import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import MotifFleuron from "~/components/public/motif/MotifFleuron.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import { useSiteStore } from "~/stores/site";
+import { pageRequest } from "~/utils/public-request";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 
 definePageMeta({ layout: "public", viewTransition: true });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
-const requestFetch = useRequestFetch();
+const publicFetch = usePublicFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
 const previewMode = computed(() => (route.query.preview === "draft" ? "draft" : undefined));
 
 const { data, error } = await useAsyncData<PublicPageResponse>(
-  () => `public-page-${slug.value}`,
+  () => pageRequest(slug.value).key,
   () =>
-    requestFetch<PublicPageResponse>(`/api/public/pages/${encodeURIComponent(slug.value)}`, {
+    publicFetch({
+      ...pageRequest(slug.value),
       query: previewMode.value ? { preview: previewMode.value } : undefined,
     }),
   {

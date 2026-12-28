@@ -10,7 +10,7 @@ import type {
 } from "../../shared/contracts";
 import { momentQuerySchema, pageSlugSchema } from "../../shared/schema";
 import { hasMermaidDiagram, hasRenderedMath } from "../renderer";
-import { getAdmin, jsonError, noStoreJson } from "./access";
+import { getAdmin, jsonError, noStoreJson, sharedJson } from "./access";
 import { getArticle } from "./article";
 import { getPageData } from "./page";
 import { getArchiveData, getCategoryPageData, getFrontPageData, getTagPageData } from "./posts";
@@ -26,7 +26,7 @@ export async function handlePublicHome(request: Request): Promise<Response> {
   const raw = Number(url.searchParams.get("page"));
   const current = Number.isSafeInteger(raw) && raw > 1 ? raw : 1;
   const front = await getFrontPageData(current);
-  return noStoreJson({ front } satisfies PublicHomeResponse);
+  return sharedJson({ front } satisfies PublicHomeResponse);
 }
 
 export async function handlePublicPost(request: Request, slug: string): Promise<Response> {
@@ -60,6 +60,7 @@ export async function handlePublicPage(request: Request, slug: string): Promise<
   const url = new URL(request.url);
   const preview =
     url.searchParams.get("preview") === "draft" &&
+    request.headers.has("cookie") &&
     !!(await getAdmin(request.headers, { disableRefresh: true }));
   const rawDoc = preview
     ? await runtime.repositories.pages.getBySlug(slug)
@@ -80,7 +81,9 @@ export async function handlePublicPage(request: Request, slug: string): Promise<
       : rawDoc;
   const comments =
     page.allowComments && !preview
-      ? await runtime.comments.listPublic({ kind: "page", id: page.id })
+      ? await runtime.comments.listPublic({ kind: "page", id: page.id }, undefined, {
+          verifiedReadable: true,
+        })
       : null;
   return noStoreJson(
     {
@@ -98,7 +101,7 @@ export async function handlePublicPage(request: Request, slug: string): Promise<
 }
 
 export async function handlePublicArchives(): Promise<Response> {
-  return noStoreJson((await getArchiveData()) satisfies PublicArchivesResponse);
+  return sharedJson((await getArchiveData()) satisfies PublicArchivesResponse);
 }
 
 export async function handlePublicCategories(): Promise<Response> {
@@ -107,19 +110,19 @@ export async function handlePublicCategories(): Promise<Response> {
     runtime.taxonomy.getPublic(),
     runtime.posts.listAllPublicSummaries(),
   ]);
-  return noStoreJson({ taxonomy, posts } satisfies PublicCategoriesResponse);
+  return sharedJson({ taxonomy, posts } satisfies PublicCategoriesResponse);
 }
 
 export async function handlePublicCategory(slug: string): Promise<Response> {
   const data = await getCategoryPageData(slug);
   if (!data) return jsonError("not_found", 404);
-  return noStoreJson(data satisfies PublicCategoryDetailResponse);
+  return sharedJson(data satisfies PublicCategoryDetailResponse);
 }
 
 export async function handlePublicTag(slug: string): Promise<Response> {
   const data = await getTagPageData(slug);
   if (!data) return jsonError("not_found", 404);
-  return noStoreJson(data satisfies PublicTagDetailResponse);
+  return sharedJson(data satisfies PublicTagDetailResponse);
 }
 
 function buildMomentsHref(page: number, tag?: string) {

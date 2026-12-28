@@ -32,10 +32,10 @@ import {
 import type { Editor } from "@tiptap/core";
 import { type Component, computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 import { Button, Dialog, Field } from "~/components/ui";
 import { computeFloatingPosition } from "~/utils/floating";
-import { isSafeLinkUrl } from "~/utils/format";
+import { isSafeLinkUrl } from "~/utils/validation";
 import { EDITOR_UI } from "./editor-helpers";
 
 export interface EditorMenusHandle {

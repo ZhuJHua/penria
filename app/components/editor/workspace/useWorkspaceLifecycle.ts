@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, type Ref } from "vue";
-import { type Locale, t } from "#shared/i18n";
+import { type Locale, t } from "#shared/i18n/admin";
 
 export interface UseWorkspaceLifecycleOptions {
   locale: Ref<Locale>;

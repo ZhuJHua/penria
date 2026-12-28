@@ -7,15 +7,16 @@ import ListingError from "~/components/public/ListingError.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 import { morphingPostSlug } from "~/utils/post-morph";
+import { archivesRequest } from "~/utils/public-request";
 
 definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const { locale } = storeToRefs(useSiteStore());
-const requestFetch = useRequestFetch();
+const publicFetch = usePublicFetch();
 
 const { data, error, refresh } = await useAsyncData<PublicArchivesResponse>(
-  "public-archives",
-  () => requestFetch<PublicArchivesResponse>("/api/public/archives"),
+  archivesRequest.key,
+  () => publicFetch(archivesRequest),
   {
     getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],
   },
