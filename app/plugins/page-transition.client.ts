@@ -31,7 +31,9 @@ export default defineNuxtPlugin({
     let landingScrollTop = 0;
 
     const router = useRouter();
-    router.beforeEach((to, from) => {
+    router.beforeResolve(async (to, from) => {
+      // A superseded navigation must not disturb the one replacing it.
+      if (to.meta.viewTransition === false) return;
       // Only back/forward has already moved the history entry by now; other navigations land at the top.
       const target = historyPosition();
       landingScrollTop = target === position ? 0 : (scrollTops.get(target) ?? 0);
@@ -40,6 +42,7 @@ export default defineNuxtPlugin({
       active = undefined;
       const slug = prefersReducedMotion() ? null : resolveMorphingPostSlug(to, from);
       morphingPostSlug.value = slug && isPostTitleVisible(slug, window.scrollY) ? slug : null;
+      await nextTick();
     });
     router.afterEach(() => {
       position = historyPosition();

@@ -5,21 +5,19 @@ import { t } from "#shared/i18n";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import PostStream from "~/components/public/PostStream.vue";
 import { useSiteStore } from "~/stores/site";
+import { categoryRequest } from "~/utils/public-request";
 
 definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());
-const requestFetch = useRequestFetch();
+const publicFetch = usePublicFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
 
 const { data, error } = await useAsyncData<PublicCategoryDetailResponse>(
-  () => `public-category-${slug.value}`,
-  () =>
-    requestFetch<PublicCategoryDetailResponse>(
-      `/api/public/categories/${encodeURIComponent(slug.value)}`,
-    ),
+  () => categoryRequest(slug.value).key,
+  () => publicFetch(categoryRequest(slug.value)),
   {
     watch: [slug],
     getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],

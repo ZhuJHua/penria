@@ -1,5 +1,11 @@
-import { Duplex } from "node:stream";
-import { constants, createBrotliCompress, createGzip } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, constants, gzip } from "node:zlib";
+
+const brotliAsync = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
+
+/** Bodies that already fit in one packet gain nothing from compression. */
+const MIN_BYTES = 1024;
 
 const compressibleType = /^(?:text\/html|application\/(?:json|xml|rss\+xml|atom\+xml))\b/;
 // Token-bearing APIs stay uncompressed so response sizes cannot leak secrets (BREACH), and Nuxt reads
@@ -14,7 +20,11 @@ function accepts(header: string, encoding: string): boolean {
 }
 
 /** Compresses dynamic public documents; static assets are precompressed at build time. */
-export function compressResponse(request: Request, response: Response, pathname: string): Response {
+export async function compressResponse(
+  request: Request,
+  response: Response,
+  pathname: string,
+): Promise<Response> {
   // srvx swaps its headers object when `body` is first read, so take the body before the headers.
   const { body } = response;
   const { headers } = response;
@@ -27,18 +37,20 @@ export function compressResponse(request: Request, response: Response, pathname:
   ) {
     return response;
   }
+
+  const raw = Buffer.from(await response.arrayBuffer());
+  if (raw.byteLength < MIN_BYTES) return new Response(raw, response);
   headers.append("Vary", "Accept-Encoding");
 
   const accepted = request.headers.get("accept-encoding") ?? "";
   const encoding = accepts(accepted, "br") ? "br" : accepts(accepted, "gzip") ? "gzip" : null;
-  if (!encoding) return response;
+  if (!encoding) return new Response(raw, response);
 
-  const encoder =
+  const encoded =
     encoding === "br"
-      ? createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
-      : createGzip();
+      ? await brotliAsync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
+      : await gzipAsync(raw);
   headers.set("Content-Encoding", encoding);
-  headers.delete("Content-Length");
-  const transform = Duplex.toWeb(encoder) as ReadableWritablePair<Uint8Array, Uint8Array>;
-  return new Response(body.pipeThrough(transform), response);
+  headers.set("Content-Length", String(encoded.byteLength));
+  return new Response(encoded, response);
 }

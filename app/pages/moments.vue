@@ -9,23 +9,19 @@ import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
+import { momentsRequest, parseMomentsQuery } from "~/utils/public-request";
 
 definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());
-const requestFetch = useRequestFetch();
+const publicFetch = usePublicFetch();
 
-const queryParams = computed(() => {
-  const query: Record<string, string> = {};
-  if (typeof route.query.tag === "string" && route.query.tag) query.tag = route.query.tag;
-  if (typeof route.query.page === "string" && route.query.page) query.page = route.query.page;
-  return query;
-});
+const queryParams = computed(() => parseMomentsQuery(route.query));
 
 const { data, error, pending, refresh } = await useAsyncData<PublicMomentsResponse>(
-  () => `public-moments-${queryParams.value.tag ?? ""}-${queryParams.value.page ?? "1"}`,
-  () => requestFetch<PublicMomentsResponse>("/api/public/moments", { query: queryParams.value }),
+  () => momentsRequest(queryParams.value).key,
+  () => publicFetch(momentsRequest(queryParams.value)),
   {
     watch: [queryParams],
     getCachedData: (key, app) => app.payload.data[key] ?? app.static.data[key],

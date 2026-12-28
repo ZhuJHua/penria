@@ -159,15 +159,15 @@ describe.skipIf(!HAS_BUILT_SERVER)(
       expect(body.setupRequired).toBe(false);
     });
 
-    it("compresses public documents and shared JSON but not token-bearing APIs", async () => {
+    it("compresses public documents but not small or token-bearing responses", async () => {
       const headersOf = async (path: string) =>
         (await fetch(`${baseUrl}${path}`, { headers: { "Accept-Encoding": "br" } })).headers;
-      for (const path of ["/", "/api/public/home"]) {
-        const headers = await headersOf(path);
-        expect(headers.get("content-encoding")).toBe("br");
-        expect(headers.get("vary")).toMatch(/accept-encoding/i);
-      }
-      expect((await headersOf("/api/public/home")).get("cdn-cache-control")).toContain("public");
+      const page = await headersOf("/");
+      expect(page.get("content-encoding")).toBe("br");
+      expect(page.get("vary")).toMatch(/accept-encoding/i);
+      const home = await headersOf("/api/public/home");
+      expect(home.has("content-encoding")).toBe(false);
+      expect(home.get("cdn-cache-control")).toContain("public");
       expect((await headersOf("/api/public/site")).has("cdn-cache-control")).toBe(false);
       expect((await headersOf("/api/health")).has("content-encoding")).toBe(false);
     });

@@ -4,6 +4,7 @@ import { THEME_BOOT_SCRIPT } from "./shared/lib/theme";
 const SKIP_ENTRY_PREFETCH = new Set([
   "layouts/admin.vue",
   "layouts/setup.vue",
+  "components/public/KatexStyles.vue",
   "components/public/motif/MotifStage.vue",
 ]);
 

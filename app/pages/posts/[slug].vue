@@ -8,9 +8,11 @@ import MotifFleuron from "~/components/public/motif/MotifFleuron.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
+import UnlockCard from "~/components/public/UnlockCard.vue";
 import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { morphingPostSlug } from "~/utils/post-morph";
+import { postRequest } from "~/utils/public-request";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 import { recordArticleView } from "~/utils/visitor";
 
@@ -18,7 +20,7 @@ definePageMeta({ layout: "public", viewTransition: true });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
-const requestFetch = useRequestFetch();
+const publicFetch = usePublicFetch();
 
 const slug = computed(() => String(route.params.slug ?? ""));
 const previewMode = computed(() =>
@@ -26,9 +28,10 @@ const previewMode = computed(() =>
 );
 
 const { data, error, refresh } = await useAsyncData<PublicPostResponse>(
-  () => `public-post-${slug.value}`,
+  () => postRequest(slug.value).key,
   () =>
-    requestFetch<PublicPostResponse>(`/api/public/posts/${encodeURIComponent(slug.value)}`, {
+    publicFetch({
+      ...postRequest(slug.value),
       query: previewMode.value ? { preview: previewMode.value } : undefined,
     }),
   {
@@ -109,7 +112,6 @@ watch(livePostId, (nextId, prevId) => {
 });
 
 const KatexStyles = defineAsyncComponent(() => import("~/components/public/KatexStyles.vue"));
-const UnlockCard = defineAsyncComponent(() => import("~/components/public/UnlockCard.vue"));
 
 usePublicHead(() => {
   if (locked.value) {
