@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "~/utils/format";
 import { morphingPostSlug, resolveMorphingPostSlug } from "~/utils/post-morph";
 
 /** The browser freezes the page while a transition waits for data, so slow loads skip the animation. */
@@ -36,11 +37,14 @@ export default defineNuxtPlugin({
       landingScrollTop = target === position ? 0 : (scrollTops.get(target) ?? 0);
       scrollTops.set(position, window.scrollY);
 
-      const slug = resolveMorphingPostSlug(to, from);
+      active = undefined;
+      const slug = prefersReducedMotion() ? null : resolveMorphingPostSlug(to, from);
       morphingPostSlug.value = slug && isPostTitleVisible(slug, window.scrollY) ? slug : null;
     });
     router.afterEach(() => {
       position = historyPosition();
+      // Nuxt starts view transitions in beforeResolve; if none began (e.g. UA swipe-back or cancelled nav), release now.
+      if (!active) morphingPostSlug.value = null;
     });
 
     nuxtApp.hook("page:view-transition:start", (transition) => {
@@ -50,7 +54,10 @@ export default defineNuxtPlugin({
       void transition.finished
         .catch(() => {})
         .finally(() => {
-          if (active === transition) morphingPostSlug.value = null;
+          if (active === transition) {
+            active = undefined;
+            morphingPostSlug.value = null;
+          }
         });
     });
 

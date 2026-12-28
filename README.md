@@ -20,51 +20,40 @@
   <img src="https://img.shields.io/github/license/ZhuJHua/penria?style=for-the-badge&color=4ac6b7">
 </p>
 
----
+## Screenshots
 
-Penria pairs a distraction-free, server-rendered reading surface with a focused Tiptap writing desk. It boots with zero external dependencies on Node 24's native SQLite, and plugs into an existing PostgreSQL or Meilisearch when you want them.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="res/preview_en_dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="res/preview_en_light.webp">
+  <img alt="Penria desktop screenshot" src="res/preview_en_light.webp">
+</picture>
 
 ## Features
 
-- **Minimal SSR reader** — Server-rendered HTML with server-only Shiki syntax highlighting (full bundled language support), KaTeX math, adaptive Mermaid diagrams, and a native `<dialog>` image lightbox. `@tiptap/*` and `shiki` never enter public client bundles.
-- **Focused writing desk** — Rich-text and Markdown editing powered by Tiptap, with isolated draft snapshots for published posts, media library management, rich blocks (audio, video, callouts, details, tabs, columns), and live preview.
-- **Posts, Moments & Pages** — Long-form posts with nested categories and tags, a short-form moments stream, standalone custom pages, plus RSS, Atom, and sitemap feeds.
-- **Access control & security** — Public, unlisted, private, and password-protected posts; Better Auth with TOTP 2FA and Passkeys; CSP nonces, CSRF protection, and optional Cloudflare Turnstile on comments.
-- **Progressive infrastructure** — Start with built-in SQLite and MiniSearch in a single `/data` volume, or connect PostgreSQL and Meilisearch via `/setup` or environment variables.
-- **Custom typography** — Upload reading and UI fonts in settings with automatic `cn-font-split` subsetting for fast CJK and Latin loading.
+- **Reading** — Server-rendered pages with syntax highlighting, math formulas, Mermaid diagrams, image lightbox, table of contents, and full-text search.
+- **Writing** — Rich-text and Markdown editor with separate drafts for published posts, scheduled publishing, media library, and rich content blocks.
+- **Content & feeds** — Long-form posts with nested categories and tags, short-form moments, standalone pages, comments and likes, plus RSS, Atom, and sitemap feeds.
+- **Access & security** — Public, unlisted, private, and password-protected posts, with TOTP 2FA, Passkeys, and optional Turnstile comment protection.
+- **Appearance & fonts** — Light and dark modes, bilingual interface, code highlight themes, seasonal motifs, and custom fonts with automatic subsetting.
+- **Zero-config deployment** — Starts with built-in SQLite and MiniSearch in a single `/data` volume, with optional PostgreSQL and Meilisearch support.
 
 ## Quick Start
 
-### Docker Compose (Recommended)
-
-Prebuilt multi-arch images (`linux/amd64`, `linux/arm64`) are published to Docker Hub as [`zhujhua/penria`](https://hub.docker.com/r/zhujhua/penria).
+Prebuilt multi-arch images (`linux/amd64`, `linux/arm64`) are published to Docker Hub ([`zhujhua/penria`](https://hub.docker.com/r/zhujhua/penria)) and GHCR (`ghcr.io/zhujhua/penria`).
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-Read the one-time setup token from the container volume:
+Read the one-time setup token and open `http://localhost:3000/setup`:
 
 ```bash
 docker compose -f docker/docker-compose.yml exec penria cat /data/.setup-token
 ```
 
-Open `http://localhost:3000/setup` to configure the site and create the admin account.
+## Configuration
 
-### Local Development
-
-Requires **Node.js >= 24.15** and **pnpm 12** (`corepack enable`).
-
-```bash
-pnpm install
-pnpm dev
-```
-
-Visit `http://localhost:3000/setup` and enter the token from `data/.setup-token`.
-
-## Infrastructure & Configuration
-
-Penria works out of the box with zero configuration. To wire external services or reverse-proxy settings, use the `/setup` wizard, `data/penria.config.yaml`, or environment variables (env takes precedence over YAML):
+External services and reverse-proxy settings can be configured via `/setup`, `data/penria.config.yaml`, or environment variables (env takes precedence over YAML):
 
 | Variable                  | Description                                              | Default                      |
 | ------------------------- | -------------------------------------------------------- | ---------------------------- |
@@ -75,35 +64,11 @@ Penria works out of the box with zero configuration. To wire external services o
 | `PENRIA_DATABASE_URL`     | PostgreSQL connection URL (auto-enables Postgres driver) | SQLite (`penria.db`)         |
 | `PENRIA_SEARCH_URL`       | Meilisearch URL (pair with `PENRIA_SEARCH_API_KEY`)      | MiniSearch                   |
 
-See [`penria.config.schema.json`](./penria.config.schema.json) for the complete YAML schema.
+See [`penria.config.schema.json`](./penria.config.schema.json) for all options.
 
-**PostgreSQL** — Give Penria its own database. Setup rejects non-empty databases without a Penria installation. Content is not copied from SQLite when you switch.
-
-**Backup** — Keep the whole data directory, including uploads, fonts, and `.secret`. If you set `PENRIA_AUTH_SECRET` or `auth.secret`, keep that value too. Losing the active secret breaks existing 2FA. Stop the container before copying `penria.db`. With PostgreSQL, also dump the database with `pg_dump`.
-
-Run a single Penria instance per database and data directory.
-
-## Architecture
-
-Single-repository Nuxt 4 application with strict unidirectional layering (`shared/` → `server/` & `app/`):
-
-```text
-shared/   Zod 4 schemas, shared wire contracts, Tiptap doc & Markdown helpers, i18n (zero DOM/Vue/DB)
-server/   Nitro v3 API/feed routes, security middleware, Shiki/KaTeX renderer, Drizzle repos (SQLite/PG), services
-app/      Nuxt 4 / Vue 3 public reader, admin dashboard, Tiptap editor, and /setup wizard
-tests/    Static & built-bundle architecture boundary guards, plus live Nitro SSR integration tests
-drizzle/  SQLite and PostgreSQL schema migrations
-docker/   Multi-stage production Dockerfile and Compose configuration
-```
-
-### Verification Commands
-
-```bash
-pnpm lint       # Biome check
-pnpm typecheck  # Nuxt + server/shared/node/tests tsconfigs
-pnpm test       # Vitest unit, contract, boundary & Nitro SSR tests
-pnpm build      # Production build (.output/)
-```
+- **PostgreSQL** — Use a dedicated database. Setup rejects non-empty databases without a Penria installation, and switching from SQLite does not migrate content automatically.
+- **Backup** — Back up the whole data directory (including `.secret`) and any `PENRIA_AUTH_SECRET` / `auth.secret` value. Losing the active secret breaks existing 2FA (restart once with `PENRIA_RESET_2FA=true` to reset). Stop the container before copying `penria.db`, and dump PostgreSQL with `pg_dump`.
+- **Single instance** — Run one Penria instance per database and data directory.
 
 ## License
 

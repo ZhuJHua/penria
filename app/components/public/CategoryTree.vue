@@ -38,10 +38,8 @@ const visibleNodes = computed(() =>
     })),
 );
 
-// Leaves reserve the chevron slot so siblings align; a flat top level stays flush with its heading.
-const indentLeaves = computed(
-  () => props.depth > 0 || visibleNodes.value.some((entry) => entry.children.length > 0),
-);
+// Leaves reserve the chevron slot only when a sibling at the same depth is collapsible.
+const indentLeaves = computed(() => visibleNodes.value.some((entry) => entry.children.length > 0));
 
 function isExpanded(id: string): boolean {
   return !collapsedIds.value.has(id);
@@ -62,7 +60,7 @@ function toggleExpanded(id: string) {
       'm-0 list-none font-sans font-ui-regular text-[14px] leading-[1.55]',
       depth > 0
         ? compact
-          ? 'mb-1.5 ml-[7.5px] border-l border-hairline pl-[17.5px]'
+          ? 'mb-1 ml-[7.5px] border-l border-hairline pl-[17.5px]'
           : 'ml-[11.5px] border-l border-hairline pl-[23.5px] md:ml-[9.5px] md:pl-[19.5px]'
         : compact
           ? 'flex flex-col p-0'
@@ -74,7 +72,7 @@ function toggleExpanded(id: string) {
         <div
           :class="[
             'group/row flex items-center gap-1',
-            compact ? 'min-h-9 md:min-h-8' : 'min-h-11 md:min-h-[38px]',
+            compact ? 'min-h-9 md:min-h-7' : 'min-h-11 md:min-h-[38px]',
           ]"
         >
           <button
@@ -106,7 +104,7 @@ function toggleExpanded(id: string) {
               'group/link flex min-w-0 flex-1 items-center no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink',
               compact
                 ? [
-                    'min-h-9 gap-3 py-1 md:min-h-8 md:py-[5px]',
+                    'min-h-9 gap-3 py-1 md:min-h-7 md:py-[3px]',
                     depth > 0
                       ? 'font-ui-regular text-[13px] text-secondary'
                       : 'font-ui-medium text-ink',
@@ -152,7 +150,7 @@ function toggleExpanded(id: string) {
           'group/row flex items-center no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink',
           compact
             ? [
-                'min-h-9 gap-3 py-1 md:min-h-8 md:py-[5px]',
+                'min-h-9 gap-3 py-1 md:min-h-7 md:py-[3px]',
                 depth > 0
                   ? 'font-ui-regular text-[13px] text-secondary'
                   : 'font-ui-regular text-ink',
