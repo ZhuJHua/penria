@@ -43,6 +43,15 @@
   animation-duration: 160ms;
 }
 
+/* A title without a counterpart moves with its page. */
+::view-transition-old(post-title):only-child {
+  animation: ink-page-out 100ms var(--ink-exit) both;
+}
+
+::view-transition-new(post-title):only-child {
+  animation: ink-rise 280ms var(--ink-ease) 70ms both;
+}
+
 /* useThemeCycle animates the clip-path of the new snapshot. */
 :root[data-theme-reveal]::view-transition-old(root),
 :root[data-theme-reveal]::view-transition-new(root) {

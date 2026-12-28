@@ -48,8 +48,10 @@ export function useThemeCycle(): (event: MouseEvent) => void {
         ),
       () => {}, // Skipped by a newer transition; the theme itself is already applied.
     );
-    void reveal.finished.finally(() => {
-      if (activeReveal === reveal) delete root.dataset.themeReveal;
-    });
+    void reveal.finished
+      .catch(() => {})
+      .finally(() => {
+        if (activeReveal === reveal) delete root.dataset.themeReveal;
+      });
   };
 }

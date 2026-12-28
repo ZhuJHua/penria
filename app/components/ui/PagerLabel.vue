@@ -13,14 +13,20 @@ const arrowClass = "shrink-0 transition-transform duration-240 ease-ink";
     <ArrowLeft
       v-if="direction === 'prev'"
       :size="14"
-      :class="[arrowClass, '[:is(a,button):hover_&]:-translate-x-[3px]']"
+      :class="[
+        arrowClass,
+        '[@media(hover:hover)]:[:is(a,button:enabled):hover_&]:-translate-x-[3px]',
+      ]"
       aria-hidden="true"
     />
     <slot />
     <ArrowRight
       v-if="direction === 'next'"
       :size="14"
-      :class="[arrowClass, '[:is(a,button):hover_&]:translate-x-[3px]']"
+      :class="[
+        arrowClass,
+        '[@media(hover:hover)]:[:is(a,button:enabled):hover_&]:translate-x-[3px]',
+      ]"
       aria-hidden="true"
     />
   </span>

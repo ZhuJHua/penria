@@ -52,7 +52,7 @@ watch(
           morphingPostSlug === post.slug && 'vt-post-title',
         ]"
       >
-        <NuxtLink class="ink-link" :to="`/posts/${encodeURIComponent(post.slug)}`">
+        <NuxtLink :to="`/posts/${encodeURIComponent(post.slug)}`">
           <span
             v-if="post.passwordProtected"
             class="mr-2 inline-flex align-baseline text-metadata"
@@ -61,7 +61,7 @@ watch(
           >
             <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
           </span>
-          {{ post.title || t(locale, "untitled") }}
+          <span class="ink-link">{{ post.title || t(locale, "untitled") }}</span>
         </NuxtLink>
       </h2>
       <p

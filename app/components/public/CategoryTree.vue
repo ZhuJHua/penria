@@ -56,7 +56,7 @@ function toggleExpanded(id: string) {
 </script>
 
 <template>
-  <!-- Nested margins center the guide line under the parent chevron and align text with the parent label. -->
+  <!-- Nested margins center the guide line under the parent chevron and start child rows at the parent label. -->
   <ul
     :class="[
       'm-0 list-none font-sans font-ui-regular text-[14px] leading-[1.55]',

@@ -3,27 +3,63 @@ import { morphingPostSlug, resolveMorphingPostSlug } from "~/utils/post-morph";
 /** The browser freezes the page while a transition waits for data, so slow loads skip the animation. */
 const MAX_FROZEN_MS = 400;
 
-/** Whether the page being left shows the title, so the morph never starts from offscreen. */
-function isPostTitleVisible(slug: string): boolean {
+/** Whether the post title is inside the viewport once the page is scrolled to `scrollTop`. */
+function isPostTitleVisible(slug: string, scrollTop: number): boolean {
   const title = document.querySelector(
     `.penria-post-title, #main a[href="/posts/${encodeURIComponent(slug)}"]`,
   );
   if (!title) return false;
   const { top, bottom } = title.getBoundingClientRect();
-  return bottom > 0 && top < window.innerHeight;
+  const offset = window.scrollY - scrollTop;
+  return bottom + offset > 0 && top + offset < window.innerHeight;
 }
 
-export default defineNuxtPlugin((nuxtApp) => {
-  let skipTimer: ReturnType<typeof setTimeout> | undefined;
+export default defineNuxtPlugin({
+  // Runs before Nuxt's own page:finish hook, which lets the browser capture the new page.
+  enforce: "pre",
+  setup(nuxtApp) {
+    let skipTimer: ReturnType<typeof setTimeout> | undefined;
+    let active: ViewTransition | undefined;
 
-  useRouter().beforeEach((to, from) => {
-    const slug = resolveMorphingPostSlug(to, from);
-    morphingPostSlug.value = slug && isPostTitleVisible(slug) ? slug : null;
-  });
+    // The router keeps its saved scroll positions private, so track them per history entry.
+    const scrollTops = new Map<number, number>();
+    const historyPosition = (): number => window.history.state?.position ?? 0;
+    let position = historyPosition();
+    let landingScrollTop = 0;
 
-  nuxtApp.hook("page:view-transition:start", (transition) => {
-    clearTimeout(skipTimer);
-    skipTimer = setTimeout(() => transition.skipTransition(), MAX_FROZEN_MS);
-  });
-  nuxtApp.hook("page:finish", () => clearTimeout(skipTimer));
+    const router = useRouter();
+    router.beforeEach((to, from) => {
+      // Only back/forward has already moved the history entry by now; other navigations land at the top.
+      const target = historyPosition();
+      landingScrollTop = target === position ? 0 : (scrollTops.get(target) ?? 0);
+      scrollTops.set(position, window.scrollY);
+
+      const slug = resolveMorphingPostSlug(to, from);
+      morphingPostSlug.value = slug && isPostTitleVisible(slug, window.scrollY) ? slug : null;
+    });
+    router.afterEach(() => {
+      position = historyPosition();
+    });
+
+    nuxtApp.hook("page:view-transition:start", (transition) => {
+      clearTimeout(skipTimer);
+      skipTimer = setTimeout(() => transition.skipTransition(), MAX_FROZEN_MS);
+      active = transition;
+      void transition.finished
+        .catch(() => {})
+        .finally(() => {
+          if (active === transition) morphingPostSlug.value = null;
+        });
+    });
+
+    nuxtApp.hook("page:finish", async () => {
+      clearTimeout(skipTimer);
+      const slug = morphingPostSlug.value;
+      // Scroll is restored only after the capture, so judge visibility from where it will land.
+      if (slug && !isPostTitleVisible(slug, landingScrollTop)) {
+        morphingPostSlug.value = null;
+        await nextTick();
+      }
+    });
+  },
 });

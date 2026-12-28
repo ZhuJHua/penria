@@ -160,7 +160,7 @@ function measureCalmBox() {
   for (const selector of [
     "#main [data-public-columns]",
     "#main .penria-prose",
-    "#main > div > div > div",
+    "#main [data-public-content] > *",
   ]) {
     const rect = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
     if (rect && rect.width > 0) {
@@ -477,10 +477,10 @@ function attachCanvasListeners() {
   canvasListenersAttached = true;
   window.addEventListener("resize", handleResize);
   document.addEventListener("visibilitychange", handleVisibilityChange);
-  const mainEl = document.getElementById("main");
-  if (mainEl && typeof MutationObserver === "function") {
+  const contentEl = document.querySelector("#main [data-public-content]");
+  if (contentEl && typeof MutationObserver === "function") {
     mainObserver = new MutationObserver(scheduleMeasureCalmBox);
-    mainObserver.observe(mainEl, { childList: true });
+    mainObserver.observe(contentEl, { childList: true });
   }
 }
 

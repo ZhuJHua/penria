@@ -21,9 +21,7 @@ useInkIndicator(groupRef, () => props.activeId, "rail");
     data-ink-scrollable
     :class="[
       'toc-links relative isolate pl-3',
-      inline
-        ? 'max-h-[min(45dvh,285px)] overflow-y-auto overscroll-contain pt-1 pb-3'
-        : 'my-2 -ml-1.5',
+      inline ? 'max-h-[min(45dvh,285px)] overflow-y-auto overscroll-contain pt-1 pb-3' : 'my-2',
     ]"
   >
     <ol :class="['m-0 list-none p-0', inline ? 'space-y-0.5' : 'space-y-2']">
