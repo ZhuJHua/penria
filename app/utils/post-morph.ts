@@ -20,7 +20,6 @@ export interface TitleFlip {
 }
 
 const POST_LIST_PATH = /^\/(?:archives\/?|(?:categories|tags)\/.+)?$/;
-const MAX_SIBLINGS_PER_SIDE = 12;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 2;
 
@@ -43,9 +42,8 @@ export function isRectVisible(
 }
 
 export function isSingleLineBox(height: number, lineHeight: number, fontSize: number): boolean {
-  const effectiveLineHeight =
-    Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : fontSize * 1.4;
-  return effectiveLineHeight > 0 && height <= effectiveLineHeight * 1.5;
+  // `line-height: normal` parses to NaN.
+  return height <= (lineHeight || fontSize * 1.4) * 1.5;
 }
 
 /**
@@ -53,15 +51,7 @@ export function isSingleLineBox(height: number, lineHeight: number, fontSize: nu
  * Single-line pairs scale uniformly by font-size ratio; wrapped titles translate only
  * (with a brief opacity blend) to avoid vertical squashing and line-break ghosting.
  */
-export function computeTitleFlip(
-  from: TitleMetrics,
-  to: TitleMetrics,
-  viewportHeight: number,
-): TitleFlip | null {
-  if (!isRectVisible(from, viewportHeight) || !isRectVisible(to, viewportHeight)) {
-    return null;
-  }
-
+export function computeTitleFlip(from: TitleMetrics, to: TitleMetrics): TitleFlip | null {
   const dx = from.left - to.left;
   const dy = from.top - to.top;
   const scaleSingleLine = from.singleLine && to.singleLine && from.fontSize > 0 && to.fontSize > 0;
@@ -80,101 +70,39 @@ export function computeTitleFlip(
   };
 }
 
-function isAnimatableElement(node: Element): node is HTMLElement {
-  if (!(node instanceof HTMLElement)) return false;
-  const tag = node.tagName;
-  if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEMPLATE") return false;
-  return !node.classList.contains("sr-only");
+function isSkipped(node: Element): boolean {
+  return /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName) || node.classList.contains("sr-only");
+}
+
+/** Splitting text or code would animate stray inline fragments instead of the whole block. */
+function isIndivisible(el: Element): boolean {
+  return (
+    el.childElementCount === 0 ||
+    el.tagName === "PRE" ||
+    [...el.childNodes].some((node) => node instanceof Text && node.data.trim() !== "")
+  );
 }
 
 /**
- * Collects elements inside `root` to fade in around an animating title without touching
- * the title or its ancestor chain. Expands `.penria-prose` into direct children so long
- * articles never promote a multi-thousand-pixel layer onto mobile GPUs.
+ * Collects the on-screen blocks inside `root`, leaving out `title` and its ancestors. Blocks
+ * taller than the viewport are split into their children, so a long article never becomes one
+ * multi-thousand-pixel layer on a mobile GPU.
  */
-export function collectFadeCandidates(
-  root: HTMLElement,
-  title?: HTMLElement | null,
+export function collectVisibleBlocks(
+  root: Element,
+  title: HTMLElement | null,
+  viewportHeight: number,
 ): HTMLElement[] {
-  const raw: HTMLElement[] = [];
-
-  if (!title || !root.contains(title)) {
-    for (const child of root.children) {
-      if (isAnimatableElement(child)) raw.push(child);
-    }
-  } else {
-    let cursor: HTMLElement | null = title;
-    while (cursor && cursor !== root) {
-      const parent: HTMLElement | null = cursor.parentElement;
-      if (!parent) break;
-      const children = [...parent.children];
-      const index = children.indexOf(cursor);
-      const start = Math.max(0, index - MAX_SIBLINGS_PER_SIDE);
-      const end = Math.min(children.length, index + MAX_SIBLINGS_PER_SIDE + 1);
-      for (let i = start; i < end; i++) {
-        const sibling = children[i];
-        if (sibling && sibling !== cursor && isAnimatableElement(sibling)) {
-          raw.push(sibling);
-        }
-      }
-      cursor = parent;
-    }
-  }
-
-  const expanded: HTMLElement[] = [];
-  for (const el of raw) {
-    if (el.classList.contains("penria-prose")) {
-      let added = 0;
-      for (const child of el.children) {
-        if (isAnimatableElement(child)) {
-          expanded.push(child);
-          added++;
-          if (added >= MAX_SIBLINGS_PER_SIDE) break;
-        }
-      }
+  const blocks: HTMLElement[] = [];
+  for (const child of root.children) {
+    if (!(child instanceof HTMLElement) || child === title || isSkipped(child)) continue;
+    const rect = child.getBoundingClientRect();
+    if (!isRectVisible(rect, viewportHeight)) continue;
+    if (child.contains(title) || (rect.height > viewportHeight && !isIndivisible(child))) {
+      blocks.push(...collectVisibleBlocks(child, title, viewportHeight));
     } else {
-      expanded.push(el);
+      blocks.push(child);
     }
   }
-  return expanded;
-}
-
-const supersededNavigations = new WeakSet<object>();
-
-export function markSupersededNavigation(route: object) {
-  supersededNavigations.add(route);
-}
-
-export function isSupersededNavigation(route: object): boolean {
-  return supersededNavigations.has(route);
-}
-
-let activeTransitionCount = 0;
-let idlePromise: Promise<void> | null = null;
-let resolveIdle: (() => void) | null = null;
-
-export function beginPageTransition(): number {
-  activeTransitionCount++;
-  if (!idlePromise) {
-    idlePromise = new Promise<void>((resolve) => {
-      resolveIdle = resolve;
-    });
-  }
-  return activeTransitionCount;
-}
-
-export function endPageTransition(token?: number) {
-  if (token !== undefined && token !== activeTransitionCount) return;
-  const finish = resolveIdle;
-  idlePromise = null;
-  resolveIdle = null;
-  finish?.();
-}
-
-export function isPageTransitionActive(): boolean {
-  return idlePromise !== null;
-}
-
-export function whenPageTransitionIdle(): Promise<void> {
-  return idlePromise ?? Promise.resolve();
+  return blocks;
 }

@@ -8,7 +8,7 @@ import TocContents from "~/components/public/TocContents.vue";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
-import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
+import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
 import { enhanceRichBlocks, revealHashTarget } from "~/utils/rich-blocks";
 
 const props = defineProps<{
@@ -57,7 +57,6 @@ let lastTocBarHeight = "";
 let rafId = 0;
 let suppressHashWatch = false;
 let mountToken = 0;
-let unmounted = false;
 
 function revealInScroller(scroller: HTMLElement | null | undefined, id: string) {
   if (!scroller || scroller.clientHeight === 0) return;
@@ -112,7 +111,8 @@ function updateMetrics() {
 }
 
 function scheduleUpdate() {
-  if (rafId) return;
+  // The deferred prose setup measures once the page transition settles.
+  if (rafId || isPageTransitionActive()) return;
   rafId = window.requestAnimationFrame(() => {
     rafId = 0;
     updateMetrics();
@@ -214,10 +214,7 @@ function mountProseEnhancements() {
   disposeLightbox = undefined;
 
   const prose = proseRef.value;
-  if (!prose) {
-    cachedHeadings = [];
-    return;
-  }
+  if (!prose) return;
 
   cachedHeadings = [...prose.querySelectorAll<HTMLElement>(":is(h2,h3,h4)[id]")];
 
@@ -278,7 +275,7 @@ async function onRootClick(event: MouseEvent) {
 }
 
 function attachResizeObserver() {
-  if (resizeObserver || unmounted) return;
+  if (resizeObserver) return;
   resizeObserver = new ResizeObserver(scheduleUpdate);
   if (proseRef.value) resizeObserver.observe(proseRef.value);
   if (centerRef.value) resizeObserver.observe(centerRef.value);
@@ -287,16 +284,11 @@ function attachResizeObserver() {
 
 function scheduleProseSetup() {
   const token = ++mountToken;
-  const run = () => {
-    if (unmounted || token !== mountToken) return;
+  afterPageTransition(() => {
+    if (token !== mountToken) return;
     mountProseEnhancements();
     attachResizeObserver();
-  };
-  if (isPageTransitionActive()) {
-    void whenPageTransitionIdle().then(run);
-  } else {
-    run();
-  }
+  });
 }
 
 onMounted(() => {
@@ -347,14 +339,11 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  unmounted = true;
   mountToken++;
-  cachedHeadings = [];
   disposeRichBlocks?.();
   disposeDiagrams?.();
   disposeLightbox?.();
   resizeObserver?.disconnect();
-  resizeObserver = null;
   if (rafId) window.cancelAnimationFrame(rafId);
   if (import.meta.client) {
     rootRef.value?.removeEventListener("click", onRootClick);
@@ -363,10 +352,7 @@ onBeforeUnmount(() => {
     window.removeEventListener("hashchange", onHashChange);
     window.removeEventListener("scroll", scheduleUpdate);
     window.removeEventListener("resize", scheduleUpdate);
-    if (lastTocBarHeight !== "" && lastTocBarHeight !== "0px") {
-      document.documentElement.style.setProperty("--toc-bar-height", "0px");
-    }
-    lastTocBarHeight = "";
+    document.documentElement.style.setProperty("--toc-bar-height", "0px");
   }
 });
 </script>

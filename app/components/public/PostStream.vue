@@ -7,7 +7,8 @@ import MotifPinIcon from "~/components/public/motif/MotifPinIcon.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import { useSiteStore } from "~/stores/site";
 import { animateEntrance, type MotionHandle } from "~/utils/motion";
-import { isPageTransitionActive } from "~/utils/post-morph";
+import { isPageTransitionActive } from "~/utils/page-transition";
+import { isRectVisible } from "~/utils/post-morph";
 
 const MAX_STAGGER_ITEMS = 7;
 
@@ -29,21 +30,14 @@ watch(
     activeEntrance?.cancel();
     const root = streamRef.value;
     if (!root) return;
-    const viewportHeight = window.innerHeight;
     const articles = [...root.querySelectorAll<HTMLElement>(":scope > article")]
       .slice(0, MAX_STAGGER_ITEMS)
-      .filter((el) => {
-        const rect = el.getBoundingClientRect();
-        return rect.height > 0 && rect.bottom > 0 && rect.top < viewportHeight;
-      });
+      .filter((el) => isRectVisible(el.getBoundingClientRect(), window.innerHeight));
     activeEntrance = animateEntrance(articles, { staggerMs: 45, duration: 340 });
   },
 );
 
-onBeforeUnmount(() => {
-  activeEntrance?.cancel();
-  activeEntrance = null;
-});
+onBeforeUnmount(() => activeEntrance?.cancel());
 </script>
 
 <template>

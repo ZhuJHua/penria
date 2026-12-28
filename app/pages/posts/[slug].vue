@@ -11,7 +11,7 @@ import PublicColumns from "~/components/public/PublicColumns.vue";
 import UnlockCard from "~/components/public/UnlockCard.vue";
 import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
-import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
+import { captureTitle, findArticleTitle, playContentEntrance } from "~/utils/content-entrance";
 import { postRequest } from "~/utils/public-request";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 import { recordArticleView } from "~/utils/visitor";
@@ -101,31 +101,13 @@ watch(
   { immediate: true },
 );
 
-let unmounted = false;
-
-function scheduleRecordView(id: string) {
-  if (!isPageTransitionActive()) {
-    void recordArticleView(id);
-    return;
-  }
-  void whenPageTransitionIdle().then(() => {
-    if (!unmounted && livePostId.value === id) {
-      void recordArticleView(id);
-    }
-  });
-}
-
 onMounted(() => {
-  if (livePostId.value) scheduleRecordView(livePostId.value);
-});
-
-onBeforeUnmount(() => {
-  unmounted = true;
+  if (livePostId.value) void recordArticleView(livePostId.value);
 });
 
 watch(livePostId, (nextId, prevId) => {
   if (import.meta.client && nextId && nextId !== prevId) {
-    scheduleRecordView(nextId);
+    void recordArticleView(nextId);
   }
 });
 
@@ -150,7 +132,11 @@ usePublicHead(() => {
 });
 
 async function handleUnlocked() {
+  const from = captureTitle(findArticleTitle());
   await refresh();
+  if (!readable.value) return;
+  await nextTick();
+  playContentEntrance(from, findArticleTitle());
 }
 </script>
 

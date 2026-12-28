@@ -1,13 +1,12 @@
 import { spring } from "animejs/easings/spring";
-import { stagger } from "animejs/utils";
 import { type WAAPIAnimation, waapi } from "animejs/waapi";
 import { prefersReducedMotion } from "~/utils/format";
 import type { TitleFlip } from "~/utils/post-morph";
 
 export const INK_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-export const INK_EXIT = "cubic-bezier(0.4, 0, 1, 1)";
+const INK_EXIT = "cubic-bezier(0.4, 0, 1, 1)";
 
-type MotionPresetName = "page" | "snappy" | "pop";
+type MotionPresetName = "page" | "snappy";
 
 interface MotionTiming {
   duration: number;
@@ -32,33 +31,26 @@ const SPRING_SPECS: Record<
     maxDuration: 320,
     fallbackDuration: 200,
   },
-  pop: {
-    params: { bounce: 0.42, duration: 260 },
-    maxDuration: 420,
-    fallbackDuration: 340,
-  },
 };
 
-let linearEasingSupported: boolean | undefined;
 const presetCache = new Map<MotionPresetName, MotionTiming>();
 
 export function supportsWaapi(): boolean {
   return typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
 }
 
+function canAnimate(): boolean {
+  return supportsWaapi() && !prefersReducedMotion();
+}
+
 function supportsLinearEasing(): boolean {
-  if (linearEasingSupported !== undefined) return linearEasingSupported;
-  if (typeof document === "undefined" || !supportsWaapi()) {
-    linearEasingSupported = false;
-    return false;
-  }
+  if (!supportsWaapi()) return false;
   try {
     document.createElement("div").animate({ opacity: 0 }, { easing: "linear(0, 1)" }).cancel();
-    linearEasingSupported = true;
+    return true;
   } catch {
-    linearEasingSupported = false;
+    return false;
   }
-  return linearEasingSupported;
 }
 
 export function getMotionPreset(name: MotionPresetName): MotionTiming {
@@ -71,7 +63,7 @@ export function getMotionPreset(name: MotionPresetName): MotionTiming {
     const curve = spring(spec.params);
     const total = curve.settlingDuration;
     const duration = Math.min(Math.round(total), spec.maxDuration);
-    const ratio = total > 0 ? duration / total : 1;
+    const ratio = duration / total;
     timing = {
       duration,
       ease: waapi.convertEase((p) => (p >= 1 ? 1 : curve.ease(p * ratio)), 40),
@@ -89,275 +81,249 @@ export interface MotionHandle {
   cancel: () => void;
 }
 
-function createNoopHandle(): MotionHandle {
-  return { finished: Promise.resolve(), cancel: () => {} };
-}
+const IDLE: MotionHandle = { finished: Promise.resolve(), cancel: () => {} };
 
+/** Clears every inline style the animations left behind once they finish or are cancelled. */
 function wrapRevertingAnimations(
   animations: WAAPIAnimation[],
   onCleanup?: () => void,
 ): MotionHandle {
-  if (animations.length === 0) {
-    onCleanup?.();
-    return createNoopHandle();
-  }
-
-  let settled = false;
-  let resolveDone!: () => void;
-  const finished = new Promise<void>((resolve) => {
-    resolveDone = resolve;
+  let resolve!: () => void;
+  const finished = new Promise<void>((done) => {
+    resolve = done;
   });
-
+  let settled = false;
   const finish = () => {
     if (settled) return;
     settled = true;
-    for (const anim of animations) {
-      try {
-        anim.revert();
-      } catch {}
-    }
+    for (const anim of animations) anim.revert();
     onCleanup?.();
-    resolveDone();
+    resolve();
   };
-
-  void Promise.allSettled(animations.map((anim) => Promise.resolve(anim))).then(finish);
+  void Promise.all(animations).then(finish);
   return { finished, cancel: finish };
+}
+
+export function combineHandles(handles: MotionHandle[]): MotionHandle {
+  return {
+    finished: Promise.all(handles.map((handle) => handle.finished)).then(() => {}),
+    cancel: () => {
+      for (const handle of handles) handle.cancel();
+    },
+  };
 }
 
 /** GPU-only spring FLIP for the shared post title across list and article routes. */
 export function animateTitleFlip(el: HTMLElement, flip: TitleFlip): MotionHandle {
-  if (!supportsWaapi() || prefersReducedMotion()) return createNoopHandle();
+  if (!canAnimate()) return IDLE;
 
-  const prevOrigin = el.style.transformOrigin;
-  const prevWillChange = el.style.willChange;
+  const { transformOrigin } = el.style;
   el.style.transformOrigin = "0 0";
-  el.style.willChange = "transform";
 
-  const fromTransform =
-    flip.scale === 1
-      ? `translate3d(${flip.dx}px, ${flip.dy}px, 0)`
-      : `translate3d(${flip.dx}px, ${flip.dy}px, 0) scale(${flip.scale})`;
-  const toTransform = flip.scale === 1 ? "translate3d(0, 0, 0)" : "translate3d(0, 0, 0) scale(1)";
-
-  const timing = getMotionPreset("page");
-  const animations: WAAPIAnimation[] = [
+  const { duration, ease } = getMotionPreset("page");
+  const animations = [
     waapi.animate(el, {
-      transform: [fromTransform, toTransform],
-      duration: timing.duration,
-      ease: timing.ease,
+      transform: [
+        `translate3d(${flip.dx}px, ${flip.dy}px, 0) scale(${flip.scale})`,
+        "translate3d(0, 0, 0) scale(1)",
+      ],
+      duration,
+      ease,
     }),
   ];
-
   if (flip.fadeIn) {
+    animations.push(waapi.animate(el, { opacity: [0.68, 1], duration: 140, ease: "ease-out" }));
+  }
+
+  return wrapRevertingAnimations(animations, () => {
+    el.style.transformOrigin = transformOrigin;
+  });
+}
+
+/** Soft GPU rise-and-fade for page content, paginated lists, and newly revealed blocks. */
+export function animateEntrance(
+  targets: HTMLElement[],
+  options: { delay?: number; staggerMs?: number; duration?: number; offsetY?: number } = {},
+): MotionHandle {
+  if (targets.length === 0 || !canAnimate()) return IDLE;
+
+  const { delay = 0, staggerMs = 0, duration = 240, offsetY = 8 } = options;
+  return wrapRevertingAnimations([
+    waapi.animate(targets, {
+      opacity: [0, 1],
+      transform: [`translate3d(0, ${offsetY}px, 0)`, "translate3d(0, 0, 0)"],
+      duration,
+      delay: (_: unknown, index: number) => delay + index * staggerMs,
+      ease: INK_EASE,
+    }),
+  ]);
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** Maps an element resting at `rest` onto `target`, scaling uniformly around its center. */
+export function boxTransform(rest: Box, target: Box): string {
+  const dx = target.left + target.width / 2 - (rest.left + rest.width / 2);
+  const dy = target.top + target.height / 2 - (rest.top + rest.height / 2);
+  return `translate3d(${dx}px, ${dy}px, 0) scale(${target.width / rest.width})`;
+}
+
+/** Zooms lightbox media between its place on the page and the stage. */
+export function animateZoom(
+  el: HTMLElement | SVGElement,
+  transform: [from: string, to: string],
+  direction: "in" | "out",
+  fade: boolean,
+): MotionHandle {
+  if (!canAnimate()) return IDLE;
+
+  const { duration, ease } =
+    direction === "in" ? getMotionPreset("page") : { duration: 240, ease: INK_EASE };
+  const animations = [waapi.animate(el, { transform, duration, ease })];
+  if (fade) {
     animations.push(
       waapi.animate(el, {
-        opacity: [0.68, 1],
-        duration: 140,
+        opacity: direction === "in" ? [0, 1] : [1, 0],
+        duration: 180,
         ease: "ease-out",
       }),
     );
   }
+  return wrapRevertingAnimations(animations);
+}
 
-  return wrapRevertingAnimations(animations, () => {
-    el.style.transformOrigin = prevOrigin;
-    el.style.willChange = prevWillChange;
+/** Animations that a later one may take over mid-flight. */
+const retargetable = new WeakMap<HTMLElement, WAAPIAnimation>();
+
+function track(el: HTMLElement, anim: WAAPIAnimation, onDone?: () => void) {
+  retargetable.set(el, anim);
+  void anim.then(() => {
+    if (retargetable.get(el) !== anim) return;
+    retargetable.delete(el);
+    onDone?.();
   });
 }
 
-/** Soft GPU rise-and-fade for page content entrances and paginated lists. */
-export function animateEntrance(
-  targets: readonly HTMLElement[],
-  options: { delay?: number; staggerMs?: number; duration?: number; offsetY?: number } = {},
-): MotionHandle {
-  if (targets.length === 0 || !supportsWaapi() || prefersReducedMotion()) return createNoopHandle();
-
-  const { delay = 0, staggerMs = 0, duration = 240, offsetY = 8 } = options;
-  const delayOption = staggerMs > 0 ? stagger(staggerMs, { start: delay }) : delay;
-  const anim = waapi.animate([...targets], {
-    opacity: [0, 1],
-    transform: [`translate3d(0, ${offsetY}px, 0)`, "translate3d(0, 0, 0)"],
-    duration,
-    delay: delayOption,
-    ease: INK_EASE,
-  });
-
-  return wrapRevertingAnimations([anim]);
+/** Stops a tracked animation where it is, so the next one can continue from there. */
+function freeze(el: HTMLElement) {
+  retargetable.get(el)?.cancel();
+  retargetable.delete(el);
 }
 
-const activeIndicators = new WeakMap<HTMLElement, WAAPIAnimation>();
-
-/** Spring-driven transform transition for sliding ink indicators (tabs, segmented controls, TOC). */
-export function animateIndicator(el: HTMLElement, toTransform: string) {
-  if (!supportsWaapi() || prefersReducedMotion()) {
-    cancelIndicator(el);
-    el.style.transform = toTransform;
-    return;
-  }
-
-  const timing = getMotionPreset("snappy");
-  const anim = waapi.animate(el, {
-    transform: toTransform,
-    duration: timing.duration,
-    ease: timing.ease,
-  });
-  activeIndicators.set(el, anim);
-  void Promise.resolve(anim).then(() => {
-    if (activeIndicators.get(el) === anim) activeIndicators.delete(el);
-  });
+/** Moves a sliding ink indicator (tabs, segmented controls, TOC) without animating. */
+export function placeIndicator(el: HTMLElement, transform: string) {
+  freeze(el);
+  el.style.transform = transform;
 }
 
-export function cancelIndicator(el: HTMLElement) {
-  const prev = activeIndicators.get(el);
-  if (!prev) return;
-  activeIndicators.delete(el);
-  try {
-    prev.cancel();
-  } catch {}
+/** Springs a sliding ink indicator to its next position. */
+export function animateIndicator(el: HTMLElement, transform: string) {
+  if (canAnimate()) track(el, waapi.animate(el, { transform, ...getMotionPreset("snappy") }));
+  else placeIndicator(el, transform);
 }
 
-/** Tactile spring heart pop + expanding ink ring for article likes. */
+/** Tactile heart pop + expanding ink ring for article likes. */
 export function animateLikePop(heartEl: HTMLElement) {
-  if (!supportsWaapi() || prefersReducedMotion()) return;
+  if (!canAnimate()) return;
 
-  const pop = getMotionPreset("pop");
-  const heartAnim = waapi.animate(heartEl, {
-    transform: ["scale(1)", "scale(0.82)", "scale(1.18)", "scale(1)"],
-    duration: pop.duration,
-    ease: pop.ease,
-  });
-  void Promise.resolve(heartAnim).then(() => {
-    try {
-      heartAnim.revert();
-    } catch {}
-  });
+  // An overshooting ease would race through these keyframes, so the bounce lives in the values.
+  wrapRevertingAnimations([
+    waapi.animate(heartEl, {
+      transform: ["scale(1)", "scale(0.82)", "scale(1.18)", "scale(1)"],
+      duration: 420,
+      ease: "ease-out",
+    }),
+  ]);
 
   const ring = document.createElement("span");
   ring.setAttribute("aria-hidden", "true");
   ring.style.cssText =
     "position:absolute;inset:-5px;border:1px solid currentColor;border-radius:50%;pointer-events:none;";
   heartEl.append(ring);
-
-  const ringAnim = waapi.animate(ring, {
-    opacity: [0.6, 0],
-    transform: ["scale(0.5)", "scale(1.35)"],
-    duration: 400,
-    ease: INK_EASE,
-  });
-  void Promise.resolve(ringAnim).then(() => {
-    ring.remove();
-  });
+  void waapi
+    .animate(ring, {
+      opacity: [0.6, 0],
+      transform: ["scale(0.5)", "scale(1.35)"],
+      duration: 400,
+      ease: INK_EASE,
+    })
+    .then(() => ring.remove());
 }
 
 /** Vertical spring roll for changing numeric counters (likes). */
 export function animateRollEnter(el: Element, direction: number, done: () => void) {
-  if (!(el instanceof HTMLElement) || !supportsWaapi() || prefersReducedMotion()) {
+  if (!canAnimate()) {
     done();
     return;
   }
-  const timing = getMotionPreset("snappy");
-  const anim = waapi.animate(el, {
+  const anim = waapi.animate(el as HTMLElement, {
     opacity: [0, 1],
     transform: [`translate3d(0, ${direction * 80}%, 0)`, "translate3d(0, 0, 0)"],
-    duration: timing.duration,
-    ease: timing.ease,
+    ...getMotionPreset("snappy"),
   });
-  void Promise.resolve(anim).then(() => {
-    try {
-      anim.revert();
-    } catch {}
-    done();
-  });
+  void wrapRevertingAnimations([anim]).finished.then(done);
 }
 
 export function animateRollLeave(el: Element, direction: number, done: () => void) {
-  if (!(el instanceof HTMLElement) || !supportsWaapi() || prefersReducedMotion()) {
+  if (!canAnimate()) {
     done();
     return;
   }
-  const anim = waapi.animate(el, {
-    opacity: [1, 0],
-    transform: ["translate3d(0, 0, 0)", `translate3d(0, ${direction * -80}%, 0)`],
-    duration: 180,
-    ease: INK_EXIT,
-  });
-  void Promise.resolve(anim).then(() => {
-    try {
-      anim.revert();
-    } catch {}
-    done();
-  });
+  void waapi
+    .animate(el as HTMLElement, {
+      opacity: [1, 0],
+      transform: ["translate3d(0, 0, 0)", `translate3d(0, ${direction * -80}%, 0)`],
+      duration: 180,
+      ease: INK_EXIT,
+    })
+    .then(done);
 }
 
-const activeDrawers = new WeakMap<HTMLDialogElement, WAAPIAnimation>();
-
-function cancelDrawerAnimation(dialog: HTMLDialogElement) {
-  const prev = activeDrawers.get(dialog);
-  if (!prev) return;
-  activeDrawers.delete(dialog);
-  try {
-    prev.cancel();
-  } catch {}
+function slideDrawer(
+  dialog: HTMLDialogElement,
+  transform: string | string[],
+  timing: MotionTiming,
+  onDone?: () => void,
+) {
+  track(dialog, waapi.animate(dialog, { transform, ...timing }), () => {
+    dialog.style.removeProperty("transform");
+    onDone?.();
+  });
 }
 
 /** Slides a native top-layer <dialog> drawer open with the unified page spring. */
 export function animateDrawerOpen(dialog: HTMLDialogElement) {
-  cancelDrawerAnimation(dialog);
+  const resuming = retargetable.has(dialog);
+  freeze(dialog);
   if (!dialog.open) dialog.showModal();
-
-  if (!supportsWaapi() || prefersReducedMotion()) {
-    dialog.style.removeProperty("transform");
-    dialog.dataset.visible = "";
-    return;
-  }
-
   dialog.dataset.visible = "";
-  const timing = getMotionPreset("page");
-  const anim = waapi.animate(dialog, {
-    transform: ["translate3d(100%, 0, 0)", "translate3d(0, 0, 0)"],
-    duration: timing.duration,
-    ease: timing.ease,
-  });
-  activeDrawers.set(dialog, anim);
-  void Promise.resolve(anim).then(() => {
-    if (activeDrawers.get(dialog) !== anim) return;
-    activeDrawers.delete(dialog);
-    try {
-      anim.revert();
-    } catch {}
-    dialog.style.removeProperty("transform");
-  });
+  if (!canAnimate()) return;
+
+  const to = "translate3d(0, 0, 0)";
+  slideDrawer(dialog, resuming ? to : ["translate3d(100%, 0, 0)", to], getMotionPreset("page"));
 }
 
-/** Slides a native <dialog> drawer closed, then invokes `onClosed` to close the modal cleanly. */
+/** Slides a drawer closed from wherever it is, then invokes `onClosed` to close the modal. */
 export function animateDrawerClose(dialog: HTMLDialogElement, onClosed: () => void) {
-  cancelDrawerAnimation(dialog);
+  const closing = dialog.dataset.visible === undefined && retargetable.has(dialog);
+  if (closing) return;
+
+  freeze(dialog);
   delete dialog.dataset.visible;
-
-  if (!dialog.open || !supportsWaapi() || prefersReducedMotion()) {
-    dialog.style.removeProperty("transform");
+  if (canAnimate()) {
+    slideDrawer(dialog, "translate3d(100%, 0, 0)", { duration: 180, ease: INK_EXIT }, onClosed);
+  } else {
     onClosed();
-    return;
   }
-
-  const anim = waapi.animate(dialog, {
-    transform: ["translate3d(0, 0, 0)", "translate3d(100%, 0, 0)"],
-    duration: 180,
-    ease: INK_EXIT,
-  });
-  activeDrawers.set(dialog, anim);
-  void Promise.resolve(anim).then(() => {
-    if (activeDrawers.get(dialog) !== anim) return;
-    activeDrawers.delete(dialog);
-    try {
-      anim.revert();
-    } catch {}
-    dialog.style.removeProperty("transform");
-    onClosed();
-  });
 }
 
 export function stopDrawerAnimation(dialog: HTMLDialogElement) {
-  cancelDrawerAnimation(dialog);
+  freeze(dialog);
   delete dialog.dataset.visible;
   dialog.style.removeProperty("transform");
 }

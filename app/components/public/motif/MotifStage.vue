@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MotifId } from "#shared/lib/motif";
 import type { MotifDensity } from "#shared/schema";
-import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
+import { afterPageTransition } from "~/utils/page-transition";
 import { onMotifBurst } from "./burst";
 import { loadMotifStageTheme } from "./registry";
 import type { MotifBurstOrigin, MotifParticleRule, MotifStageTheme } from "./types";
@@ -173,18 +173,13 @@ function measureCalmBox() {
 }
 
 function scheduleMeasureCalmBox() {
-  if (isPageTransitionActive()) {
-    void whenPageTransitionIdle().then(() => {
-      if (canvasListenersAttached && canvasCtx) scheduleMeasureCalmBox();
-    });
-    return;
-  }
-  if (measureRafId) {
+  afterPageTransition(() => {
+    if (!canvasListenersAttached || !canvasCtx) return;
     window.cancelAnimationFrame(measureRafId);
-  }
-  measureRafId = window.requestAnimationFrame(() => {
-    measureRafId = 0;
-    measureCalmBox();
+    measureRafId = window.requestAnimationFrame(() => {
+      measureRafId = 0;
+      measureCalmBox();
+    });
   });
 }
 

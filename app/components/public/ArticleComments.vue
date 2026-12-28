@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
+import { animateEntrance } from "~/utils/motion";
 import CommentForm from "./comments/CommentForm.vue";
 import CommentThread from "./comments/CommentThread.vue";
 import { buildThreads, type ReplyTarget } from "./comments/helpers";
@@ -50,7 +51,13 @@ function handleSelectReply(comment: PublicCommentItem, rootId: string) {
   commentFormRef.value?.focusForReply();
 }
 
-function handleSubmitted({ comment, pending }: { comment: PublicCommentItem; pending: boolean }) {
+async function handleSubmitted({
+  comment,
+  pending,
+}: {
+  comment: PublicCommentItem;
+  pending: boolean;
+}) {
   if (pending) {
     props.visitor.appendPendingComment(comment);
   } else {
@@ -60,6 +67,9 @@ function handleSubmitted({ comment, pending }: { comment: PublicCommentItem; pen
     emit("approvedComment");
   }
   replyTarget.value = null;
+  await nextTick();
+  const letter = document.getElementById(`letter-${comment.id}`);
+  if (letter) animateEntrance([letter], { duration: 340 });
 }
 </script>
 

@@ -4,6 +4,7 @@ import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t } from "#shared/i18n";
 import { useSiteStore } from "~/stores/site";
+import { animateEntrance } from "~/utils/motion";
 
 const props = withDefaults(
   defineProps<{
@@ -45,11 +46,15 @@ function isExpanded(id: string): boolean {
   return !collapsedIds.value.has(id);
 }
 
-function toggleExpanded(id: string) {
+async function toggleExpanded(id: string) {
   const next = new Set(collapsedIds.value);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
+  const expanding = next.delete(id);
+  if (!expanding) next.add(id);
   collapsedIds.value = next;
+  if (!expanding) return;
+  await nextTick();
+  const branch = document.getElementById(`${treeId}-${id}`);
+  if (branch) animateEntrance([branch], { duration: 200, offsetY: -4 });
 }
 </script>
 

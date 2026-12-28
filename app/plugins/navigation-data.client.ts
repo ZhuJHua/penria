@@ -3,7 +3,7 @@ import {
   NavigationFailureType,
   type RouteLocationNormalized,
 } from "vue-router";
-import { markSupersededNavigation } from "~/utils/post-morph";
+import { markSupersededNavigation } from "~/utils/page-transition";
 import {
   dropNavigationRequest,
   resolvePublicRequest,

@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  beginPageTransition,
   computeTitleFlip,
-  endPageTransition,
-  isPageTransitionActive,
   isRectVisible,
   isSingleLineBox,
-  isSupersededNavigation,
-  markSupersededNavigation,
   resolveMorphingPostSlug,
   type TitleMetrics,
-  whenPageTransitionIdle,
 } from "./post-morph";
 
 const list = { path: "/", params: {} };
@@ -82,7 +76,7 @@ describe("computeTitleFlip", () => {
   };
 
   it("uses uniform font-size scale when both titles are single-line", () => {
-    const flip = computeTitleFlip(singleFrom, singleTo, 844);
+    const flip = computeTitleFlip(singleFrom, singleTo);
     expect(flip).not.toBeNull();
     expect(flip?.dx).toBeCloseTo(0, 5);
     expect(flip?.dy).toBeCloseTo(345.2, 1);
@@ -108,7 +102,7 @@ describe("computeTitleFlip", () => {
       singleLine: false,
     };
 
-    const flip = computeTitleFlip(wrappedFrom, wrappedTo, 844);
+    const flip = computeTitleFlip(wrappedFrom, wrappedTo);
     expect(flip).toEqual({
       dx: 0,
       dy: -34.5,
@@ -117,40 +111,7 @@ describe("computeTitleFlip", () => {
     });
   });
 
-  it("returns null when either title is outside the viewport or unchanged", () => {
-    expect(computeTitleFlip({ ...singleFrom, top: -80 }, singleTo, 844)).toBeNull();
-    expect(computeTitleFlip(singleFrom, { ...singleTo, top: 900 }, 844)).toBeNull();
-    expect(computeTitleFlip(singleTo, singleTo, 844)).toBeNull();
-  });
-});
-
-describe("transition lifecycle helpers", () => {
-  it("tracks superseded navigations without mutating route meta", () => {
-    const route = { path: "/posts/a" };
-    expect(isSupersededNavigation(route)).toBe(false);
-    markSupersededNavigation(route);
-    expect(isSupersededNavigation(route)).toBe(true);
-  });
-
-  it("ignores stale transition tokens and resolves when the latest transition ends", async () => {
-    expect(isPageTransitionActive()).toBe(false);
-    const first = beginPageTransition();
-    const second = beginPageTransition();
-    expect(isPageTransitionActive()).toBe(true);
-
-    let resolved = false;
-    const wait = whenPageTransitionIdle().then(() => {
-      resolved = true;
-    });
-
-    endPageTransition(first);
-    await Promise.resolve();
-    expect(isPageTransitionActive()).toBe(true);
-    expect(resolved).toBe(false);
-
-    endPageTransition(second);
-    await wait;
-    expect(isPageTransitionActive()).toBe(false);
-    expect(resolved).toBe(true);
+  it("returns null when the title has not moved", () => {
+    expect(computeTitleFlip(singleTo, singleTo)).toBeNull();
   });
 });

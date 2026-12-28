@@ -25,6 +25,8 @@
   dialog.media-lightbox::backdrop {
     background: color-mix(in srgb, var(--paper) 88%, transparent);
     backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity 200ms ease-out;
   }
 
   :root[data-theme="dark"] dialog.media-lightbox::backdrop,
@@ -48,6 +50,8 @@
       max(16px, env(safe-area-inset-left));
     background: color-mix(in srgb, var(--paper) 94%, transparent);
     border-block-end: 1px solid var(--hairline);
+    opacity: 0;
+    transition: opacity 200ms ease-out;
   }
 
   .media-lightbox-caption {
@@ -186,6 +190,18 @@
     .media-lightbox-btn {
       min-inline-size: 44px;
       min-block-size: 44px;
+    }
+  }
+
+  dialog.media-lightbox[data-visible]::backdrop,
+  dialog.media-lightbox[data-visible] .media-lightbox-bar {
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog.media-lightbox[data-visible]::backdrop,
+    dialog.media-lightbox[data-visible] .media-lightbox-bar {
+      opacity: 0;
     }
   }
 

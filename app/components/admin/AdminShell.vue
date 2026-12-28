@@ -67,7 +67,7 @@ function finishClose() {
   const dialog = drawerRef.value;
   if (dialog) {
     stopDrawerAnimation(dialog);
-    if (dialog.open) dialog.close();
+    dialog.close();
   }
   drawerOpen.value = false;
   const next = pendingAfterClose;

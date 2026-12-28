@@ -1,4 +1,4 @@
-/* Theme reveal (View Transitions) and rolling counter layout; interactive motion runs via app/utils/motion.ts. */
+/* Theme reveal (View Transitions), TOC unfold, and rolling counter layout; other motion runs via app/utils/motion.ts. */
 
 ::view-transition {
   background: var(--paper);
@@ -15,7 +15,19 @@
   transition: none;
 }
 
+@keyframes ink-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
 @layer components {
+  /* The toggle event fires after the first open frame, too late to animate from script. */
+  .toc-inline[open] > .toc-links {
+    animation: ink-unfold 200ms var(--ink-ease);
+  }
+
   .ink-roll {
     display: inline-grid;
     overflow: clip;

@@ -1,5 +1,7 @@
 import { type Locale, parseLocale, t } from "#shared/i18n";
 import { computeFitScale, type LightboxOptions, type MediaKind } from "./media-lightbox";
+import { animateZoom, type Box, boxTransform, type MotionHandle } from "./motion";
+import { isRectVisible } from "./post-morph";
 
 const ICON_MINUS =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
@@ -10,6 +12,15 @@ const ICON_CLOSE =
 
 let lightboxSeq = 0;
 let activeLightbox: { root: HTMLElement | null; close: () => void } | null = null;
+
+function shrink({ left, top, width, height }: DOMRect): Box {
+  return {
+    left: left + width * 0.02,
+    top: top + height * 0.02,
+    width: width * 0.96,
+    height: height * 0.96,
+  };
+}
 
 function resolveLocale(locale?: Locale): Locale {
   return locale ?? parseLocale(document.documentElement.lang);
@@ -116,6 +127,7 @@ function openDialog(
   options: LightboxOptions,
   ownerRoot: HTMLElement | null = null,
   svgSourceContainer: HTMLElement | null = null,
+  sourceImage: HTMLImageElement | null = null,
 ) {
   activeLightbox?.close();
 
@@ -353,18 +365,52 @@ function openDialog(
     window.removeEventListener("pointerup", onWindowPointerEnd);
     window.removeEventListener("pointercancel", onWindowPointerEnd);
     if (activeLightbox?.close === close) activeLightbox = null;
+    zoom?.cancel();
     dialog.remove();
+    if (sourceImage) sourceImage.style.visibility = "";
     if (trigger?.isConnected) {
       trigger.focus({ preventScroll: true });
     }
   }
 
   function close() {
-    if (dialog.open) {
-      dialog.close();
-    } else {
-      cleanup();
-    }
+    dialog.close();
+    // The close event arrives a frame late, which would leave a gap where the page image belongs.
+    cleanup();
+  }
+
+  let zoom: MotionHandle | null = null;
+  let closing = false;
+
+  /** Images fly from and to their place on the page; anything else scales gently in place. */
+  function playZoom(direction: "in" | "out"): MotionHandle {
+    const flyer = kind === "image" ? mediaEl : content;
+    const current = flyer.getBoundingClientRect();
+    zoom?.cancel();
+    // The scrollport would clip media travelling past its edges.
+    stage.style.overflow = "visible";
+    const rest = flyer.getBoundingClientRect();
+
+    const source = sourceImage?.getBoundingClientRect();
+    const onPage = source !== undefined && isRectVisible(source, window.innerHeight);
+    const away = boxTransform(rest, onPage ? source : shrink(direction === "in" ? rest : current));
+    const handle = animateZoom(
+      flyer,
+      direction === "in" ? [away, boxTransform(rest, rest)] : [boxTransform(rest, current), away],
+      direction,
+      !onPage,
+    );
+    if (sourceImage && onPage) sourceImage.style.visibility = "hidden";
+    return handle;
+  }
+
+  async function requestClose() {
+    if (closing) return;
+    closing = true;
+    delete dialog.dataset.visible;
+    zoom = playZoom("out");
+    await zoom.finished;
+    close();
   }
 
   const onResize = () => {
@@ -374,7 +420,7 @@ function openDialog(
   zoomOutBtn.addEventListener("click", zoomOut);
   fitBtn.addEventListener("click", toggleFit);
   zoomInBtn.addEventListener("click", zoomIn);
-  closeBtn.addEventListener("click", close);
+  closeBtn.addEventListener("click", requestClose);
   stage.addEventListener("pointerdown", onStagePointerDown);
   content.addEventListener("dragstart", (event) => event.preventDefault());
   content.addEventListener("click", () => {
@@ -400,7 +446,7 @@ function openDialog(
     ) {
       return;
     }
-    if (event.target === dialog || event.target === stage) close();
+    if (event.target === dialog || event.target === stage) void requestClose();
   });
 
   dialog.addEventListener("keydown", (event) => {
@@ -418,10 +464,15 @@ function openDialog(
     }
   });
 
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    void requestClose();
+  });
   dialog.addEventListener("close", cleanup);
 
   document.body.append(dialog);
   dialog.showModal();
+  dialog.dataset.visible = "";
   activeLightbox = { root: ownerRoot, close };
   window.addEventListener("resize", onResize);
   window.addEventListener("pointermove", onWindowPointerMove);
@@ -433,6 +484,10 @@ function openDialog(
   }
   renderScale(false);
   closeBtn.focus({ preventScroll: true });
+  zoom = playZoom("in");
+  void zoom.finished.then(() => {
+    if (!closing) stage.style.overflow = "";
+  });
 }
 
 export function openImageLightboxDialog(
@@ -443,7 +498,8 @@ export function openImageLightboxDialog(
   const clone = document.createElement("img");
   clone.src = img.currentSrc || img.src;
   clone.alt = img.alt;
-  clone.decoding = "async";
+  // The page image hides as this one takes its place, so it must paint in the same frame.
+  clone.decoding = "sync";
 
   const rect = img.getBoundingClientRect();
   const getBaseSize = () => ({
@@ -461,6 +517,8 @@ export function openImageLightboxDialog(
       trigger: options.trigger ?? img,
     },
     ownerRoot,
+    null,
+    img,
   );
 }
 

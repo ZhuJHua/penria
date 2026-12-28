@@ -1,7 +1,6 @@
 import { type MaybeRefOrGetter, onMounted, onUnmounted, type Ref, toValue, watch } from "vue";
-import { prefersReducedMotion } from "~/utils/format";
-import { animateIndicator, cancelIndicator } from "~/utils/motion";
-import { isPageTransitionActive, whenPageTransitionIdle } from "~/utils/post-morph";
+import { animateIndicator, placeIndicator } from "~/utils/motion";
+import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
 
 interface InkRect {
   x: number;
@@ -50,21 +49,9 @@ export function useInkIndicator(
     }
     let mark = group.querySelector<HTMLElement>(":scope > .ink-track > .ink-marker");
 
-    if (!selected) {
-      if (mark) {
-        cancelIndicator(mark);
-        mark.hidden = true;
-      }
-      delete group.dataset.inkReady;
-      return;
-    }
-
-    const rect = measureWithin(selected, group);
-    if (!rect.w || !rect.h) {
-      if (mark) {
-        cancelIndicator(mark);
-        mark.hidden = true;
-      }
+    const rect = selected && measureWithin(selected, group);
+    if (!rect?.w || !rect.h) {
+      if (mark) mark.hidden = true;
       delete group.dataset.inkReady;
       return;
     }
@@ -89,46 +76,31 @@ export function useInkIndicator(
       mark.style.transform = transform;
       track.append(mark);
       group.append(track);
-    } else if (animate && !prefersReducedMotion()) {
+    } else if (animate) {
       animateIndicator(mark, transform);
     } else {
-      cancelIndicator(mark);
-      mark.style.transform = transform;
+      placeIndicator(mark, transform);
     }
 
     group.dataset.inkReady = "";
     mark.hidden = false;
   };
 
-  let disposed = false;
-  const onResize = () => {
-    if (isPageTransitionActive()) {
-      void whenPageTransitionIdle().then(() => {
-        if (!disposed) sync(false);
-      });
-      return;
-    }
-    sync(false);
-  };
+  const onResize = () => afterPageTransition(() => sync(false));
 
   watch(
     groupRef,
     (group, _, onCleanup) => {
       if (!group) return;
       let active = true;
-      const start = () => {
-        if (!active || disposed) return;
+      afterPageTransition(() => {
+        if (!active) return;
         if (typeof ResizeObserver === "function") {
           observer = new ResizeObserver(onResize);
           observer.observe(group);
         }
         sync(false);
-      };
-      if (isPageTransitionActive()) {
-        void whenPageTransitionIdle().then(start);
-      } else {
-        start();
-      }
+      });
       window.addEventListener("resize", onResize);
       onCleanup(() => {
         active = false;
@@ -149,9 +121,6 @@ export function useInkIndicator(
     { flush: "post" },
   );
   onMounted(() => void document.fonts?.ready.then(onResize));
-  onUnmounted(() => {
-    disposed = true;
-  });
 }
 
 export function useStickyHeaderMetrics(): void {

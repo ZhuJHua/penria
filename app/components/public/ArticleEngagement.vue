@@ -41,8 +41,8 @@ watch(
 function celebrateLike() {
   const el = heartRef.value;
   if (!el) return;
-  animateLikePop(el);
   const rect = el.getBoundingClientRect();
+  animateLikePop(el);
   emitMotifBurst({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 }
 
