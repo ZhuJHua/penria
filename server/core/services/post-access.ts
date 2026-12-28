@@ -73,9 +73,7 @@ export type AccessPost = Pick<
   "id" | "status" | "publishedAt" | "visibility" | "passwordHash"
 >;
 export type PostAccess =
-  | { kind: "missing" }
-  | { kind: "locked"; id: string }
-  | { kind: "readable"; id: string };
+  { kind: "missing" } | { kind: "locked"; id: string } | { kind: "readable"; id: string };
 export function isLive(post: Pick<Post, "status" | "publishedAt">, now: Date) {
   return post.status === "published" && (!post.publishedAt || post.publishedAt <= now);
 }

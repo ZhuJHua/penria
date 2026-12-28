@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { X } from "@lucide/vue";
 import { cva } from "class-variance-authority";
 import type { ClassValue } from "clsx";
-import { X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { t } from "#shared/i18n";

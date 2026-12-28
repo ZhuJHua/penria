@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, ArrowUpRight, BookOpen, Sparkles } from "lucide-vue-next";
+import { Archive, ArrowUpRight, BookOpen, Sparkles } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import {
   formatIsoDate,
@@ -256,7 +256,6 @@ const modeBtnClass =
               <component
                 :is="item.icon"
                 :size="15"
-                :stroke-width="1.65"
                 class="shrink-0 opacity-75"
                 aria-hidden="true"
               />

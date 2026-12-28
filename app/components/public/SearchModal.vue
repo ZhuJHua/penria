@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { X } from "lucide-vue-next";
+import { X } from "@lucide/vue";
 import type { SearchResultItem } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
 
@@ -219,7 +219,7 @@ defineExpose({ open, close });
           :aria-label="t(locale, 'close')"
           @click="close"
         >
-          <X :size="16" :stroke-width="1.65" class="size-4 shrink-0" aria-hidden="true" />
+          <X :size="16" class="size-4 shrink-0" aria-hidden="true" />
         </button>
       </div>
       <div class="relative flex-none">
@@ -250,7 +250,7 @@ defineExpose({ open, close });
           :aria-label="t(locale, 'clearSearch')"
           @click="clearQuery"
         >
-          <X :size="15" :stroke-width="1.65" aria-hidden="true" />
+          <X :size="15" aria-hidden="true" />
         </button>
       </div>
       <p

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle } from "lucide-vue-next";
+import { LoaderCircle } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import { FeedbackNote, Icon, LinkButton } from "~/components/ui";
 

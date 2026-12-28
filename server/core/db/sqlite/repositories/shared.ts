@@ -18,8 +18,7 @@ import {
 } from "../schema";
 
 export type SqliteExecutor =
-  | PenriaDatabase
-  | Parameters<Parameters<PenriaDatabase["transaction"]>[0]>[0];
+  PenriaDatabase | Parameters<Parameters<PenriaDatabase["transaction"]>[0]>[0];
 
 export type RunSqliteTx = <T>(fn: (tx: SqliteExecutor) => T, mode?: "deferred" | "immediate") => T;
 

@@ -1,6 +1,6 @@
 FROM node:24.15-bookworm-slim AS builder
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@12.26.0 --activate
+RUN corepack enable && corepack prepare pnpm@12.31.0 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild koffi sharp
 COPY . .

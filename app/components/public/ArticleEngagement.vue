@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Heart } from "lucide-vue-next";
+import { Heart } from "@lucide/vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import ArticleComments from "~/components/public/ArticleComments.vue";
@@ -78,7 +78,6 @@ function handleApprovedComment() {
     >
       <Heart
         :size="15"
-        :stroke-width="1.65"
         :class="['size-[15px] shrink-0', visitor.liked.value ? 'fill-current' : 'fill-none']"
         aria-hidden="true"
       />

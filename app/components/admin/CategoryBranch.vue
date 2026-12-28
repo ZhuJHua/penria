@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "lucide-vue-next";
+import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t, tf } from "#shared/i18n";

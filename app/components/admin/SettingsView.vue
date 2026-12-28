@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RefreshCw } from "lucide-vue-next";
+import { RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n";
@@ -17,11 +17,7 @@ import SettingsProfileSection from "./SettingsProfileSection.vue";
 import SettingsSecuritySection from "./SettingsSecuritySection.vue";
 
 type SectionId =
-  | "site-profile"
-  | "typography-fonts"
-  | "seasonal-motifs"
-  | "comment-policy"
-  | "account-security";
+  "site-profile" | "typography-fonts" | "seasonal-motifs" | "comment-policy" | "account-security";
 
 const SETTINGS_SECTIONS: readonly { id: SectionId; labelKey: MessageKey }[] = [
   { id: "site-profile", labelKey: "settingsGroupProfile" },

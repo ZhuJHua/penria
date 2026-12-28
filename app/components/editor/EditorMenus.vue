@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { Editor } from "@tiptap/core";
 import {
   Bold,
   CheckSquare,
@@ -29,7 +28,8 @@ import {
   Table,
   Underline,
   Workflow,
-} from "lucide-vue-next";
+} from "@lucide/vue";
+import type { Editor } from "@tiptap/core";
 import { type Component, computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
@@ -514,7 +514,7 @@ defineExpose<EditorMenusHandle>({
           @mousedown.prevent
           @click="editor.chain().focus().toggleBold().run()"
         >
-          <Bold :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Bold :size="15" class="shrink-0" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -525,7 +525,7 @@ defineExpose<EditorMenusHandle>({
           @mousedown.prevent
           @click="editor.chain().focus().toggleItalic().run()"
         >
-          <Italic :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Italic :size="15" class="shrink-0" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -536,7 +536,7 @@ defineExpose<EditorMenusHandle>({
           @mousedown.prevent
           @click="editor.chain().focus().toggleUnderline().run()"
         >
-          <Underline :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Underline :size="15" class="shrink-0" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -547,7 +547,7 @@ defineExpose<EditorMenusHandle>({
           @mousedown.prevent
           @click="editor.chain().focus().toggleStrike().run()"
         >
-          <Strikethrough :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Strikethrough :size="15" class="shrink-0" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -558,7 +558,7 @@ defineExpose<EditorMenusHandle>({
           @mousedown.prevent
           @click="editor.chain().focus().toggleHighlight().run()"
         >
-          <Highlighter :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Highlighter :size="15" class="shrink-0" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -569,7 +569,7 @@ defineExpose<EditorMenusHandle>({
           @mousedown.prevent
           @click="editor.chain().focus().toggleCode().run()"
         >
-          <Code :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Code :size="15" class="shrink-0" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -580,7 +580,7 @@ defineExpose<EditorMenusHandle>({
           @mousedown.prevent
           @click="openLinkDialog"
         >
-          <Link2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Link2 :size="15" class="shrink-0" aria-hidden="true" />
         </button>
       </div>
 
@@ -603,13 +603,7 @@ defineExpose<EditorMenusHandle>({
           @mouseenter="slashIndex = idx"
           @click="executeSlashItem(item)"
         >
-          <component
-            :is="item.icon"
-            :size="15"
-            :stroke-width="1.65"
-            class="shrink-0"
-            aria-hidden="true"
-          />
+          <component :is="item.icon" :size="15" class="shrink-0" aria-hidden="true" />
           <span>{{ item.label }}</span>
         </button>
       </div>

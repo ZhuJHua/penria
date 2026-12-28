@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, RefreshCw, Trash2, Upload } from "lucide-vue-next";
+import { Copy, RefreshCw, Trash2, Upload } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminMediaItem } from "#shared/contracts";

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Film, Image as ImageIcon, Music, Search, Upload } from "lucide-vue-next";
+import { Film, Image as ImageIcon, Music, Search, Upload } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
@@ -198,7 +198,7 @@ function chooseItem(item: AdminMediaItem) {
       >
         <div class="flex flex-wrap items-center gap-2">
           <Button variant="primary" :disabled="uploading" @click="fileInputRef?.click()">
-            <Upload :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <Upload :size="15" class="shrink-0" aria-hidden="true" />
             {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
           </Button>
           <span :class="EDITOR_UI.meta">
@@ -223,7 +223,7 @@ function chooseItem(item: AdminMediaItem) {
 
       <Field html-for="media-picker-search">
         <template #label>
-          <Search :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Search :size="14" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorMetaCoverChoose") }}
         </template>
         <input
@@ -278,21 +278,9 @@ function chooseItem(item: AdminMediaItem) {
             class="flex items-center gap-2.5 w-full px-1.5 py-2.5 border-0 border-b border-hairline text-start hover:not-disabled:bg-inset disabled:opacity-50"
             @click="chooseItem(item)"
           >
-            <Music
-              v-if="kind === 'audio'"
-              :size="16"
-              :stroke-width="1.65"
-              class="shrink-0"
-              aria-hidden="true"
-            />
-            <Film
-              v-else-if="kind === 'video'"
-              :size="16"
-              :stroke-width="1.65"
-              class="shrink-0"
-              aria-hidden="true"
-            />
-            <ImageIcon v-else :size="16" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <Music v-if="kind === 'audio'" :size="16" class="shrink-0" aria-hidden="true" />
+            <Film v-else-if="kind === 'video'" :size="16" class="shrink-0" aria-hidden="true" />
+            <ImageIcon v-else :size="16" class="shrink-0" aria-hidden="true" />
             <span class="flex-1 min-w-0 truncate text-[14px]">{{ item.originalName }}</span>
             <span :class="EDITOR_UI.meta">{{ formatByteSize(item.sizeBytes) }}</span>
           </button>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, Eye, EyeOff } from "lucide-vue-next";
+import { Copy, Eye, EyeOff } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { type Locale, t } from "#shared/i18n";
 import { Button, Field, FieldLine, FormGroup, getFieldDescribedBy, Icon } from "~/components/ui";

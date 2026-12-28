@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
 import type { Component } from "vue";
-import { ICON_STROKE_WIDTH } from "./field-utils";
 import { cn } from "./utils";
 
 const props = withDefaults(
@@ -13,7 +12,6 @@ const props = withDefaults(
     class?: ClassValue;
   }>(),
   {
-    strokeWidth: ICON_STROKE_WIDTH,
     ariaHidden: true,
   },
 );

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { X } from "@lucide/vue";
 import { cva } from "class-variance-authority";
-import { X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t } from "#shared/i18n";

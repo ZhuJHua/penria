@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Trash2,
   Undo2,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type {

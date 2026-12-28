@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-vue-next";
+import { Pencil, Plus, RefreshCw, Trash2 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type {

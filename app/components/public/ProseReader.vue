@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
-import { ChevronDown } from "lucide-vue-next";
+import { ChevronDown } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
 import type { TocItem } from "#shared/schema";
 import PublicColumns from "~/components/public/PublicColumns.vue";
@@ -360,7 +360,6 @@ onBeforeUnmount(() => {
             </span>
             <ChevronDown
               :size="16"
-              :stroke-width="1.65"
               class="ml-auto size-4 shrink-0 transition-transform duration-160 ease-ink group-open:rotate-180"
               aria-hidden="true"
             />

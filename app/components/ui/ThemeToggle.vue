@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Monitor, Moon, Sun } from "@lucide/vue";
 import type { ClassValue } from "clsx";
-import { Monitor, Moon, Sun } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t, tf } from "#shared/i18n";

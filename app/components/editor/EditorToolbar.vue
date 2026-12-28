@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { Editor } from "@tiptap/core";
 import {
   Bold,
   CheckSquare,
@@ -31,7 +30,8 @@ import {
   Table,
   Underline,
   Workflow,
-} from "lucide-vue-next";
+} from "@lucide/vue";
+import type { Editor } from "@tiptap/core";
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n";
@@ -422,7 +422,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleBold().run()"
         >
-          <Bold :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Bold :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -435,7 +435,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleItalic().run()"
         >
-          <Italic :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Italic :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -448,7 +448,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleUnderline().run()"
         >
-          <Underline :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Underline :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -461,7 +461,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleStrike().run()"
         >
-          <Strikethrough :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Strikethrough :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -474,7 +474,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleHighlight().run()"
         >
-          <Highlighter :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Highlighter :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -487,7 +487,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleCode().run()"
         >
-          <Code :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Code :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -500,7 +500,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="emit('openLink')"
         >
-          <Link2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Link2 :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -513,7 +513,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleHeading({ level: 2 }).run()"
         >
-          <Heading2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Heading2 :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -526,7 +526,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleHeading({ level: 3 }).run()"
         >
-          <Heading3 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Heading3 :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -539,7 +539,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleHeading({ level: 4 }).run()"
         >
-          <Heading4 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Heading4 :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -552,7 +552,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleBlockquote().run()"
         >
-          <Quote :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Quote :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -565,7 +565,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleBulletList().run()"
         >
-          <List :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <List :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -578,7 +578,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleOrderedList().run()"
         >
-          <ListOrdered :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <ListOrdered :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -591,7 +591,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleTaskList().run()"
         >
-          <CheckSquare :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <CheckSquare :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -603,7 +603,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="triggerMedia('image')"
         >
-          <ImagePlus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <ImagePlus :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <!-- Mobile consolidated block insert trigger -->
@@ -620,7 +620,7 @@ const menuItemClass =
           @click="void toggleInsertMenu()"
           @keydown="handleTriggerKeyDown($event, 'insert')"
         >
-          <Plus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Plus :size="15" class="shrink-0" aria-hidden="true" />
           <span class="text-[13px] whitespace-nowrap">{{ t(locale, "editorInsertBlock") }}</span>
         </button>
 
@@ -635,7 +635,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().toggleCodeBlock().run()"
         >
-          <Code2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Code2 :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -652,8 +652,8 @@ const menuItemClass =
           @click="void toggleCalloutMenu()"
           @keydown="handleTriggerKeyDown($event, 'callout')"
         >
-          <Info :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
-          <ChevronDown :size="12" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Info :size="15" class="shrink-0" aria-hidden="true" />
+          <ChevronDown :size="12" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -665,7 +665,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="insertInlineMath"
         >
-          <Sigma :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Sigma :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -677,7 +677,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="insertBlockMath"
         >
-          <SquareSigma :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <SquareSigma :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -689,7 +689,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="insertMermaid"
         >
-          <Workflow :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Workflow :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -701,7 +701,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="triggerMedia('audio')"
         >
-          <Music :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Music :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -713,7 +713,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="triggerMedia('video')"
         >
-          <Film :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Film :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -732,7 +732,7 @@ const menuItemClass =
               .run()
           "
         >
-          <ChevronsUpDown :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <ChevronsUpDown :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -745,7 +745,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().setTabs(['Tab 1', 'Tab 2']).run()"
         >
-          <PanelTop :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <PanelTop :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -758,7 +758,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().setColumns(2).run()"
         >
-          <Columns2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Columns2 :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -773,7 +773,7 @@ const menuItemClass =
             editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
           "
         >
-          <Table :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Table :size="15" class="shrink-0" aria-hidden="true" />
         </button>
 
         <button
@@ -785,7 +785,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="editor?.chain().focus().setHorizontalRule().run()"
         >
-          <Minus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Minus :size="15" class="shrink-0" aria-hidden="true" />
         </button>
       </div>
 
@@ -893,13 +893,7 @@ const menuItemClass =
           @mousedown.prevent
           @click="runInsertItem(item)"
         >
-          <component
-            :is="item.icon"
-            :size="15"
-            :stroke-width="1.65"
-            class="shrink-0"
-            aria-hidden="true"
-          />
+          <component :is="item.icon" :size="15" class="shrink-0" aria-hidden="true" />
           <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{ item.label }}</span>
         </button>
       </div>

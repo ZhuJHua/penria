@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import "~/assets/css/editor.css";
 
+import { ArrowLeft, Eye, FileCode2, ImagePlus, SlidersHorizontal } from "@lucide/vue";
 import type { Editor } from "@tiptap/core";
-import { ArrowLeft, Eye, FileCode2, ImagePlus, SlidersHorizontal } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import {
   computed,
@@ -427,7 +427,7 @@ function handleConfirmLeave() {
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
         <div class="flex flex-wrap items-center gap-2">
           <LinkButton variant="quiet" href="/admin/pages">
-            <ArrowLeft :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <ArrowLeft :size="15" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "navPages") }}
           </LinkButton>
           <SemanticStamp :tone="statusTone" :show-icon="false">
@@ -440,22 +440,17 @@ function handleConfirmLeave() {
           :disabled="busy"
         >
           <Button :class="EDITOR_UI.actionButton" @click="settingsOpen = true">
-            <SlidersHorizontal
-              :size="15"
-              :stroke-width="1.65"
-              class="shrink-0"
-              aria-hidden="true"
-            />
+            <SlidersHorizontal :size="15" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "pageSettings") }}
           </Button>
 
           <Button :class="EDITOR_UI.actionButton" @click="markdownOpen = true">
-            <FileCode2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <FileCode2 :size="15" class="shrink-0" aria-hidden="true" />
             Markdown
           </Button>
 
           <Button :class="EDITOR_UI.actionButton" @click="previewOpen = true">
-            <Eye :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+            <Eye :size="15" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "editorActionPreview") }}
           </Button>
 
@@ -541,7 +536,7 @@ function handleConfirmLeave() {
           <span class="min-w-0 truncate">/{{ slug || t(locale, "editorMetaSlug") }}</span>
         </Button>
         <Button variant="quiet" :disabled="busy" @click="openMediaPicker('image')">
-          <ImagePlus :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <ImagePlus :size="15" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorToolImage") }}
         </Button>
       </div>

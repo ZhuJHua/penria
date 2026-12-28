@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CornerDownRight, Info } from "lucide-vue-next";
+import { CornerDownRight, Info } from "@lucide/vue";
 import type { PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import { formatIsoDate } from "#shared/i18n/format";
@@ -42,12 +42,7 @@ const emit = defineEmits<{
         v-if="props.comment.replyToAuthorName"
         class="inline-flex min-w-0 items-center gap-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [overflow-wrap:anywhere]"
       >
-        <CornerDownRight
-          :size="13"
-          :stroke-width="1.65"
-          class="size-[13px] shrink-0"
-          aria-hidden="true"
-        />
+        <CornerDownRight :size="13" class="size-[13px] shrink-0" aria-hidden="true" />
         {{ props.comment.replyToAuthorName }}
       </span>
       <time
@@ -61,7 +56,7 @@ const emit = defineEmits<{
         class="inline-flex w-fit max-w-full items-center gap-[5px] border border-feedback-line bg-feedback-bg px-1.5 py-[1px] font-sans font-ui-semibold text-[12px] leading-[1.55] text-feedback-text [overflow-wrap:anywhere]"
         data-tone="info"
       >
-        <Info :size="14" :stroke-width="1.65" class="size-3.5 shrink-0" aria-hidden="true" />
+        <Info :size="14" class="size-3.5 shrink-0" aria-hidden="true" />
         {{ props.messages.letterPendingSelf }}
       </span>
     </div>

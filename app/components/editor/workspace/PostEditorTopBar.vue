@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Undo2,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import { computed } from "vue";
 import { type Locale, t } from "#shared/i18n";
 import {
@@ -113,7 +113,7 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
     <div class="flex flex-wrap items-center gap-2">
       <LinkButton variant="quiet" href="/admin">
-        <ArrowLeft :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <ArrowLeft :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "navArticles") }}
       </LinkButton>
       <SemanticStamp :tone="statusTone" :show-icon="false">
@@ -137,12 +137,12 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         "
         @click="emit('save')"
       >
-        <Save :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <Save :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "saveDraft") }}
       </Button>
 
       <Button :class="EDITOR_UI.actionButton" @click="emit('openSettings')">
-        <SlidersHorizontal :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <SlidersHorizontal :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "editorActionSettings") }}
       </Button>
 
@@ -151,12 +151,12 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         :aria-label="locale === 'zh-CN' ? 'Markdown 导入 / 导出' : 'Markdown'"
         @click="emit('openMarkdown')"
       >
-        <FileCode2 :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <FileCode2 :size="15" class="shrink-0" aria-hidden="true" />
         Markdown
       </Button>
 
       <Button :class="EDITOR_UI.actionButton" @click="emit('openPreview')">
-        <Eye :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <Eye :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "editorActionPreview") }}
       </Button>
 
@@ -166,7 +166,7 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         :disabled="conflict || actionBusy"
         @click="emit('openPublish')"
       >
-        <Send :size="15" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <Send :size="15" class="shrink-0" aria-hidden="true" />
         {{ publishLabel }}
       </Button>
 

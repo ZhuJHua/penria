@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-vue-next";
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
@@ -378,12 +378,7 @@ defineExpose({
             class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
             role="alert"
           >
-            <AlertCircle
-              :size="15"
-              :stroke-width="1.65"
-              class="mt-[0.2em] size-[15px] shrink-0"
-              aria-hidden="true"
-            />
+            <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
             <span>{{ fieldErrors.authorName }}</span>
           </p>
         </div>
@@ -423,12 +418,7 @@ defineExpose({
             class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
             role="alert"
           >
-            <AlertCircle
-              :size="15"
-              :stroke-width="1.65"
-              class="mt-[0.2em] size-[15px] shrink-0"
-              aria-hidden="true"
-            />
+            <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
             <span>{{ fieldErrors.authorEmail }}</span>
           </p>
         </div>
@@ -463,12 +453,7 @@ defineExpose({
             class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
             role="alert"
           >
-            <AlertCircle
-              :size="15"
-              :stroke-width="1.65"
-              class="mt-[0.2em] size-[15px] shrink-0"
-              aria-hidden="true"
-            />
+            <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
             <span>{{ fieldErrors.authorUrl }}</span>
           </p>
         </div>
@@ -490,7 +475,7 @@ defineExpose({
             :disabled="submitting"
             @click="handleCancelReply"
           >
-            <X :size="14" :stroke-width="1.65" class="size-3.5 shrink-0" aria-hidden="true" />
+            <X :size="14" class="size-3.5 shrink-0" aria-hidden="true" />
             {{ props.messages.letterCancelReply }}
           </button>
         </div>
@@ -523,12 +508,7 @@ defineExpose({
           class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
           role="alert"
         >
-          <AlertCircle
-            :size="15"
-            :stroke-width="1.65"
-            class="mt-[0.2em] size-[15px] shrink-0"
-            aria-hidden="true"
-          />
+          <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
           <span>{{ fieldErrors.contentMd }}</span>
         </p>
       </div>
@@ -551,12 +531,7 @@ defineExpose({
           class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
           role="alert"
         >
-          <AlertCircle
-            :size="15"
-            :stroke-width="1.65"
-            class="mt-[0.2em] size-[15px] shrink-0"
-            aria-hidden="true"
-          />
+          <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
           <span>{{ props.messages.letterTurnstileError }}</span>
         </p>
         <p
@@ -565,12 +540,7 @@ defineExpose({
           class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
           role="status"
         >
-          <AlertTriangle
-            :size="15"
-            :stroke-width="1.65"
-            class="mt-[0.2em] size-[15px] shrink-0"
-            aria-hidden="true"
-          />
+          <AlertTriangle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
           <span>{{ turnstileExpiredMessage }}</span>
         </p>
       </div>
@@ -588,7 +558,6 @@ defineExpose({
           <component
             :is="TONE_ICONS[submitFeedback.tone]"
             :size="15"
-            :stroke-width="1.65"
             class="mt-[0.2em] size-[15px] shrink-0"
             aria-hidden="true"
           />

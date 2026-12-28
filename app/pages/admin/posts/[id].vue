@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RefreshCw } from "lucide-vue-next";
+import { RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, ref, watch } from "vue";
 import type {
@@ -123,7 +123,7 @@ watch(postId, (id) => {
     </FeedbackNote>
     <div class="flex flex-wrap items-center gap-2">
       <Button @click="void loadPost()">
-        <RefreshCw :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+        <RefreshCw :size="14" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "retry") }}
       </Button>
       <LinkButton href="/admin">

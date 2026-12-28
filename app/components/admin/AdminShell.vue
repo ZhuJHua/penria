@@ -11,7 +11,7 @@ import {
   Sparkles,
   Tags,
   X,
-} from "lucide-vue-next";
+} from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t } from "#shared/i18n";
@@ -296,13 +296,7 @@ const year = new Date().getFullYear();
             ]"
             @click="requestClose()"
           >
-            <component
-              :is="item.icon"
-              :size="17"
-              :stroke-width="1.65"
-              class="shrink-0 opacity-75"
-              aria-hidden="true"
-            />
+            <component :is="item.icon" :size="17" class="shrink-0 opacity-75" aria-hidden="true" />
             <span>{{ t(locale, item.key) }}</span>
           </NuxtLink>
         </nav>

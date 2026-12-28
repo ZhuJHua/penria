@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft } from "lucide-vue-next";
+import { ArrowLeft } from "@lucide/vue";
 import { computed } from "vue";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { OpenSetupState, SslMode } from "#shared/schema";

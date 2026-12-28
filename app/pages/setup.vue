@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RefreshCw } from "lucide-vue-next";
+import { RefreshCw } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { watch } from "vue";
 import { t } from "#shared/i18n";

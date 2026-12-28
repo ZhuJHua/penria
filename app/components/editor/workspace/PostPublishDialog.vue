@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Send } from "lucide-vue-next";
+import { Send } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { type Locale, t, tf } from "#shared/i18n";
 import {
@@ -127,7 +127,7 @@ defineExpose({ focusScheduleInput });
           :disabled="busy"
           @click="emit('submit', publishTiming, scheduleDraft)"
         >
-          <Send :size="14" :stroke-width="1.65" class="shrink-0" aria-hidden="true" />
+          <Send :size="14" class="shrink-0" aria-hidden="true" />
           {{
             publishTiming === "schedule"
               ? t(locale, "editorPublishScheduled")

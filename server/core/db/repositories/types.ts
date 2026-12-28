@@ -20,12 +20,7 @@ import type {
 import type { SearchDocument } from "../../providers/search/types";
 
 export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 export interface User {
   id: string;
