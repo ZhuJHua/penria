@@ -6,22 +6,33 @@ import { detectTextLang, formatIsoDate, type Locale, t } from "#shared/i18n";
 import MotifPinIcon from "~/components/public/motif/MotifPinIcon.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import { useSiteStore } from "~/stores/site";
+import { morphingPostSlug } from "~/utils/post-morph";
 
-defineProps<{
+const props = defineProps<{
   posts: readonly PublicPostSummary[];
   locale: Locale;
   showPins?: boolean;
 }>();
 
 const { effectiveMotif } = storeToRefs(useSiteStore());
+
+// Rise on first load and pagination; page transitions already animate in-app entries.
+const rising = ref(import.meta.server || useNuxtApp().isHydrating === true);
+watch(
+  () => props.posts,
+  () => {
+    rising.value = true;
+  },
+);
 </script>
 
 <template>
   <p v-if="posts.length === 0" class="py-5 text-metadata">{{ t(locale, "homeEmpty") }}</p>
-  <div v-else class="divide-y divide-hairline">
+  <div v-else :class="['divide-y divide-hairline', rising && 'ink-rise']">
     <article
-      v-for="post in posts"
+      v-for="(post, index) in posts"
       :key="post.id"
+      :style="{ '--rise-index': Math.min(index, 6) }"
       class="py-6 transition-[border-color] duration-180 ease-out first:pt-0 md:py-7 md:first:pt-0"
     >
       <p
@@ -34,16 +45,14 @@ const { effectiveMotif } = storeToRefs(useSiteStore());
       <h2
         :lang="detectTextLang(post.title, locale)"
         :class="[
-          'font-serif font-reading-semibold text-[22px] leading-[1.4] [overflow-wrap:anywhere]',
+          'w-fit font-serif font-reading-semibold text-[22px] leading-[1.4] [overflow-wrap:anywhere]',
           detectTextLang(post.title, locale) === 'en'
             ? 'tracking-normal md:text-[26px] md:tracking-[-0.015em] [text-wrap:pretty]'
             : 'tracking-normal md:text-[25px]',
+          morphingPostSlug === post.slug && 'vt-post-title',
         ]"
       >
-        <NuxtLink
-          class="no-underline hover:underline"
-          :to="`/posts/${encodeURIComponent(post.slug)}`"
-        >
+        <NuxtLink :to="`/posts/${encodeURIComponent(post.slug)}`">
           <span
             v-if="post.passwordProtected"
             class="mr-2 inline-flex align-baseline text-metadata"
@@ -52,7 +61,7 @@ const { effectiveMotif } = storeToRefs(useSiteStore());
           >
             <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
           </span>
-          {{ post.title || t(locale, "untitled") }}
+          <span class="ink-link">{{ post.title || t(locale, "untitled") }}</span>
         </NuxtLink>
       </h2>
       <p

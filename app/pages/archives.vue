@@ -6,8 +6,9 @@ import { formatArchiveMonth, formatMonthDay, t } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
+import { morphingPostSlug } from "~/utils/post-morph";
 
-definePageMeta({ layout: "public", publicRail: "sidebar" });
+definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
 
 const { locale } = storeToRefs(useSiteStore());
 const requestFetch = useRequestFetch();
@@ -77,7 +78,8 @@ usePublicHead(() => ({ title: title.value }));
               class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
             >
               <NuxtLink
-                class="font-serif font-reading-semibold text-[19px] leading-[1.45] no-underline [overflow-wrap:anywhere] hover:underline"
+                class="w-fit font-serif font-reading-semibold text-[19px] leading-[1.45] [overflow-wrap:anywhere]"
+                :class="morphingPostSlug === post.slug && 'vt-post-title'"
                 :to="`/posts/${encodeURIComponent(post.slug)}`"
               >
                 <span
@@ -88,7 +90,7 @@ usePublicHead(() => ({ title: title.value }));
                 >
                   <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
                 </span>
-                {{ post.title || t(locale, "untitled") }}
+                <span class="ink-link">{{ post.title || t(locale, "untitled") }}</span>
               </NuxtLink>
               <time
                 class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"

@@ -12,7 +12,6 @@ import {
 } from "#shared/lib/site";
 import {
   DARK_MEDIA_QUERY,
-  nextTheme,
   type ResolvedTheme,
   resolveTheme,
   THEME_COOKIE,
@@ -127,10 +126,6 @@ export const useSiteStore = defineStore("site", () => {
     }
   }
 
-  function cycleTheme() {
-    setTheme(nextTheme(theme.value));
-  }
-
   function setSiteFonts(fonts: CustomFontsSettings) {
     site.value = { ...site.value, fonts };
     applyFontsToDocument(fonts);
@@ -184,7 +179,6 @@ export const useSiteStore = defineStore("site", () => {
     setLocale,
     toggleLocale,
     setTheme,
-    cycleTheme,
     setSiteFonts,
     setCodeTheme,
     setSiteMotif,

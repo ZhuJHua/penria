@@ -3,6 +3,7 @@ import { Heart } from "@lucide/vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import ArticleComments from "~/components/public/ArticleComments.vue";
+import { emitMotifBurst } from "~/components/public/motif/burst";
 
 const props = defineProps<{
   messages: EngagementMessages;
@@ -25,6 +26,8 @@ const likes = ref(props.initialLikes);
 const count = ref(props.initialCount);
 const busy = ref(false);
 const failed = ref(false);
+const popping = ref(false);
+const heartRef = ref<HTMLElement | null>(null);
 
 watch(
   () => [props.targetId, props.initialLikes, props.initialCount] as const,
@@ -34,6 +37,12 @@ watch(
     failed.value = false;
   },
 );
+
+function celebrateLike() {
+  popping.value = true;
+  const rect = heartRef.value?.getBoundingClientRect();
+  if (rect) emitMotifBurst({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+}
 
 async function toggleLike() {
   busy.value = true;
@@ -49,6 +58,7 @@ async function toggleLike() {
     const result = (await res.json()) as { liked: boolean; likeCount: number };
     visitor.setLikedState(result.liked);
     likes.value = result.likeCount;
+    if (result.liked) celebrateLike();
     emit("update:likeCount", result.likeCount);
   } catch {
     failed.value = true;
@@ -76,15 +86,32 @@ function handleApprovedComment() {
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
     >
-      <Heart
-        :size="15"
-        :class="['size-[15px] shrink-0', visitor.liked.value ? 'fill-current' : 'fill-none']"
+      <span
+        ref="heartRef"
+        class="like-heart relative inline-flex shrink-0"
+        :data-popping="popping || undefined"
         aria-hidden="true"
-      />
-      {{ visitor.liked.value ? messages.liked : messages.like }}
-      <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
-        {{ likes }}
+        @animationend.self="popping = false"
+      >
+        <Heart
+          :size="15"
+          :class="[
+            'size-[15px] transition-[fill] duration-240 ease-ink',
+            visitor.liked.value ? 'fill-current' : 'fill-transparent',
+          ]"
+        />
       </span>
+      {{ visitor.liked.value ? messages.liked : messages.like }}
+      <span
+        class="ink-roll font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+        :style="{ '--roll-direction': visitor.liked.value ? 1 : -1 }"
+        aria-hidden="true"
+      >
+        <Transition name="ink-roll">
+          <span :key="likes">{{ likes }}</span>
+        </Transition>
+      </span>
+      <span class="sr-only">{{ likes }}</span>
     </button>
     <span
       v-if="failed"

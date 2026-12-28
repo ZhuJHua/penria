@@ -2,6 +2,7 @@
 import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "@lucide/vue";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { ThemePreference } from "#shared/lib/theme";
+import { useThemeCycle } from "~/composables/useThemeCycle";
 
 const props = withDefaults(
   defineProps<{
@@ -22,12 +23,12 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   openSearch: [];
-  cycleTheme: [];
   toggleLocale: [];
   navigate: [];
 }>();
 
 const route = useRoute();
+const cycleTheme = useThemeCycle();
 const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
 
 const themeLabels: Record<ThemePreference, "themeSystem" | "themeLight" | "themeDark"> = {
@@ -80,7 +81,7 @@ const iconBtnClass = computed(() =>
       :class="iconBtnClass"
       :title="themeAriaLabel"
       :aria-label="themeAriaLabel"
-      @click="emit('cycleTheme')"
+      @click="cycleTheme"
     >
       <Sun
         v-if="theme === 'light'"

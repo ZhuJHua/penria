@@ -1,6 +1,7 @@
 /* Public & shared stylesheet — must never import admin, editor, or setup CSS. */
 @import "tailwindcss" source(none);
 @import "./tokens.css";
+@import "./motion.css";
 
 @source "../../app.vue";
 @source "../../error.vue";
@@ -49,6 +50,20 @@
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* Underline that draws in from the left on hover and withdraws to the right. */
+@utility ink-link {
+  text-decoration: none;
+  background: linear-gradient(currentcolor, currentcolor) 100% 100% / 0 1px no-repeat;
+  transition: background-size 280ms var(--ink-ease);
+
+  @media (hover: hover) {
+    :is(a:hover, a:hover *)& {
+      background-position: 0 100%;
+      background-size: 100% 1px;
+    }
   }
 }
 

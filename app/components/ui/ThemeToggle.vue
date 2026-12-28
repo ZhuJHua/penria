@@ -4,6 +4,7 @@ import type { ClassValue } from "clsx";
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t, tf } from "#shared/i18n";
+import { useThemeCycle } from "~/composables/useThemeCycle";
 import { useSiteStore } from "~/stores/site";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
@@ -13,9 +14,8 @@ const props = defineProps<{
   class?: ClassValue;
 }>();
 
-const siteStore = useSiteStore();
-const { locale, theme } = storeToRefs(siteStore);
-const { cycleTheme } = siteStore;
+const { locale, theme } = storeToRefs(useSiteStore());
+const cycleTheme = useThemeCycle();
 
 const label = computed(() =>
   theme.value === "light"
