@@ -7,6 +7,7 @@ import PublicColumns from "~/components/public/PublicColumns.vue";
 import TocContents from "~/components/public/TocContents.vue";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
+import { prefersReducedMotion } from "~/utils/format";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 import { flashJumpMark } from "~/utils/motion";
 import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
@@ -54,10 +55,8 @@ let disposeDiagrams: (() => void) | undefined;
 let disposeLightbox: (() => void) | undefined;
 let resizeObserver: ResizeObserver | null = null;
 let cachedHeadings: HTMLElement[] = [];
-let lastTocBarHeight = "";
 let rafId = 0;
 let suppressHashWatch = false;
-let mountToken = 0;
 let jumpMark: Animation | null = null;
 
 function revealInScroller(scroller: HTMLElement | null | undefined, id: string) {
@@ -85,10 +84,9 @@ function updateMetrics() {
   readingProgress.value = end <= 0 ? 0 : Math.min(1, Math.max(0, window.scrollY / end));
 
   const tocHeight = mobileTocSummaryRef.value?.getBoundingClientRect().height ?? 0;
-  const nextTocBarHeight = `${tocHeight}px`;
-  if (nextTocBarHeight !== lastTocBarHeight) {
-    lastTocBarHeight = nextTocBarHeight;
-    document.documentElement.style.setProperty("--toc-bar-height", nextTocBarHeight);
+  const { style } = document.documentElement;
+  if (style.getPropertyValue("--toc-bar-height") !== `${tocHeight}px`) {
+    style.setProperty("--toc-bar-height", `${tocHeight}px`);
   }
 
   const top = tocHeight + 24;
@@ -126,10 +124,9 @@ function scrollToTarget(target: HTMLElement, smooth: boolean, focus = true) {
     if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
     target.focus({ preventScroll: true });
   }
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   target.scrollIntoView({
     block: "start",
-    behavior: !smooth || reduceMotion ? "instant" : "smooth",
+    behavior: !smooth || prefersReducedMotion() ? "instant" : "smooth",
   });
   if (focus && target.matches("h2, h3, h4")) {
     jumpMark?.cancel();
@@ -280,53 +277,32 @@ async function onRootClick(event: MouseEvent) {
   scrollToTarget(target, true, true);
 }
 
-function attachResizeObserver() {
-  if (resizeObserver) return;
-  resizeObserver = new ResizeObserver(scheduleUpdate);
-  if (proseRef.value) resizeObserver.observe(proseRef.value);
-  if (centerRef.value) resizeObserver.observe(centerRef.value);
-  if (mobileTocSummaryRef.value) resizeObserver.observe(mobileTocSummaryRef.value);
-}
-
-function scheduleProseSetup() {
-  const token = ++mountToken;
-  afterPageTransition(() => {
-    if (token !== mountToken) return;
-    mountProseEnhancements();
-    attachResizeObserver();
-  });
-}
-
 onMounted(() => {
-  scheduleProseSetup();
+  afterPageTransition(mountProseEnhancements);
   rootRef.value?.addEventListener("click", onRootClick);
   document.addEventListener("keydown", onDocumentKeyDown);
   document.addEventListener("click", onDocumentClick);
   window.addEventListener("hashchange", onHashChange);
   window.addEventListener("scroll", scheduleUpdate, { passive: true });
   window.addEventListener("resize", scheduleUpdate);
+  resizeObserver = new ResizeObserver(scheduleUpdate);
+  if (proseRef.value) resizeObserver.observe(proseRef.value);
+  if (centerRef.value) resizeObserver.observe(centerRef.value);
+  if (mobileTocSummaryRef.value) resizeObserver.observe(mobileTocSummaryRef.value);
 });
-
-watch(
-  () => props.toc,
-  (nextToc) => {
-    activeHeadingId.value = nextToc[0]?.id;
-    readingProgress.value = 0;
-  },
-);
 
 watch(
   () => props.contentHtml,
   async () => {
     await nextTick();
-    scheduleProseSetup();
+    afterPageTransition(mountProseEnhancements);
   },
 );
 
 watch(
   () => route.hash,
   (nextHash) => {
-    if (!import.meta.client || suppressHashWatch || !nextHash) return;
+    if (suppressHashWatch || !nextHash) return;
     revealAndScrollHash(nextHash, true, true);
   },
 );
@@ -334,7 +310,6 @@ watch(
 watch(
   () => props.locale,
   () => {
-    if (!import.meta.client) return;
     if (props.hasMermaid) {
       document.body.dataset.diagramSource = t(props.locale, "diagramSource");
       document.body.dataset.diagramView = t(props.locale, "diagramView");
@@ -345,21 +320,18 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  mountToken++;
   disposeRichBlocks?.();
   disposeDiagrams?.();
   disposeLightbox?.();
   resizeObserver?.disconnect();
   if (rafId) window.cancelAnimationFrame(rafId);
-  if (import.meta.client) {
-    rootRef.value?.removeEventListener("click", onRootClick);
-    document.removeEventListener("keydown", onDocumentKeyDown);
-    document.removeEventListener("click", onDocumentClick);
-    window.removeEventListener("hashchange", onHashChange);
-    window.removeEventListener("scroll", scheduleUpdate);
-    window.removeEventListener("resize", scheduleUpdate);
-    document.documentElement.style.setProperty("--toc-bar-height", "0px");
-  }
+  rootRef.value?.removeEventListener("click", onRootClick);
+  document.removeEventListener("keydown", onDocumentKeyDown);
+  document.removeEventListener("click", onDocumentClick);
+  window.removeEventListener("hashchange", onHashChange);
+  window.removeEventListener("scroll", scheduleUpdate);
+  window.removeEventListener("resize", scheduleUpdate);
+  document.documentElement.style.setProperty("--toc-bar-height", "0px");
 });
 </script>
 

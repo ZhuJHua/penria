@@ -174,7 +174,7 @@ function measureCalmBox() {
 
 function scheduleMeasureCalmBox() {
   afterPageTransition(() => {
-    if (!canvasListenersAttached || !canvasCtx) return;
+    if (!canvasListenersAttached) return;
     window.cancelAnimationFrame(measureRafId);
     measureRafId = window.requestAnimationFrame(() => {
       measureRafId = 0;
@@ -467,7 +467,6 @@ function tick(now: number) {
   rafId = 0;
   if (!canvasCtx || document.visibilityState === "hidden") return;
   if (isPageTransitionActive()) {
-    lastFrameTime = 0;
     afterPageTransition(ensureLoop);
     return;
   }
@@ -604,15 +603,7 @@ watch(
   },
 );
 
-watch(
-  () => route.fullPath,
-  async () => {
-    if (!canvasListenersAttached || !canvasCtx || prefersReducedMotion) return;
-    await nextTick();
-    if (!canvasListenersAttached || !canvasCtx) return;
-    scheduleMeasureCalmBox();
-  },
-);
+watch(() => route.fullPath, scheduleMeasureCalmBox);
 
 onMounted(() => {
   reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");

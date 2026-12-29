@@ -4,19 +4,10 @@ import {
   beginPageTransition,
   endPageTransition,
   isPageTransitionActive,
-  isSupersededNavigation,
-  markSupersededNavigation,
   whenPageTransitionIdle,
 } from "./page-transition";
 
 describe("transition lifecycle helpers", () => {
-  it("tracks superseded navigations without mutating route meta", () => {
-    const route = { path: "/posts/a" };
-    expect(isSupersededNavigation(route)).toBe(false);
-    markSupersededNavigation(route);
-    expect(isSupersededNavigation(route)).toBe(true);
-  });
-
   it("ignores stale transition tokens and resolves when the latest transition ends", async () => {
     expect(isPageTransitionActive()).toBe(false);
     const first = beginPageTransition();

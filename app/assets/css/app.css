@@ -330,7 +330,7 @@ dialog:not([open]) {
   }
 }
 
-/* CSS-only motion, sliding ink track, and native <dialog> top-layer primitives. */
+/* Sliding ink track and native <dialog> top-layer primitives. */
 @layer components {
   [data-ink-group][data-ink-ready] > [aria-current],
   [data-ink-group][data-ink-ready] > [aria-pressed="true"],

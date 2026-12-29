@@ -1,5 +1,3 @@
-/* Theme reveal (View Transitions), TOC unfold, and rolling counter layout; other motion runs via app/utils/motion.ts. */
-
 ::view-transition {
   background: var(--paper);
 }

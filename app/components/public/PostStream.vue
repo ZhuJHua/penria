@@ -7,7 +7,7 @@ import MotifPinIcon from "~/components/public/motif/MotifPinIcon.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import { useSiteStore } from "~/stores/site";
 import { isRectVisible } from "~/utils/content-entrance";
-import { animateEntrance, type MotionHandle } from "~/utils/motion";
+import { animateEntrance } from "~/utils/motion";
 import { isPageTransitionActive } from "~/utils/page-transition";
 
 const MAX_STAGGER_ITEMS = 7;
@@ -20,24 +20,20 @@ const props = defineProps<{
 
 const { effectiveMotif } = storeToRefs(useSiteStore());
 const streamRef = ref<HTMLElement | null>(null);
-let activeEntrance: MotionHandle | null = null;
 
 watch(
   () => props.posts,
   async () => {
-    if (!import.meta.client || isPageTransitionActive()) return;
+    if (isPageTransitionActive()) return;
     await nextTick();
-    activeEntrance?.cancel();
     const root = streamRef.value;
     if (!root) return;
     const articles = [...root.querySelectorAll<HTMLElement>(":scope > article")]
       .slice(0, MAX_STAGGER_ITEMS)
-      .filter((el) => isRectVisible(el.getBoundingClientRect(), window.innerHeight));
-    activeEntrance = animateEntrance(articles, { staggerMs: 25, duration: 220 });
+      .filter((el) => isRectVisible(el.getBoundingClientRect()));
+    animateEntrance(articles, { staggerMs: 25 });
   },
 );
-
-onBeforeUnmount(() => activeEntrance?.cancel());
 </script>
 
 <template>

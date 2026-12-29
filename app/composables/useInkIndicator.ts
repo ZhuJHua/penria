@@ -1,6 +1,6 @@
 import { type MaybeRefOrGetter, onMounted, onUnmounted, type Ref, toValue, watch } from "vue";
 import { placeAt, springTo } from "~/utils/motion";
-import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
+import { afterPageTransition } from "~/utils/page-transition";
 
 interface InkRect {
   x: number;
@@ -92,21 +92,13 @@ export function useInkIndicator(
     groupRef,
     (group, _, onCleanup) => {
       if (!group) return;
-      let active = true;
-      afterPageTransition(() => {
-        if (!active) return;
-        if (typeof ResizeObserver === "function") {
-          observer = new ResizeObserver(onResize);
-          observer.observe(group);
-        }
-        sync(false);
-      });
+      observer = new ResizeObserver(onResize);
+      observer.observe(group);
+      onResize();
       window.addEventListener("resize", onResize);
       onCleanup(() => {
-        active = false;
         window.removeEventListener("resize", onResize);
         observer?.disconnect();
-        observer = null;
         observed = null;
       });
     },
@@ -115,9 +107,7 @@ export function useInkIndicator(
 
   watch(
     () => toValue(activeKey),
-    () => {
-      if (!isPageTransitionActive()) sync(true);
-    },
+    () => afterPageTransition(() => sync(true)),
     { flush: "post" },
   );
   onMounted(() => void document.fonts?.ready.then(onResize));

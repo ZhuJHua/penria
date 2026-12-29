@@ -7,6 +7,7 @@ import { type EngagementMessages, t } from "#shared/i18n";
 import { interpolate } from "#shared/i18n/format";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
 import { useSiteStore } from "~/stores/site";
+import { prefersReducedMotion } from "~/utils/format";
 import {
   type FormFieldErrors,
   generateClientSubmissionId,
@@ -127,9 +128,8 @@ function focusForReply() {
   invalidateDraftSubmissionId();
   requestAnimationFrame(() => {
     bodyRef.value?.focus();
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     bodyRef.value?.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "center",
     });
   });
@@ -166,10 +166,9 @@ async function handleSubmit() {
           : bodyRef.value;
     if (firstInvalid) {
       firstInvalid.focus({ preventScroll: true });
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       firstInvalid.scrollIntoView({
         block: "center",
-        behavior: reduceMotion ? "auto" : "smooth",
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
       });
     }
     return;

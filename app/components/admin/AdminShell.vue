@@ -13,12 +13,12 @@ import {
   X,
 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { t } from "#shared/i18n/admin";
 import { Icon, LocaleToggle, ThemeToggle } from "~/components/ui";
 import { useInkIndicator, useStickyHeaderMetrics } from "~/composables/useInkIndicator";
+import { useMenuDrawer } from "~/composables/useMenuDrawer";
 import { useSiteStore } from "~/stores/site";
-import { animateDrawerClose, animateDrawerOpen, stopDrawerAnimation } from "~/utils/motion";
 
 const links = [
   { href: "/admin", key: "navArticles", icon: BookOpen },
@@ -59,77 +59,17 @@ useInkIndicator(navRef, () => `${activeNavId.value}:${locale.value}`, "underline
 
 const drawerOpen = ref(false);
 const drawerRef = ref<HTMLDialogElement | null>(null);
-
-let pendingAfterClose: (() => void) | null = null;
-let desktopMediaQuery: MediaQueryList | null = null;
-
-function finishClose() {
-  const dialog = drawerRef.value;
-  if (dialog) {
-    stopDrawerAnimation(dialog);
-    dialog.close();
-  }
-  drawerOpen.value = false;
-  const next = pendingAfterClose;
-  pendingAfterClose = null;
-  if (next) next();
-}
-
-function requestClose(afterClose?: () => void) {
-  if (afterClose) pendingAfterClose = afterClose;
-  const dialog = drawerRef.value;
-  if (!dialog?.open) {
-    finishClose();
-    return;
-  }
-  animateDrawerClose(dialog, finishClose);
-}
-
-function openDrawer() {
-  pendingAfterClose = null;
-  drawerOpen.value = true;
-  const dialog = drawerRef.value;
-  if (!dialog) return;
-  animateDrawerOpen(dialog);
-}
-
-function onDialogClose() {
-  if (drawerRef.value) stopDrawerAnimation(drawerRef.value);
-  drawerOpen.value = false;
-}
-
-function onBackdropClick(event: MouseEvent) {
-  const dialog = drawerRef.value;
-  if (!dialog || event.target !== dialog) return;
-  const rect = dialog.getBoundingClientRect();
-  const outside =
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom;
-  if (outside) requestClose();
-}
-
-function onDesktopBreakpoint(event: MediaQueryListEvent) {
-  if (event.matches && (drawerOpen.value || drawerRef.value?.open)) finishClose();
-}
-
-watch(
-  () => route.fullPath,
+const { openDrawer, requestClose, onDialogClose, onBackdropClick } = useMenuDrawer(
+  drawerRef,
   () => {
-    if (drawerOpen.value || drawerRef.value?.open) finishClose();
+    drawerOpen.value = false;
   },
 );
 
-onMounted(() => {
-  desktopMediaQuery = window.matchMedia("(min-width: 1024px)");
-  desktopMediaQuery.addEventListener("change", onDesktopBreakpoint);
-});
-
-onBeforeUnmount(() => {
-  if (drawerRef.value) stopDrawerAnimation(drawerRef.value);
-  desktopMediaQuery?.removeEventListener("change", onDesktopBreakpoint);
-});
+function onMenuClick() {
+  drawerOpen.value = true;
+  openDrawer();
+}
 
 const year = new Date().getFullYear();
 </script>
@@ -171,7 +111,7 @@ const year = new Date().getFullYear();
         :aria-label="t(locale, 'navMenu')"
         :aria-expanded="drawerOpen"
         aria-controls="admin-menu-drawer"
-        @click="openDrawer"
+        @click="onMenuClick"
       >
         <Menu :size="22" :stroke-width="1.75" aria-hidden="true" />
       </button>

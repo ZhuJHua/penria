@@ -1,11 +1,7 @@
 import { playContentEntrance } from "~/utils/content-entrance";
 import { prefersReducedMotion } from "~/utils/format";
-import { type MotionHandle, supportsWaapi } from "~/utils/motion";
-import {
-  beginPageTransition,
-  endPageTransition,
-  isSupersededNavigation,
-} from "~/utils/page-transition";
+import type { MotionHandle } from "~/utils/motion";
+import { beginPageTransition, endPageTransition } from "~/utils/page-transition";
 
 const SAFETY_IDLE_MS = 650;
 
@@ -16,41 +12,23 @@ function beginBoundedTransition(): number {
   return token;
 }
 
-interface PendingTransition {
-  token: number;
-  toPath: string;
-}
-
 export default defineNuxtPlugin({
   enforce: "pre",
-  // Its guard must see whether navigation-data found the navigation superseded.
-  dependsOn: ["navigation-data"],
   setup(nuxtApp) {
-    if (!supportsWaapi()) return;
-
     const router = useRouter();
     let landingScrollTop = 0;
     let hasUAVisualTransition = false;
-    let pending: PendingTransition | null = null;
+    let mounting: number | null = null;
     let running: MotionHandle | null = null;
 
-    function abortPending() {
-      if (pending) endPageTransition(pending.token);
-      pending = null;
-    }
-
-    function abortTransition() {
-      running?.cancel();
-      running = null;
-      abortPending();
-    }
-
-    window.addEventListener("popstate", (event) => {
-      hasUAVisualTransition = Boolean(
-        (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition,
-      );
-      if (hasUAVisualTransition) abortTransition();
-    });
+    // Captured, to run ahead of the router's own listener.
+    window.addEventListener(
+      "popstate",
+      (event) => {
+        hasUAVisualTransition = event.hasUAVisualTransition;
+      },
+      { capture: true },
+    );
 
     // The router restores this position a frame too late, so note it and land there in time.
     nuxtApp.hook("app:mounted", () => {
@@ -61,50 +39,35 @@ export default defineNuxtPlugin({
       };
     });
 
-    router.beforeResolve((to, from) => {
-      if (isSupersededNavigation(to)) return;
+    // Runs once the navigation is certain, but before the new page renders.
+    router.afterEach((to, from, failure) => {
+      const animatedByBrowser = hasUAVisualTransition;
+      hasUAVisualTransition = false;
+      if (failure) return;
 
-      landingScrollTop = 0;
-      abortTransition();
+      running?.cancel();
+      running = null;
+      if (mounting !== null) endPageTransition(mounting);
+      mounting = null;
 
       if (
-        from.matched.length === 0 ||
-        to.path === from.path ||
-        to.meta.layout !== "public" ||
-        from.meta.layout !== "public" ||
-        to.hash ||
-        hasUAVisualTransition ||
-        prefersReducedMotion()
+        to.path !== from.path &&
+        to.meta.layout === "public" &&
+        from.meta.layout === "public" &&
+        !to.hash &&
+        !animatedByBrowser &&
+        !prefersReducedMotion()
       ) {
-        return;
+        mounting = beginBoundedTransition();
       }
-
-      pending = { token: beginBoundedTransition(), toPath: to.path };
     });
-
-    router.afterEach((_to, _from, failure) => {
-      hasUAVisualTransition = false;
-      if (failure) abortPending();
-    });
-
-    router.onError(abortTransition);
-    nuxtApp.hook("app:error", abortTransition);
-    nuxtApp.hook("vue:error", abortTransition);
 
     nuxtApp.hook("page:finish", () => {
-      const next = pending;
-      pending = null;
-      if (!next) return;
-
-      if (router.currentRoute.value.path !== next.toPath) {
-        endPageTransition(next.token);
-        return;
-      }
+      if (mounting === null) return;
+      mounting = null;
 
       // Scroll before picking the visible blocks, and before the first paint.
-      if (window.scrollY !== landingScrollTop) {
-        window.scrollTo({ top: landingScrollTop, left: 0, behavior: "instant" });
-      }
+      window.scrollTo({ top: landingScrollTop, left: 0, behavior: "instant" });
 
       // Mounting may have used up most of the first allowance, so the animation gets its own.
       const token = beginBoundedTransition();

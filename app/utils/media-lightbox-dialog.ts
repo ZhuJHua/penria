@@ -1,14 +1,7 @@
 import { type Locale, parseLocale, t } from "#shared/i18n";
 import { isRectVisible } from "./content-entrance";
 import { computeFitScale, type LightboxOptions, type MediaKind } from "./media-lightbox";
-import {
-  animateZoom,
-  type Box,
-  boxTransform,
-  type MotionHandle,
-  placeAt,
-  springTo,
-} from "./motion";
+import { animateZoom, boxTransform, type MotionHandle, placeAt, springTo } from "./motion";
 
 const ICON_MINUS =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
@@ -23,15 +16,6 @@ const PULL_CLOSE_PX_PER_MS = 0.5;
 
 let lightboxSeq = 0;
 let activeLightbox: { root: HTMLElement | null; close: () => void } | null = null;
-
-function shrink({ left, top, width, height }: DOMRect): Box {
-  return {
-    left: left + width * 0.02,
-    top: top + height * 0.02,
-    width: width * 0.96,
-    height: height * 0.96,
-  };
-}
 
 function resolveLocale(locale?: Locale): Locale {
   return locale ?? parseLocale(document.documentElement.lang);
@@ -355,7 +339,6 @@ function openDialog(
     const flicked = pull.speed > PULL_CLOSE_PX_PER_MS && event.timeStamp - pull.lastTime < 80;
     const far = event.clientY - pull.startY > PULL_CLOSE_PX;
     if (event.type === "pointerup" && pull.moved && (far || flicked)) {
-      pull = null;
       void requestClose();
     } else {
       releasePull();
@@ -394,9 +377,12 @@ function openDialog(
     }
     scrollbarClick = false;
     if (event.pointerType !== "mouse" || event.button !== 0) return;
-    const pannable =
-      stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1;
-    if (!pannable || !(event.target instanceof Node) || !content.contains(event.target)) return;
+    if (
+      content.dataset.pannable !== "true" ||
+      !(event.target instanceof Node) ||
+      !content.contains(event.target)
+    )
+      return;
     pan = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -485,11 +471,12 @@ function openDialog(
     const rest = flyer.getBoundingClientRect();
 
     const source = sourceImage?.getBoundingClientRect();
-    const onPage = source !== undefined && isRectVisible(source, window.innerHeight);
-    const away = boxTransform(rest, onPage ? source : shrink(direction === "in" ? rest : current));
+    const onPage = source !== undefined && isRectVisible(source);
+    const here = boxTransform(rest, current);
+    const away = onPage ? boxTransform(rest, source) : `${here} scale(0.96)`;
     const handle = animateZoom(
       flyer,
-      direction === "in" ? [away, boxTransform(rest, rest)] : [boxTransform(rest, current), away],
+      direction === "in" ? [away, here] : [here, away],
       direction,
       !onPage,
     );

@@ -10,10 +10,7 @@ interface MotionTiming {
   easing: string;
 }
 
-/**
- * Damped springs (mass 1) sampled into CSS easings, cut off once visually settled:
- * `page` has stiffness 320 and damping 34, `snappy` stiffness 480 and damping 38.
- */
+/** Damped springs (mass 1) as CSS easings: stiffness/damping is 320/34 for page, 480/38 for snappy. */
 const SPRINGS: Record<MotionPresetName, MotionTiming & { fallbackDuration: number }> = {
   page: {
     duration: 420,
@@ -29,14 +26,6 @@ const SPRINGS: Record<MotionPresetName, MotionTiming & { fallbackDuration: numbe
   },
 };
 
-export function supportsWaapi(): boolean {
-  return typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
-}
-
-function canAnimate(): boolean {
-  return supportsWaapi() && !prefersReducedMotion();
-}
-
 function getMotionPreset(name: MotionPresetName): MotionTiming {
   const { duration, easing, fallbackDuration } = SPRINGS[name];
   return CSS.supports("transition-timing-function", "linear(0, 1)")
@@ -49,9 +38,7 @@ export interface MotionHandle {
   cancel: () => void;
 }
 
-const IDLE: MotionHandle = { finished: Promise.resolve(), cancel: () => {} };
-
-/** Groups animations that hold their last frame until all are done, then lets go of them. */
+/** Holds every last frame until all animations are done, then releases them. */
 function group(animations: Animation[]): MotionHandle {
   const cancel = () => {
     for (const anim of animations) anim.cancel();
@@ -61,14 +48,14 @@ function group(animations: Animation[]): MotionHandle {
   return { finished, cancel };
 }
 
-/** Soft GPU rise-and-fade for page content, paginated lists, and newly revealed blocks. */
+/** Fades targets in while they rise into place. */
 export function animateEntrance(
-  targets: HTMLElement[],
+  targets: Element[],
   options: { staggerMs?: number; duration?: number; offsetY?: number } = {},
 ): MotionHandle {
-  if (targets.length === 0 || !canAnimate()) return IDLE;
+  if (prefersReducedMotion()) return group([]);
 
-  const { staggerMs = 0, duration = 240, offsetY = 8 } = options;
+  const { staggerMs = 0, duration = 230, offsetY = 8 } = options;
   return group(
     targets.map((el, index) =>
       el.animate(
@@ -82,7 +69,7 @@ export function animateEntrance(
   );
 }
 
-export interface Box {
+interface Box {
   left: number;
   top: number;
   width: number;
@@ -103,7 +90,7 @@ export function animateZoom(
   direction: "in" | "out",
   fade: boolean,
 ): MotionHandle {
-  if (!canAnimate()) return IDLE;
+  if (prefersReducedMotion()) return group([]);
 
   const timing = direction === "in" ? getMotionPreset("page") : { duration: 240, easing: INK_EASE };
   const animations = [el.animate({ transform }, { ...timing, fill: "both" })];
@@ -118,7 +105,6 @@ export function animateZoom(
   return group(animations);
 }
 
-/** Glides that a later one may take over mid-flight. */
 const gliding = new WeakMap<HTMLElement, Animation>();
 
 function stop(el: HTMLElement) {
@@ -144,7 +130,6 @@ function glide(
   };
 }
 
-/** Puts an element at `transform` at once, dropping any glide still moving it. */
 export function placeAt(el: HTMLElement, transform: string) {
   stop(el);
   el.style.transform = transform;
@@ -154,24 +139,21 @@ export function placeAt(el: HTMLElement, transform: string) {
 export function springTo(el: HTMLElement, transform: string) {
   const from = currentTransform(el);
   placeAt(el, transform);
-  if (canAnimate()) glide(el, [from, transform], getMotionPreset("snappy"));
+  if (!prefersReducedMotion()) glide(el, [from, transform], getMotionPreset("snappy"));
 }
 
-/** Shows an ink rule beside a heading the reader jumped to, long enough to outlast the scroll. */
-export function flashJumpMark(heading: HTMLElement): Animation | null {
-  if (!supportsWaapi()) return null;
-  // Under reduced motion the rule is simply there, then gone.
+/** Shows an ink rule beside a heading, long enough to outlast the scroll. */
+export function flashJumpMark(heading: HTMLElement): Animation {
   const keyframes = prefersReducedMotion()
     ? { opacity: [1, 1] }
     : { opacity: [1, 1, 0], offset: [0, 0.65, 1] };
   return heading.animate(keyframes, { duration: 2000, pseudoElement: "::before" });
 }
 
-/** Tactile heart pop for article likes. */
 export function animateLikePop(heartEl: HTMLElement) {
-  if (!canAnimate()) return;
+  if (prefersReducedMotion()) return;
 
-  // An overshooting ease would race through these keyframes, so the bounce lives in the values.
+  // The bounce lives in the values: an overshooting ease would race through them.
   heartEl.animate(
     { transform: ["scale(1)", "scale(0.82)", "scale(1.18)", "scale(1)"] },
     { duration: 420, easing: "ease-out" },
@@ -184,14 +166,12 @@ function roll(
   timing: MotionTiming,
   done: () => void,
 ) {
-  if (canAnimate()) {
-    void group([el.animate(keyframes, { ...timing, fill: "both" })]).finished.then(done);
-  } else {
-    done();
-  }
+  const animations = prefersReducedMotion()
+    ? []
+    : [el.animate(keyframes, { ...timing, fill: "both" })];
+  void group(animations).finished.then(done);
 }
 
-/** Vertical spring roll for changing numeric counters (likes). */
 export function animateRollEnter(el: Element, direction: number, done: () => void) {
   const from = `translate3d(0, ${direction * 80}%, 0)`;
   roll(
@@ -212,30 +192,27 @@ export function animateRollLeave(el: Element, direction: number, done: () => voi
   );
 }
 
-/** Slides a native top-layer <dialog> drawer open with the unified page spring. */
 export function animateDrawerOpen(dialog: HTMLDialogElement) {
-  const from = gliding.has(dialog) ? currentTransform(dialog) : "translate3d(100%, 0, 0)";
-  stop(dialog);
-  if (!dialog.open) dialog.showModal();
+  dialog.showModal();
   dialog.dataset.visible = "";
-  if (canAnimate()) glide(dialog, [from, "translate3d(0, 0, 0)"], getMotionPreset("page"));
+  if (!prefersReducedMotion()) {
+    glide(dialog, ["translate3d(100%, 0, 0)", "translate3d(0, 0, 0)"], getMotionPreset("page"));
+  }
 }
 
-/** Slides a drawer closed from wherever it is, then invokes `onClosed` to close the modal. */
+/** Slides an open drawer closed from wherever it is; `onClosed` must close the dialog. */
 export function animateDrawerClose(dialog: HTMLDialogElement, onClosed: () => void) {
-  const closing = dialog.dataset.visible === undefined && gliding.has(dialog);
-  if (closing) return;
+  if (dialog.dataset.visible === undefined) return;
 
   const from = currentTransform(dialog);
-  stop(dialog);
-  delete dialog.dataset.visible;
-  if (canAnimate()) {
-    // In pixels, because a percentage cannot be blended from a mid-flight matrix on the GPU.
-    const to = `translate3d(${dialog.offsetWidth}px, 0, 0)`;
-    glide(dialog, [from, to], { duration: 180, easing: INK_EXIT }, onClosed);
-  } else {
+  stopDrawerAnimation(dialog);
+  if (prefersReducedMotion()) {
     onClosed();
+    return;
   }
+  // Pixels, because a percentage cannot be blended from a mid-flight matrix on the GPU.
+  const to = `translate3d(${dialog.offsetWidth}px, 0, 0)`;
+  glide(dialog, [from, to], { duration: 180, easing: INK_EXIT }, onClosed);
 }
 
 export function stopDrawerAnimation(dialog: HTMLDialogElement) {

@@ -5,7 +5,6 @@ import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "
 import type { ThemePreference } from "#shared/lib/theme";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
-import { animateDrawerClose, animateDrawerOpen, stopDrawerAnimation } from "~/utils/motion";
 
 const props = withDefaults(
   defineProps<{
@@ -32,8 +31,13 @@ const route = useRoute();
 const dialogRef = ref<HTMLDialogElement | null>(null);
 const hasOpened = ref(props.open);
 
-let pendingAfterClose: (() => void) | null = null;
-let desktopMediaQuery: MediaQueryList | null = null;
+const { openDrawer, requestClose, onDialogClose, onBackdropClick } = useMenuDrawer(
+  dialogRef,
+  () => {
+    if (props.open) emit("close");
+  },
+  () => !props.isError,
+);
 
 const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
 
@@ -82,35 +86,6 @@ const nonEmptyTags = computed(() =>
     .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, props.locale)),
 );
 
-function finishClose() {
-  const dialog = dialogRef.value;
-  if (dialog) {
-    stopDrawerAnimation(dialog);
-    dialog.close();
-  }
-  if (props.open) emit("close");
-  const next = pendingAfterClose;
-  pendingAfterClose = null;
-  if (next) next();
-}
-
-function requestClose(afterClose?: () => void) {
-  if (afterClose) pendingAfterClose = afterClose;
-  const dialog = dialogRef.value;
-  if (!dialog?.open) {
-    finishClose();
-    return;
-  }
-  animateDrawerClose(dialog, finishClose);
-}
-
-function openDrawer() {
-  pendingAfterClose = null;
-  const dialog = dialogRef.value;
-  if (!dialog) return;
-  animateDrawerOpen(dialog);
-}
-
 watch(
   () => props.open,
   (isOpen) => {
@@ -123,47 +98,9 @@ watch(
   },
 );
 
-watch(
-  () => route.fullPath,
-  () => {
-    if (props.open || dialogRef.value?.open) finishClose();
-  },
-);
-
-function onDialogClose() {
-  if (dialogRef.value) stopDrawerAnimation(dialogRef.value);
-  if (props.open) emit("close");
-}
-
-function onBackdropClick(event: MouseEvent) {
-  const dialog = dialogRef.value;
-  if (!dialog || event.target !== dialog) return;
-  const rect = dialog.getBoundingClientRect();
-  const outside =
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom;
-  if (outside) requestClose();
-}
-
 function handleOpenSearch() {
   requestClose(() => emit("openSearch"));
 }
-
-function onDesktopBreakpoint(event: MediaQueryListEvent) {
-  if (!props.isError && event.matches && (props.open || dialogRef.value?.open)) finishClose();
-}
-
-onMounted(() => {
-  desktopMediaQuery = window.matchMedia("(min-width: 1024px)");
-  desktopMediaQuery.addEventListener("change", onDesktopBreakpoint);
-});
-
-onBeforeUnmount(() => {
-  if (dialogRef.value) stopDrawerAnimation(dialogRef.value);
-  desktopMediaQuery?.removeEventListener("change", onDesktopBreakpoint);
-});
 
 defineExpose({ closeAndRun: requestClose });
 </script>

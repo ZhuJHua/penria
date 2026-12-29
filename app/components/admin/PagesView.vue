@@ -10,6 +10,7 @@ import {
   type DialogFeedback,
   FeedbackNote,
   Icon,
+  LinkButton,
   SemanticStamp,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
@@ -93,12 +94,9 @@ async function confirmRemove() {
       >
         {{ t(locale, "navPages") }}
       </h1>
-      <NuxtLink
-        class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
-        to="/admin/pages/new"
-      >
+      <LinkButton variant="primary" href="/admin/pages/new">
         {{ t(locale, "newPage") }}
-      </NuxtLink>
+      </LinkButton>
     </div>
 
     <SessionNotice v-if="unauthorized" />
