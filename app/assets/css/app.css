@@ -330,7 +330,7 @@ dialog:not([open]) {
   }
 }
 
-/* CSS-only motion, sliding ink track, and native <dialog> top-layer primitives. */
+/* Sliding ink track and native <dialog> top-layer primitives. */
 @layer components {
   [data-ink-group][data-ink-ready] > [aria-current],
   [data-ink-group][data-ink-ready] > [aria-pressed="true"],
@@ -363,9 +363,7 @@ dialog:not([open]) {
     transform-origin: 0 0;
     pointer-events: none;
     background: var(--ink);
-    transition:
-      transform var(--ink-slide) var(--ink-ease),
-      background-color var(--ink-theme) ease-out;
+    transition: background-color var(--ink-theme) ease-out;
   }
 
   [data-ink-pill] > .ink-track > .ink-marker {
@@ -391,14 +389,6 @@ dialog:not([open]) {
     border-inline-start: 1px solid var(--hairline);
     background: var(--paper);
     color: var(--ink);
-    transform: translateX(100%);
-    transition: transform 180ms var(--ink-exit);
-  }
-
-  .menu-drawer[data-visible] {
-    transform: translateX(0);
-    transition-duration: 240ms;
-    transition-timing-function: var(--ink-ease);
   }
 
   .menu-drawer::backdrop {
@@ -411,8 +401,13 @@ dialog:not([open]) {
     opacity: 1;
   }
 
+  @starting-style {
+    .menu-drawer[data-visible]::backdrop {
+      opacity: 0;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .menu-drawer,
     .menu-drawer::backdrop {
       transition: none;
     }

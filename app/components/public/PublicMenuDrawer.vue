@@ -6,8 +6,6 @@ import type { ThemePreference } from "#shared/lib/theme";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 
-const EXIT_FALLBACK_MS = 220;
-
 const props = withDefaults(
   defineProps<{
     open: boolean;
@@ -31,12 +29,15 @@ const emit = defineEmits<{
 
 const route = useRoute();
 const dialogRef = ref<HTMLDialogElement | null>(null);
-const visible = ref(false);
 const hasOpened = ref(props.open);
 
-let closeTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingAfterClose: (() => void) | null = null;
-let desktopMediaQuery: MediaQueryList | null = null;
+const { openDrawer, requestClose, onDialogClose, onBackdropClick } = useMenuDrawer(
+  dialogRef,
+  () => {
+    if (props.open) emit("close");
+  },
+  () => !props.isError,
+);
 
 const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
 
@@ -85,57 +86,6 @@ const nonEmptyTags = computed(() =>
     .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, props.locale)),
 );
 
-function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function clearCloseTimer() {
-  if (closeTimer !== null) {
-    clearTimeout(closeTimer);
-    closeTimer = null;
-  }
-}
-
-function finishClose() {
-  clearCloseTimer();
-  visible.value = false;
-  const dialog = dialogRef.value;
-  if (dialog?.open) dialog.close();
-  if (props.open) emit("close");
-  const next = pendingAfterClose;
-  pendingAfterClose = null;
-  if (next) next();
-}
-
-function requestClose(afterClose?: () => void) {
-  if (afterClose) pendingAfterClose = afterClose;
-  const dialog = dialogRef.value;
-  if (!dialog?.open || !visible.value || prefersReducedMotion()) {
-    finishClose();
-    return;
-  }
-  visible.value = false;
-  clearCloseTimer();
-  closeTimer = setTimeout(finishClose, EXIT_FALLBACK_MS);
-}
-
-function openDrawer() {
-  clearCloseTimer();
-  pendingAfterClose = null;
-  const dialog = dialogRef.value;
-  if (!dialog) return;
-  if (!dialog.open) dialog.showModal();
-  if (prefersReducedMotion()) {
-    visible.value = true;
-    return;
-  }
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (props.open && dialog.open) visible.value = true;
-    });
-  });
-}
-
 watch(
   () => props.open,
   (isOpen) => {
@@ -148,53 +98,9 @@ watch(
   },
 );
 
-watch(
-  () => route.fullPath,
-  () => {
-    if (props.open || dialogRef.value?.open) finishClose();
-  },
-);
-
-function onTransitionEnd(event: TransitionEvent) {
-  if (event.target !== dialogRef.value || event.propertyName !== "transform") return;
-  if (!visible.value && dialogRef.value?.open) finishClose();
-}
-
-function onDialogClose() {
-  clearCloseTimer();
-  visible.value = false;
-  if (props.open) emit("close");
-}
-
-function onBackdropClick(event: MouseEvent) {
-  const dialog = dialogRef.value;
-  if (!dialog || event.target !== dialog) return;
-  const rect = dialog.getBoundingClientRect();
-  const outside =
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom;
-  if (outside) requestClose();
-}
-
 function handleOpenSearch() {
   requestClose(() => emit("openSearch"));
 }
-
-function onDesktopBreakpoint(event: MediaQueryListEvent) {
-  if (!props.isError && event.matches && (props.open || dialogRef.value?.open)) finishClose();
-}
-
-onMounted(() => {
-  desktopMediaQuery = window.matchMedia("(min-width: 1024px)");
-  desktopMediaQuery.addEventListener("change", onDesktopBreakpoint);
-});
-
-onBeforeUnmount(() => {
-  clearCloseTimer();
-  desktopMediaQuery?.removeEventListener("change", onDesktopBreakpoint);
-});
 
 defineExpose({ closeAndRun: requestClose });
 </script>
@@ -204,13 +110,11 @@ defineExpose({ closeAndRun: requestClose });
     id="public-menu-drawer"
     ref="dialogRef"
     class="menu-drawer"
-    :data-visible="visible ? '' : undefined"
     :aria-label="t(locale, 'navMenu')"
     @cancel.prevent="requestClose()"
     @close="onDialogClose"
     @click="onBackdropClick"
     @keydown.esc.prevent="requestClose()"
-    @transitionend="onTransitionEnd"
   >
     <div
       class="flex h-full flex-col pl-6 pr-[max(24px,env(safe-area-inset-right))] pt-[calc(14px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))]"

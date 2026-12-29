@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { MotifId } from "#shared/lib/motif";
 import type { MotifDensity } from "#shared/schema";
+import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
 import { onMotifBurst } from "./burst";
 import { loadMotifStageTheme } from "./registry";
 import type { MotifBurstOrigin, MotifParticleRule, MotifStageTheme } from "./types";
@@ -172,12 +173,13 @@ function measureCalmBox() {
 }
 
 function scheduleMeasureCalmBox() {
-  if (measureRafId) {
+  afterPageTransition(() => {
+    if (!canvasListenersAttached) return;
     window.cancelAnimationFrame(measureRafId);
-  }
-  measureRafId = window.requestAnimationFrame(() => {
-    measureRafId = 0;
-    measureCalmBox();
+    measureRafId = window.requestAnimationFrame(() => {
+      measureRafId = 0;
+      measureCalmBox();
+    });
   });
 }
 
@@ -464,6 +466,10 @@ function renderFrame(dt: number) {
 function tick(now: number) {
   rafId = 0;
   if (!canvasCtx || document.visibilityState === "hidden") return;
+  if (isPageTransitionActive()) {
+    afterPageTransition(ensureLoop);
+    return;
+  }
 
   const dt = lastFrameTime > 0 ? Math.min(MAX_DT, (now - lastFrameTime) / 16.667) : 1;
   lastFrameTime = now;
@@ -597,15 +603,7 @@ watch(
   },
 );
 
-watch(
-  () => route.fullPath,
-  async () => {
-    if (!canvasListenersAttached || !canvasCtx || prefersReducedMotion) return;
-    await nextTick();
-    if (!canvasListenersAttached || !canvasCtx) return;
-    scheduleMeasureCalmBox();
-  },
-);
+watch(() => route.fullPath, scheduleMeasureCalmBox);
 
 onMounted(() => {
   reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -633,7 +631,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     :class="[
-      'motif-corner vt-motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1500px]:block',
+      'motif-corner pointer-events-none fixed top-[16px] left-[20px] z-(--z-ambient) hidden select-none transition-opacity duration-300 ease-out motion-reduce:transition-none min-[1500px]:block',
       stageTheme ? 'opacity-85' : 'opacity-0',
     ]"
     aria-hidden="true"
@@ -642,7 +640,7 @@ onBeforeUnmount(() => {
   <canvas
     ref="canvasRef"
     :class="[
-      'vt-motif-canvas pointer-events-none fixed inset-0 z-(--z-ambient) h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
+      'pointer-events-none fixed inset-0 z-(--z-ambient) h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none',
       canvasReady ? 'opacity-100' : 'opacity-0',
     ]"
     aria-hidden="true"

@@ -7,7 +7,7 @@ import PostStream from "~/components/public/PostStream.vue";
 import { useSiteStore } from "~/stores/site";
 import { categoryRequest } from "~/utils/public-request";
 
-definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());

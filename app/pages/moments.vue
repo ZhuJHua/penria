@@ -11,7 +11,7 @@ import { checkListingError } from "~/utils/listing";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 import { momentsRequest, parseMomentsQuery } from "~/utils/public-request";
 
-definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const route = useRoute();
 const { locale } = storeToRefs(useSiteStore());

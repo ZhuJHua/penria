@@ -1,5 +1,6 @@
 import type { MaybeRefOrGetter, Ref } from "vue";
 import type { PublicCommentItem } from "#shared/contracts";
+import { whenPageTransitionIdle } from "~/utils/page-transition";
 import { fetchVisitor, type MinePayload } from "~/utils/visitor";
 
 const TOKEN_REFRESH_AGE_MS = 5 * 60 * 60 * 1000;
@@ -42,6 +43,8 @@ export function useVisitorBootstrap(
     const run = fetchVisitor(requestedId, targetKind);
     inFlight = run;
     const payload = await run;
+    // Rendering the result would compete with the page transition for the main thread.
+    await whenPageTransitionIdle();
 
     if (activeTargetId !== requestedId || seq !== mySeq) {
       return null;

@@ -20,6 +20,7 @@ import {
   flattenCategoryTree,
   generateShortIdSlug,
   IMAGE_ACCEPT,
+  prefersReducedMotion,
 } from "~/utils/format";
 import { EDITOR_UI } from "./editor-helpers";
 
@@ -147,7 +148,10 @@ function requestClose() {
   if (password.value.trim()) {
     unappliedPasswordPrompt.value = true;
     void nextTick(() => {
-      passwordPromptRef.value?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      passwordPromptRef.value?.scrollIntoView({
+        block: "nearest",
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
     });
     return;
   }

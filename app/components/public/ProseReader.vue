@@ -7,7 +7,10 @@ import PublicColumns from "~/components/public/PublicColumns.vue";
 import TocContents from "~/components/public/TocContents.vue";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
+import { prefersReducedMotion } from "~/utils/format";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
+import { flashJumpMark } from "~/utils/motion";
+import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
 import { enhanceRichBlocks, revealHashTarget } from "~/utils/rich-blocks";
 
 const props = defineProps<{
@@ -28,7 +31,7 @@ const mobileTocRef = ref<HTMLDetailsElement | null>(null);
 const mobileTocSummaryRef = ref<HTMLElement | null>(null);
 
 const readingProgress = ref(0);
-const activeHeadingId = ref<string | undefined>(undefined);
+const activeHeadingId = ref<string | undefined>(props.toc[0]?.id);
 
 const hasToc = computed(() => props.toc.length > 0);
 const tocTitle = computed(() => t(props.locale, "tocTitle"));
@@ -51,8 +54,10 @@ let disposeRichBlocks: (() => void) | undefined;
 let disposeDiagrams: (() => void) | undefined;
 let disposeLightbox: (() => void) | undefined;
 let resizeObserver: ResizeObserver | null = null;
+let cachedHeadings: HTMLElement[] = [];
 let rafId = 0;
 let suppressHashWatch = false;
+let jumpMark: Animation | null = null;
 
 function revealInScroller(scroller: HTMLElement | null | undefined, id: string) {
   if (!scroller || scroller.clientHeight === 0) return;
@@ -79,12 +84,13 @@ function updateMetrics() {
   readingProgress.value = end <= 0 ? 0 : Math.min(1, Math.max(0, window.scrollY / end));
 
   const tocHeight = mobileTocSummaryRef.value?.getBoundingClientRect().height ?? 0;
-  document.documentElement.style.setProperty("--toc-bar-height", `${tocHeight}px`);
+  const { style } = document.documentElement;
+  if (style.getPropertyValue("--toc-bar-height") !== `${tocHeight}px`) {
+    style.setProperty("--toc-bar-height", `${tocHeight}px`);
+  }
 
   const top = tocHeight + 24;
-  const headings = [...prose.querySelectorAll<HTMLElement>(":is(h2,h3,h4)[id]")].filter(
-    (h) => h.getClientRects().length > 0,
-  );
+  const headings = cachedHeadings.filter((h) => h.getClientRects().length > 0);
   const atBottom =
     headings.length > 0 &&
     window.scrollY > 0 &&
@@ -105,7 +111,8 @@ function updateMetrics() {
 }
 
 function scheduleUpdate() {
-  if (rafId) return;
+  // The deferred prose setup measures once the page transition settles.
+  if (rafId || isPageTransitionActive()) return;
   rafId = window.requestAnimationFrame(() => {
     rafId = 0;
     updateMetrics();
@@ -117,11 +124,14 @@ function scrollToTarget(target: HTMLElement, smooth: boolean, focus = true) {
     if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
     target.focus({ preventScroll: true });
   }
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   target.scrollIntoView({
     block: "start",
-    behavior: !smooth || reduceMotion ? "instant" : "smooth",
+    behavior: !smooth || prefersReducedMotion() ? "instant" : "smooth",
   });
+  if (focus && target.matches("h2, h3, h4")) {
+    jumpMark?.cancel();
+    jumpMark = flashJumpMark(target);
+  }
   scheduleUpdate();
 }
 
@@ -209,6 +219,8 @@ function mountProseEnhancements() {
   const prose = proseRef.value;
   if (!prose) return;
 
+  cachedHeadings = [...prose.querySelectorAll<HTMLElement>(":is(h2,h3,h4)[id]")];
+
   if (props.hasMermaid) {
     document.body.dataset.diagramSource = t(props.locale, "diagramSource");
     document.body.dataset.diagramView = t(props.locale, "diagramView");
@@ -266,14 +278,13 @@ async function onRootClick(event: MouseEvent) {
 }
 
 onMounted(() => {
-  mountProseEnhancements();
+  afterPageTransition(mountProseEnhancements);
   rootRef.value?.addEventListener("click", onRootClick);
   document.addEventListener("keydown", onDocumentKeyDown);
   document.addEventListener("click", onDocumentClick);
   window.addEventListener("hashchange", onHashChange);
   window.addEventListener("scroll", scheduleUpdate, { passive: true });
   window.addEventListener("resize", scheduleUpdate);
-
   resizeObserver = new ResizeObserver(scheduleUpdate);
   if (proseRef.value) resizeObserver.observe(proseRef.value);
   if (centerRef.value) resizeObserver.observe(centerRef.value);
@@ -284,14 +295,14 @@ watch(
   () => props.contentHtml,
   async () => {
     await nextTick();
-    mountProseEnhancements();
+    afterPageTransition(mountProseEnhancements);
   },
 );
 
 watch(
   () => route.hash,
   (nextHash) => {
-    if (!import.meta.client || suppressHashWatch || !nextHash) return;
+    if (suppressHashWatch || !nextHash) return;
     revealAndScrollHash(nextHash, true, true);
   },
 );
@@ -299,7 +310,6 @@ watch(
 watch(
   () => props.locale,
   () => {
-    if (!import.meta.client) return;
     if (props.hasMermaid) {
       document.body.dataset.diagramSource = t(props.locale, "diagramSource");
       document.body.dataset.diagramView = t(props.locale, "diagramView");
@@ -315,15 +325,13 @@ onBeforeUnmount(() => {
   disposeLightbox?.();
   resizeObserver?.disconnect();
   if (rafId) window.cancelAnimationFrame(rafId);
-  if (import.meta.client) {
-    rootRef.value?.removeEventListener("click", onRootClick);
-    document.removeEventListener("keydown", onDocumentKeyDown);
-    document.removeEventListener("click", onDocumentClick);
-    window.removeEventListener("hashchange", onHashChange);
-    window.removeEventListener("scroll", scheduleUpdate);
-    window.removeEventListener("resize", scheduleUpdate);
-    document.documentElement.style.setProperty("--toc-bar-height", "0px");
-  }
+  rootRef.value?.removeEventListener("click", onRootClick);
+  document.removeEventListener("keydown", onDocumentKeyDown);
+  document.removeEventListener("click", onDocumentClick);
+  window.removeEventListener("hashchange", onHashChange);
+  window.removeEventListener("scroll", scheduleUpdate);
+  window.removeEventListener("resize", scheduleUpdate);
+  document.documentElement.style.setProperty("--toc-bar-height", "0px");
 });
 </script>
 
@@ -335,7 +343,7 @@ onBeforeUnmount(() => {
       :style="{ '--reading-progress': String(readingProgress) }"
     >
       <span
-        class="block h-full origin-left bg-ink [transform:scaleX(var(--reading-progress,0))] transition-[transform,background-color] duration-160 ease-ink"
+        class="block h-full origin-left bg-ink [transform:scaleX(var(--reading-progress,0))] transition-[background-color] duration-160 ease-ink"
       />
     </div>
     <PublicColumns :has-toc="hasToc">

@@ -3,7 +3,7 @@ import { Heart } from "@lucide/vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import ArticleComments from "~/components/public/ArticleComments.vue";
-import { emitMotifBurst } from "~/components/public/motif/burst";
+import { animateLikePop, animateRollEnter, animateRollLeave } from "~/utils/motion";
 
 const props = defineProps<{
   messages: EngagementMessages;
@@ -26,7 +26,6 @@ const likes = ref(props.initialLikes);
 const count = ref(props.initialCount);
 const busy = ref(false);
 const failed = ref(false);
-const popping = ref(false);
 const heartRef = ref<HTMLElement | null>(null);
 
 watch(
@@ -38,10 +37,12 @@ watch(
   },
 );
 
-function celebrateLike() {
-  popping.value = true;
-  const rect = heartRef.value?.getBoundingClientRect();
-  if (rect) emitMotifBurst({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+function onRollEnter(el: Element, done: () => void) {
+  animateRollEnter(el, visitor.liked.value ? 1 : -1, done);
+}
+
+function onRollLeave(el: Element, done: () => void) {
+  animateRollLeave(el, visitor.liked.value ? 1 : -1, done);
 }
 
 async function toggleLike() {
@@ -58,7 +59,7 @@ async function toggleLike() {
     const result = (await res.json()) as { liked: boolean; likeCount: number };
     visitor.setLikedState(result.liked);
     likes.value = result.likeCount;
-    if (result.liked) celebrateLike();
+    if (result.liked && heartRef.value) animateLikePop(heartRef.value);
     emit("update:likeCount", result.likeCount);
   } catch {
     failed.value = true;
@@ -81,18 +82,12 @@ function handleApprovedComment() {
     <button
       v-if="targetKind === 'post'"
       type="button"
-      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9 [@media(pointer:coarse)]:min-h-11"
+      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9 [@media(pointer:coarse)]:min-h-11"
       :aria-pressed="visitor.liked.value"
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
     >
-      <span
-        ref="heartRef"
-        class="like-heart relative inline-flex shrink-0"
-        :data-popping="popping || undefined"
-        aria-hidden="true"
-        @animationend.self="popping = false"
-      >
+      <span ref="heartRef" class="inline-flex shrink-0" aria-hidden="true">
         <Heart
           :size="15"
           :class="[
@@ -104,10 +99,9 @@ function handleApprovedComment() {
       {{ visitor.liked.value ? messages.liked : messages.like }}
       <span
         class="ink-roll font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-        :style="{ '--roll-direction': visitor.liked.value ? 1 : -1 }"
         aria-hidden="true"
       >
-        <Transition name="ink-roll">
+        <Transition :css="false" @enter="onRollEnter" @leave="onRollLeave">
           <span :key="likes">{{ likes }}</span>
         </Transition>
       </span>

@@ -1,5 +1,6 @@
 import { type MaybeRefOrGetter, onMounted, onUnmounted, type Ref, toValue, watch } from "vue";
-import { prefersReducedMotion } from "~/utils/format";
+import { placeAt, springTo } from "~/utils/motion";
+import { afterPageTransition } from "~/utils/page-transition";
 
 interface InkRect {
   x: number;
@@ -48,14 +49,8 @@ export function useInkIndicator(
     }
     let mark = group.querySelector<HTMLElement>(":scope > .ink-track > .ink-marker");
 
-    if (!selected) {
-      if (mark) mark.hidden = true;
-      delete group.dataset.inkReady;
-      return;
-    }
-
-    const rect = measureWithin(selected, group);
-    if (!rect.w || !rect.h) {
+    const rect = selected && measureWithin(selected, group);
+    if (!rect?.w || !rect.h) {
       if (mark) mark.hidden = true;
       delete group.dataset.inkReady;
       return;
@@ -78,34 +73,28 @@ export function useInkIndicator(
       mark = document.createElement("span");
       mark.className = "ink-marker";
       mark.setAttribute("aria-hidden", "true");
+      mark.style.transform = transform;
       track.append(mark);
       group.append(track);
-      animate = false;
-    }
-    if (animate && !prefersReducedMotion()) {
-      mark.style.transform = transform;
+    } else if (animate) {
+      springTo(mark, transform);
     } else {
-      mark.style.transition = "none";
-      mark.style.transform = transform;
-      mark.getBoundingClientRect();
-      mark.style.transition = "";
+      placeAt(mark, transform);
     }
 
     group.dataset.inkReady = "";
     mark.hidden = false;
   };
 
-  const onResize = () => sync(false);
+  const onResize = () => afterPageTransition(() => sync(false));
 
   watch(
     groupRef,
     (group, _, onCleanup) => {
       if (!group) return;
-      if (typeof ResizeObserver === "function") {
-        observer = new ResizeObserver(onResize);
-        observer.observe(group);
-      }
-      sync(false);
+      observer = new ResizeObserver(onResize);
+      observer.observe(group);
+      onResize();
       window.addEventListener("resize", onResize);
       onCleanup(() => {
         window.removeEventListener("resize", onResize);
@@ -118,7 +107,7 @@ export function useInkIndicator(
 
   watch(
     () => toValue(activeKey),
-    () => sync(true),
+    () => afterPageTransition(() => sync(true)),
     { flush: "post" },
   );
   onMounted(() => void document.fonts?.ready.then(onResize));

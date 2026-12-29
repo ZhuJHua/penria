@@ -7,6 +7,7 @@ import { type EngagementMessages, t } from "#shared/i18n";
 import { interpolate } from "#shared/i18n/format";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
 import { useSiteStore } from "~/stores/site";
+import { prefersReducedMotion } from "~/utils/format";
 import {
   type FormFieldErrors,
   generateClientSubmissionId,
@@ -127,9 +128,8 @@ function focusForReply() {
   invalidateDraftSubmissionId();
   requestAnimationFrame(() => {
     bodyRef.value?.focus();
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     bodyRef.value?.scrollIntoView({
-      behavior: reduceMotion ? "auto" : "smooth",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "center",
     });
   });
@@ -166,10 +166,9 @@ async function handleSubmit() {
           : bodyRef.value;
     if (firstInvalid) {
       firstInvalid.focus({ preventScroll: true });
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       firstInvalid.scrollIntoView({
         block: "center",
-        behavior: reduceMotion ? "auto" : "smooth",
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
       });
     }
     return;
@@ -519,7 +518,7 @@ defineExpose({
           <button
             v-if="turnstileError || turnstileExpired"
             type="button"
-            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9 [@media(pointer:coarse)]:min-h-11"
+            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9 [@media(pointer:coarse)]:min-h-11"
             @click="retryTurnstile"
           >
             {{ props.messages.retry }}
@@ -566,7 +565,7 @@ defineExpose({
         <div v-if="submitFeedback.canRetryToken">
           <button
             type="button"
-            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata md:min-h-9"
+            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata md:min-h-9"
             :disabled="retryingToken || submitting"
             @click="handleRetryVisitorToken"
           >
@@ -578,7 +577,7 @@ defineExpose({
       <div>
         <button
           type="submit"
-          class="inline-flex min-h-11 w-full items-center justify-center gap-[7px] rounded-[2px] border border-ink bg-ink px-[18px] py-1.5 font-sans font-ui-semibold text-[14px] leading-[1.55] tracking-[0.02em] text-paper transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:border-secondary hover:enabled:bg-secondary active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata sm:min-h-10 sm:w-auto"
+          class="inline-flex min-h-11 w-full items-center justify-center gap-[7px] rounded-[2px] border border-ink bg-ink px-[18px] py-1.5 font-sans font-ui-semibold text-[14px] leading-[1.55] tracking-[0.02em] text-paper transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:enabled:border-secondary hover:enabled:bg-secondary active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata sm:min-h-10 sm:w-auto"
           :disabled="submitDisabled"
         >
           {{ submitting ? props.messages.letterSending : props.messages.letterSend }}

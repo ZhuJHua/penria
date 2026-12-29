@@ -6,7 +6,11 @@ import { detectTextLang, formatIsoDate, type Locale, t } from "#shared/i18n";
 import MotifPinIcon from "~/components/public/motif/MotifPinIcon.vue";
 import PostMetadata from "~/components/public/PostMetadata.vue";
 import { useSiteStore } from "~/stores/site";
-import { morphingPostSlug } from "~/utils/post-morph";
+import { isRectVisible } from "~/utils/content-entrance";
+import { animateEntrance } from "~/utils/motion";
+import { isPageTransitionActive } from "~/utils/page-transition";
+
+const MAX_STAGGER_ITEMS = 7;
 
 const props = defineProps<{
   posts: readonly PublicPostSummary[];
@@ -15,24 +19,29 @@ const props = defineProps<{
 }>();
 
 const { effectiveMotif } = storeToRefs(useSiteStore());
+const streamRef = ref<HTMLElement | null>(null);
 
-// Rise on first load and pagination; page transitions already animate in-app entries.
-const rising = ref(import.meta.server || useNuxtApp().isHydrating === true);
 watch(
   () => props.posts,
-  () => {
-    rising.value = true;
+  async () => {
+    if (isPageTransitionActive()) return;
+    await nextTick();
+    const root = streamRef.value;
+    if (!root) return;
+    const articles = [...root.querySelectorAll<HTMLElement>(":scope > article")]
+      .slice(0, MAX_STAGGER_ITEMS)
+      .filter((el) => isRectVisible(el.getBoundingClientRect()));
+    animateEntrance(articles, { staggerMs: 25 });
   },
 );
 </script>
 
 <template>
   <p v-if="posts.length === 0" class="py-5 text-metadata">{{ t(locale, "homeEmpty") }}</p>
-  <div v-else :class="['divide-y divide-hairline', rising && 'ink-rise']">
+  <div v-else ref="streamRef" class="divide-y divide-hairline">
     <article
-      v-for="(post, index) in posts"
+      v-for="post in posts"
       :key="post.id"
-      :style="{ '--rise-index': Math.min(index, 6) }"
       class="py-6 transition-[border-color] duration-180 ease-out first:pt-0 md:py-7 md:first:pt-0"
     >
       <p
@@ -49,10 +58,12 @@ watch(
           detectTextLang(post.title, locale) === 'en'
             ? 'tracking-normal md:text-[26px] md:tracking-[-0.015em] [text-wrap:pretty]'
             : 'tracking-normal md:text-[25px]',
-          morphingPostSlug === post.slug && 'vt-post-title',
         ]"
       >
-        <NuxtLink :to="`/posts/${encodeURIComponent(post.slug)}`">
+        <NuxtLink
+          class="block transition-opacity duration-120 active:opacity-65"
+          :to="`/posts/${encodeURIComponent(post.slug)}`"
+        >
           <span
             v-if="post.passwordProtected"
             class="mr-2 inline-flex align-baseline text-metadata"

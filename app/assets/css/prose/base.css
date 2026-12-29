@@ -88,6 +88,22 @@
     margin-block-start: 0;
   }
 
+  /* Lit by flashJumpMark after a jump from the table of contents or a permalink. */
+  .penria-prose :is(h2, h3, h4)[id] {
+    position: relative;
+  }
+
+  .penria-prose :is(h2, h3, h4)[id]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.3em;
+    inset-inline-start: -12px;
+    inline-size: 2px;
+    background: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .penria-prose .heading-anchor {
     margin-inline-start: 0.45em;
     color: var(--metadata);

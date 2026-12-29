@@ -11,12 +11,13 @@ import PublicColumns from "~/components/public/PublicColumns.vue";
 import UnlockCard from "~/components/public/UnlockCard.vue";
 import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
-import { morphingPostSlug } from "~/utils/post-morph";
+import { playContentEntrance } from "~/utils/content-entrance";
+import { beginPageTransition, endPageTransition } from "~/utils/page-transition";
 import { postRequest } from "~/utils/public-request";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 import { recordArticleView } from "~/utils/visitor";
 
-definePageMeta({ layout: "public", viewTransition: true });
+definePageMeta({ layout: "public" });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
@@ -132,7 +133,15 @@ usePublicHead(() => {
 });
 
 async function handleUnlocked() {
+  const token = beginPageTransition();
   await refresh();
+  await nextTick();
+  if (readable.value) {
+    // The on-screen keyboard may have scrolled the unlock card.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    await playContentEntrance().finished;
+  }
+  endPageTransition(token);
 }
 </script>
 
@@ -168,11 +177,10 @@ async function handleUnlocked() {
         <h1
           :lang="detectTextLang(articleTitle, locale)"
           :class="[
-            'penria-post-title mb-3 w-fit font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
+            'mb-3 w-fit font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
             detectTextLang(articleTitle, locale) === 'en'
               ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
               : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-            morphingPostSlug === slug && 'vt-post-title',
           ]"
         >
           {{ articleTitle }}

@@ -4,7 +4,7 @@ import { t } from "#shared/i18n";
 import { useSiteStore } from "~/stores/site";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 
-definePageMeta({ layout: "public", publicRail: "sidebar", viewTransition: true });
+definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const { locale, baseUrl } = storeToRefs(useSiteStore());
 
@@ -74,7 +74,7 @@ function handleCopy(event: MouseEvent, url: string) {
         <button
           ref="copyButtonRefs"
           type="button"
-          class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
+          class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
           @click="handleCopy($event, feed.url)"
         >
           {{ t(locale, "feedCopyUrl") }}

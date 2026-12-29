@@ -1,79 +1,78 @@
+import { playContentEntrance } from "~/utils/content-entrance";
 import { prefersReducedMotion } from "~/utils/format";
-import { morphingPostSlug, resolveMorphingPostSlug } from "~/utils/post-morph";
+import type { MotionHandle } from "~/utils/motion";
+import { beginPageTransition, endPageTransition } from "~/utils/page-transition";
 
-/** The browser freezes the page while a transition waits for data, so slow loads skip the animation. */
-const MAX_FROZEN_MS = 400;
+const SAFETY_IDLE_MS = 650;
 
-/** Whether the post title is inside the viewport once the page is scrolled to `scrollTop`. */
-function isPostTitleVisible(slug: string, scrollTop: number): boolean {
-  const title = document.querySelector(
-    `.penria-post-title, #main a[href="/posts/${encodeURIComponent(slug)}"]`,
-  );
-  if (!title) return false;
-  const { top, bottom } = title.getBoundingClientRect();
-  const offset = window.scrollY - scrollTop;
-  return bottom + offset > 0 && top + offset < window.innerHeight;
+/** Ends by itself should the page or its animations never finish. */
+function beginBoundedTransition(): number {
+  const token = beginPageTransition();
+  setTimeout(() => endPageTransition(token), SAFETY_IDLE_MS);
+  return token;
 }
 
 export default defineNuxtPlugin({
-  // Runs before Nuxt's own page:finish hook, which lets the browser capture the new page.
   enforce: "pre",
-  // Its guard must see whether navigation-data found the navigation superseded.
-  dependsOn: ["navigation-data"],
   setup(nuxtApp) {
-    if (!document.startViewTransition) return;
-
-    let skipTimer: ReturnType<typeof setTimeout> | undefined;
-    let active: ViewTransition | undefined;
-
-    // The router keeps its saved scroll positions private, so track them per history entry.
-    const scrollTops = new Map<number, number>();
-    const historyPosition = (): number => window.history.state?.position ?? 0;
-    let position = historyPosition();
-    let landingScrollTop = 0;
-
     const router = useRouter();
-    router.beforeResolve(async (to, from) => {
-      // A superseded navigation must not disturb the one replacing it.
-      if (to.meta.viewTransition === false) return;
-      // Only back/forward has already moved the history entry by now; other navigations land at the top.
-      const target = historyPosition();
-      landingScrollTop = target === position ? 0 : (scrollTops.get(target) ?? 0);
-      scrollTops.set(position, window.scrollY);
+    let landingScrollTop = 0;
+    let hasUAVisualTransition = false;
+    let mounting: number | null = null;
+    let running: MotionHandle | null = null;
 
-      active = undefined;
-      const slug = prefersReducedMotion() ? null : resolveMorphingPostSlug(to, from);
-      morphingPostSlug.value = slug && isPostTitleVisible(slug, window.scrollY) ? slug : null;
-      await nextTick();
-    });
-    router.afterEach(() => {
-      position = historyPosition();
-      // Nuxt starts view transitions in beforeResolve; if none began (e.g. UA swipe-back or cancelled nav), release now.
-      if (!active) morphingPostSlug.value = null;
-    });
+    // Captured, to run ahead of the router's own listener.
+    window.addEventListener(
+      "popstate",
+      (event) => {
+        hasUAVisualTransition = event.hasUAVisualTransition;
+      },
+      { capture: true },
+    );
 
-    nuxtApp.hook("page:view-transition:start", (transition) => {
-      clearTimeout(skipTimer);
-      skipTimer = setTimeout(() => transition.skipTransition(), MAX_FROZEN_MS);
-      active = transition;
-      void transition.finished
-        .catch(() => {})
-        .finally(() => {
-          if (active === transition) {
-            active = undefined;
-            morphingPostSlug.value = null;
-          }
-        });
+    // The router restores this position a frame too late, so note it and land there in time.
+    nuxtApp.hook("app:mounted", () => {
+      const { scrollBehavior } = router.options;
+      router.options.scrollBehavior = (to, from, savedPosition) => {
+        landingScrollTop = savedPosition?.top ?? 0;
+        return scrollBehavior?.(to, from, savedPosition) ?? false;
+      };
     });
 
-    nuxtApp.hook("page:finish", async () => {
-      clearTimeout(skipTimer);
-      const slug = morphingPostSlug.value;
-      // Scroll is restored only after the capture, so judge visibility from where it will land.
-      if (slug && !isPostTitleVisible(slug, landingScrollTop)) {
-        morphingPostSlug.value = null;
-        await nextTick();
+    // Runs once the navigation is certain, but before the new page renders.
+    router.afterEach((to, from, failure) => {
+      const animatedByBrowser = hasUAVisualTransition;
+      hasUAVisualTransition = false;
+      if (failure) return;
+
+      running?.cancel();
+      running = null;
+      if (mounting !== null) endPageTransition(mounting);
+      mounting = null;
+
+      if (
+        to.path !== from.path &&
+        to.meta.layout === "public" &&
+        from.meta.layout === "public" &&
+        !to.hash &&
+        !animatedByBrowser &&
+        !prefersReducedMotion()
+      ) {
+        mounting = beginBoundedTransition();
       }
+    });
+
+    nuxtApp.hook("page:finish", () => {
+      if (mounting === null) return;
+      mounting = null;
+
+      // Scroll before picking the visible blocks, and before the first paint.
+      window.scrollTo({ top: landingScrollTop, left: 0, behavior: "instant" });
+
+      // Mounting may have used up most of the first allowance, so the animation gets its own.
+      const token = beginBoundedTransition();
+      running = playContentEntrance();
+      void running.finished.then(() => endPageTransition(token));
     });
   },
 });

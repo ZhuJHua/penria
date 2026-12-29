@@ -97,7 +97,6 @@
   --ink-fast: 160ms;
   --ink-theme: 180ms;
   --ink-page: 180ms;
-  --ink-slide: 180ms;
 
   /* Stacking layers (modals, drawers, lightbox, and popover toasts use the browser top layer). */
   --z-ambient: 10;

@@ -9,7 +9,7 @@ import { useSiteStore } from "~/stores/site";
 import { pageRequest } from "~/utils/public-request";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 
-definePageMeta({ layout: "public", viewTransition: true });
+definePageMeta({ layout: "public" });
 
 const route = useRoute();
 const { site, locale, effectiveMotif } = storeToRefs(useSiteStore());
