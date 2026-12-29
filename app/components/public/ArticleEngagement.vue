@@ -59,7 +59,7 @@ async function toggleLike() {
     const result = (await res.json()) as { liked: boolean; likeCount: number };
     visitor.setLikedState(result.liked);
     likes.value = result.likeCount;
-    if (result.liked) if (heartRef.value) animateLikePop(heartRef.value);
+    if (result.liked && heartRef.value) animateLikePop(heartRef.value);
     emit("update:likeCount", result.likeCount);
   } catch {
     failed.value = true;

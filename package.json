@@ -39,7 +39,6 @@
     "@tiptap/static-renderer": "^3.35.3",
     "@tiptap/vue-3": "^3.35.3",
     "@vue/devtools-api": "^8.2.1",
-    "animejs": "^5.1.0",
     "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
