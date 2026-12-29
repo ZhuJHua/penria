@@ -2,6 +2,21 @@
 
 All notable changes to Penria are documented in this file.
 
+## [0.4.2] - 2026-12-29
+
+### Performance
+
+- **ui**: Replace view transitions with lightweight native motion ([#26](https://github.com/ZhuJHua/penria/pull/26))
+
+### Refactor
+
+- **fonts**: [**breaking**] Remove custom font uploads and slim Docker image on Alpine ([#27](https://github.com/ZhuJHua/penria/pull/27))
+
+### Upgrade Notes
+
+- **Custom font uploads removed ([#27](https://github.com/ZhuJHua/penria/pull/27))**: Server-side font file uploads and `cn-font-split` subsetting have been removed while manual CSS `font-family` configuration is preserved. Previously uploaded font slots fall back automatically to system defaults on read (no database migration needed), and any existing `/data/fonts` directory is harmlessly ignored and can be deleted manually.
+- **Alpine Docker runtime ([#27](https://github.com/ZhuJHua/penria/pull/27))**: The production image now runs on `alpine:3.23` (`musl`, omitting `npm`/`yarn`/`corepack`), reducing compressed image size by ~29%.
+
 ## [0.4.1] - 2026-12-28
 
 ### Performance
