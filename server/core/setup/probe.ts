@@ -355,25 +355,36 @@ export async function inspectPostgresDatabase(
         return { ok: false, status: "foreign_or_incompatible", latencyMs: elapsed() };
       }
 
-      const [userRes, postRes, titleRes] = await Promise.all([
-        runtimeClient.query<{ total: number; admins: number; two_factors: number }>(
-          "SELECT count(*)::int AS total, count(*) FILTER (WHERE role = 'admin')::int AS admins, count(*) FILTER (WHERE two_factor_enabled = true)::int AS two_factors FROM users",
-        ),
-        runtimeClient.query<{ total: number }>(
-          "SELECT count(*)::int AS total FROM posts WHERE status <> 'deleted'",
-        ),
-        runtimeClient.query<{ value_json: unknown }>(
-          "SELECT value_json FROM site_settings WHERE key = 'title' LIMIT 1",
-        ),
-      ]);
+      const summaryRes = await runtimeClient.query<{
+        total: number;
+        admins: number;
+        two_factors: number;
+        post_count: number;
+        title_json: unknown;
+      }>(
+        `SELECT
+          u.total,
+          u.admins,
+          u.two_factors,
+          (SELECT count(*)::int FROM posts WHERE status <> 'deleted') AS post_count,
+          (SELECT value_json FROM site_settings WHERE key = 'title' LIMIT 1) AS title_json
+        FROM (
+          SELECT
+            count(*)::int AS total,
+            count(*) FILTER (WHERE role = 'admin')::int AS admins,
+            count(*) FILTER (WHERE two_factor_enabled = true)::int AS two_factors
+          FROM users
+        ) u`,
+      );
+      const summary = summaryRes.rows[0];
 
       return classifyExistingPenriaSite({
-        userCount: Number(userRes.rows[0]?.total ?? 0),
-        adminCount: Number(userRes.rows[0]?.admins ?? 0),
-        postCount: Number(postRes.rows[0]?.total ?? 0),
-        title: parseSiteTitle(titleRes.rows[0]?.value_json),
+        userCount: Number(summary?.total ?? 0),
+        adminCount: Number(summary?.admins ?? 0),
+        postCount: Number(summary?.post_count ?? 0),
+        title: parseSiteTitle(summary?.title_json),
         pendingMigrations: mig.pendingMigrations,
-        hasTwoFactor: Number(userRes.rows[0]?.two_factors ?? 0) > 0,
+        hasTwoFactor: Number(summary?.two_factors ?? 0) > 0,
         latencyMs: elapsed(),
       });
     };
