@@ -32,7 +32,6 @@ import {
   taxonomySlugSchema,
   unlockPostSchema,
   updateCategorySchema,
-  updateFontWeightsSchema,
   updateMomentSchema,
   updatePostDraftSchema,
   updateSiteSettingsSchema,
@@ -382,14 +381,6 @@ test("validates category tree, tag editing, and custom font contracts", () => {
   expect(fontSlotSchema.parse("reading")).toBe("reading");
   expect(fontSlotSchema.parse("ui")).toBe("ui");
   expect(customFontsSettingsSchema.parse({})).toEqual({ reading: null, ui: null });
-  expect(
-    updateFontWeightsSchema.parse({
-      weights: { light: 250, regular: 330, medium: 380, semibold: 520, bold: 630 },
-    }),
-  ).toMatchObject({ weights: { regular: 330 } });
-  expect(updateFontWeightsSchema.parse({ resetToDefaults: true })).toEqual({
-    resetToDefaults: true,
-  });
   expect(
     publishPostSchema.parse({
       publishedAt: "2027-01-01T00:00:00.000Z",

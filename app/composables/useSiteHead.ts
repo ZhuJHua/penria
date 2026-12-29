@@ -1,7 +1,7 @@
 import { storeToRefs } from "pinia";
 import { type MaybeRefOrGetter, toValue } from "vue";
 import { t } from "#shared/i18n";
-import { buildFontCssVars, getFontStylesheetLinks } from "#shared/lib/fonts";
+import { buildFontCssVars } from "#shared/lib/fonts";
 import { buildMotifCssVars } from "#shared/lib/motif";
 import { useSiteStore } from "~/stores/site";
 
@@ -77,15 +77,8 @@ export function useSiteHead(options: SiteHeadOptions = {}) {
 
     const link: Array<
       | { key: string; rel: "icon"; href: string; type?: string }
-      | { key: string; rel: "stylesheet"; href: string; "data-penria-font-slot": string }
       | { key: string; rel: "alternate"; type: string; title: string; href: string }
-    > = [
-      { key: "favicon", rel: "icon", href: favicon, type: isSvg ? "image/svg+xml" : undefined },
-      ...getFontStylesheetLinks(s.fonts).map((item) => ({
-        key: `penria-font-${item["data-penria-font-slot"]}`,
-        ...item,
-      })),
-    ];
+    > = [{ key: "favicon", rel: "icon", href: favicon, type: isSvg ? "image/svg+xml" : undefined }];
 
     if (isPublic && !setupRequired.value) {
       link.push(

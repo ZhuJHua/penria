@@ -42,7 +42,6 @@
     "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "cn-font-split": "^8.0.0",
     "drizzle-orm": "1.0.0-rc.6",
     "katex": "^0.19.2",
     "mermaid": "^12.4.1",

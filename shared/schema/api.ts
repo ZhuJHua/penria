@@ -1,4 +1,4 @@
-import { fontWeightMapSchema, meilisearchUrlSchema, sslModeSchema } from "./config";
+import { meilisearchUrlSchema, sslModeSchema } from "./config";
 import { validateTiptapDoc } from "./tiptap";
 import { z } from "./zod";
 
@@ -171,12 +171,6 @@ export const updateTagSchema = z.strictObject({
   slug: taxonomySlugSchema.optional(),
 });
 export type UpdateTagInput = z.infer<typeof updateTagSchema>;
-const expectedBundleId = z.string().min(1).optional();
-export const updateFontWeightsSchema = z.union([
-  z.strictObject({ resetToDefaults: z.literal(true), expectedBundleId }),
-  z.strictObject({ weights: fontWeightMapSchema, expectedBundleId }),
-]);
-export type UpdateFontWeightsInput = z.infer<typeof updateFontWeightsSchema>;
 
 const optionalEmail = z
   .string()
