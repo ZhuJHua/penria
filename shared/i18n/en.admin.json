@@ -412,7 +412,7 @@
   "settingsRssFull": "Include full text in RSS",
   "settingsFavicon": "Favicon URL",
   "settingsSaveProfile": "Save profile",
-  "fontsIntro": "Specify a custom CSS font-family name or stack (such as installed system fonts) for reading and interface text, or leave blank to use system defaults.",
+  "fontsIntro": "Specify a custom CSS font-family name or stack (such as installed system fonts) for reading and interface text. System defaults apply when none is set.",
   "fontsRoleLabel": "Font role",
   "fontsSlotReading": "Reading font",
   "fontsSlotUi": "Interface font",

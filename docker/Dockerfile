@@ -1,4 +1,4 @@
-FROM node:24.15-alpine AS builder
+FROM node:24.15-alpine3.23 AS builder
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.31.0 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -16,7 +16,7 @@ RUN set -eu; \
   find .output/server/node_modules -type f \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.map' \) -delete; \
   (cd .output/server && node --input-type=module -e "import sharp from 'sharp'; import { createCssVariablesTheme, createHighlighterCore } from 'shiki/core'; import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'; import { bundledLanguages } from 'shiki/langs'; await sharp({ create: { width: 2, height: 2, channels: 3, background: '#fff' } }).webp().toBuffer(); const h = await createHighlighterCore({ themes: [createCssVariablesTheme({ name: 't', variablePrefix: '--shiki-' })], langs: [(await bundledLanguages.ts()).default], engine: createJavaScriptRegexEngine({ forgiving: true }) }); if (!h.codeToHtml('const x = 1;', { lang: 'ts', theme: 't' }).includes('--shiki-')) throw new Error('shiki smoke failed');")
 
-# Match node:24.15-alpine's Alpine 3.23 release for libstdc++ ABI parity while omitting npm/yarn/corepack.
+# Keep in step with the builder's Alpine release for libstdc++ ABI parity while omitting npm/yarn/corepack.
 FROM alpine:3.23 AS runner
 WORKDIR /app
 RUN apk add --no-cache libstdc++ \

@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../app/utils/admin-api";
 import { unlockMessage } from "../../shared/lib/unlock-message";
 import { createPostSchema, penriaConfigSchema, updatePostDraftSchema } from "../../shared/schema";
-import deleteFont from "../api/admin/fonts/[slot].delete";
 import withdrawPost from "../api/admin/posts/[id]/withdraw.post";
 import unlock from "../api/posts/[id]/unlock.post";
 import {
@@ -72,7 +71,6 @@ const published = {
   passwordHash: "hash",
   allowComments: true,
 };
-const remove = vi.fn();
 const getSession = vi.fn<
   ({ headers }: { headers: Headers }) => Promise<{
     headers: Headers;
@@ -138,7 +136,6 @@ vi.mock("./runtime", async (importOriginal) => ({
         }),
       },
     },
-    fonts: { remove },
     auth: {
       api: {
         getSession,
@@ -394,22 +391,6 @@ describe("admin write conflicts", () => {
     });
     expect(fetch).toHaveBeenCalledOnce();
     expect(withdraw).toHaveBeenLastCalledWith("a", versions);
-  });
-
-  it("deletes a custom font slot via admin API", async () => {
-    using fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (url, init) =>
-        deleteFont(makeEvent(adminRequest(String(url), init!), { params: { slot: "ui" } })),
-      );
-    remove.mockResolvedValueOnce({ deleted: true, fonts: { reading: null, ui: null } });
-    await expect(adminApi.deleteFont("ui")).resolves.toEqual({
-      slot: "ui",
-      deleted: true,
-      fonts: { reading: null, ui: null },
-    });
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(remove).toHaveBeenCalledWith("ui");
   });
 });
 

@@ -174,7 +174,6 @@ export const manualFontSlotConfigSchema = z.strictObject({
 });
 export type ManualFontSlotConfig = z.infer<typeof manualFontSlotConfigSchema>;
 
-// Retired uploaded-font slot objects gracefully fall back to null on read while preserving manual slots.
 const storedFontSlotSchema = manualFontSlotConfigSchema.nullable().catch(null);
 
 export const customFontsSettingsSchema = z.strictObject({

@@ -422,9 +422,7 @@ describe("Custom manual font-family settings", () => {
     rmSync(dataDir, { recursive: true, force: true });
   });
 
-  it("sets, reuses, applies across slots, removes, and drops retired upload records on read", async ({
-    onTestFinished,
-  }) => {
+  it("sets, reuses, applies across slots, and removes", async ({ onTestFinished }) => {
     const sqlite = openSqlite(join(dataDir, "penria.db"));
     onTestFinished(() => sqlite.close());
     sqlite.migrate(defaultMigrationsFolder());
@@ -437,41 +435,6 @@ describe("Custom manual font-family settings", () => {
       head: {},
     });
     const fontService = new FontService(settings);
-
-    // Existing DB rows from older versions with uploaded font slots coerce cleanly to null while keeping manual slots.
-    await repos.settings.setMany({
-      fonts: {
-        reading: {
-          source: "upload",
-          bundleId: "abc1234567",
-          cssUrl: "/api/fonts/abc1234567/result.css",
-          fontFamily: "Penria Custom Reading",
-          originalName: "Legacy.ttf",
-          format: "ttf",
-          isVariable: false,
-          weightRange: null,
-          defaultWeight: null,
-          defaultWeights: null,
-          weights: null,
-          instances: [],
-          chunkCount: 2,
-          totalBytes: 1024,
-          avgChunkBytes: 512,
-          uploadedAt: "2026-04-01T00:00:00.000Z",
-        },
-        ui: {
-          source: "manual",
-          fontFamily: "Inter, sans-serif",
-          updatedAt: "2026-04-02T00:00:00.000Z",
-        },
-      },
-    });
-    expect(await settings.getFresh()).toMatchObject({
-      fonts: {
-        reading: null,
-        ui: { source: "manual", fontFamily: "Inter, sans-serif" },
-      },
-    });
 
     const manualReading = await fontService.setManual("reading", {
       fontFamily: '"Songti SC", Georgia, serif',

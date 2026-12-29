@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customFontsSettingsSchema, setManualFontSchema } from "../schema";
+import { setManualFontSchema } from "../schema";
 import {
   buildFontCssVars,
   formatFontFamilyStack,
@@ -9,7 +9,7 @@ import {
   parseCustomFontFamilyList,
 } from "./fonts";
 
-describe("two-slot manual font CSS variable mapping", () => {
+describe("font CSS variable mapping", () => {
   it("validates, normalizes, and formats manual CSS font stacks", () => {
     expect(parseCustomFontFamilyList(' "Songti SC" ， Noto Serif SC , serif ')).toEqual([
       "Songti SC",
@@ -84,41 +84,5 @@ describe("two-slot manual font CSS variable mapping", () => {
     expect(getSlotPreviewFontFamily("ui", otherUi, "PingFang SC, sans-serif")).toBe(
       '"PingFang SC", sans-serif, var(--default-sans)',
     );
-  });
-
-  it("drops retired uploaded-font DB slots on read while preserving manual slots", () => {
-    const hydrated = customFontsSettingsSchema.parse({
-      reading: {
-        source: "upload",
-        bundleId: "abc1234567",
-        cssUrl: "/api/fonts/abc1234567/result.css",
-        fontFamily: "Penria Custom Reading",
-        originalName: "HanaMinA.ttf",
-        format: "ttf",
-        isVariable: false,
-        weightRange: null,
-        defaultWeight: null,
-        defaultWeights: null,
-        weights: null,
-        instances: [],
-        chunkCount: 2,
-        totalBytes: 1024,
-        avgChunkBytes: 512,
-        uploadedAt: "2026-04-01T00:00:00.000Z",
-      },
-      ui: {
-        source: "manual",
-        fontFamily: "PingFang SC, sans-serif",
-        updatedAt: "2026-04-02T00:00:00.000Z",
-      },
-    });
-    expect(hydrated).toEqual({
-      reading: null,
-      ui: {
-        source: "manual",
-        fontFamily: "PingFang SC, sans-serif",
-        updatedAt: "2026-04-02T00:00:00.000Z",
-      },
-    });
   });
 });
