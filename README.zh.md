@@ -37,7 +37,7 @@
 - **写作与编辑**：富文本与 Markdown 编辑，支持已发布文章独立草稿、定时发布、媒体库与常用富内容块。
 - **文章、随记与页面**：长文支持多级分类与标签，内置轻量随记、独立页面、评论点赞，以及 RSS、Atom 与 Sitemap。
 - **权限与安全**：支持公开、仅链接可见、私密与密码保护文章，提供 TOTP 两步验证、Passkey 与可选 Turnstile 评论防护。
-- **外观与字体**：浅色与深色模式、中英双语界面、代码配色主题、节庆氛围主题，以及自动分片的自定义字体。
+- **外观与字体**：浅色与深色模式、中英双语界面、代码配色主题、节庆氛围主题，以及自定义 CSS / 系统字体名称。
 - **零依赖部署**：单 `/data` 目录即可基于内置 SQLite 与 MiniSearch 运行，需要时可接入 PostgreSQL 与 Meilisearch。
 
 ## 快速开始
@@ -61,7 +61,7 @@ docker compose -f docker/docker-compose.yml exec penria cat /data/.setup-token
 | 环境变量                  | 说明                                                                   | 默认值                          |
 | ------------------------- | ---------------------------------------------------------------------- | ------------------------------- |
 | `PENRIA_BASE_URL`         | 站点对外访问地址（如 `https://example.com`）                           | `http://localhost:3000`         |
-| `PENRIA_DATA_DIR`         | 数据库、媒体、字体与配置持久化目录                                     | `./data`（Docker 中为 `/data`） |
+| `PENRIA_DATA_DIR`         | 数据库、媒体与配置持久化目录                                           | `./data`（Docker 中为 `/data`） |
 | `PENRIA_TRUST_PROXY`      | 是否信任反向代理传递的协议与客户端 IP 请求头                           | `false`                         |
 | `PENRIA_CLIENT_IP_HEADER` | 客户端 IP 请求头：`x-forwarded-for` / `cf-connecting-ip` / `x-real-ip` | `x-forwarded-for`               |
 | `PENRIA_DATABASE_URL`     | PostgreSQL 连接串（配置后自动切换为 PG 驱动）                          | 内置 SQLite（`penria.db`）      |

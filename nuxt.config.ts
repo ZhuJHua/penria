@@ -13,6 +13,10 @@ export default defineNuxtConfig({
   modules: ["@pinia/nuxt"],
   devtools: { enabled: false },
   telemetry: false,
+  sourcemap: {
+    server: false,
+    client: false,
+  },
   features: {
     inlineStyles: false,
   },
@@ -51,15 +55,9 @@ export default defineNuxtConfig({
   },
   nitro: {
     compressPublicAssets: { gzip: true, brotli: true },
-    traceDeps: ["sharp", "cn-font-split", "koffi", "pg", "shiki"],
+    traceDeps: ["sharp", "pg", "shiki"],
     rolldownConfig: {
-      external: [
-        /^sharp(?:\/|$)/,
-        /^cn-font-split(?:\/|$)/,
-        /^koffi(?:\/|$)/,
-        /^pg(?:\/|$)/,
-        /^shiki(?:\/|$)/,
-      ],
+      external: [/^sharp(?:\/|$)/, /^pg(?:\/|$)/, /^shiki(?:\/|$)/],
     },
   },
   typescript: {

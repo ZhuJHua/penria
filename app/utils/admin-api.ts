@@ -22,7 +22,6 @@ import type {
   CreatePageInput,
   CreatePostInput,
   CreateTagInput,
-  CustomFontSlotConfig,
   CustomFontsSettings,
   DiscardDraftInput,
   FontSlot,
@@ -38,13 +37,11 @@ import type {
   SetupTestConnectionResponse,
   TiptapDoc,
   UpdateCategoryInput,
-  UpdateFontWeightsInput,
   UpdateMomentInput,
   UpdatePageInput,
   UpdatePostDraftInput,
   UpdateSiteSettingsInput,
   UpdateTagInput,
-  UploadedFontSlotConfig,
   WithdrawPostInput,
 } from "#shared/schema";
 
@@ -330,20 +327,6 @@ export const adminApi = {
       body: JSON.stringify(patch),
     }),
 
-  uploadFont: (slot: FontSlot, file: File, options?: { applyToBoth?: boolean }) => {
-    const form = new FormData();
-    form.append("file", file);
-    const qs = options?.applyToBoth ? "?applyToBoth=1" : "";
-    return requestJson<{
-      slot: FontSlot;
-      font: UploadedFontSlotConfig;
-      fonts: CustomFontsSettings;
-    }>(`/api/admin/fonts/${slot}${qs}`, {
-      method: "POST",
-      body: form,
-    });
-  },
-
   setManualFont: (slot: FontSlot, body: SetManualFontInput) =>
     requestJson<{
       slot: FontSlot;
@@ -354,40 +337,24 @@ export const adminApi = {
       body: JSON.stringify(body),
     }),
 
-  reuseFont: (slot: FontSlot, sourceSlot: FontSlot, expectedBundleId?: string) =>
+  reuseFont: (slot: FontSlot, sourceSlot: FontSlot) =>
     requestJson<{
       slot: FontSlot;
-      font: CustomFontSlotConfig;
+      font: ManualFontSlotConfig;
       fonts: CustomFontsSettings;
     }>(`/api/admin/fonts/${slot}/reuse`, {
       method: "POST",
-      body: JSON.stringify({
-        sourceSlot,
-        ...(expectedBundleId === undefined ? {} : { expectedBundleId }),
-      }),
+      body: JSON.stringify({ sourceSlot }),
     }),
 
-  updateFontWeights: (slot: FontSlot, body: UpdateFontWeightsInput) =>
-    requestJson<{
-      slot: FontSlot;
-      font: UploadedFontSlotConfig;
-      fonts: CustomFontsSettings;
-    }>(`/api/admin/fonts/${slot}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    }),
-
-  deleteFont: (slot: FontSlot, expectedBundleId?: string) =>
+  deleteFont: (slot: FontSlot) =>
     requestJson<{
       slot: FontSlot;
       deleted: true;
       fonts: CustomFontsSettings;
-    }>(
-      `/api/admin/fonts/${slot}${expectedBundleId === undefined ? "" : `?expectedBundleId=${encodeURIComponent(expectedBundleId)}`}`,
-      {
-        method: "DELETE",
-      },
-    ),
+    }>(`/api/admin/fonts/${slot}`, {
+      method: "DELETE",
+    }),
 
   getSecurityOverview: () => requestJson<AdminSecurityOverview>("/api/admin/account/security"),
 

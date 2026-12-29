@@ -1,9 +1,4 @@
-import {
-  buildFontCssVars,
-  FONT_SLOT_META,
-  FONT_WEIGHT_KEYS,
-  getFontStylesheetLinks,
-} from "#shared/lib/fonts";
+import { buildFontCssVars, FONT_SLOT_META } from "#shared/lib/fonts";
 import {
   DARK_MEDIA_QUERY,
   type ResolvedTheme,
@@ -37,36 +32,7 @@ export function applyFontsToDocument(fonts: CustomFontsSettings | null | undefin
   const root = document.documentElement;
 
   for (const slot of ["reading", "ui"] as const) {
-    const { cssSlot } = FONT_SLOT_META[slot];
-    root.style.removeProperty(`--custom-${cssSlot}`);
-    for (const key of FONT_WEIGHT_KEYS) {
-      root.style.removeProperty(`--${cssSlot}-weight-${key}`);
-    }
-  }
-
-  const desiredBySlot = new Map(
-    getFontStylesheetLinks(fonts).map((item) => [item["data-penria-font-slot"], item.href]),
-  );
-
-  for (const slot of ["reading", "ui"] as const) {
-    const href = desiredBySlot.get(slot);
-    const selector = `link[data-penria-font-slot="${slot}"]`;
-    const existingLinks = [...document.head.querySelectorAll<HTMLLinkElement>(selector)];
-    if (!href) {
-      for (const link of existingLinks) link.remove();
-    } else if (existingLinks.length > 0) {
-      const [primary, ...duplicates] = existingLinks;
-      for (const dup of duplicates) dup.remove();
-      if (primary!.getAttribute("href") !== href) {
-        primary!.setAttribute("href", href);
-      }
-    } else {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = href;
-      link.dataset.penriaFontSlot = slot;
-      document.head.append(link);
-    }
+    root.style.removeProperty(`--custom-${FONT_SLOT_META[slot].cssSlot}`);
   }
 
   for (const [prop, value] of Object.entries(buildFontCssVars(fonts))) {

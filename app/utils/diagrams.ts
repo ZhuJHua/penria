@@ -7,6 +7,7 @@ export interface DiagramEnhanceOptions {
 const MERMAID_SELECTOR = 'figure[data-code-block][data-language="mermaid"]';
 
 export function enhanceDiagrams(root: HTMLElement, options?: DiagramEnhanceOptions) {
+  if (import.meta.server) return;
   const figures = [...root.querySelectorAll<HTMLElement>(MERMAID_SELECTOR)];
   if (figures.length === 0) return;
 

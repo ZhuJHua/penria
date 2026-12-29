@@ -157,21 +157,6 @@ export const updateSiteHeadSchema = z.strictObject({
 export const fontSlotSchema = z.enum(["reading", "ui"]);
 export type FontSlot = z.infer<typeof fontSlotSchema>;
 
-export const fontWeightMapSchema = z.strictObject({
-  light: z.int().min(1).max(1000),
-  regular: z.int().min(1).max(1000),
-  medium: z.int().min(1).max(1000),
-  semibold: z.int().min(1).max(1000),
-  bold: z.int().min(1).max(1000),
-});
-export type FontWeightMap = z.infer<typeof fontWeightMapSchema>;
-
-export const fontNamedInstanceSchema = z.strictObject({
-  name: z.string(),
-  weight: z.int().min(1).max(1000),
-});
-export type FontNamedInstance = z.infer<typeof fontNamedInstanceSchema>;
-
 const manualFontFamilySchema = z
   .string()
   .trim()
@@ -182,27 +167,6 @@ const manualFontFamilySchema = z
   })
   .transform((value) => normalizeManualFontFamily(value)!);
 
-export const uploadedFontSlotConfigSchema = z.strictObject({
-  source: z.literal("upload").default("upload"),
-  bundleId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
-  cssUrl: z.string().regex(/^\/api\/fonts\/[A-Za-z0-9_-]{8,64}\/result\.css$/),
-  fontFamily: z.string().min(1).max(120),
-  originalName: z.string().min(1).max(200),
-  familyName: z.string().max(200).default(""),
-  format: z.enum(["ttf", "otf", "woff2"]),
-  isVariable: z.boolean(),
-  weightRange: z.tuple([z.int().min(1).max(1000), z.int().min(1).max(1000)]).nullable(),
-  defaultWeight: z.int().min(1).max(1000).nullable(),
-  defaultWeights: fontWeightMapSchema.nullable(),
-  weights: fontWeightMapSchema.nullable(),
-  instances: z.array(fontNamedInstanceSchema).max(64).default([]),
-  chunkCount: z.int().positive(),
-  totalBytes: z.int().positive(),
-  avgChunkBytes: z.int().positive(),
-  uploadedAt: z.iso.datetime({ offset: true }),
-});
-export type UploadedFontSlotConfig = z.infer<typeof uploadedFontSlotConfigSchema>;
-
 export const manualFontSlotConfigSchema = z.strictObject({
   source: z.literal("manual"),
   fontFamily: manualFontFamilySchema,
@@ -210,15 +174,12 @@ export const manualFontSlotConfigSchema = z.strictObject({
 });
 export type ManualFontSlotConfig = z.infer<typeof manualFontSlotConfigSchema>;
 
-export const customFontSlotConfigSchema = z.union([
-  uploadedFontSlotConfigSchema,
-  manualFontSlotConfigSchema,
-]);
-export type CustomFontSlotConfig = z.infer<typeof customFontSlotConfigSchema>;
+// Retired uploaded-font slot objects gracefully fall back to null on read while preserving manual slots.
+const storedFontSlotSchema = manualFontSlotConfigSchema.nullable().catch(null);
 
 export const customFontsSettingsSchema = z.strictObject({
-  reading: customFontSlotConfigSchema.nullable().default(null),
-  ui: customFontSlotConfigSchema.nullable().default(null),
+  reading: storedFontSlotSchema.default(null),
+  ui: storedFontSlotSchema.default(null),
 });
 export type CustomFontsSettings = z.infer<typeof customFontsSettingsSchema>;
 
@@ -230,10 +191,6 @@ export type SetManualFontInput = z.infer<typeof setManualFontSchema>;
 
 export const reuseFontSchema = z.strictObject({
   sourceSlot: fontSlotSchema,
-  expectedBundleId: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{8,64}$/)
-    .optional(),
 });
 export type ReuseFontInput = z.infer<typeof reuseFontSchema>;
 

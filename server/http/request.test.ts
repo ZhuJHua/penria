@@ -5,13 +5,11 @@ import { adminApi } from "../../app/utils/admin-api";
 import { unlockMessage } from "../../shared/lib/unlock-message";
 import { createPostSchema, penriaConfigSchema, updatePostDraftSchema } from "../../shared/schema";
 import deleteFont from "../api/admin/fonts/[slot].delete";
-import updateFontWeights from "../api/admin/fonts/[slot].patch";
 import withdrawPost from "../api/admin/posts/[id]/withdraw.post";
 import unlock from "../api/posts/[id]/unlock.post";
 import {
   CLIENT_IP_HEADER,
   CommentError,
-  FontError,
   MediaUploadError,
   MomentConflictError,
   PostError,
@@ -75,7 +73,6 @@ const published = {
   allowComments: true,
 };
 const remove = vi.fn();
-const updateWeights = vi.fn();
 const getSession = vi.fn<
   ({ headers }: { headers: Headers }) => Promise<{
     headers: Headers;
@@ -141,7 +138,7 @@ vi.mock("./runtime", async (importOriginal) => ({
         }),
       },
     },
-    fonts: { updateWeights, remove },
+    fonts: { remove },
     auth: {
       api: {
         getSession,
@@ -255,7 +252,6 @@ describe("route-aware body limits", () => {
   it.each([
     ["/api/posts/a/comments", 1],
     ["/api/admin/media", 5],
-    ["/api/admin/fonts/reading", 33],
   ] as const)("enforces declared and streamed limits on %s", async (path, mib) => {
     const limit = mib * MIB;
     const url = baseUrl + path;
@@ -400,38 +396,20 @@ describe("admin write conflicts", () => {
     expect(withdraw).toHaveBeenLastCalledWith("a", versions);
   });
 
-  it("forwards the confirmed bundle on delete and reports replacement", async () => {
+  it("deletes a custom font slot via admin API", async () => {
     using fetch = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (url, init) =>
         deleteFont(makeEvent(adminRequest(String(url), init!), { params: { slot: "ui" } })),
       );
-    remove.mockRejectedValueOnce(new FontError("font_bundle_conflict", 409, "Font changed", null));
-    await expect(adminApi.deleteFont("ui", "old+bundle")).rejects.toMatchObject({
-      status: 409,
-      code: "font_bundle_conflict",
+    remove.mockResolvedValueOnce({ deleted: true, fonts: { reading: null, ui: null } });
+    await expect(adminApi.deleteFont("ui")).resolves.toEqual({
+      slot: "ui",
+      deleted: true,
+      fonts: { reading: null, ui: null },
     });
     expect(fetch).toHaveBeenCalledOnce();
-    expect(remove).toHaveBeenCalledWith("ui", "old+bundle");
-  });
-
-  it("returns current slot metadata to the client when a font was removed", async () => {
-    using fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(async (url, init) =>
-        updateFontWeights(makeEvent(adminRequest(String(url), init!), { params: { slot: "ui" } })),
-      );
-    updateWeights.mockRejectedValueOnce(
-      new FontError("font_bundle_conflict", 409, "Font changed", null),
-    );
-    const reset = { expectedBundleId: "previous", resetToDefaults: true } as const;
-    await expect(adminApi.updateFontWeights("ui", reset)).rejects.toMatchObject({
-      status: 409,
-      code: "font_bundle_conflict",
-      details: { currentFont: null },
-    });
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(updateWeights).toHaveBeenCalledWith("ui", reset);
+    expect(remove).toHaveBeenCalledWith("ui");
   });
 });
 

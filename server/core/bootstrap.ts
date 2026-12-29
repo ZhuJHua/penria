@@ -68,9 +68,7 @@ export async function bootstrapPenria({
 }: BootstrapOptions = {}) {
   dataDir ??= resolveDataDir(env);
   const uploads = join(dataDir, "uploads");
-  const fontsDir = join(dataDir, "fonts");
   mkdirSync(uploads, { recursive: true });
-  mkdirSync(fontsDir, { recursive: true });
   mkdirSync(join(dataDir, "backups"), { recursive: true });
   const config = loadConfig(dataDir, env);
 
@@ -196,7 +194,7 @@ export async function bootstrapPenria({
         : new MiniSearchProvider();
 
     const settings = new SettingsService(repositories.settings, config.site, readCache);
-    const fonts = new FontService(fontsDir, settings);
+    const fonts = new FontService(settings);
     const media = new MediaService(repositories, storage, config.storage, baseOrigin);
     const warmSnapshotAt = new Date();
     const postAccess = new PostAccessService(repositories.posts, secret, baseOrigin);

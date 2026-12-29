@@ -34,7 +34,7 @@
 - **Writing** — Rich-text and Markdown editor with separate drafts for published posts, scheduled publishing, media library, and rich content blocks.
 - **Content & feeds** — Long-form posts with nested categories and tags, short-form moments, standalone pages, comments and likes, plus RSS, Atom, and sitemap feeds.
 - **Access & security** — Public, unlisted, private, and password-protected posts, with TOTP 2FA, Passkeys, and optional Turnstile comment protection.
-- **Appearance & fonts** — Light and dark modes, bilingual interface, code highlight themes, seasonal motifs, and custom fonts with automatic subsetting.
+- **Appearance & fonts** — Light and dark modes, bilingual interface, code highlight themes, seasonal motifs, and custom CSS font families for reading and UI.
 - **Zero-config deployment** — Starts with built-in SQLite and MiniSearch in a single `/data` volume, with optional PostgreSQL and Meilisearch support.
 
 ## Quick Start
@@ -58,7 +58,7 @@ External services and reverse-proxy settings can be configured via `/setup`, `da
 | Variable                  | Description                                              | Default                      |
 | ------------------------- | -------------------------------------------------------- | ---------------------------- |
 | `PENRIA_BASE_URL`         | Public site origin (e.g. `https://example.com`)          | `http://localhost:3000`      |
-| `PENRIA_DATA_DIR`         | Persistent directory for DB, uploads, fonts, and config  | `./data` (`/data` in Docker) |
+| `PENRIA_DATA_DIR`         | Persistent directory for DB, uploads, and config         | `./data` (`/data` in Docker) |
 | `PENRIA_TRUST_PROXY`      | Trust reverse-proxy client IP & proto headers            | `false`                      |
 | `PENRIA_CLIENT_IP_HEADER` | `x-forwarded-for`, `cf-connecting-ip`, or `x-real-ip`    | `x-forwarded-for`            |
 | `PENRIA_DATABASE_URL`     | PostgreSQL connection URL (auto-enables Postgres driver) | SQLite (`penria.db`)         |
