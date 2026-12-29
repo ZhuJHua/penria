@@ -1,4 +1,4 @@
-import { captureTitle, findArticleTitle, playContentEntrance } from "~/utils/content-entrance";
+import { playContentEntrance } from "~/utils/content-entrance";
 import { prefersReducedMotion } from "~/utils/format";
 import { type MotionHandle, supportsWaapi } from "~/utils/motion";
 import {
@@ -6,14 +6,8 @@ import {
   endPageTransition,
   isSupersededNavigation,
 } from "~/utils/page-transition";
-import { resolveMorphingPostSlug, type TitleMetrics } from "~/utils/post-morph";
 
 const SAFETY_IDLE_MS = 650;
-
-function findPostTitleElement(slug: string, path: string): HTMLElement | null {
-  if (path.startsWith("/posts/")) return findArticleTitle();
-  return document.querySelector<HTMLElement>(`#main [data-post-title="${CSS.escape(slug)}"]`);
-}
 
 /** Ends by itself should the page or its animations never finish. */
 function beginBoundedTransition(): number {
@@ -25,8 +19,6 @@ function beginBoundedTransition(): number {
 interface PendingTransition {
   token: number;
   toPath: string;
-  slug: string | null;
-  from: TitleMetrics | null;
 }
 
 export default defineNuxtPlugin({
@@ -87,13 +79,7 @@ export default defineNuxtPlugin({
         return;
       }
 
-      const slug = resolveMorphingPostSlug(to, from);
-      pending = {
-        token: beginBoundedTransition(),
-        toPath: to.path,
-        slug,
-        from: slug ? captureTitle(findPostTitleElement(slug, from.path)) : null,
-      };
+      pending = { token: beginBoundedTransition(), toPath: to.path };
     });
 
     router.afterEach((_to, _from, failure) => {
@@ -115,19 +101,15 @@ export default defineNuxtPlugin({
         return;
       }
 
-      // Align scroll before measuring and before first paint so FLIP targets exact viewport coordinates.
+      // Scroll before picking the visible blocks, and before the first paint.
       if (window.scrollY !== landingScrollTop) {
         window.scrollTo({ top: landingScrollTop, left: 0, behavior: "instant" });
       }
 
       // Mounting may have used up most of the first allowance, so the animation gets its own.
       const token = beginBoundedTransition();
-      running = playContentEntrance(
-        next.from,
-        next.slug ? findPostTitleElement(next.slug, next.toPath) : null,
-      );
-      if (running) void running.finished.then(() => endPageTransition(token));
-      else endPageTransition(token);
+      running = playContentEntrance();
+      void running.finished.then(() => endPageTransition(token));
     });
   },
 });

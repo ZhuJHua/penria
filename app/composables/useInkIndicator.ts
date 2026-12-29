@@ -1,5 +1,5 @@
 import { type MaybeRefOrGetter, onMounted, onUnmounted, type Ref, toValue, watch } from "vue";
-import { animateIndicator, placeIndicator } from "~/utils/motion";
+import { placeAt, springTo } from "~/utils/motion";
 import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
 
 interface InkRect {
@@ -77,9 +77,9 @@ export function useInkIndicator(
       track.append(mark);
       group.append(track);
     } else if (animate) {
-      animateIndicator(mark, transform);
+      springTo(mark, transform);
     } else {
-      placeIndicator(mark, transform);
+      placeAt(mark, transform);
     }
 
     group.dataset.inkReady = "";

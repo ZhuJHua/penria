@@ -1,7 +1,6 @@
 import { spring } from "animejs/easings/spring";
 import { type WAAPIAnimation, waapi } from "animejs/waapi";
 import { prefersReducedMotion } from "~/utils/format";
-import type { TitleFlip } from "~/utils/post-morph";
 
 export const INK_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const INK_EXIT = "cubic-bezier(0.4, 0, 1, 1)";
@@ -84,10 +83,7 @@ export interface MotionHandle {
 const IDLE: MotionHandle = { finished: Promise.resolve(), cancel: () => {} };
 
 /** Clears every inline style the animations left behind once they finish or are cancelled. */
-function wrapRevertingAnimations(
-  animations: WAAPIAnimation[],
-  onCleanup?: () => void,
-): MotionHandle {
+function wrapRevertingAnimations(animations: WAAPIAnimation[]): MotionHandle {
   let resolve!: () => void;
   const finished = new Promise<void>((done) => {
     resolve = done;
@@ -97,63 +93,26 @@ function wrapRevertingAnimations(
     if (settled) return;
     settled = true;
     for (const anim of animations) anim.revert();
-    onCleanup?.();
     resolve();
   };
   void Promise.all(animations).then(finish);
   return { finished, cancel: finish };
 }
 
-export function combineHandles(handles: MotionHandle[]): MotionHandle {
-  return {
-    finished: Promise.all(handles.map((handle) => handle.finished)).then(() => {}),
-    cancel: () => {
-      for (const handle of handles) handle.cancel();
-    },
-  };
-}
-
-/** GPU-only spring FLIP for the shared post title across list and article routes. */
-export function animateTitleFlip(el: HTMLElement, flip: TitleFlip): MotionHandle {
-  if (!canAnimate()) return IDLE;
-
-  const { transformOrigin } = el.style;
-  el.style.transformOrigin = "0 0";
-
-  const { duration, ease } = getMotionPreset("page");
-  const animations = [
-    waapi.animate(el, {
-      transform: [
-        `translate3d(${flip.dx}px, ${flip.dy}px, 0) scale(${flip.scale})`,
-        "translate3d(0, 0, 0) scale(1)",
-      ],
-      duration,
-      ease,
-    }),
-  ];
-  if (flip.fadeIn) {
-    animations.push(waapi.animate(el, { opacity: [0.68, 1], duration: 140, ease: "ease-out" }));
-  }
-
-  return wrapRevertingAnimations(animations, () => {
-    el.style.transformOrigin = transformOrigin;
-  });
-}
-
 /** Soft GPU rise-and-fade for page content, paginated lists, and newly revealed blocks. */
 export function animateEntrance(
   targets: HTMLElement[],
-  options: { delay?: number; staggerMs?: number; duration?: number; offsetY?: number } = {},
+  options: { staggerMs?: number; duration?: number; offsetY?: number } = {},
 ): MotionHandle {
   if (targets.length === 0 || !canAnimate()) return IDLE;
 
-  const { delay = 0, staggerMs = 0, duration = 240, offsetY = 8 } = options;
+  const { staggerMs = 0, duration = 240, offsetY = 8 } = options;
   return wrapRevertingAnimations([
     waapi.animate(targets, {
       opacity: [0, 1],
       transform: [`translate3d(0, ${offsetY}px, 0)`, "translate3d(0, 0, 0)"],
       duration,
-      delay: (_: unknown, index: number) => delay + index * staggerMs,
+      delay: (_: unknown, index: number) => index * staggerMs,
       ease: INK_EASE,
     }),
   ]);
@@ -215,19 +174,29 @@ function freeze(el: HTMLElement) {
   retargetable.delete(el);
 }
 
-/** Moves a sliding ink indicator (tabs, segmented controls, TOC) without animating. */
-export function placeIndicator(el: HTMLElement, transform: string) {
+/** Puts an element at `transform` at once, dropping any spring still moving it. */
+export function placeAt(el: HTMLElement, transform: string) {
   freeze(el);
   el.style.transform = transform;
 }
 
-/** Springs a sliding ink indicator to its next position. */
-export function animateIndicator(el: HTMLElement, transform: string) {
+/** Springs an element from wherever it is to `transform`. */
+export function springTo(el: HTMLElement, transform: string) {
   if (canAnimate()) track(el, waapi.animate(el, { transform, ...getMotionPreset("snappy") }));
-  else placeIndicator(el, transform);
+  else placeAt(el, transform);
 }
 
-/** Tactile heart pop + expanding ink ring for article likes. */
+/** Shows an ink rule beside a heading the reader jumped to, long enough to outlast the scroll. */
+export function flashJumpMark(heading: HTMLElement): Animation | null {
+  if (!supportsWaapi()) return null;
+  // Under reduced motion the rule is simply there, then gone.
+  const keyframes = prefersReducedMotion()
+    ? { opacity: [1, 1] }
+    : { opacity: [1, 1, 0], offset: [0, 0.65, 1] };
+  return heading.animate(keyframes, { duration: 2000, pseudoElement: "::before" });
+}
+
+/** Tactile heart pop for article likes. */
 export function animateLikePop(heartEl: HTMLElement) {
   if (!canAnimate()) return;
 
@@ -239,20 +208,6 @@ export function animateLikePop(heartEl: HTMLElement) {
       ease: "ease-out",
     }),
   ]);
-
-  const ring = document.createElement("span");
-  ring.setAttribute("aria-hidden", "true");
-  ring.style.cssText =
-    "position:absolute;inset:-5px;border:1px solid currentColor;border-radius:50%;pointer-events:none;";
-  heartEl.append(ring);
-  void waapi
-    .animate(ring, {
-      opacity: [0.6, 0],
-      transform: ["scale(0.5)", "scale(1.35)"],
-      duration: 400,
-      ease: INK_EASE,
-    })
-    .then(() => ring.remove());
 }
 
 /** Vertical spring roll for changing numeric counters (likes). */

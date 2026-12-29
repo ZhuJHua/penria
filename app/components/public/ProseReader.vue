@@ -8,6 +8,7 @@ import TocContents from "~/components/public/TocContents.vue";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
+import { flashJumpMark } from "~/utils/motion";
 import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
 import { enhanceRichBlocks, revealHashTarget } from "~/utils/rich-blocks";
 
@@ -57,6 +58,7 @@ let lastTocBarHeight = "";
 let rafId = 0;
 let suppressHashWatch = false;
 let mountToken = 0;
+let jumpMark: Animation | null = null;
 
 function revealInScroller(scroller: HTMLElement | null | undefined, id: string) {
   if (!scroller || scroller.clientHeight === 0) return;
@@ -129,6 +131,10 @@ function scrollToTarget(target: HTMLElement, smooth: boolean, focus = true) {
     block: "start",
     behavior: !smooth || reduceMotion ? "instant" : "smooth",
   });
+  if (focus && target.matches("h2, h3, h4")) {
+    jumpMark?.cancel();
+    jumpMark = flashJumpMark(target);
+  }
   scheduleUpdate();
 }
 
@@ -365,7 +371,7 @@ onBeforeUnmount(() => {
       :style="{ '--reading-progress': String(readingProgress) }"
     >
       <span
-        class="block h-full origin-left bg-ink [transform:scaleX(var(--reading-progress,0))] transition-[transform,background-color] duration-160 ease-ink"
+        class="block h-full origin-left bg-ink [transform:scaleX(var(--reading-progress,0))] transition-[background-color] duration-160 ease-ink"
       />
     </div>
     <PublicColumns :has-toc="hasToc">

@@ -398,7 +398,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       </h1>
       <NuxtLink
         id="admin-new-article-link"
-        class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
+        class="inline-flex items-center justify-center gap-[7px] min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-[2px] border border-ink bg-ink text-paper text-[14px]/[1.55] font-sans font-ui-semibold tracking-[0.02em] no-underline transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:bg-secondary hover:border-secondary hover:text-paper active:scale-[0.985]"
         to="/admin/posts/new"
       >
         <Icon :icon="Plus" :size="15" />

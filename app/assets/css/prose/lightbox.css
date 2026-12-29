@@ -122,6 +122,10 @@
       max(16px, env(safe-area-inset-left));
   }
 
+  .media-lightbox-stage[data-pullable] {
+    touch-action: pinch-zoom;
+  }
+
   .media-lightbox-content {
     margin: auto;
     cursor: zoom-in;

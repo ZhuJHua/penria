@@ -1,7 +1,14 @@
 import { type Locale, parseLocale, t } from "#shared/i18n";
+import { isRectVisible } from "./content-entrance";
 import { computeFitScale, type LightboxOptions, type MediaKind } from "./media-lightbox";
-import { animateZoom, type Box, boxTransform, type MotionHandle } from "./motion";
-import { isRectVisible } from "./post-morph";
+import {
+  animateZoom,
+  type Box,
+  boxTransform,
+  type MotionHandle,
+  placeAt,
+  springTo,
+} from "./motion";
 
 const ICON_MINUS =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
@@ -9,6 +16,10 @@ const ICON_PLUS =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
 const ICON_CLOSE =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+/** A pull this far, or a flick this fast, closes the lightbox. */
+const PULL_CLOSE_PX = 96;
+const PULL_CLOSE_PX_PER_MS = 0.5;
 
 let lightboxSeq = 0;
 let activeLightbox: { root: HTMLElement | null; close: () => void } | null = null;
@@ -246,6 +257,17 @@ function openDialog(
     const pannable =
       stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1;
     content.dataset.pannable = String(pannable);
+    syncPullable();
+  }
+
+  /** Pulling down closes a fitted image; zoomed images and pinched pages keep native panning. */
+  function syncPullable() {
+    const pullable =
+      kind === "image" &&
+      mode === "fit" &&
+      content.dataset.pannable === "false" &&
+      (window.visualViewport?.scale ?? 1) < 1.01;
+    stage.toggleAttribute("data-pullable", pullable);
   }
 
   function zoomIn() {
@@ -291,7 +313,78 @@ function openDialog(
   let suppressNextClick = false;
   let scrollbarClick = false;
 
+  let pull: {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastY: number;
+    lastTime: number;
+    speed: number;
+    moved: boolean;
+  } | null = null;
+
+  function releasePull() {
+    if (pull?.moved) springTo(content, "translate3d(0, 0, 0)");
+    pull = null;
+  }
+
+  function movePull(event: PointerEvent) {
+    if (!pull || event.pointerId !== pull.pointerId) return;
+    if (!pull.moved) {
+      const dx = Math.abs(event.clientX - pull.startX);
+      const dy = event.clientY - pull.startY;
+      if (Math.max(dx, Math.abs(dy)) < 8) return;
+      if (dy <= dx) {
+        pull = null;
+        return;
+      }
+      // Count from here, or the image would jump by the distance it took to decide.
+      pull.moved = true;
+      pull.startY = event.clientY;
+    }
+    const elapsed = event.timeStamp - pull.lastTime;
+    if (elapsed > 0) pull.speed = (event.clientY - pull.lastY) / elapsed;
+    pull.lastY = event.clientY;
+    pull.lastTime = event.timeStamp;
+    placeAt(content, `translate3d(0, ${Math.max(0, event.clientY - pull.startY)}px, 0)`);
+  }
+
+  function endPull(event: PointerEvent) {
+    if (!pull || event.pointerId !== pull.pointerId) return;
+    if (pull.moved) skipNextClick();
+    const flicked = pull.speed > PULL_CLOSE_PX_PER_MS && event.timeStamp - pull.lastTime < 80;
+    const far = event.clientY - pull.startY > PULL_CLOSE_PX;
+    if (event.type === "pointerup" && pull.moved && (far || flicked)) {
+      pull = null;
+      void requestClose();
+    } else {
+      releasePull();
+    }
+  }
+
+  function skipNextClick() {
+    suppressNextClick = true;
+    requestAnimationFrame(() => {
+      suppressNextClick = false;
+    });
+  }
+
   const onStagePointerDown = (event: PointerEvent) => {
+    if (event.pointerType === "touch") {
+      // A second finger means a pinch.
+      if (!event.isPrimary) releasePull();
+      else if (opened && !closing && stage.hasAttribute("data-pullable")) {
+        pull = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          lastY: event.clientY,
+          lastTime: event.timeStamp,
+          speed: 0,
+          moved: false,
+        };
+      }
+    }
     if (
       event.target === stage &&
       (event.offsetX > stage.clientWidth || event.offsetY > stage.clientHeight)
@@ -315,6 +408,7 @@ function openDialog(
   };
 
   const onWindowPointerMove = (event: PointerEvent) => {
+    movePull(event);
     if (!pan || event.pointerId !== pan.pointerId) return;
     const dx = event.clientX - pan.startX;
     const dy = event.clientY - pan.startY;
@@ -329,13 +423,9 @@ function openDialog(
   };
 
   const onWindowPointerEnd = (event: PointerEvent) => {
+    endPull(event);
     if (!pan || event.pointerId !== pan.pointerId) return;
-    if (pan.moved) {
-      suppressNextClick = true;
-      requestAnimationFrame(() => {
-        suppressNextClick = false;
-      });
-    }
+    if (pan.moved) skipNextClick();
     delete content.dataset.panning;
     pan = null;
   };
@@ -364,6 +454,7 @@ function openDialog(
     window.removeEventListener("pointermove", onWindowPointerMove);
     window.removeEventListener("pointerup", onWindowPointerEnd);
     window.removeEventListener("pointercancel", onWindowPointerEnd);
+    window.visualViewport?.removeEventListener("resize", syncPullable);
     if (activeLightbox?.close === close) activeLightbox = null;
     zoom?.cancel();
     dialog.remove();
@@ -380,6 +471,7 @@ function openDialog(
   }
 
   let zoom: MotionHandle | null = null;
+  let opened = false;
   let closing = false;
 
   /** Images fly from and to their place on the page; anything else scales gently in place. */
@@ -387,6 +479,7 @@ function openDialog(
     const flyer = kind === "image" ? mediaEl : content;
     const current = flyer.getBoundingClientRect();
     zoom?.cancel();
+    placeAt(content, "");
     // The scrollport would clip media travelling past its edges.
     stage.style.overflow = "visible";
     const rest = flyer.getBoundingClientRect();
@@ -478,6 +571,7 @@ function openDialog(
   window.addEventListener("pointermove", onWindowPointerMove);
   window.addEventListener("pointerup", onWindowPointerEnd);
   window.addEventListener("pointercancel", onWindowPointerEnd);
+  window.visualViewport?.addEventListener("resize", syncPullable);
 
   if (mediaEl instanceof HTMLImageElement && !mediaEl.complete) {
     mediaEl.addEventListener("load", () => renderScale(false), { once: true });
@@ -486,7 +580,9 @@ function openDialog(
   closeBtn.focus({ preventScroll: true });
   zoom = playZoom("in");
   void zoom.finished.then(() => {
-    if (!closing) stage.style.overflow = "";
+    if (closing) return;
+    stage.style.overflow = "";
+    opened = true;
   });
 }
 

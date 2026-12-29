@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MotifId } from "#shared/lib/motif";
 import type { MotifDensity } from "#shared/schema";
-import { afterPageTransition } from "~/utils/page-transition";
+import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
 import { onMotifBurst } from "./burst";
 import { loadMotifStageTheme } from "./registry";
 import type { MotifBurstOrigin, MotifParticleRule, MotifStageTheme } from "./types";
@@ -466,6 +466,11 @@ function renderFrame(dt: number) {
 function tick(now: number) {
   rafId = 0;
   if (!canvasCtx || document.visibilityState === "hidden") return;
+  if (isPageTransitionActive()) {
+    lastFrameTime = 0;
+    afterPageTransition(ensureLoop);
+    return;
+  }
 
   const dt = lastFrameTime > 0 ? Math.min(MAX_DT, (now - lastFrameTime) / 16.667) : 1;
   lastFrameTime = now;

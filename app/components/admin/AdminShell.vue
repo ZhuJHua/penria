@@ -205,7 +205,7 @@ const year = new Date().getFullYear();
 
         <button
           type="button"
-          class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-[transform,color] duration-160 ease-ink active:scale-[0.985]"
+          class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-[scale,color] duration-160 ease-ink active:scale-[0.985]"
           @click="emit('signOut')"
         >
           <Icon :icon="LogOut" :size="15" />

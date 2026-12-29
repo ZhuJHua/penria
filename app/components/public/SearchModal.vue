@@ -215,7 +215,7 @@ defineExpose({ open, close });
         </h2>
         <button
           type="button"
-          class="inline-flex min-h-10 w-10 items-center justify-center rounded-[2px] border-0 bg-transparent p-0 text-secondary transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink active:scale-[0.985] md:min-h-9 md:w-8"
+          class="inline-flex min-h-10 w-10 items-center justify-center rounded-[2px] border-0 bg-transparent p-0 text-secondary transition-[scale,color,background-color] duration-160 ease-ink hover:bg-inset hover:text-ink active:scale-[0.985] md:min-h-9 md:w-8"
           :aria-label="t(locale, 'close')"
           @click="close"
         >
@@ -262,7 +262,7 @@ defineExpose({ open, close });
       <button
         v-if="failed"
         type="button"
-        class="inline-flex min-h-11 items-center justify-center gap-[7px] self-start rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
+        class="inline-flex min-h-11 items-center justify-center gap-[7px] self-start rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
         @click="onRetry"
       >
         {{ t(locale, "retry") }}

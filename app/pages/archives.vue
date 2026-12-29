@@ -78,7 +78,6 @@ usePublicHead(() => ({ title: title.value }));
               class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
             >
               <NuxtLink
-                :data-post-title="post.slug"
                 class="w-fit font-serif font-reading-semibold text-[19px] leading-[1.45] [overflow-wrap:anywhere] transition-opacity duration-120 active:opacity-65"
                 :to="`/posts/${encodeURIComponent(post.slug)}`"
               >

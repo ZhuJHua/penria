@@ -3,7 +3,6 @@ import { Heart } from "@lucide/vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import ArticleComments from "~/components/public/ArticleComments.vue";
-import { emitMotifBurst } from "~/components/public/motif/burst";
 import { animateLikePop, animateRollEnter, animateRollLeave } from "~/utils/motion";
 
 const props = defineProps<{
@@ -38,14 +37,6 @@ watch(
   },
 );
 
-function celebrateLike() {
-  const el = heartRef.value;
-  if (!el) return;
-  const rect = el.getBoundingClientRect();
-  animateLikePop(el);
-  emitMotifBurst({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-}
-
 function onRollEnter(el: Element, done: () => void) {
   animateRollEnter(el, visitor.liked.value ? 1 : -1, done);
 }
@@ -68,7 +59,7 @@ async function toggleLike() {
     const result = (await res.json()) as { liked: boolean; likeCount: number };
     visitor.setLikedState(result.liked);
     likes.value = result.likeCount;
-    if (result.liked) celebrateLike();
+    if (result.liked) if (heartRef.value) animateLikePop(heartRef.value);
     emit("update:likeCount", result.likeCount);
   } catch {
     failed.value = true;
@@ -91,12 +82,12 @@ function handleApprovedComment() {
     <button
       v-if="targetKind === 'post'"
       type="button"
-      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[transform,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9 [@media(pointer:coarse)]:min-h-11"
+      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9 [@media(pointer:coarse)]:min-h-11"
       :aria-pressed="visitor.liked.value"
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
     >
-      <span ref="heartRef" class="relative inline-flex shrink-0" aria-hidden="true">
+      <span ref="heartRef" class="inline-flex shrink-0" aria-hidden="true">
         <Heart
           :size="15"
           :class="[
