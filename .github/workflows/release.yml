@@ -25,14 +25,21 @@ jobs:
       - run: pnpm build
       - run: pnpm test
 
-  docker-and-release:
+  build-docker:
     needs: verify
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            slug: linux-amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            slug: linux-arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
@@ -42,7 +49,87 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepare image tags
+      - name: Prepare image repositories
+        id: meta
+        env:
+          HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          REPO_LOWER=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          REPOS="ghcr.io/${REPO_LOWER}"
+          if [ "$HAS_DOCKERHUB" = "true" ]; then
+            HUB_LOWER=$(echo "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')
+            REPOS="${REPOS},${HUB_LOWER}/penria"
+            echo "has_dockerhub=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_dockerhub=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "repos=${REPOS}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Docker Hub
+        if: steps.meta.outputs.has_dockerhub == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push image by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: ${{ matrix.platform }}
+          tags: ${{ steps.meta.outputs.repos }}
+          outputs: type=image,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.slug }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.slug }}
+
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          SLUG: ${{ matrix.slug }}
+        run: |
+          if [ -z "$DIGEST" ]; then
+            echo "Missing image digest output" >&2
+            exit 1
+          fi
+          mkdir -p /tmp/digests
+          printf '%s\n' "$DIGEST" > "/tmp/digests/${SLUG}.digest"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.slug }}
+          path: /tmp/digests/${{ matrix.slug }}.digest
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-and-release:
+    needs: build-docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare registry targets
         id: meta
         env:
           HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
@@ -52,15 +139,15 @@ jobs:
         run: |
           REPO_LOWER=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
           VER="${TAG#v}"
-          TAGS="ghcr.io/${REPO_LOWER}:${VER},ghcr.io/${REPO_LOWER}:latest"
+          echo "ghcr_repo=ghcr.io/${REPO_LOWER}" >> "$GITHUB_OUTPUT"
+          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
           if [ "$HAS_DOCKERHUB" = "true" ]; then
             HUB_LOWER=$(echo "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')
-            TAGS="${TAGS},${HUB_LOWER}/penria:${VER},${HUB_LOWER}/penria:latest"
+            echo "hub_repo=${HUB_LOWER}/penria" >> "$GITHUB_OUTPUT"
             echo "has_dockerhub=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_dockerhub=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to Docker Hub
         if: steps.meta.outputs.has_dockerhub == 'true'
@@ -69,16 +156,41 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and push multi-arch Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Merge and push multi-arch manifests
+        env:
+          GHCR_REPO: ${{ steps.meta.outputs.ghcr_repo }}
+          HUB_REPO: ${{ steps.meta.outputs.hub_repo }}
+          HAS_DOCKERHUB: ${{ steps.meta.outputs.has_dockerhub }}
+          VER: ${{ steps.meta.outputs.ver }}
+        run: |
+          set -euo pipefail
+          GHCR_REFS=()
+          HUB_REFS=()
+          for file in /tmp/digests/*.digest; do
+            digest=$(tr -d '[:space:]' < "$file")
+            GHCR_REFS+=("${GHCR_REPO}@${digest}")
+            if [ "$HAS_DOCKERHUB" = "true" ]; then
+              HUB_REFS+=("${HUB_REPO}@${digest}")
+            fi
+          done
+          if [ "${#GHCR_REFS[@]}" -ne 2 ]; then
+            echo "Expected 2 architecture digests, got ${#GHCR_REFS[@]}" >&2
+            exit 1
+          fi
+
+          docker buildx imagetools create \
+            -t "${GHCR_REPO}:${VER}" \
+            -t "${GHCR_REPO}:latest" \
+            "${GHCR_REFS[@]}"
+          docker buildx imagetools inspect "${GHCR_REPO}:${VER}"
+
+          if [ "$HAS_DOCKERHUB" = "true" ]; then
+            docker buildx imagetools create \
+              -t "${HUB_REPO}:${VER}" \
+              -t "${HUB_REPO}:latest" \
+              "${HUB_REFS[@]}"
+            docker buildx imagetools inspect "${HUB_REPO}:${VER}"
+          fi
 
       - name: Generate release notes
         id: cliff
