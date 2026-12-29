@@ -183,7 +183,6 @@ const FORBIDDEN_SHARED_PACKAGES = [
   "shiki",
   "@shikijs",
   "sanitize-html",
-  "cn-font-split",
 ] as const;
 
 function isForbiddenSharedImport(filePath: string, specifier: string): boolean {
@@ -285,7 +284,6 @@ describe("static architecture boundaries", () => {
       "shiki",
       "@shikijs/core",
       "sanitize-html",
-      "cn-font-split",
     ]) {
       expect(isForbiddenSharedImport(sharedFile, forbidden)).toBe(true);
     }

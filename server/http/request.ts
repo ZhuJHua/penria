@@ -18,7 +18,6 @@ export function resolveMaxBodyBytes(method: string, pathname: string, config: Pe
     if (/^\/api\/posts\/[^/]+\/unlock\/?$/.test(pathname)) return 1024;
     if (/^\/api\/admin\/media\/?$/.test(pathname))
       return (config.storage.maxUploadSizeMb + 1) * MIB;
-    if (/^\/api\/admin\/fonts\/[^/]+\/?$/.test(pathname)) return 33 * MIB;
   }
   return MIB;
 }

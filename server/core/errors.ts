@@ -1,5 +1,3 @@
-import type { CustomFontSlotConfig } from "../../shared/schema";
-
 export class DomainError<
   Code extends string = string,
   Status extends number = number,
@@ -108,23 +106,6 @@ export class TaxonomyError extends DomainError<
   400 | 404 | 409
 > {}
 
-type FontErrorCode =
-  | "invalid_slot"
-  | "file_too_large"
-  | "invalid_font"
-  | "split_failed"
-  | "font_bundle_conflict"
-  | "font_not_configured"
-  | "static_font_weights"
-  | "invalid_weight_range";
+type FontErrorCode = "invalid_slot" | "font_not_configured";
 
-export class FontError extends DomainError<FontErrorCode, 400 | 404 | 409 | 413 | 422 | 500> {
-  constructor(
-    code: FontErrorCode,
-    status: FontError["status"],
-    message: string,
-    readonly currentFont?: CustomFontSlotConfig | null,
-  ) {
-    super(code, status, message, { currentFont });
-  }
-}
+export class FontError extends DomainError<FontErrorCode, 400 | 404> {}
