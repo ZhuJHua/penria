@@ -15,10 +15,16 @@ function findPostTitleElement(slug: string, path: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`#main [data-post-title="${CSS.escape(slug)}"]`);
 }
 
+/** Ends by itself should the page or its animations never finish. */
+function beginBoundedTransition(): number {
+  const token = beginPageTransition();
+  setTimeout(() => endPageTransition(token), SAFETY_IDLE_MS);
+  return token;
+}
+
 interface PendingTransition {
   token: number;
   toPath: string;
-  landingScrollTop: number;
   slug: string | null;
   from: TitleMetrics | null;
 }
@@ -31,11 +37,7 @@ export default defineNuxtPlugin({
     if (!supportsWaapi()) return;
 
     const router = useRouter();
-    // The router keeps its saved scroll positions private, so track them per history entry.
-    // Pushing also leaves a copy in the entry itself, which outlives a reload.
-    const scrollTops = new Map<number, number>();
-    const historyPosition = (): number => window.history.state?.position ?? 0;
-    let position = historyPosition();
+    let landingScrollTop = 0;
     let hasUAVisualTransition = false;
     let pending: PendingTransition | null = null;
     let running: MotionHandle | null = null;
@@ -58,18 +60,19 @@ export default defineNuxtPlugin({
       if (hasUAVisualTransition) abortTransition();
     });
 
+    // The router restores this position a frame too late, so note it and land there in time.
+    nuxtApp.hook("app:mounted", () => {
+      const { scrollBehavior } = router.options;
+      router.options.scrollBehavior = (to, from, savedPosition) => {
+        landingScrollTop = savedPosition?.top ?? 0;
+        return scrollBehavior?.(to, from, savedPosition) ?? false;
+      };
+    });
+
     router.beforeResolve((to, from) => {
       if (isSupersededNavigation(to)) return;
 
-      const target = historyPosition();
-      let landingScrollTop = 0;
-      if (target === position) {
-        window.history.replaceState({ ...window.history.state, scrollTop: window.scrollY }, "");
-      } else {
-        landingScrollTop = scrollTops.get(target) ?? window.history.state?.scrollTop ?? 0;
-      }
-      scrollTops.set(position, window.scrollY);
-
+      landingScrollTop = 0;
       abortTransition();
 
       if (
@@ -85,19 +88,15 @@ export default defineNuxtPlugin({
       }
 
       const slug = resolveMorphingPostSlug(to, from);
-      const token = beginPageTransition();
       pending = {
-        token,
+        token: beginBoundedTransition(),
         toPath: to.path,
-        landingScrollTop,
         slug,
         from: slug ? captureTitle(findPostTitleElement(slug, from.path)) : null,
       };
-      setTimeout(() => endPageTransition(token), SAFETY_IDLE_MS);
     });
 
     router.afterEach((_to, _from, failure) => {
-      position = historyPosition();
       hasUAVisualTransition = false;
       if (failure) abortPending();
     });
@@ -117,16 +116,18 @@ export default defineNuxtPlugin({
       }
 
       // Align scroll before measuring and before first paint so FLIP targets exact viewport coordinates.
-      if (window.scrollY !== next.landingScrollTop) {
-        window.scrollTo({ top: next.landingScrollTop, left: 0, behavior: "instant" });
+      if (window.scrollY !== landingScrollTop) {
+        window.scrollTo({ top: landingScrollTop, left: 0, behavior: "instant" });
       }
 
+      // Mounting may have used up most of the first allowance, so the animation gets its own.
+      const token = beginBoundedTransition();
       running = playContentEntrance(
         next.from,
         next.slug ? findPostTitleElement(next.slug, next.toPath) : null,
       );
-      if (running) void running.finished.then(() => endPageTransition(next.token));
-      else endPageTransition(next.token);
+      if (running) void running.finished.then(() => endPageTransition(token));
+      else endPageTransition(token);
     });
   },
 });

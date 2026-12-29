@@ -12,6 +12,7 @@ import UnlockCard from "~/components/public/UnlockCard.vue";
 import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { captureTitle, findArticleTitle, playContentEntrance } from "~/utils/content-entrance";
+import { beginPageTransition, endPageTransition } from "~/utils/page-transition";
 import { postRequest } from "~/utils/public-request";
 import { setSsrResponseHeaders } from "~/utils/ssr";
 import { recordArticleView } from "~/utils/visitor";
@@ -132,11 +133,16 @@ usePublicHead(() => {
 });
 
 async function handleUnlocked() {
+  const token = beginPageTransition();
   const from = captureTitle(findArticleTitle());
   await refresh();
-  if (!readable.value) return;
   await nextTick();
-  playContentEntrance(from, findArticleTitle());
+  if (readable.value) {
+    // The on-screen keyboard may have scrolled the unlock card.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    await playContentEntrance(from, findArticleTitle())?.finished;
+  }
+  endPageTransition(token);
 }
 </script>
 

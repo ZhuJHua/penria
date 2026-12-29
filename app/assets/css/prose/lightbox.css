@@ -206,6 +206,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    dialog.media-lightbox::backdrop,
     .media-lightbox-btn {
       transition: none;
     }
