@@ -177,7 +177,7 @@ async function handleUnlocked() {
         <h1
           :lang="detectTextLang(articleTitle, locale)"
           :class="[
-            'penria-post-title mb-3 w-fit font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
+            'mb-3 w-fit font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
             detectTextLang(articleTitle, locale) === 'en'
               ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
               : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',

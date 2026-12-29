@@ -60,7 +60,7 @@ async function handleSubmit() {
       {{ t(locale, "protectedPost") }}
     </p>
     <h1
-      class="penria-post-title w-fit font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]"
+      class="w-fit font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]"
     >
       {{ title }}
     </h1>

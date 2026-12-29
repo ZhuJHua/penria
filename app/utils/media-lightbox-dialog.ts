@@ -500,6 +500,7 @@ function openDialog(
   async function requestClose() {
     if (closing) return;
     closing = true;
+    pull = null;
     delete dialog.dataset.visible;
     zoom = playZoom("out");
     await zoom.finished;
