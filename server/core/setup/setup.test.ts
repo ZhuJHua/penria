@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -14,12 +15,14 @@ import {
   createPenriaHost,
   createSqliteRepositories,
   defaultMigrationsFolder,
+  defaultPostgresMigrationsFolder,
   detectEnvLocks,
   inspectSqliteDatabase,
   isBlockedSetupIp,
   LocalStorageProvider,
   loadConfig,
   MeilisearchProvider,
+  openPostgres,
   openSqlite,
   type PenriaHost,
   PostService,
@@ -31,6 +34,7 @@ import {
   writeSetupConfigYaml,
 } from "../index";
 import * as meiliHttp from "../providers/search/http";
+import { inspectPostgresDatabase } from "./probe";
 
 const contentJson: TiptapDoc = {
   type: "doc",
@@ -1487,3 +1491,79 @@ describe("Meilisearch probe, provider, and live DB search hydration", () => {
     ).toBe(true);
   });
 });
+
+const pgTestUrl = process.env.PENRIA_TEST_POSTGRES_URL;
+if (pgTestUrl) {
+  describe("PostgreSQL startup probe", () => {
+    it("inspects an existing PostgreSQL site without pg concurrent-query deprecation warnings", async () => {
+      const dbName = `penria_probe_${randomBytes(6).toString("hex")}`;
+      const adminPg = await openPostgres({ url: pgTestUrl, sslMode: "disable" });
+      const targetUrl = new URL(pgTestUrl);
+      targetUrl.pathname = `/${dbName}`;
+      const testDbUrl = targetUrl.toString();
+      const probeDir = mkdtempSync(join(tmpdir(), "penria-pg-probe-"));
+      const warnings: Error[] = [];
+      const onWarning = (warning: Error) => {
+        warnings.push(warning);
+      };
+
+      await adminPg.pool.query(`CREATE DATABASE "${dbName}"`);
+      try {
+        const runtime = await bootstrapPenria({
+          dataDir: probeDir,
+          env: {
+            PENRIA_DATABASE_URL: testDbUrl,
+            PENRIA_DATABASE_SSL_MODE: "disable",
+            PENRIA_ADMIN_EMAIL: "probe@example.com",
+            PENRIA_ADMIN_PASSWORD: "password-12345",
+          },
+        });
+        try {
+          await runtime.settings.update({ title: "Probe Blog" });
+          const admin = await runtime.repositories.admins.findPrimaryAdmin();
+          expect(admin).toBeDefined();
+          await runtime.posts.create(admin!.id, {
+            title: "Hello PG",
+            excerpt: "",
+            status: "published",
+            allowComments: true,
+            pinned: false,
+            contentJson,
+          });
+        } finally {
+          await runtime.shutdown();
+        }
+
+        process.on("warning", onWarning);
+        try {
+          const result = await inspectPostgresDatabase(
+            { url: testDbUrl, sslMode: "disable" },
+            { migrationsFolder: defaultPostgresMigrationsFolder() },
+          );
+          expect(result).toMatchObject({
+            ok: true,
+            status: "existing_penria_admin",
+            existingSite: {
+              title: "Probe Blog",
+              postCount: 1,
+              adminCount: 1,
+              pendingMigrations: 0,
+              hasTwoFactor: false,
+            },
+          });
+        } finally {
+          process.off("warning", onWarning);
+        }
+
+        expect(warnings.filter((w) => w.message.includes("already executing a query"))).toEqual([]);
+      } finally {
+        rmSync(probeDir, { recursive: true, force: true });
+        try {
+          await adminPg.pool.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+        } finally {
+          await adminPg.close();
+        }
+      }
+    });
+  });
+}
