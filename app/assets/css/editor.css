@@ -328,7 +328,7 @@
     transition: transform var(--ink-fast) var(--ink-ease);
   }
 
-  .ProseMirror .editor-details[data-preview-open="true"] .editor-details-toggle::after {
+  .ProseMirror .editor-details-bar[data-preview-open="true"] .editor-details-toggle::after {
     transform: rotate(225deg);
   }
 
@@ -340,8 +340,8 @@
   }
 
   .ProseMirror
-    .editor-details[data-preview-open="false"]
-    .editor-details-inner
+    .editor-details-bar[data-preview-open="false"]
+    + .editor-details-inner
     > div[data-details-content] {
     display: none;
   }
@@ -376,7 +376,7 @@
     padding: 14px 16px;
   }
 
-  .ProseMirror .editor-tabs-panels > section[data-tab-panel][data-active="false"] {
+  .ProseMirror .editor-tabs-panels > section[data-tab-panel]:not([data-active]) {
     display: none;
   }
 

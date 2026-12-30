@@ -12,6 +12,7 @@ import {
   PenriaVideo,
 } from "#shared/editor/schema";
 import { safeReference } from "#shared/schema";
+import { activeTabKey, createActiveTabPlugin } from "./active-tab";
 
 export interface RichMediaAsset {
   url: string;
@@ -752,7 +753,7 @@ function createInteractiveDetails(
         let currentNode = node;
         let previewOpen = true;
         const syncPreview = () => {
-          dom.setAttribute("data-preview-open", String(previewOpen));
+          controls.setAttribute("data-preview-open", String(previewOpen));
           toggleBtn.setAttribute("aria-expanded", String(previewOpen));
         };
 
@@ -849,8 +850,11 @@ function createInteractiveTabs(
         },
       };
     },
+    addProseMirrorPlugins() {
+      return [createActiveTabPlugin()];
+    },
     addNodeView() {
-      return ({ node, view, getPos, editor }) => {
+      return ({ node, decorations, view, getPos, editor }) => {
         const dom = document.createElement("div");
         dom.className = "editor-tabs article-tabs";
         dom.setAttribute("data-tabs-ready", "");
@@ -899,8 +903,12 @@ function createInteractiveTabs(
 
         dom.append(bar, contentDOM);
 
+        // Tiptap first renders before plugins exist, hence without decorations.
+        const readActiveIndex = (nextDecorations: typeof decorations): number =>
+          nextDecorations.find(({ spec }) => spec.activeIndex !== undefined)?.spec.activeIndex ?? 0;
+
         let currentNode = node;
-        let activeIndex = 0;
+        let activeIndex = readActiveIndex(decorations);
         let renamingIndex: number | null = null;
 
         const childOffset = (index: number) => {
@@ -929,11 +937,13 @@ function createInteractiveTabs(
           delBtn.disabled = locked || currentNode.childCount <= 1;
         };
 
-        const applyActivePanel = () => {
-          const panels = [...contentDOM.children];
-          for (let i = 0; i < panels.length; i++) {
-            panels[i]!.setAttribute("data-active", String(i === activeIndex));
-          }
+        const activate = (index: number) => {
+          const pos = getPos();
+          if (typeof pos !== "number") return;
+          view.dispatch(view.state.tr.setMeta(activeTabKey, pos + childOffset(index)));
+        };
+
+        const syncActiveTab = () => {
           const btns = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
           for (const btn of btns) {
             const idx = Number(btn.dataset.tabIndex);
@@ -953,7 +963,7 @@ function createInteractiveTabs(
 
         const startRename = (index: number) => {
           if (!editor.isEditable || index < 0 || index >= currentNode.childCount) return;
-          activeIndex = index;
+          activate(index);
           renamingIndex = index;
           renderHeader();
           const input = list.querySelector<HTMLInputElement>(".editor-tab-rename-input");
@@ -1028,14 +1038,11 @@ function createInteractiveTabs(
             btn.setAttribute("role", "tab");
             btn.dataset.tabIndex = String(i);
             btn.textContent = labelText;
-            btn.addEventListener("click", () => {
-              activeIndex = i;
-              applyActivePanel();
-            });
+            btn.addEventListener("click", () => activate(i));
             btn.addEventListener("dblclick", () => startRename(i));
             list.append(btn);
           }
-          applyActivePanel();
+          syncActiveTab();
         };
 
         list.addEventListener("keydown", (event) => {
@@ -1049,8 +1056,7 @@ function createInteractiveTabs(
           else if (event.key === "End") nextIdx = count - 1;
           if (nextIdx === null) return;
           event.preventDefault();
-          activeIndex = nextIdx;
-          applyActivePanel();
+          activate(nextIdx);
           focusTab(nextIdx);
         });
 
@@ -1065,8 +1071,7 @@ function createInteractiveTabs(
           const newPanel = panelType.create({ label: `Tab ${nextIdx + 1}` }, paraType.create());
           const insertPos = pos + currentNode.nodeSize - 1;
           renamingIndex = null;
-          activeIndex = nextIdx;
-          view.dispatch(view.state.tr.insert(insertPos, newPanel));
+          view.dispatch(view.state.tr.insert(insertPos, newPanel).setMeta(activeTabKey, insertPos));
         });
 
         renameBtn.addEventListener("click", () => {
@@ -1078,24 +1083,24 @@ function createInteractiveTabs(
           startRename(activeIndex);
         });
 
-        const swapPanels = (fromIdx: number, toIdx: number) => {
+        const moveActive = (step: -1 | 1) => {
           if (!editor.isEditable) return;
           const pos = getPos();
           if (typeof pos !== "number") return;
-          if (toIdx < 0 || toIdx >= currentNode.childCount) return;
-          const nextPanels = Array.from({ length: currentNode.childCount }, (_, idx) =>
-            currentNode.child(idx),
-          );
-          const [moved] = nextPanels.splice(fromIdx, 1);
-          nextPanels.splice(toIdx, 0, moved!);
+          const leftIndex = Math.min(activeIndex, activeIndex + step);
+          const left = currentNode.child(leftIndex);
+          const right = currentNode.child(leftIndex + 1);
+          const from = pos + childOffset(leftIndex);
           renamingIndex = null;
-          activeIndex = toIdx;
-          const replacement = currentNode.type.create(currentNode.attrs, nextPanels);
-          view.dispatch(view.state.tr.replaceWith(pos, pos + currentNode.nodeSize, replacement));
+          view.dispatch(
+            view.state.tr
+              .replaceWith(from, from + left.nodeSize + right.nodeSize, [right, left])
+              .setMeta(activeTabKey, step === 1 ? from + right.nodeSize : from),
+          );
         };
 
-        leftBtn.addEventListener("click", () => swapPanels(activeIndex, activeIndex - 1));
-        rightBtn.addEventListener("click", () => swapPanels(activeIndex, activeIndex + 1));
+        leftBtn.addEventListener("click", () => moveActive(-1));
+        rightBtn.addEventListener("click", () => moveActive(1));
 
         delBtn.addEventListener("click", () => {
           if (!editor.isEditable || currentNode.childCount <= 1) return;
@@ -1103,9 +1108,9 @@ function createInteractiveTabs(
           if (typeof pos !== "number") return;
           const from = pos + childOffset(activeIndex);
           const to = from + currentNode.child(activeIndex).nodeSize;
+          const nextActive = pos + childOffset(Math.max(0, activeIndex - 1));
           renamingIndex = null;
-          activeIndex = Math.max(0, activeIndex - 1);
-          view.dispatch(view.state.tr.delete(from, to));
+          view.dispatch(view.state.tr.delete(from, to).setMeta(activeTabKey, nextActive));
         });
 
         const syncUi = () => {
@@ -1119,20 +1124,23 @@ function createInteractiveTabs(
           if (input) input.setAttribute("aria-label", getLabels().tabsRename);
         };
 
-        const sync = (nextNode: typeof node) => {
+        const sync = (nextNode: typeof node, nextDecorations: typeof decorations) => {
           if (nextNode.type !== currentNode.type) return false;
+          activeIndex = readActiveIndex(nextDecorations);
+          if (nextNode === currentNode) {
+            syncActiveTab();
+            return true;
+          }
           currentNode = nextNode;
-          if (activeIndex >= currentNode.childCount) activeIndex = currentNode.childCount - 1;
           if (renamingIndex !== null && renamingIndex >= currentNode.childCount) {
             renamingIndex = null;
           }
           renderHeader();
-          queueMicrotask(applyActivePanel);
           return true;
         };
 
         const unsubscribe = subscribeUi?.(syncUi);
-        sync(node);
+        renderHeader();
         return {
           dom,
           contentDOM,
