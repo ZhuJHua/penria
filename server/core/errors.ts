@@ -21,6 +21,7 @@ export class MomentConflictError extends DomainError<"moment_conflict", 409> {
 
 export class PostError extends DomainError<
   | "not_found"
+  | "revision_not_found"
   | "title_required"
   | "invalid_password"
   | "invalid_slug"

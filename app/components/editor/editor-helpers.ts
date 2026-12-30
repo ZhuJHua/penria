@@ -41,6 +41,10 @@ function getRichNodeLabels(locale: Locale) {
   };
 }
 
+export function joinList(locale: Locale, parts: readonly string[]): string {
+  return parts.join(locale === "zh-CN" ? "、" : ", ");
+}
+
 export function buildRichNodeLabels(locale: Locale): RichNodeLabels {
   return {
     ...getRichNodeLabels(locale),

@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type {
   AdminPostDetail,
+  AdminPostRevisionDetail,
+  AdminPostRevisionSummary,
+  AdminPostRevisionsListResponse,
   AdminPostsListResponse,
   DiscardDraftResult,
   FrontPageData,
@@ -8,11 +11,14 @@ import type {
   PublicPostDetail,
   PublicPostSummary,
   PublicSearchResponse,
+  RestorePostRevisionResponse,
 } from "../../../../shared/contracts";
 import type {
   CreatePostInput,
+  CreatePostRevisionInput,
   DiscardDraftInput,
   PublishPostInput,
+  RestorePostRevisionInput,
   TiptapDoc,
   UpdatePostDraftInput,
   WithdrawPostInput,
@@ -51,6 +57,14 @@ import {
   resolveBySlug,
 } from "./queries";
 import {
+  createPostRevision,
+  deletePostRevision,
+  getPostRevision,
+  listPostRevisions,
+  type PostRevisionDeps,
+  restorePostRevision,
+} from "./revisions";
+import {
   createPostScheduleState,
   type PostScheduleState,
   reconcileScheduledIfDue,
@@ -62,6 +76,7 @@ export class PostService {
   private readonly runSearchSync: (options?: SyncSearchOptions) => Promise<void>;
   private readonly queryDeps: PostQueryDeps;
   private readonly commandDeps: PostCommandDeps;
+  private readonly revisionDeps: PostRevisionDeps;
 
   constructor(
     private readonly repositories: Repositories,
@@ -95,6 +110,7 @@ export class PostService {
       scheduleState: this.scheduleState,
       syncSearch: this.runSearchSync,
     };
+    this.revisionDeps = { repositories, storage, baseOrigin };
   }
 
   syncSearch(options: SyncSearchOptions = {}) {
@@ -228,6 +244,36 @@ export class PostService {
 
   delete(id: string): Promise<boolean> {
     return deletePost(this.commandDeps, id);
+  }
+
+  listRevisions(
+    postId: string,
+    options?: { limit?: number },
+  ): Promise<AdminPostRevisionsListResponse> {
+    return listPostRevisions(this.revisionDeps, postId, options);
+  }
+
+  getRevision(postId: string, revisionId: string): Promise<AdminPostRevisionDetail> {
+    return getPostRevision(this.revisionDeps, postId, revisionId);
+  }
+
+  createRevision(
+    postId: string,
+    rawInput: CreatePostRevisionInput = {},
+  ): Promise<AdminPostRevisionSummary> {
+    return createPostRevision(this.revisionDeps, postId, rawInput);
+  }
+
+  restoreRevision(
+    postId: string,
+    revisionId: string,
+    rawInput: RestorePostRevisionInput,
+  ): Promise<RestorePostRevisionResponse> {
+    return restorePostRevision(this.revisionDeps, postId, revisionId, rawInput);
+  }
+
+  deleteRevision(postId: string, revisionId: string): Promise<void> {
+    return deletePostRevision(this.revisionDeps, postId, revisionId);
   }
 
   renderPreview(contentJson: TiptapDoc, title?: string) {

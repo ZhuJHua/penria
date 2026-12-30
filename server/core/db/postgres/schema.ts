@@ -12,22 +12,28 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { ulid } from "ulid";
+import { monotonicFactory, ulid } from "ulid";
 import type { z } from "zod";
 import type {
   draftSnapshotSchema,
   MomentVisibility,
   PageStatus,
+  PostRevisionReason,
   PostVisibility,
   postStatusSchema,
   TiptapDoc,
   tocItemSchema,
 } from "../../../../shared/schema";
 
+const monotonicUlid = monotonicFactory();
 const id = () =>
   text("id")
     .primaryKey()
     .$defaultFn(() => ulid());
+const monotonicId = () =>
+  text("id")
+    .primaryKey()
+    .$defaultFn(() => monotonicUlid());
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 const now = (name: string) =>
   time(name)
@@ -289,6 +295,29 @@ export const postTags = pgTable(
       .references(() => tags.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.postId, t.tagId] })],
+);
+export const postRevisions = pgTable(
+  "post_revisions",
+  {
+    id: monotonicId(),
+    postId: postId(),
+    reason: text("reason").$type<PostRevisionReason>().notNull(),
+    label: text("label"),
+    title: text("title").notNull(),
+    excerpt: text("excerpt").notNull().default(""),
+    contentJson: json<TiptapDoc>("content_json").notNull(),
+    coverMediaId: text("cover_media_id"),
+    categoryId: text("category_id"),
+    tagIds: json<string[]>("tag_ids").notNull().default([]),
+    createdAt: now("created_at"),
+  },
+  (t) => [
+    check("post_revisions_reason", sql`${t.reason} in ('publish','auto','manual','pre_restore')`),
+    index("idx_post_revisions_timeline").on(t.postId, desc(t.createdAt), desc(t.id)),
+    index("idx_post_revisions_auto")
+      .on(t.postId, desc(t.createdAt), desc(t.id))
+      .where(sql`${t.reason} = 'auto'`),
+  ],
 );
 export const comments = pgTable(
   "comments",

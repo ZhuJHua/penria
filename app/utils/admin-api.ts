@@ -3,6 +3,9 @@ import type {
   AdminMediaItem,
   AdminModerateCommentResponse,
   AdminPostDetail,
+  AdminPostRevisionDetail,
+  AdminPostRevisionSummary,
+  AdminPostRevisionsListResponse,
   AdminPostsListResponse,
   AdminReplyCommentResponse,
   AdminSecurityOverview,
@@ -13,6 +16,7 @@ import type {
   DiscardDraftResult,
   HealthResponse,
   PreviewResponse,
+  RestorePostRevisionResponse,
   TagSummary,
 } from "#shared/contracts";
 import { isSafeAdminRedirect } from "#shared/lib/site";
@@ -21,6 +25,7 @@ import type {
   CreateMomentInput,
   CreatePageInput,
   CreatePostInput,
+  CreatePostRevisionInput,
   CreateTagInput,
   CustomFontsSettings,
   DiscardDraftInput,
@@ -29,6 +34,7 @@ import type {
   Moment,
   PageDto,
   PublishPostInput,
+  RestorePostRevisionInput,
   SetManualFontInput,
   SetupCompleteInput,
   SetupCompleteResponse,
@@ -246,6 +252,44 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+
+  listPostRevisions: (postId: string, limit?: number) => {
+    const qs = limit !== undefined ? `?limit=${encodeURIComponent(String(limit))}` : "";
+    return requestJson<AdminPostRevisionsListResponse>(
+      `/api/admin/posts/${encodeURIComponent(postId)}/revisions${qs}`,
+    );
+  },
+
+  createPostRevision: (postId: string, body: Partial<CreatePostRevisionInput> = {}) =>
+    requestJson<{ revision: AdminPostRevisionSummary }>(
+      `/api/admin/posts/${encodeURIComponent(postId)}/revisions`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+
+  getPostRevision: (postId: string, revisionId: string) =>
+    requestJson<{ revision: AdminPostRevisionDetail }>(
+      `/api/admin/posts/${encodeURIComponent(postId)}/revisions/${encodeURIComponent(revisionId)}`,
+    ),
+
+  restorePostRevision: (postId: string, revisionId: string, body: RestorePostRevisionInput) =>
+    requestJson<RestorePostRevisionResponse>(
+      `/api/admin/posts/${encodeURIComponent(postId)}/revisions/${encodeURIComponent(revisionId)}/restore`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+
+  deletePostRevision: (postId: string, revisionId: string) =>
+    requestJson<{ deleted: true }>(
+      `/api/admin/posts/${encodeURIComponent(postId)}/revisions/${encodeURIComponent(revisionId)}`,
+      {
+        method: "DELETE",
+      },
+    ),
 
   getTaxonomy: () => requestJson<AdminTaxonomyResponse>("/api/admin/taxonomy"),
 

@@ -1,4 +1,11 @@
-import { type DraftSnapshot, slugSchema, type WithdrawPostInput } from "../../../../shared/schema";
+import { isDeepStrictEqual } from "node:util";
+import { isMedia, plainText, walk } from "../../../../shared/editor/schema/ast";
+import {
+  type DraftSnapshot,
+  slugSchema,
+  type TiptapDoc,
+  type WithdrawPostInput,
+} from "../../../../shared/schema";
 import { PostError } from "../../errors";
 import { autoExcerpt, creationRecord, measureDocument } from "./helpers";
 import type {
@@ -15,6 +22,64 @@ import type {
 type DraftInput = SaveDraftAtomicInput["input"];
 type PostRefs = Pick<Post, "slug" | "coverMediaId" | "categoryId">;
 
+export const AUTO_REVISION_INTERVAL_MS = 5 * 60 * 1000;
+export const MAX_AUTO_REVISIONS_PER_POST = 30;
+
+/** `tagIds` must be normalized so snapshots compare structurally. */
+export interface RevisionSnapshot {
+  title: string;
+  excerpt: string;
+  contentJson: TiptapDoc;
+  coverMediaId: string | null;
+  categoryId: string | null;
+  tagIds: string[];
+}
+
+export function normalizeTagIds(tagIds: readonly string[]): string[] {
+  return [...new Set(tagIds)].sort();
+}
+
+export function extractWorkingSnapshot(
+  post: Post,
+  liveTagIds: readonly string[],
+): RevisionSnapshot {
+  const source = post.draftSnapshotJson ?? post;
+  return {
+    title: source.title,
+    excerpt: source.excerpt,
+    contentJson: source.contentJson,
+    coverMediaId: source.coverMediaId,
+    categoryId: source.categoryId,
+    tagIds: normalizeTagIds(post.draftSnapshotJson?.tagIds ?? liveTagIds),
+  };
+}
+
+export function isRevisionSnapshotEqual(a: RevisionSnapshot, b: RevisionSnapshot): boolean {
+  return isDeepStrictEqual(a, b);
+}
+
+function hasDocContent(doc: TiptapDoc): boolean {
+  if (plainText(doc).trim().length > 0) return true;
+  let nonEmpty = false;
+  walk(doc, (node) => {
+    if (isMedia(node) || node.type === "horizontalRule" || node.type === "table") {
+      nonEmpty = true;
+    }
+  });
+  return nonEmpty;
+}
+
+export function isEmptyRevisionSnapshot(snapshot: RevisionSnapshot): boolean {
+  return (
+    snapshot.title.trim() === "" &&
+    snapshot.excerpt.trim() === "" &&
+    snapshot.coverMediaId === null &&
+    snapshot.categoryId === null &&
+    snapshot.tagIds.length === 0 &&
+    !hasDocContent(snapshot.contentJson)
+  );
+}
+
 export const clearedDraft = {
   draftSnapshotJson: null,
   draftPasswordHash: null,
@@ -22,8 +87,32 @@ export const clearedDraft = {
   draftUpdatedAt: null,
 };
 
-export function assertActivePost(post: Post | undefined): asserts post is Post {
+export function assertActivePost<T extends Pick<Post, "status">>(
+  post: T | undefined,
+): asserts post is T {
   if (!post || post.status === "deleted") throw new PostError("not_found", 404, "Post not found");
+}
+
+export function assertRevisionRestorable(post: Post): void {
+  if (post.status !== "draft" && post.status !== "published") {
+    throw new PostError("version_conflict", 409, "Cannot restore revision for this post status", {
+      currentStatus: post.status,
+      currentVersion: post.version,
+      currentDraftVersion: post.draftVersion,
+    });
+  }
+  if (
+    post.draftSnapshotJson !== null &&
+    post.draftBaseVersion !== null &&
+    post.draftBaseVersion !== post.version
+  ) {
+    throw new PostError(
+      "draft_conflict",
+      409,
+      "Resolve the current draft conflict before restoring a revision",
+      { currentVersion: post.version, currentDraftVersion: post.draftVersion },
+    );
+  }
 }
 
 export function checkWithdrawVersions(

@@ -32,6 +32,7 @@ import {
   clearedDraft,
   draftPatch,
   draftProtection,
+  extractWorkingSnapshot,
   isPinOnlySave,
   mergeDraftSnapshot,
   newPostFields,
@@ -65,6 +66,12 @@ import {
   siteSettings,
   tags,
 } from "../schema";
+import {
+  createSqlitePostRevisionMethods,
+  deletePostRevisionsTx,
+  recordAutoRevisionIfDueTx,
+  recordPublishRevisionTx,
+} from "./post-revisions";
 import {
   assertInlineMediaValidTx,
   discoverable,
@@ -653,6 +660,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
         const post = tx.insert(posts).values(fields).returning().get();
         setPostTagsTx(tx, post.id, tagIds);
         if (fields.status === "published") {
+          recordPublishRevisionTx(tx, post.id, extractWorkingSnapshot(post, tagIds), now);
           enqueueSearchTx(tx, post.id);
           reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
         }
@@ -674,6 +682,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
       input,
       baseOrigin,
       passwordHash,
+      now = new Date(),
     }: SaveDraftAtomicInput): Promise<Post> =>
       runTx((tx) => {
         const post = findPostByIdTx(tx, id);
@@ -691,7 +700,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
             .set({
               ...pinPatch(post, input.pinned!),
               draftVersion: sql`${posts.draftVersion} + 1`,
-              updatedAt: new Date(),
+              updatedAt: now,
             })
             .where(
               and(
@@ -713,9 +722,19 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
           return findPostByIdTx(tx, id)!;
         }
 
-        assertPostVersions(post, { expectedVersion: input.expectedVersion });
+        assertPostVersions(post, {
+          expectedVersion: input.expectedVersion,
+          expectedDraftVersion: input.expectedDraftVersion,
+        });
 
         const existingLiveTagIds = getPostTagIdsTx(tx, post.id);
+        // Checkpoint the outgoing content: this save is about to overwrite its only copy.
+        recordAutoRevisionIfDueTx(
+          tx,
+          post.id,
+          extractWorkingSnapshot(post, existingLiveTagIds),
+          now,
+        );
 
         if (post.status === "published") {
           const prev = post.draftSnapshotJson;
@@ -758,7 +777,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
                 draftPasswordHash: protection.passwordHash,
                 draftBaseVersion: post.draftBaseVersion ?? post.version,
                 draftVersion: sql`${posts.draftVersion} + 1`,
-                draftUpdatedAt: new Date(),
+                draftUpdatedAt: now,
               })
               .where(and(...conditions))
               .run().changes === 1;
@@ -797,7 +816,6 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
         );
         const tagIds = resolveAndValidateTagIdsTx(tx, input.tagIds, input.tags, existingLiveTagIds);
 
-        const now = new Date();
         const conditions = [eq(posts.id, post.id)];
         if (input.expectedDraftVersion !== undefined) {
           conditions.push(eq(posts.draftVersion, input.expectedDraftVersion));
@@ -875,11 +893,18 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
         }
 
         setPostTagsTx(tx, post.id, tagIds);
+        const publishedPost = findPostByIdTx(tx, params.id)!;
+        recordPublishRevisionTx(
+          tx,
+          publishedPost.id,
+          extractWorkingSnapshot(publishedPost, tagIds),
+          now,
+        );
         enqueueSearchTx(tx, post.id);
         reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
 
         return {
-          post: findPostByIdTx(tx, params.id)!,
+          post: publishedPost,
           nextScheduledAt: findNextScheduledTx(tx, now),
         };
       }, "immediate"),
@@ -971,6 +996,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
           if (!deleted) {
             throw new PostError("version_conflict", 409, "Post was modified concurrently");
           }
+          deletePostRevisionsTx(tx, post.id);
           reconcileMediaVisibilityTx(tx, now, baseOrigin);
           return { deleted: true as const, nextScheduledAt: findNextScheduledTx(tx, now) };
         }
@@ -1026,6 +1052,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
             .where(and(eq(posts.id, id), ne(posts.status, "deleted")))
             .run().changes === 1;
         if (deleted) {
+          deletePostRevisionsTx(tx, id);
           enqueueSearchTx(tx, id);
           reconcileMediaVisibilityTx(tx, now, baseOrigin);
         }
@@ -1051,5 +1078,6 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
         for (const doc of newlyLive) enqueueSearchTx(tx, doc.id);
         return { newlyLive, nextScheduledAt: findNextScheduledTx(tx, now) };
       }, "immediate"),
+    ...createSqlitePostRevisionMethods(db, runTx),
   };
 }

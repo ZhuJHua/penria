@@ -586,3 +586,166 @@ it("caches public archives and invalidates on publish and delete", async () => {
   expect(snap4.groups.flatMap((g) => g.posts).map((p) => p.slug)).toEqual(["archive-one"]);
   await app.posts.delete(first.id);
 });
+
+it("manages article revision history end-to-end without blocking media deletion and preserves staged draft settings on restore", async () => {
+  const baseUrl = "https://blog.example.com";
+  const app = await start({ ...headless, PENRIA_BASE_URL: baseUrl });
+  const admin = (await app.repositories.admins.findPrimaryAdmin())!;
+  const cat = await app.repositories.taxonomy.createCategory({ name: "随笔", slug: "essays" });
+  const tagKeep = await app.repositories.taxonomy.createTag({ name: "保留", slug: "keep" });
+  const tagDrop = await app.repositories.taxonomy.createTag({ name: "将删", slug: "drop" });
+  const cover = await app.media.upload({
+    buffer: await makePng("crimson", 16, 10),
+    originalName: "rev-cover.png",
+    mimeType: "image/png",
+    uploadedBy: admin.id,
+  });
+  const bodyImg = await app.media.upload({
+    buffer: await makePng("navy", 10, 10),
+    originalName: "rev-body.png",
+    mimeType: "image/png",
+    uploadedBy: admin.id,
+  });
+
+  // Publish V1 referencing cover, bodyImg, cat, tagKeep, tagDrop -> creates initial publish revision
+  const v1 = await app.posts.create(admin.id, {
+    title: "第一版标题",
+    slug: "history-article",
+    excerpt: "第一版摘要",
+    coverMediaId: cover.id,
+    categoryId: cat.id,
+    tagIds: [tagDrop.id, tagKeep.id],
+    contentJson: makeDoc(
+      ["第一版正文"],
+      [
+        {
+          type: "image",
+          attrs: { src: `/api/media/${bodyImg.id}`, mediaId: bodyImg.id, alt: "图" },
+        },
+      ],
+    ),
+    status: "published",
+    visibility: "public",
+    accessPassword: "live-password",
+    allowComments: true,
+    pinned: false,
+  });
+
+  const list1 = await app.posts.listRevisions(v1.id);
+  expect(list1.hasMore).toBe(false);
+  expect(list1.revisions).toHaveLength(1);
+  expect(list1.revisions[0]).toMatchObject({ reason: "publish", title: "第一版标题", label: null });
+  const v1RevId = list1.revisions[0]!.id;
+
+  // Publish V2 removing cover & inline media -> media is no longer blocked by V1 revision!
+  const v2 = await app.posts.publish(v1.id, {
+    title: "第二版标题",
+    excerpt: "第二版摘要",
+    coverMediaId: null,
+    categoryId: null,
+    tagIds: [],
+    contentJson: makeDoc(["第二版纯文本正文"]),
+    expectedVersion: v1.version,
+    expectedDraftVersion: v1.draftVersion,
+  });
+  expect((await app.posts.listRevisions(v2.id)).revisions.map((r) => r.reason)).toEqual([
+    "publish",
+    "publish",
+  ]);
+
+  expect(await app.media.delete(cover.id)).toBe(true);
+  expect(await app.media.delete(bodyImg.id)).toBe(true);
+  await app.repositories.taxonomy.deleteCategory(cat.id);
+  await app.repositories.taxonomy.deleteTag(tagDrop.id);
+
+  // Reading V1 revision detail shows raw IDs alongside null/filtered resolved relations
+  const v1Detail = await app.posts.getRevision(v2.id, v1RevId);
+  expect(v1Detail).toMatchObject({
+    id: v1RevId,
+    title: "第一版标题",
+    excerpt: "第一版摘要",
+    coverMediaId: cover.id,
+    cover: null,
+    categoryId: cat.id,
+    category: null,
+    tagIds: [tagKeep.id, tagDrop.id].sort(),
+  });
+  expect(v1Detail.tags.map((t) => t.id)).toEqual([tagKeep.id]);
+
+  // Create a manual checkpoint (whitespace-only label normalizes to null)
+  const manualBlank = await app.posts.createRevision(v2.id, { label: "   " });
+  expect(manualBlank).toMatchObject({ reason: "manual", label: null, title: "第二版标题" });
+  const manualNamed = await app.posts.createRevision(v2.id, { label: "发版前备份" });
+  expect(manualNamed).toMatchObject({ reason: "manual", label: "发版前备份", title: "第二版标题" });
+
+  // Stage unpublished slug, visibility, password removal, and allowComments before restoring V1
+  const staged = await app.posts.saveDraft(v2.id, {
+    slug: "staged-next-slug",
+    visibility: "unlisted",
+    accessPassword: null,
+    allowComments: false,
+    expectedVersion: v2.version,
+    expectedDraftVersion: v2.draftVersion,
+  });
+  expect(staged.passwordProtected).toBe(true);
+  expect(staged.draftPasswordProtected).toBe(false);
+
+  // Restore V1 into draft: reconciles missing refs, preserves staged settings, keeps live post untouched
+  const restored = await app.posts.restoreRevision(v2.id, v1RevId, {
+    expectedVersion: staged.version,
+    expectedDraftVersion: staged.draftVersion,
+  });
+  expect(restored.warnings).toEqual({
+    droppedCover: true,
+    droppedCategory: true,
+    droppedTagCount: 1,
+    droppedMediaCount: 1,
+  });
+  expect(restored.post).toMatchObject({
+    title: "第二版标题",
+    slug: "history-article",
+    version: staged.version,
+    draftVersion: staged.draftVersion + 1,
+    hasUnpublishedChanges: true,
+    passwordProtected: true,
+    draftPasswordProtected: false,
+    draftSnapshot: {
+      title: "第一版标题",
+      excerpt: "第一版摘要",
+      slug: "staged-next-slug",
+      visibility: "unlisted",
+      allowComments: false,
+      coverMediaId: null,
+      categoryId: null,
+      tagIds: [tagKeep.id],
+    },
+  });
+  expect(restored.post.draftTags.map((t) => t.id)).toEqual([tagKeep.id]);
+  expect((await app.posts.getPublicBySlug("history-article", { isAdmin: true }))?.title).toBe(
+    "第二版标题",
+  );
+
+  // Permanent pre_restore revision was recorded and can be inspected & deleted selectively
+  const listAfterRestore = await app.posts.listRevisions(v2.id);
+  expect(listAfterRestore.revisions[0]).toMatchObject({
+    reason: "pre_restore",
+    title: "第二版标题",
+  });
+
+  await app.posts.deleteRevision(v2.id, manualBlank.id);
+  await expect(app.posts.deleteRevision(v2.id, manualBlank.id)).rejects.toMatchObject({
+    code: "revision_not_found",
+    status: 404,
+  });
+
+  // Soft-deleting the post removes all revisions
+  expect(await app.posts.delete(v2.id)).toBe(true);
+  await expect(app.posts.listRevisions(v2.id)).rejects.toMatchObject({
+    code: "not_found",
+    status: 404,
+  });
+  await expect(app.posts.getRevision(v2.id, v1RevId)).rejects.toMatchObject({
+    code: "not_found",
+    status: 404,
+  });
+});

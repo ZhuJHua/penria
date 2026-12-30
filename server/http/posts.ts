@@ -1,9 +1,11 @@
 import type { PreviewResponse, PublicSiteStats } from "../../shared/contracts";
 import {
+  createPostRevisionSchema,
   createPostSchema,
   discardDraftSchema,
   previewPostSchema,
   publishPostSchema,
+  restorePostRevisionSchema,
   setLikeSchema,
   updatePostDraftSchema,
   withdrawPostSchema,
@@ -173,6 +175,56 @@ export function handleAdminDeletePost(request: Request, id: string): Promise<Res
   return withAdmin(request, async ({ runtime }) => {
     const deleted = await runtime.posts.delete(id);
     return deleted ? noStoreJson({ deleted: true }) : jsonError("not_found", 404, "Post not found");
+  });
+}
+
+export function handleAdminListPostRevisions(request: Request, id: string): Promise<Response> {
+  return withAdmin(request, async ({ runtime }) => {
+    const rawLimit = Math.trunc(Number(new URL(request.url).searchParams.get("limit")));
+    const limit = Math.min(200, Math.max(1, rawLimit || 50));
+    return noStoreJson(await runtime.posts.listRevisions(id, { limit }));
+  });
+}
+
+export function handleAdminCreatePostRevision(request: Request, id: string): Promise<Response> {
+  return withAdmin(request, async ({ runtime }) => {
+    const parsed = await parseJsonBody(request, createPostRevisionSchema, { allowEmpty: true });
+    if (!parsed.ok) return parsed.response;
+    const revision = await runtime.posts.createRevision(id, parsed.data);
+    return noStoreJson({ revision }, 201);
+  });
+}
+
+export function handleAdminGetPostRevision(
+  request: Request,
+  id: string,
+  revisionId: string,
+): Promise<Response> {
+  return withAdmin(request, async ({ runtime }) =>
+    noStoreJson({ revision: await runtime.posts.getRevision(id, revisionId) }),
+  );
+}
+
+export function handleAdminRestorePostRevision(
+  request: Request,
+  id: string,
+  revisionId: string,
+): Promise<Response> {
+  return withAdmin(request, async ({ runtime }) => {
+    const parsed = await parseJsonBody(request, restorePostRevisionSchema);
+    if (!parsed.ok) return parsed.response;
+    return noStoreJson(await runtime.posts.restoreRevision(id, revisionId, parsed.data));
+  });
+}
+
+export function handleAdminDeletePostRevision(
+  request: Request,
+  id: string,
+  revisionId: string,
+): Promise<Response> {
+  return withAdmin(request, async ({ runtime }) => {
+    await runtime.posts.deleteRevision(id, revisionId);
+    return noStoreJson({ deleted: true });
   });
 }
 

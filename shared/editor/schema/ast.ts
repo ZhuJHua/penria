@@ -117,3 +117,70 @@ export function extractReferencedMediaIds(doc: TiptapDoc, baseOrigin?: string): 
   });
   return ids;
 }
+
+const REQUIRED_BLOCK_CONTAINERS = new Set<TiptapNode["type"]>([
+  "doc",
+  "blockquote",
+  "callout",
+  "listItem",
+  "taskItem",
+  "tableCell",
+  "tableHeader",
+  "detailsContent",
+  "tabPanel",
+  "column",
+]);
+
+export function pruneMissingMediaFromDoc(
+  doc: TiptapDoc,
+  readyMediaIds: ReadonlySet<string>,
+  baseOrigin?: string,
+): { doc: TiptapDoc; droppedCount: number } {
+  let droppedCount = 0;
+
+  function isUnavailable(url: string | null | undefined): boolean {
+    const id = extractLocalMediaId(url, baseOrigin);
+    return id !== null && !readyMediaIds.has(id);
+  }
+
+  function pruneNode(node: TiptapNode): TiptapNode | null {
+    if (isMedia(node)) {
+      if (
+        (node.attrs.mediaId && !readyMediaIds.has(node.attrs.mediaId)) ||
+        isUnavailable(node.attrs.src)
+      ) {
+        droppedCount++;
+        return null;
+      }
+      if (node.type === "video" && isUnavailable(node.attrs.poster)) {
+        droppedCount++;
+        return { ...node, attrs: { ...node.attrs, poster: null } };
+      }
+      if (node.type === "audio" && isUnavailable(node.attrs.cover)) {
+        droppedCount++;
+        return { ...node, attrs: { ...node.attrs, cover: null } };
+      }
+      return node;
+    }
+
+    const next: TiptapNode = { ...node };
+    if (node.marks?.length) {
+      const marks = node.marks.filter(
+        (mark) => !(mark.type === "link" && isUnavailable(mark.attrs.href)),
+      );
+      droppedCount += node.marks.length - marks.length;
+      if (marks.length) next.marks = marks;
+      else delete next.marks;
+    }
+    if (node.content) {
+      const content = node.content.flatMap((child) => pruneNode(child) ?? []);
+      next.content =
+        content.length || !REQUIRED_BLOCK_CONTAINERS.has(node.type)
+          ? content
+          : [{ type: "paragraph" }];
+    }
+    return next;
+  }
+
+  return { doc: pruneNode(doc) as TiptapDoc, droppedCount };
+}
