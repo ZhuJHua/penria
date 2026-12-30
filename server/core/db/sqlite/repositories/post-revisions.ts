@@ -10,6 +10,7 @@ import {
   AUTO_REVISION_INTERVAL_MS,
   assertActivePost,
   assertPostVersions,
+  assertRevisionRestorable,
   draftPatch,
   draftProtection,
   extractWorkingSnapshot,
@@ -21,7 +22,7 @@ import {
   type RevisionSnapshot,
   throwPostConcurrencyError,
 } from "../../repositories/post-rules";
-import type { PostRepository, PostRevision } from "../../repositories/types";
+import type { PostRepository, PostRevisionSummary } from "../../repositories/types";
 import type { PenriaDatabase } from "../client";
 import { categories, media, postRevisions, posts } from "../schema";
 import {
@@ -32,6 +33,15 @@ import {
   type SqliteExecutor,
   setPostTagsTx,
 } from "./shared";
+
+const revisionSummaryColumns = {
+  id: postRevisions.id,
+  postId: postRevisions.postId,
+  reason: postRevisions.reason,
+  label: postRevisions.label,
+  title: postRevisions.title,
+  createdAt: postRevisions.createdAt,
+};
 
 const revisionSnapshotColumns = {
   title: postRevisions.title,
@@ -49,22 +59,11 @@ function insertRevisionTx(
   label: string | null,
   snapshot: RevisionSnapshot,
   now: Date,
-): PostRevision {
+): PostRevisionSummary {
   return tx
     .insert(postRevisions)
-    .values({
-      postId,
-      reason,
-      label,
-      title: snapshot.title,
-      excerpt: snapshot.excerpt,
-      contentJson: snapshot.contentJson,
-      coverMediaId: snapshot.coverMediaId,
-      categoryId: snapshot.categoryId,
-      tagIds: normalizeTagIds(snapshot.tagIds),
-      createdAt: now,
-    })
-    .returning()
+    .values({ ...snapshot, postId, reason, label, createdAt: now })
+    .returning(revisionSummaryColumns)
     .get();
 }
 
@@ -73,11 +72,7 @@ export function recordAutoRevisionIfDueTx(
   postId: string,
   snapshot: RevisionSnapshot,
   now: Date,
-  intervalMs = AUTO_REVISION_INTERVAL_MS,
 ): void {
-  const normalized: RevisionSnapshot = { ...snapshot, tagIds: normalizeTagIds(snapshot.tagIds) };
-  if (isEmptyRevisionSnapshot(normalized)) return;
-
   const latestMeta = tx
     .select({ id: postRevisions.id, createdAt: postRevisions.createdAt })
     .from(postRevisions)
@@ -87,16 +82,17 @@ export function recordAutoRevisionIfDueTx(
     .get();
 
   if (latestMeta) {
-    if (now.getTime() - latestMeta.createdAt.getTime() < intervalMs) return;
+    if (now.getTime() - latestMeta.createdAt.getTime() < AUTO_REVISION_INTERVAL_MS) return;
     const latestSnapshot = tx
       .select(revisionSnapshotColumns)
       .from(postRevisions)
       .where(eq(postRevisions.id, latestMeta.id))
       .get();
-    if (latestSnapshot && isRevisionSnapshotEqual(normalized, latestSnapshot)) return;
+    if (latestSnapshot && isRevisionSnapshotEqual(snapshot, latestSnapshot)) return;
   }
 
-  insertRevisionTx(tx, postId, "auto", null, normalized, now);
+  if (isEmptyRevisionSnapshot(snapshot)) return;
+  insertRevisionTx(tx, postId, "auto", null, snapshot, now);
   tx.run(sql`
     DELETE FROM post_revisions
     WHERE post_id = ${postId}
@@ -118,7 +114,6 @@ export function recordPublishRevisionTx(
   snapshot: RevisionSnapshot,
   now: Date,
 ): void {
-  const normalized: RevisionSnapshot = { ...snapshot, tagIds: normalizeTagIds(snapshot.tagIds) };
   const latestPublish = tx
     .select(revisionSnapshotColumns)
     .from(postRevisions)
@@ -127,8 +122,8 @@ export function recordPublishRevisionTx(
     .limit(1)
     .get();
 
-  if (latestPublish && isRevisionSnapshotEqual(normalized, latestPublish)) return;
-  insertRevisionTx(tx, postId, "publish", null, normalized, now);
+  if (latestPublish && isRevisionSnapshotEqual(snapshot, latestPublish)) return;
+  insertRevisionTx(tx, postId, "publish", null, snapshot, now);
 }
 
 export function deletePostRevisionsTx(tx: SqliteExecutor, postId: string): void {
@@ -149,17 +144,14 @@ export function createSqlitePostRevisionMethods(
   return {
     listRevisions: async (postId, options) => {
       const limit = options?.limit ?? 50;
-      const post = findPostByIdTx(db, postId);
+      const post = db
+        .select({ status: posts.status })
+        .from(posts)
+        .where(eq(posts.id, postId))
+        .get();
       assertActivePost(post);
       const rows = db
-        .select({
-          id: postRevisions.id,
-          postId: postRevisions.postId,
-          reason: postRevisions.reason,
-          label: postRevisions.label,
-          title: postRevisions.title,
-          createdAt: postRevisions.createdAt,
-        })
+        .select(revisionSummaryColumns)
         .from(postRevisions)
         .where(eq(postRevisions.postId, postId))
         .orderBy(desc(postRevisions.createdAt), desc(postRevisions.id))
@@ -195,33 +187,7 @@ export function createSqlitePostRevisionMethods(
       runTx((tx) => {
         const post = findPostByIdTx(tx, postId);
         assertActivePost(post);
-        if (post.status !== "draft" && post.status !== "published") {
-          throw new PostError(
-            "version_conflict",
-            409,
-            "Cannot restore revision for this post status",
-            {
-              currentStatus: post.status,
-              currentVersion: post.version,
-              currentDraftVersion: post.draftVersion,
-            },
-          );
-        }
-        if (
-          post.draftSnapshotJson !== null &&
-          post.draftBaseVersion !== null &&
-          post.draftBaseVersion !== post.version
-        ) {
-          throw new PostError(
-            "draft_conflict",
-            409,
-            "Resolve the current draft conflict before restoring a revision",
-            {
-              currentVersion: post.version,
-              currentDraftVersion: post.draftVersion,
-            },
-          );
-        }
+        assertRevisionRestorable(post);
         assertPostVersions(post, { expectedVersion, expectedDraftVersion });
 
         const revision = tx
@@ -233,41 +199,27 @@ export function createSqlitePostRevisionMethods(
           throw new PostError("revision_not_found", 404, "Revision not found");
         }
 
-        let coverMediaId: string | null = null;
-        let droppedCover = false;
-        if (revision.coverMediaId) {
-          const coverRow = tx
-            .select({ id: media.id, status: media.status })
-            .from(media)
-            .where(eq(media.id, revision.coverMediaId))
-            .get();
-          if (coverRow?.status === "ready") {
-            coverMediaId = coverRow.id;
-          } else {
-            droppedCover = true;
-          }
-        }
+        const cover = revision.coverMediaId
+          ? tx
+              .select({ id: media.id })
+              .from(media)
+              .where(and(eq(media.id, revision.coverMediaId), eq(media.status, "ready")))
+              .get()
+          : undefined;
+        const coverMediaId = cover?.id ?? null;
+        const category = revision.categoryId
+          ? tx
+              .select({ id: categories.id })
+              .from(categories)
+              .where(eq(categories.id, revision.categoryId))
+              .get()
+          : undefined;
+        const categoryId = category?.id ?? null;
 
-        let categoryId: string | null = null;
-        let droppedCategory = false;
-        if (revision.categoryId) {
-          const catRow = tx
-            .select({ id: categories.id })
-            .from(categories)
-            .where(eq(categories.id, revision.categoryId))
-            .get();
-          if (catRow) {
-            categoryId = catRow.id;
-          } else {
-            droppedCategory = true;
-          }
-        }
-
-        const revisionTagIds = normalizeTagIds(revision.tagIds);
-        const existingTagIds = revisionTagIds.length
-          ? normalizeTagIds(findExistingTagIdsTx(tx, revisionTagIds))
+        const existingTagIds = revision.tagIds.length
+          ? normalizeTagIds(findExistingTagIdsTx(tx, revision.tagIds))
           : [];
-        const droppedTagCount = revisionTagIds.length - existingTagIds.length;
+        const droppedTagCount = revision.tagIds.length - existingTagIds.length;
 
         const referencedMediaIds = [...extractReferencedMediaIds(revision.contentJson, baseOrigin)];
         let contentJson = revision.contentJson;
@@ -285,8 +237,8 @@ export function createSqlitePostRevisionMethods(
         }
 
         const warnings: RestorePostRevisionWarnings = {
-          droppedCover,
-          droppedCategory,
+          droppedCover: coverMediaId !== revision.coverMediaId,
+          droppedCategory: categoryId !== revision.categoryId,
           droppedTagCount,
           droppedMediaCount,
         };
@@ -308,17 +260,10 @@ export function createSqlitePostRevisionMethods(
 
         const protection = draftProtection(post);
         if (post.status === "published") {
-          const snapshot = mergeDraftSnapshot(
-            post,
-            { title: targetSnapshot.title, excerpt: targetSnapshot.excerpt },
-            {
-              coverMediaId: targetSnapshot.coverMediaId,
-              categoryId: targetSnapshot.categoryId,
-              contentJson: targetSnapshot.contentJson,
-              tagIds: targetSnapshot.tagIds,
-              visibility: protection.visibility,
-            },
-          );
+          const snapshot = mergeDraftSnapshot(post, targetSnapshot, {
+            ...targetSnapshot,
+            visibility: protection.visibility,
+          });
           const updated =
             tx
               .update(posts)
@@ -348,17 +293,8 @@ export function createSqlitePostRevisionMethods(
           return { post: findPostByIdTx(tx, post.id)!, warnings };
         }
 
-        const patch = draftPatch(
-          post,
-          { title: targetSnapshot.title, excerpt: targetSnapshot.excerpt },
-          {
-            slug: post.slug,
-            coverMediaId: targetSnapshot.coverMediaId,
-            categoryId: targetSnapshot.categoryId,
-            contentJson: targetSnapshot.contentJson,
-          },
-          protection,
-        );
+        const { tagIds, ...fields } = targetSnapshot;
+        const patch = draftPatch(post, fields, { ...fields, slug: post.slug }, protection);
         const updated =
           tx
             .update(posts)
@@ -384,18 +320,22 @@ export function createSqlitePostRevisionMethods(
             latest !== undefined && latest.version !== expectedVersion,
           );
         }
-        setPostTagsTx(tx, post.id, targetSnapshot.tagIds);
+        setPostTagsTx(tx, post.id, tagIds);
         return { post: findPostByIdTx(tx, post.id)!, warnings };
       }, "immediate"),
 
     deleteRevision: async (postId, revisionId) =>
       runTx((tx) => {
-        const post = findPostByIdTx(tx, postId);
+        const post = tx
+          .select({ status: posts.status })
+          .from(posts)
+          .where(eq(posts.id, postId))
+          .get();
         assertActivePost(post);
         return (
           tx
             .delete(postRevisions)
-            .where(and(eq(postRevisions.id, revisionId), eq(postRevisions.postId, post.id)))
+            .where(and(eq(postRevisions.id, revisionId), eq(postRevisions.postId, postId)))
             .run().changes === 1
         );
       }, "immediate"),

@@ -1080,12 +1080,11 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
           expectedDraftVersion: pinned.draftVersion,
         },
         now: new Date(t0.getTime() + 60_000),
-        autoRevisionIntervalMs: 300_000,
         baseOrigin,
       });
       expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(1);
 
-      // 3. After interval elapses, changed draft inserts 'auto'; unchanged save after another interval skips
+      // 3. Once the interval elapses, a save checkpoints the content it overwrites
       const autoSaved1 = await repos.posts.saveDraftAtomic({
         id: post.id,
         input: {
@@ -1104,15 +1103,15 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         },
         passwordHash: null,
         now: new Date(t0.getTime() + 301_000),
-        autoRevisionIntervalMs: 300_000,
         baseOrigin,
       });
-      expect((await repos.posts.listRevisions(post.id)).revisions.map((r) => r.reason)).toEqual([
-        "auto",
-        "publish",
-      ]);
+      const [auto1, publish1] = (await repos.posts.listRevisions(post.id)).revisions;
+      expect([auto1!.reason, publish1!.reason]).toEqual(["auto", "publish"]);
+      const auto1Detail = (await repos.posts.findRevisionById(post.id, auto1!.id))!;
+      expect(auto1Detail.title).toBe("Quick Draft");
+      expect(auto1Detail.contentJson).toEqual(docWithMedia);
 
-      const unchangedDraft = await repos.posts.saveDraftAtomic({
+      const settingsDraft = await repos.posts.saveDraftAtomic({
         id: post.id,
         input: {
           allowComments: true,
@@ -1120,10 +1119,25 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
           expectedDraftVersion: autoSaved1.draftVersion,
         },
         now: new Date(t0.getTime() + 700_000),
-        autoRevisionIntervalMs: 300_000,
         baseOrigin,
       });
-      expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(2);
+      expect((await repos.posts.listRevisions(post.id)).revisions[0]).toMatchObject({
+        reason: "auto",
+        title: "Auto Snapshot 1",
+      });
+
+      // Overwriting content that already matches the latest revision adds nothing
+      const unchangedDraft = await repos.posts.saveDraftAtomic({
+        id: post.id,
+        input: {
+          allowComments: false,
+          expectedVersion: settingsDraft.version,
+          expectedDraftVersion: settingsDraft.draftVersion,
+        },
+        now: new Date(t0.getTime() + 1_000_000),
+        baseOrigin,
+      });
+      expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(3);
 
       // 4. Manual checkpoint captures current working draft snapshot
       const manualRev = await repos.posts.createRevisionAtomic({
@@ -1348,28 +1362,25 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         id: curDraft.id,
         input: { title: "   " },
         now: new Date(t0.getTime() + 600_000),
-        autoRevisionIntervalMs: 1,
       });
       expect((await repos.posts.listRevisions(curDraft.id)).revisions).toHaveLength(0);
 
-      // Add a permanent manual revision + 32 auto revisions -> cap keeps 30 auto + 1 manual = 31
+      // Add a permanent manual revision + 32 auto revisions (each save records its predecessor) -> cap keeps 30 auto + 1 manual = 31
       curDraft = await repos.posts.saveDraftAtomic({
         id: curDraft.id,
         input: { title: "Initial draft", contentJson: sampleDoc },
         now: new Date(t0.getTime() + 1_000_000),
-        autoRevisionIntervalMs: 1,
       });
       const keptManual = await repos.posts.createRevisionAtomic({
         postId: curDraft.id,
         label: "Keep me",
         now: new Date(t0.getTime() + 1_000_500),
       });
-      for (let i = 1; i <= 31; i++) {
+      for (let i = 1; i <= 33; i++) {
         curDraft = await repos.posts.saveDraftAtomic({
           id: curDraft.id,
           input: { title: `Draft Auto ${i}` },
-          now: new Date(t0.getTime() + 1_000_500 + i * 1000),
-          autoRevisionIntervalMs: 1,
+          now: new Date(t0.getTime() + 1_000_500 + i * 300_000),
         });
       }
       const cappedList = await repos.posts.listRevisions(curDraft.id, { limit: 100 });
@@ -1400,7 +1411,7 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
         revisionId: keptManual.id,
         expectedVersion: curDraft.version,
         expectedDraftVersion: curDraft.draftVersion,
-        now: new Date(t0.getTime() + 2_000_000),
+        now: new Date(t0.getTime() + 20_000_000),
       });
       expect(draftRestored.post.title).toBe("Initial draft");
       expect(draftRestored.post.draftVersion).toBe(curDraft.draftVersion + 1);

@@ -25,6 +25,7 @@ type PostRefs = Pick<Post, "slug" | "coverMediaId" | "categoryId">;
 export const AUTO_REVISION_INTERVAL_MS = 5 * 60 * 1000;
 export const MAX_AUTO_REVISIONS_PER_POST = 30;
 
+/** `tagIds` must be normalized so snapshots compare structurally. */
 export interface RevisionSnapshot {
   title: string;
   excerpt: string;
@@ -42,30 +43,19 @@ export function extractWorkingSnapshot(
   post: Post,
   liveTagIds: readonly string[],
 ): RevisionSnapshot {
-  const snap = post.draftSnapshotJson;
+  const source = post.draftSnapshotJson ?? post;
   return {
-    title: snap ? snap.title : post.title,
-    excerpt: snap ? snap.excerpt : post.excerpt,
-    contentJson: snap ? snap.contentJson : post.contentJson,
-    coverMediaId: snap ? snap.coverMediaId : post.coverMediaId,
-    categoryId: snap ? snap.categoryId : post.categoryId,
-    tagIds: normalizeTagIds(snap ? snap.tagIds : liveTagIds),
-  };
-}
-
-function canonicalRevisionSnapshot(snapshot: RevisionSnapshot): RevisionSnapshot {
-  return {
-    title: snapshot.title,
-    excerpt: snapshot.excerpt,
-    contentJson: snapshot.contentJson,
-    coverMediaId: snapshot.coverMediaId,
-    categoryId: snapshot.categoryId,
-    tagIds: normalizeTagIds(snapshot.tagIds),
+    title: source.title,
+    excerpt: source.excerpt,
+    contentJson: source.contentJson,
+    coverMediaId: source.coverMediaId,
+    categoryId: source.categoryId,
+    tagIds: normalizeTagIds(post.draftSnapshotJson?.tagIds ?? liveTagIds),
   };
 }
 
 export function isRevisionSnapshotEqual(a: RevisionSnapshot, b: RevisionSnapshot): boolean {
-  return isDeepStrictEqual(canonicalRevisionSnapshot(a), canonicalRevisionSnapshot(b));
+  return isDeepStrictEqual(a, b);
 }
 
 function hasDocContent(doc: TiptapDoc): boolean {
@@ -97,8 +87,32 @@ export const clearedDraft = {
   draftUpdatedAt: null,
 };
 
-export function assertActivePost(post: Post | undefined): asserts post is Post {
+export function assertActivePost<T extends Pick<Post, "status">>(
+  post: T | undefined,
+): asserts post is T {
   if (!post || post.status === "deleted") throw new PostError("not_found", 404, "Post not found");
+}
+
+export function assertRevisionRestorable(post: Post): void {
+  if (post.status !== "draft" && post.status !== "published") {
+    throw new PostError("version_conflict", 409, "Cannot restore revision for this post status", {
+      currentStatus: post.status,
+      currentVersion: post.version,
+      currentDraftVersion: post.draftVersion,
+    });
+  }
+  if (
+    post.draftSnapshotJson !== null &&
+    post.draftBaseVersion !== null &&
+    post.draftBaseVersion !== post.version
+  ) {
+    throw new PostError(
+      "draft_conflict",
+      409,
+      "Resolve the current draft conflict before restoring a revision",
+      { currentVersion: post.version, currentDraftVersion: post.draftVersion },
+    );
+  }
 }
 
 export function checkWithdrawVersions(

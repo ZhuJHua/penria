@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { BookmarkPlus, RotateCcw, Trash2 } from "@lucide/vue";
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowReactive, watch } from "vue";
 import type {
   AdminPostRevisionDetail,
   AdminPostRevisionSummary,
@@ -21,10 +21,11 @@ import {
 } from "~/components/ui";
 import { type FeedbackTone, useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
+import { toDatetimeLocal } from "~/utils/format";
 import { EDITOR_UI } from "./editor-helpers";
 import PostRevisionDiff, { type RevisionDiffSnapshot } from "./PostRevisionDiff.vue";
 import { attachPreviewEnhancements } from "./preview-enhancements";
-import type { RestoreRevisionResult } from "./workspace/usePostActions";
+import { formatRestoreWarnings, type RestoreRevisionResult } from "./workspace/usePostActions";
 
 const PAGE_SIZE = 50;
 const MAX_LIMIT = 200;
@@ -36,7 +37,7 @@ const props = defineProps<{
   currentManuscript: RevisionDiffSnapshot;
   conflict: boolean;
   actionBusy: boolean;
-  saveSnapshot: (label?: string) => Promise<AdminPostRevisionSummary | null>;
+  saveSnapshot: (label: string) => Promise<AdminPostRevisionSummary | null>;
   restoreRevision: (revisionId: string) => Promise<RestoreRevisionResult>;
 }>();
 
@@ -62,15 +63,12 @@ const snapshotBusy = ref(false);
 const deleteBusy = ref(false);
 const confirmKind = ref<"restore" | "delete" | null>(null);
 
-const detailCache = new Map<string, AdminPostRevisionDetail>();
-const previewCache = new Map<string, PreviewResponse>();
+const detailCache = shallowReactive(new Map<string, AdminPostRevisionDetail>());
+const previewCache = shallowReactive(new Map<string, PreviewResponse>());
 
-const selectedDetail = ref<AdminPostRevisionDetail | null>(null);
-const previousDetail = ref<AdminPostRevisionDetail | null>(null);
 const detailLoading = ref(false);
 const detailError = ref<string | null>(null);
 
-const activePreview = ref<PreviewResponse | null>(null);
 const previewLoading = ref(false);
 const previewError = ref<string | null>(null);
 const previewBodyRef = ref<HTMLDivElement | null>(null);
@@ -79,15 +77,14 @@ let listReqSeq = 0;
 let detailReqSeq = 0;
 let previewReqSeq = 0;
 
-const selectedIndex = computed(() =>
-  selectedId.value ? revisions.value.findIndex((item) => item.id === selectedId.value) : -1,
-);
-
 const previousSummary = computed<AdminPostRevisionSummary | null>(() => {
-  const idx = selectedIndex.value;
-  if (idx < 0 || idx + 1 >= revisions.value.length) return null;
-  return revisions.value[idx + 1] ?? null;
+  const idx = revisions.value.findIndex((item) => item.id === selectedId.value);
+  return idx < 0 ? null : (revisions.value[idx + 1] ?? null);
 });
+
+const selectedDetail = computed(() => detailCache.get(selectedId.value ?? "") ?? null);
+const previousDetail = computed(() => detailCache.get(previousSummary.value?.id ?? "") ?? null);
+const activePreview = computed(() => previewCache.get(selectedId.value ?? "") ?? null);
 
 const viewModeOptions = computed<SegmentedOption<"diff" | "preview">[]>(() => [
   { value: "diff", label: t(props.locale, "editorHistoryModeDiff") },
@@ -106,10 +103,7 @@ const compareTargetOptions = computed<SegmentedOption<"current" | "previous">[]>
 const dialogBusy = computed(() => props.actionBusy || deleteBusy.value || snapshotBusy.value);
 
 function formatRevisionTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return toDatetimeLocal(iso).replace("T", " ");
 }
 
 function reasonTone(reason: PostRevisionReason): FeedbackTone | undefined {
@@ -140,76 +134,60 @@ function toDiffSnapshot(detail: AdminPostRevisionDetail): RevisionDiffSnapshot {
   };
 }
 
-const diffBefore = computed<RevisionDiffSnapshot | null>(() => {
-  if (!selectedDetail.value) return null;
-  if (compareTarget.value === "previous") {
-    return previousDetail.value ? toDiffSnapshot(previousDetail.value) : null;
+const diff = computed(() => {
+  const selected = selectedDetail.value;
+  if (!selected) return null;
+  const snapshot = toDiffSnapshot(selected);
+  const label = formatRevisionTime(selected.createdAt);
+  if (compareTarget.value === "current") {
+    return {
+      before: snapshot,
+      beforeLabel: label,
+      after: props.currentManuscript,
+      afterLabel: t(props.locale, "editorHistoryCompareCurrent"),
+    };
   }
-  return toDiffSnapshot(selectedDetail.value);
-});
-
-const diffAfter = computed<RevisionDiffSnapshot | null>(() => {
-  if (!selectedDetail.value) return null;
-  if (compareTarget.value === "previous") {
-    return toDiffSnapshot(selectedDetail.value);
-  }
-  return props.currentManuscript;
-});
-
-const diffBeforeLabel = computed(() => {
-  if (compareTarget.value === "previous" && previousDetail.value) {
-    return formatRevisionTime(previousDetail.value.createdAt);
-  }
-  return selectedDetail.value ? formatRevisionTime(selectedDetail.value.createdAt) : "";
-});
-
-const diffAfterLabel = computed(() => {
-  if (compareTarget.value === "previous" && selectedDetail.value) {
-    return formatRevisionTime(selectedDetail.value.createdAt);
-  }
-  return t(props.locale, "editorHistoryCompareCurrent");
-});
-
-const previewMissingRefParts = computed<string[]>(() => {
-  const detail = selectedDetail.value;
-  if (!detail) return [];
-  const parts: string[] = [];
-  if (detail.coverMediaId && !detail.cover) {
-    parts.push(t(props.locale, "editorHistoryWarnCover"));
-  }
-  if (detail.categoryId && !detail.category) {
-    parts.push(t(props.locale, "editorHistoryWarnCategory"));
-  }
-  const missingTags = detail.tagIds.length - detail.tags.length;
-  if (missingTags > 0) {
-    parts.push(tf(props.locale, "editorHistoryWarnTags", { count: missingTags }));
-  }
-  return parts;
+  const previous = previousDetail.value;
+  if (!previous) return null;
+  return {
+    before: toDiffSnapshot(previous),
+    beforeLabel: formatRevisionTime(previous.createdAt),
+    after: snapshot,
+    afterLabel: label,
+  };
 });
 
 const previewMissingRefsNotice = computed(() => {
-  if (previewMissingRefParts.value.length === 0) return null;
-  const sep = props.locale === "zh-CN" ? "、" : ", ";
-  return tf(props.locale, "editorHistoryPreviewMissingRefs", {
-    details: previewMissingRefParts.value.join(sep),
+  const detail = selectedDetail.value;
+  if (!detail) return null;
+  const details = formatRestoreWarnings(props.locale, {
+    droppedCover: detail.coverMediaId !== null && !detail.cover,
+    droppedCategory: detail.categoryId !== null && !detail.category,
+    droppedTagCount: detail.tagIds.length - detail.tags.length,
+    droppedMediaCount: 0,
   });
+  return details ? tf(props.locale, "editorHistoryPreviewMissingRefs", { details }) : null;
 });
 
-async function fetchRevisionDetail(revisionId: string): Promise<AdminPostRevisionDetail> {
-  const cached = detailCache.get(revisionId);
-  if (cached) return cached;
-  const { revision } = await adminApi.getPostRevision(props.postId, revisionId);
-  detailCache.set(revisionId, revision);
-  return revision;
+function handleSessionExpired(err: unknown): boolean {
+  if (!(err instanceof AdminApiError) || err.status !== 401) return false;
+  emit("sessionExpired");
+  emit("close");
+  return true;
 }
 
-async function loadRevisions(preferredId?: string | null) {
+async function fetchRevisionDetail(revisionId: string) {
+  const { revision } = await adminApi.getPostRevision(props.postId, revisionId);
+  detailCache.set(revisionId, revision);
+}
+
+async function loadRevisions(preferredId?: string) {
   const seq = ++listReqSeq;
   listLoading.value = true;
   listError.value = null;
   try {
     const res = await adminApi.listPostRevisions(props.postId, listLimit.value);
-    if (seq !== listReqSeq || !props.open) return;
+    if (seq !== listReqSeq) return;
     revisions.value = res.revisions;
     hasMore.value = res.hasMore && listLimit.value < MAX_LIMIT;
     const candidate = preferredId ?? selectedId.value;
@@ -219,12 +197,7 @@ async function loadRevisions(preferredId?: string | null) {
       selectedId.value = res.revisions[0]?.id ?? null;
     }
   } catch (err) {
-    if (seq !== listReqSeq || !props.open) return;
-    if (err instanceof AdminApiError && err.status === 401) {
-      emit("sessionExpired");
-      emit("close");
-      return;
-    }
+    if (seq !== listReqSeq || handleSessionExpired(err)) return;
     listError.value = t(props.locale, "loadFailed");
   } finally {
     if (seq === listReqSeq) {
@@ -234,55 +207,23 @@ async function loadRevisions(preferredId?: string | null) {
 }
 
 async function loadSelectedDetails() {
-  const id = selectedId.value;
-  const prevId = compareTarget.value === "previous" ? (previousSummary.value?.id ?? null) : null;
   const seq = ++detailReqSeq;
-
-  if (!id || !props.open) {
-    selectedDetail.value = null;
-    previousDetail.value = null;
-    detailLoading.value = false;
-    detailError.value = null;
-    return;
-  }
-
-  const cachedDetail = detailCache.get(id) ?? null;
-  const cachedPrev = prevId ? (detailCache.get(prevId) ?? null) : null;
-  selectedDetail.value = cachedDetail;
-  previousDetail.value = cachedPrev;
+  const wantedIds = [
+    selectedId.value,
+    compareTarget.value === "previous" ? previousSummary.value?.id : null,
+  ];
+  const missingIds = wantedIds.filter((id): id is string => id != null && !detailCache.has(id));
   detailError.value = null;
-
-  if (cachedDetail && (!prevId || cachedPrev)) {
-    detailLoading.value = false;
-    return;
-  }
-
-  detailLoading.value = true;
+  detailLoading.value = missingIds.length > 0;
+  if (missingIds.length === 0) return;
 
   try {
-    const [detail, prev] = await Promise.all([
-      fetchRevisionDetail(id),
-      prevId ? fetchRevisionDetail(prevId) : Promise.resolve(null),
-    ]);
-    if (seq !== detailReqSeq || !props.open) return;
-    selectedDetail.value = detail;
-    previousDetail.value = prev;
+    await Promise.all(missingIds.map(fetchRevisionDetail));
   } catch (err) {
-    if (seq !== detailReqSeq || !props.open) return;
-    if (err instanceof AdminApiError && err.status === 401) {
-      emit("sessionExpired");
-      emit("close");
-      return;
-    }
+    if (seq !== detailReqSeq || handleSessionExpired(err)) return;
     if (err instanceof AdminApiError && err.status === 404) {
-      detailCache.delete(id);
-      previewCache.delete(id);
-      if (prevId) {
-        detailCache.delete(prevId);
-        previewCache.delete(prevId);
-      }
       toast(t(props.locale, "editorHistoryMissing"), "warning");
-      void loadRevisions(null);
+      void loadRevisions();
       return;
     }
     detailError.value = t(props.locale, "loadFailed");
@@ -293,45 +234,23 @@ async function loadSelectedDetails() {
   }
 }
 
-async function loadPreview(detail: AdminPostRevisionDetail | null) {
+async function loadPreview(detail: AdminPostRevisionDetail) {
   const seq = ++previewReqSeq;
-  if (!props.open || viewMode.value !== "preview" || !detail) {
-    activePreview.value = null;
-    previewLoading.value = false;
-    previewError.value = null;
-    return;
-  }
-
-  const cached = previewCache.get(detail.id);
-  if (cached) {
-    activePreview.value = cached;
-    previewLoading.value = false;
-    previewError.value = null;
-    return;
-  }
-
-  activePreview.value = null;
-  previewLoading.value = true;
   previewError.value = null;
+  previewLoading.value = !previewCache.has(detail.id);
+  if (!previewLoading.value) return;
+
   try {
     const res = await adminApi.previewPost({
       title: detail.title,
       contentJson: detail.contentJson,
     });
-    if (seq !== previewReqSeq || !props.open) return;
     if (import.meta.client && res.hasMath) {
       await import("katex/dist/katex.min.css");
     }
-    if (seq !== previewReqSeq || !props.open) return;
     previewCache.set(detail.id, res);
-    activePreview.value = res;
   } catch (err) {
-    if (seq !== previewReqSeq || !props.open) return;
-    if (err instanceof AdminApiError && err.status === 401) {
-      emit("sessionExpired");
-      emit("close");
-      return;
-    }
+    if (seq !== previewReqSeq || handleSessionExpired(err)) return;
     previewError.value = t(props.locale, "errorGeneric");
   } finally {
     if (seq === previewReqSeq) {
@@ -350,14 +269,11 @@ watch(
       hasMore.value = false;
       listLimit.value = PAGE_SIZE;
       selectedId.value = null;
-      selectedDetail.value = null;
-      previousDetail.value = null;
-      activePreview.value = null;
       viewMode.value = "diff";
       compareTarget.value = "current";
       snapshotLabel.value = "";
       confirmKind.value = null;
-      void loadRevisions(null);
+      void loadRevisions();
     } else {
       listReqSeq += 1;
       detailReqSeq += 1;
@@ -366,18 +282,6 @@ watch(
     }
   },
   { immediate: true },
-);
-
-watch(
-  () => props.postId,
-  () => {
-    detailCache.clear();
-    previewCache.clear();
-    if (props.open) {
-      listLimit.value = PAGE_SIZE;
-      void loadRevisions(null);
-    }
-  },
 );
 
 watch(previousSummary, (prev) => {
@@ -393,7 +297,7 @@ watch([selectedId, compareTarget, () => previousSummary.value?.id], () => {
 });
 
 watch([viewMode, selectedDetail], ([mode, detail]) => {
-  if (props.open && mode === "preview") {
+  if (props.open && mode === "preview" && detail) {
     void loadPreview(detail);
   } else {
     previewReqSeq += 1;
@@ -412,21 +316,16 @@ watch(
   { flush: "post" },
 );
 
-function selectRevision(id: string) {
-  selectedId.value = id;
-}
-
 async function handleLoadMore() {
-  if (listLoading.value || !hasMore.value) return;
   listLimit.value = Math.min(listLimit.value + PAGE_SIZE, MAX_LIMIT);
-  await loadRevisions(selectedId.value);
+  await loadRevisions();
 }
 
 async function handleSaveSnapshot() {
   if (props.conflict || dialogBusy.value) return;
   snapshotBusy.value = true;
   try {
-    const created = await props.saveSnapshot(snapshotLabel.value.trim() || undefined);
+    const created = await props.saveSnapshot(snapshotLabel.value);
     if (!created) return;
     snapshotLabel.value = "";
     await loadRevisions(created.id);
@@ -440,10 +339,8 @@ async function handleConfirmRestore() {
   if (!id || props.conflict || props.actionBusy) return;
   const result = await props.restoreRevision(id);
   confirmKind.value = null;
-  if (result.status === "missing") {
-    detailCache.delete(id);
-    previewCache.delete(id);
-    await loadRevisions(null);
+  if (result === "missing") {
+    await loadRevisions();
   }
 }
 
@@ -454,8 +351,6 @@ async function handleConfirmDelete() {
   try {
     await adminApi.deletePostRevision(props.postId, id);
     confirmKind.value = null;
-    detailCache.delete(id);
-    previewCache.delete(id);
     const idx = revisions.value.findIndex((item) => item.id === id);
     const remaining = revisions.value.filter((item) => item.id !== id);
     revisions.value = remaining;
@@ -463,16 +358,10 @@ async function handleConfirmDelete() {
     toast(t(props.locale, "editorHistoryDeleted"), "info");
   } catch (err) {
     confirmKind.value = null;
-    if (err instanceof AdminApiError && err.status === 401) {
-      emit("sessionExpired");
-      emit("close");
-      return;
-    }
+    if (handleSessionExpired(err)) return;
     if (err instanceof AdminApiError && err.status === 404) {
-      detailCache.delete(id);
-      previewCache.delete(id);
       toast(t(props.locale, "editorHistoryMissing"), "warning");
-      await loadRevisions(null);
+      await loadRevisions();
       return;
     }
     toast(t(props.locale, "errorGeneric"), "error");
@@ -531,7 +420,7 @@ async function handleConfirmDelete() {
 
           <div v-else-if="listError" class="grid gap-2 content-start">
             <FeedbackNote tone="error" role="alert">{{ listError }}</FeedbackNote>
-            <Button class="w-fit" @click="void loadRevisions(selectedId)">
+            <Button class="w-fit" @click="void loadRevisions()">
               {{ t(locale, "retry") }}
             </Button>
           </div>
@@ -555,7 +444,7 @@ async function handleConfirmDelete() {
                       : 'bg-paper border-hairline hover:bg-inset'
                   "
                   :aria-current="rev.id === selectedId ? 'true' : undefined"
-                  @click="selectRevision(rev.id)"
+                  @click="selectedId = rev.id"
                 >
                   <span class="flex items-center justify-between gap-2 min-w-0">
                     <SemanticStamp :tone="reasonTone(rev.reason)" :show-icon="false">
@@ -593,11 +482,7 @@ async function handleConfirmDelete() {
       <!-- Right pane: diff / preview + actions -->
       <section class="flex flex-col min-w-0 min-h-0 gap-3">
         <p v-if="!selectedId" :class="[EDITOR_UI.meta, 'py-6']">
-          {{
-            revisions.length === 0
-              ? t(locale, "editorHistoryEmpty")
-              : t(locale, "editorHistorySelectPrompt")
-          }}
+          {{ t(locale, "editorHistoryEmpty") }}
         </p>
 
         <template v-else>
@@ -635,7 +520,7 @@ async function handleConfirmDelete() {
               </Button>
               <Button
                 tone="error"
-                :disabled="dialogBusy || !selectedId"
+                :disabled="dialogBusy"
                 :aria-label="t(locale, 'editorHistoryDelete')"
                 @click="confirmKind = 'delete'"
               >
@@ -665,14 +550,7 @@ async function handleConfirmDelete() {
                 >
                   {{ t(locale, "loading") }}
                 </p>
-                <PostRevisionDiff
-                  v-else-if="diffBefore && diffAfter"
-                  :locale="locale"
-                  :before="diffBefore"
-                  :after="diffAfter"
-                  :before-label="diffBeforeLabel"
-                  :after-label="diffAfterLabel"
-                />
+                <PostRevisionDiff v-else-if="diff" :locale="locale" v-bind="diff" />
               </template>
 
               <div v-else class="grid gap-4 content-start min-w-0">
@@ -725,7 +603,13 @@ async function handleConfirmDelete() {
                 </div>
                 <template v-else-if="activePreview">
                   <!-- eslint-disable-next-line vue/no-v-html -->
-                  <div ref="previewBodyRef" class="penria-prose" v-html="activePreview.html" />
+                  <!-- Enhancers need fresh DOM; Vue would reuse it when two revisions render the same HTML. -->
+                  <div
+                    :key="selectedDetail.id"
+                    ref="previewBodyRef"
+                    class="penria-prose"
+                    v-html="activePreview.html"
+                  />
                 </template>
               </div>
             </template>

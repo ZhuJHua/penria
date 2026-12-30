@@ -10,6 +10,7 @@ import {
   AUTO_REVISION_INTERVAL_MS,
   assertActivePost,
   assertPostVersions,
+  assertRevisionRestorable,
   draftPatch,
   draftProtection,
   extractWorkingSnapshot,
@@ -21,7 +22,7 @@ import {
   type RevisionSnapshot,
   throwPostConcurrencyError,
 } from "../../repositories/post-rules";
-import type { PostRepository, PostRevision } from "../../repositories/types";
+import type { PostRepository, PostRevisionSummary } from "../../repositories/types";
 import type { PenriaPostgresDatabase } from "../client";
 import { categories, media, postRevisions, posts, tags } from "../schema";
 import {
@@ -32,6 +33,15 @@ import {
   type PgExecutor,
   setPostTagsTx,
 } from "./shared";
+
+const revisionSummaryColumns = {
+  id: postRevisions.id,
+  postId: postRevisions.postId,
+  reason: postRevisions.reason,
+  label: postRevisions.label,
+  title: postRevisions.title,
+  createdAt: postRevisions.createdAt,
+};
 
 const revisionSnapshotColumns = {
   title: postRevisions.title,
@@ -49,22 +59,11 @@ async function insertRevisionTx(
   label: string | null,
   snapshot: RevisionSnapshot,
   now: Date,
-): Promise<PostRevision> {
+): Promise<PostRevisionSummary> {
   const [row] = await tx
     .insert(postRevisions)
-    .values({
-      postId,
-      reason,
-      label,
-      title: snapshot.title,
-      excerpt: snapshot.excerpt,
-      contentJson: snapshot.contentJson,
-      coverMediaId: snapshot.coverMediaId,
-      categoryId: snapshot.categoryId,
-      tagIds: normalizeTagIds(snapshot.tagIds),
-      createdAt: now,
-    })
-    .returning();
+    .values({ ...snapshot, postId, reason, label, createdAt: now })
+    .returning(revisionSummaryColumns);
   return row!;
 }
 
@@ -73,11 +72,7 @@ export async function recordAutoRevisionIfDueTx(
   postId: string,
   snapshot: RevisionSnapshot,
   now: Date,
-  intervalMs = AUTO_REVISION_INTERVAL_MS,
 ): Promise<void> {
-  const normalized: RevisionSnapshot = { ...snapshot, tagIds: normalizeTagIds(snapshot.tagIds) };
-  if (isEmptyRevisionSnapshot(normalized)) return;
-
   const [latestMeta] = await tx
     .select({ id: postRevisions.id, createdAt: postRevisions.createdAt })
     .from(postRevisions)
@@ -86,16 +81,17 @@ export async function recordAutoRevisionIfDueTx(
     .limit(1);
 
   if (latestMeta) {
-    if (now.getTime() - latestMeta.createdAt.getTime() < intervalMs) return;
+    if (now.getTime() - latestMeta.createdAt.getTime() < AUTO_REVISION_INTERVAL_MS) return;
     const [latestSnapshot] = await tx
       .select(revisionSnapshotColumns)
       .from(postRevisions)
       .where(eq(postRevisions.id, latestMeta.id))
       .limit(1);
-    if (latestSnapshot && isRevisionSnapshotEqual(normalized, latestSnapshot)) return;
+    if (latestSnapshot && isRevisionSnapshotEqual(snapshot, latestSnapshot)) return;
   }
 
-  await insertRevisionTx(tx, postId, "auto", null, normalized, now);
+  if (isEmptyRevisionSnapshot(snapshot)) return;
+  await insertRevisionTx(tx, postId, "auto", null, snapshot, now);
   await tx.execute(sql`
     DELETE FROM post_revisions
     WHERE post_id = ${postId}
@@ -117,7 +113,6 @@ export async function recordPublishRevisionTx(
   snapshot: RevisionSnapshot,
   now: Date,
 ): Promise<void> {
-  const normalized: RevisionSnapshot = { ...snapshot, tagIds: normalizeTagIds(snapshot.tagIds) };
   const [latestPublish] = await tx
     .select(revisionSnapshotColumns)
     .from(postRevisions)
@@ -125,8 +120,8 @@ export async function recordPublishRevisionTx(
     .orderBy(desc(postRevisions.createdAt), desc(postRevisions.id))
     .limit(1);
 
-  if (latestPublish && isRevisionSnapshotEqual(normalized, latestPublish)) return;
-  await insertRevisionTx(tx, postId, "publish", null, normalized, now);
+  if (latestPublish && isRevisionSnapshotEqual(snapshot, latestPublish)) return;
+  await insertRevisionTx(tx, postId, "publish", null, snapshot, now);
 }
 
 export async function deletePostRevisionsTx(tx: PgExecutor, postId: string): Promise<void> {
@@ -146,17 +141,13 @@ export function createPostgresPostRevisionMethods(
   return {
     listRevisions: async (postId, options) => {
       const limit = options?.limit ?? 50;
-      const post = await findPostByIdTx(db, postId);
+      const [post] = await db
+        .select({ status: posts.status })
+        .from(posts)
+        .where(eq(posts.id, postId));
       assertActivePost(post);
       const rows = await db
-        .select({
-          id: postRevisions.id,
-          postId: postRevisions.postId,
-          reason: postRevisions.reason,
-          label: postRevisions.label,
-          title: postRevisions.title,
-          createdAt: postRevisions.createdAt,
-        })
+        .select(revisionSummaryColumns)
         .from(postRevisions)
         .where(eq(postRevisions.postId, postId))
         .orderBy(desc(postRevisions.createdAt), desc(postRevisions.id))
@@ -196,33 +187,7 @@ export function createPostgresPostRevisionMethods(
         await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_TAXONOMY})`);
         const [post] = await tx.select().from(posts).where(eq(posts.id, postId)).for("update");
         assertActivePost(post);
-        if (post.status !== "draft" && post.status !== "published") {
-          throw new PostError(
-            "version_conflict",
-            409,
-            "Cannot restore revision for this post status",
-            {
-              currentStatus: post.status,
-              currentVersion: post.version,
-              currentDraftVersion: post.draftVersion,
-            },
-          );
-        }
-        if (
-          post.draftSnapshotJson !== null &&
-          post.draftBaseVersion !== null &&
-          post.draftBaseVersion !== post.version
-        ) {
-          throw new PostError(
-            "draft_conflict",
-            409,
-            "Resolve the current draft conflict before restoring a revision",
-            {
-              currentVersion: post.version,
-              currentDraftVersion: post.draftVersion,
-            },
-          );
-        }
+        assertRevisionRestorable(post);
         assertPostVersions(post, { expectedVersion, expectedDraftVersion });
 
         const [revision] = await tx
@@ -234,46 +199,30 @@ export function createPostgresPostRevisionMethods(
           throw new PostError("revision_not_found", 404, "Revision not found");
         }
 
-        let coverMediaId: string | null = null;
-        let droppedCover = false;
-        if (revision.coverMediaId) {
-          const [coverRow] = await tx
-            .select({ id: media.id, status: media.status })
-            .from(media)
-            .where(eq(media.id, revision.coverMediaId))
-            .limit(1);
-          if (coverRow?.status === "ready") {
-            coverMediaId = coverRow.id;
-          } else {
-            droppedCover = true;
-          }
-        }
+        const [cover] = revision.coverMediaId
+          ? await tx
+              .select({ id: media.id })
+              .from(media)
+              .where(and(eq(media.id, revision.coverMediaId), eq(media.status, "ready")))
+          : [];
+        const coverMediaId = cover?.id ?? null;
+        const [category] = revision.categoryId
+          ? await tx
+              .select({ id: categories.id })
+              .from(categories)
+              .where(eq(categories.id, revision.categoryId))
+          : [];
+        const categoryId = category?.id ?? null;
 
-        let categoryId: string | null = null;
-        let droppedCategory = false;
-        if (revision.categoryId) {
-          const [catRow] = await tx
-            .select({ id: categories.id })
-            .from(categories)
-            .where(eq(categories.id, revision.categoryId))
-            .limit(1);
-          if (catRow) {
-            categoryId = catRow.id;
-          } else {
-            droppedCategory = true;
-          }
-        }
-
-        const revisionTagIds = normalizeTagIds(revision.tagIds);
-        const existingTagRows = revisionTagIds.length
+        const existingTagRows = revision.tagIds.length
           ? await tx
               .select({ id: tags.id })
               .from(tags)
-              .where(inArray(tags.id, revisionTagIds))
+              .where(inArray(tags.id, revision.tagIds))
               .for("share")
           : [];
         const existingTagIds = normalizeTagIds(existingTagRows.map((row) => row.id));
-        const droppedTagCount = revisionTagIds.length - existingTagIds.length;
+        const droppedTagCount = revision.tagIds.length - existingTagIds.length;
 
         const referencedMediaIds = [...extractReferencedMediaIds(revision.contentJson, baseOrigin)];
         let contentJson = revision.contentJson;
@@ -290,8 +239,8 @@ export function createPostgresPostRevisionMethods(
         }
 
         const warnings: RestorePostRevisionWarnings = {
-          droppedCover,
-          droppedCategory,
+          droppedCover: coverMediaId !== revision.coverMediaId,
+          droppedCategory: categoryId !== revision.categoryId,
           droppedTagCount,
           droppedMediaCount,
         };
@@ -313,17 +262,10 @@ export function createPostgresPostRevisionMethods(
 
         const protection = draftProtection(post);
         if (post.status === "published") {
-          const snapshot = mergeDraftSnapshot(
-            post,
-            { title: targetSnapshot.title, excerpt: targetSnapshot.excerpt },
-            {
-              coverMediaId: targetSnapshot.coverMediaId,
-              categoryId: targetSnapshot.categoryId,
-              contentJson: targetSnapshot.contentJson,
-              tagIds: targetSnapshot.tagIds,
-              visibility: protection.visibility,
-            },
-          );
+          const snapshot = mergeDraftSnapshot(post, targetSnapshot, {
+            ...targetSnapshot,
+            visibility: protection.visibility,
+          });
           const updated = await tx
             .update(posts)
             .set({
@@ -352,17 +294,8 @@ export function createPostgresPostRevisionMethods(
           return { post: (await findPostByIdTx(tx, post.id))!, warnings };
         }
 
-        const patch = draftPatch(
-          post,
-          { title: targetSnapshot.title, excerpt: targetSnapshot.excerpt },
-          {
-            slug: post.slug,
-            coverMediaId: targetSnapshot.coverMediaId,
-            categoryId: targetSnapshot.categoryId,
-            contentJson: targetSnapshot.contentJson,
-          },
-          protection,
-        );
+        const { tagIds, ...fields } = targetSnapshot;
+        const patch = draftPatch(post, fields, { ...fields, slug: post.slug }, protection);
         const updated = await tx
           .update(posts)
           .set({
@@ -387,17 +320,20 @@ export function createPostgresPostRevisionMethods(
             latest !== undefined && latest.version !== expectedVersion,
           );
         }
-        await setPostTagsTx(tx, post.id, targetSnapshot.tagIds);
+        await setPostTagsTx(tx, post.id, tagIds);
         return { post: (await findPostByIdTx(tx, post.id))!, warnings };
       }),
 
     deleteRevision: (postId, revisionId) =>
       db.transaction(async (tx) => {
-        const post = await findPostByIdTx(tx, postId);
+        const [post] = await tx
+          .select({ status: posts.status })
+          .from(posts)
+          .where(eq(posts.id, postId));
         assertActivePost(post);
         const deleted = await tx
           .delete(postRevisions)
-          .where(and(eq(postRevisions.id, revisionId), eq(postRevisions.postId, post.id)))
+          .where(and(eq(postRevisions.id, revisionId), eq(postRevisions.postId, postId)))
           .returning({ id: postRevisions.id });
         return deleted.length === 1;
       }),

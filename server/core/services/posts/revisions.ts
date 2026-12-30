@@ -11,16 +11,13 @@ import {
   restorePostRevisionSchema,
 } from "../../../../shared/schema";
 import { assertActivePost } from "../../db/repositories/post-rules";
-import type { PostRevisionSummary, Repositories, Tag } from "../../db/repositories/types";
+import type { PostRevisionSummary } from "../../db/repositories/types";
 import { PostError } from "../../errors";
-import type { StorageProvider } from "../../providers/storage/types";
 import { parseSchemaOnce } from "../../validation";
-import { toAdminDetail } from "./admin";
+import { type AdminPostDeps, pickTags, toAdminDetail } from "./admin";
 import { toMediaSummary } from "./queries";
 
-export interface PostRevisionDeps {
-  repositories: Repositories;
-  storage: StorageProvider;
+export interface PostRevisionDeps extends AdminPostDeps {
   baseOrigin?: string;
 }
 
@@ -39,12 +36,7 @@ export async function listPostRevisions(
   postId: string,
   options?: { limit?: number },
 ): Promise<AdminPostRevisionsListResponse> {
-  const rawLimit = options?.limit;
-  const limit =
-    typeof rawLimit === "number" && Number.isFinite(rawLimit)
-      ? Math.max(1, Math.min(200, Math.trunc(rawLimit)))
-      : 50;
-  const { revisions, hasMore } = await deps.repositories.posts.listRevisions(postId, { limit });
+  const { revisions, hasMore } = await deps.repositories.posts.listRevisions(postId, options);
   return { revisions: revisions.map(toRevisionSummary), hasMore };
 }
 
@@ -53,10 +45,11 @@ export async function getPostRevision(
   postId: string,
   revisionId: string,
 ): Promise<AdminPostRevisionDetail> {
-  const post = await deps.repositories.posts.findById(postId);
-  assertActivePost(post);
   const revision = await deps.repositories.posts.findRevisionById(postId, revisionId);
-  if (!revision) throw new PostError("revision_not_found", 404, "Revision not found");
+  if (!revision) {
+    assertActivePost(await deps.repositories.posts.findById(postId));
+    throw new PostError("revision_not_found", 404, "Revision not found");
+  }
 
   const [coverMedia, category, allTags] = await Promise.all([
     revision.coverMediaId
@@ -67,10 +60,6 @@ export async function getPostRevision(
       : Promise.resolve(undefined),
     revision.tagIds.length ? deps.repositories.taxonomy.listTags() : Promise.resolve([]),
   ]);
-  const tagsById = new Map(allTags.map((tag) => [tag.id, tag]));
-  const tags = revision.tagIds
-    .map((id) => tagsById.get(id))
-    .filter((tag): tag is Tag => Boolean(tag));
 
   return {
     ...toRevisionSummary(revision),
@@ -81,7 +70,7 @@ export async function getPostRevision(
     categoryId: revision.categoryId,
     category: category ?? null,
     tagIds: revision.tagIds,
-    tags,
+    tags: pickTags(allTags, revision.tagIds),
   };
 }
 

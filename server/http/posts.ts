@@ -180,12 +180,8 @@ export function handleAdminDeletePost(request: Request, id: string): Promise<Res
 
 export function handleAdminListPostRevisions(request: Request, id: string): Promise<Response> {
   return withAdmin(request, async ({ runtime }) => {
-    const rawLimit = new URL(request.url).searchParams.get("limit");
-    const parsedLimit = rawLimit !== null && rawLimit.trim() !== "" ? Number(rawLimit) : undefined;
-    const limit =
-      parsedLimit !== undefined && Number.isFinite(parsedLimit)
-        ? Math.max(1, Math.min(200, Math.trunc(parsedLimit)))
-        : 50;
+    const rawLimit = Math.trunc(Number(new URL(request.url).searchParams.get("limit")));
+    const limit = Math.min(200, Math.max(1, rawLimit || 50));
     return noStoreJson(await runtime.posts.listRevisions(id, { limit }));
   });
 }

@@ -1,14 +1,18 @@
 import type { Ref } from "vue";
-import type { AdminPostRevisionSummary, RestorePostRevisionWarnings } from "#shared/contracts";
+import type {
+  AdminPostDetail,
+  AdminPostRevisionSummary,
+  RestorePostRevisionWarnings,
+} from "#shared/contracts";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { FeedbackTone } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { fromDatetimeLocal, isScheduledTime } from "~/utils/format";
 import { isValidSlug } from "~/utils/validation";
+import { joinList } from "../editor-helpers";
 import { extractManuscript, type PostDraftController } from "./usePostDraft";
 
-export type RestoreRevisionResult =
-  { status: "restored" } | { status: "missing" } | { status: "aborted" };
+export type RestoreRevisionResult = "restored" | "missing" | "aborted";
 
 export interface UsePostActionsOptions {
   draft: PostDraftController;
@@ -25,7 +29,10 @@ export interface UsePostActionsOptions {
   onFocusScheduleInput: () => void;
 }
 
-function formatRestoreWarnings(locale: Locale, warnings: RestorePostRevisionWarnings): string[] {
+export function formatRestoreWarnings(
+  locale: Locale,
+  warnings: RestorePostRevisionWarnings,
+): string {
   const parts: string[] = [];
   if (warnings.droppedCover) parts.push(t(locale, "editorHistoryWarnCover"));
   if (warnings.droppedCategory) parts.push(t(locale, "editorHistoryWarnCategory"));
@@ -35,7 +42,7 @@ function formatRestoreWarnings(locale: Locale, warnings: RestorePostRevisionWarn
   if (warnings.droppedMediaCount > 0) {
     parts.push(tf(locale, "editorHistoryWarnMedia", { count: warnings.droppedMediaCount }));
   }
-  return parts;
+  return joinList(locale, parts);
 }
 
 export function usePostActions(options: UsePostActionsOptions) {
@@ -290,34 +297,29 @@ export function usePostActions(options: UsePostActionsOptions) {
     }
   }
 
-  async function handleCreateSnapshot(label?: string): Promise<AdminPostRevisionSummary | null> {
+  function closeHistoryOnConflict() {
+    options.onCloseHistory();
+    toast(t(locale.value, "editorConflict"), "error");
+  }
+
+  async function flushPendingDraft(): Promise<AdminPostDetail | null> {
+    await draft.settleInFlightSave();
+    const current = draft.dirty.value
+      ? await draft.performSave({ allowDuringAction: true })
+      : draft.postMeta.value;
+    if (current && !draft.conflict.value && !draft.dirty.value) return current;
+    if (draft.sessionExpired.value) options.onCloseHistory();
+    else if (draft.conflict.value) closeHistoryOnConflict();
+    else toast(t(locale.value, "editorHistorySaveRequired"), "error");
+    return null;
+  }
+
+  async function handleCreateSnapshot(label: string): Promise<AdminPostRevisionSummary | null> {
     if (draft.conflict.value || !draft.beginAction()) return null;
     try {
-      await draft.settleInFlightSave();
-      if (draft.conflict.value) {
-        options.onCloseHistory();
-        toast(t(locale.value, "editorConflict"), "error");
-        return null;
-      }
-      const current = draft.dirty.value
-        ? await draft.performSave({ allowDuringAction: true })
-        : draft.postMeta.value;
-      if (!current || draft.conflict.value || draft.dirty.value) {
-        if (draft.sessionExpired.value) {
-          options.onCloseHistory();
-        } else if (draft.conflict.value) {
-          options.onCloseHistory();
-          toast(t(locale.value, "editorConflict"), "error");
-        } else {
-          toast(t(locale.value, "editorHistorySaveRequired"), "error");
-        }
-        return null;
-      }
-      const trimmed = label?.trim();
-      const { revision } = await adminApi.createPostRevision(
-        current.id,
-        trimmed ? { label: trimmed } : {},
-      );
+      const current = await flushPendingDraft();
+      if (!current) return null;
+      const { revision } = await adminApi.createPostRevision(current.id, { label });
       toast(t(locale.value, "editorHistorySnapshotSaved"), "success");
       return revision;
     } catch (error) {
@@ -336,29 +338,11 @@ export function usePostActions(options: UsePostActionsOptions) {
   }
 
   async function handleRestoreRevision(revisionId: string): Promise<RestoreRevisionResult> {
-    if (draft.conflict.value || !draft.beginAction()) return { status: "aborted" };
+    if (draft.conflict.value || !draft.beginAction()) return "aborted";
     draft.reloading.value = true;
     try {
-      await draft.settleInFlightSave();
-      if (draft.conflict.value) {
-        options.onCloseHistory();
-        toast(t(locale.value, "editorConflict"), "error");
-        return { status: "aborted" };
-      }
-      const current = draft.dirty.value
-        ? await draft.performSave({ allowDuringAction: true })
-        : draft.postMeta.value;
-      if (!current || draft.conflict.value || draft.dirty.value) {
-        if (draft.sessionExpired.value) {
-          options.onCloseHistory();
-        } else if (draft.conflict.value) {
-          options.onCloseHistory();
-          toast(t(locale.value, "editorConflict"), "error");
-        } else {
-          toast(t(locale.value, "editorHistorySaveRequired"), "error");
-        }
-        return { status: "aborted" };
-      }
+      const current = await flushPendingDraft();
+      if (!current) return "aborted";
       const submittedSeq = draft.getEditSeq();
       const res = await adminApi.restorePostRevision(current.id, revisionId, {
         expectedVersion: current.version,
@@ -366,52 +350,40 @@ export function usePostActions(options: UsePostActionsOptions) {
       });
       if (draft.getEditSeq() !== submittedSeq) {
         draft.showConflict();
-        options.onCloseHistory();
-        toast(t(locale.value, "editorConflict"), "error");
-        return { status: "aborted" };
+        closeHistoryOnConflict();
+        return "aborted";
       }
       draft.reloadGen.value += 1;
       draft.loadManuscript(res.post);
       options.onCloseHistory();
-      const warningParts = formatRestoreWarnings(locale.value, res.warnings);
-      if (warningParts.length > 0) {
-        const sep = locale.value === "zh-CN" ? "、" : ", ";
-        toast(
-          tf(locale.value, "editorHistoryRestoredWithWarnings", {
-            details: warningParts.join(sep),
-          }),
-          "warning",
-        );
+      const details = formatRestoreWarnings(locale.value, res.warnings);
+      if (details) {
+        toast(tf(locale.value, "editorHistoryRestoredWithWarnings", { details }), "warning");
       } else {
         toast(t(locale.value, "editorHistoryRestored"), "success");
       }
-      return { status: "restored" };
+      return "restored";
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 401) {
         options.onCloseHistory();
         draft.sessionExpired.value = true;
-        return { status: "aborted" };
+        return "aborted";
       }
       if (error instanceof AdminApiError && error.status === 409) {
         draft.showConflict();
-        options.onCloseHistory();
-        toast(t(locale.value, "editorConflict"), "error");
-        return { status: "aborted" };
+        closeHistoryOnConflict();
+        return "aborted";
       }
-      if (
-        error instanceof AdminApiError &&
-        error.status === 404 &&
-        error.code === "revision_not_found"
-      ) {
+      if (error instanceof AdminApiError && error.code === "revision_not_found") {
         toast(t(locale.value, "editorHistoryMissing"), "warning");
-        return { status: "missing" };
+        return "missing";
       }
       if (error instanceof AdminApiError) {
         toast(error.message, "error");
       } else {
         toast(t(locale.value, "errorGeneric"), "error");
       }
-      return { status: "aborted" };
+      return "aborted";
     } finally {
       draft.reloading.value = false;
       draft.finishAction();

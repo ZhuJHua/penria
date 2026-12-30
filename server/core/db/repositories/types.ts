@@ -333,7 +333,6 @@ export interface SaveDraftAtomicInput {
   input: Omit<UpdatePostDraftInput, "accessPassword">;
   baseOrigin?: string;
   now?: Date;
-  autoRevisionIntervalMs?: number;
 }
 
 export interface PostRevisionSummary {
@@ -565,7 +564,7 @@ export interface PostRepository {
     options?: { limit?: number },
   ): Promise<{ revisions: PostRevisionSummary[]; hasMore: boolean }>;
   findRevisionById(postId: string, revisionId: string): Promise<PostRevision | undefined>;
-  createRevisionAtomic(params: CreatePostRevisionAtomicInput): Promise<PostRevision>;
+  createRevisionAtomic(params: CreatePostRevisionAtomicInput): Promise<PostRevisionSummary>;
   restoreRevisionAtomic(
     params: RestorePostRevisionAtomicInput,
   ): Promise<RestorePostRevisionAtomicResult>;

@@ -23,6 +23,12 @@ export interface AdminPostDeps {
   storage: StorageProvider;
 }
 
+/** Resolves tag IDs in order, dropping tags that no longer exist. */
+export function pickTags(allTags: readonly Tag[], ids: readonly string[]): Tag[] {
+  const tagsById = new Map(allTags.map((tag) => [tag.id, tag]));
+  return ids.map((id) => tagsById.get(id)).filter((tag): tag is Tag => Boolean(tag));
+}
+
 export async function toAdminDetail(deps: AdminPostDeps, post: Post): Promise<AdminPostDetail> {
   const snapshot = post.draftSnapshotJson;
   const mediaIds = [post.coverMediaId, snapshot?.coverMediaId].filter((id): id is string =>
@@ -42,12 +48,7 @@ export async function toAdminDetail(deps: AdminPostDeps, post: Post): Promise<Ad
   const draftCover = snapshot?.coverMediaId
     ? toMediaSummary(deps.storage, mediaMap.get(snapshot.coverMediaId))
     : null;
-  const draftTags = snapshot
-    ? (() => {
-        const allTagsMap = new Map(allTags.map((t) => [t.id, t]));
-        return snapshot.tagIds.map((id) => allTagsMap.get(id)).filter((t): t is Tag => Boolean(t));
-      })()
-    : liveTags;
+  const draftTags = snapshot ? pickTags(allTags, snapshot.tagIds) : liveTags;
 
   return {
     id: post.id,

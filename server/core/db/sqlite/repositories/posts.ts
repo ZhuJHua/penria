@@ -660,19 +660,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
         const post = tx.insert(posts).values(fields).returning().get();
         setPostTagsTx(tx, post.id, tagIds);
         if (fields.status === "published") {
-          recordPublishRevisionTx(
-            tx,
-            post.id,
-            {
-              title: post.title,
-              excerpt: post.excerpt,
-              contentJson: post.contentJson,
-              coverMediaId: post.coverMediaId,
-              categoryId: post.categoryId,
-              tagIds,
-            },
-            now,
-          );
+          recordPublishRevisionTx(tx, post.id, extractWorkingSnapshot(post, tagIds), now);
           enqueueSearchTx(tx, post.id);
           reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
         }
@@ -695,7 +683,6 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
       baseOrigin,
       passwordHash,
       now = new Date(),
-      autoRevisionIntervalMs,
     }: SaveDraftAtomicInput): Promise<Post> =>
       runTx((tx) => {
         const post = findPostByIdTx(tx, id);
@@ -738,6 +725,13 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
         assertPostVersions(post, { expectedVersion: input.expectedVersion });
 
         const existingLiveTagIds = getPostTagIdsTx(tx, post.id);
+        // Checkpoint the outgoing content: this save is about to overwrite its only copy.
+        recordAutoRevisionIfDueTx(
+          tx,
+          post.id,
+          extractWorkingSnapshot(post, existingLiveTagIds),
+          now,
+        );
 
         if (post.status === "published") {
           const prev = post.draftSnapshotJson;
@@ -793,15 +787,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
                 latest.version !== input.expectedVersion,
             );
           }
-          const updatedPost = findPostByIdTx(tx, id)!;
-          recordAutoRevisionIfDueTx(
-            tx,
-            post.id,
-            extractWorkingSnapshot(updatedPost, existingLiveTagIds),
-            now,
-            autoRevisionIntervalMs,
-          );
-          return updatedPost;
+          return findPostByIdTx(tx, id)!;
         }
 
         const trimmedDraftSlug = input.slug?.trim();
@@ -855,15 +841,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
           );
         }
         setPostTagsTx(tx, post.id, tagIds);
-        const updatedPost = findPostByIdTx(tx, id)!;
-        recordAutoRevisionIfDueTx(
-          tx,
-          post.id,
-          extractWorkingSnapshot(updatedPost, tagIds),
-          now,
-          autoRevisionIntervalMs,
-        );
-        return updatedPost;
+        return findPostByIdTx(tx, id)!;
       }, "immediate"),
     publishAtomic: async (params: PublishPostAtomicInput) =>
       runTx((tx) => {
@@ -916,14 +894,7 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
         recordPublishRevisionTx(
           tx,
           publishedPost.id,
-          {
-            title: publishedPost.title,
-            excerpt: publishedPost.excerpt,
-            contentJson: publishedPost.contentJson,
-            coverMediaId: publishedPost.coverMediaId,
-            categoryId: publishedPost.categoryId,
-            tagIds,
-          },
+          extractWorkingSnapshot(publishedPost, tagIds),
           now,
         );
         enqueueSearchTx(tx, post.id);

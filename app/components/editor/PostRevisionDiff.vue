@@ -2,10 +2,11 @@
 import { diffLines } from "diff";
 import { computed, ref, watch } from "vue";
 import { docToMarkdown } from "#shared/editor/markdown";
+import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import { FeedbackNote } from "~/components/ui";
-import { EDITOR_UI } from "./editor-helpers";
+import { EDITOR_UI, joinList } from "./editor-helpers";
 
 export interface RevisionDiffSnapshot {
   title: string;
@@ -77,13 +78,12 @@ function formatRefValue(id: string | null, name: string | null): string {
 
 function formatTagsValue(ids: readonly string[], names: readonly string[]): string {
   if (ids.length === 0) return t(props.locale, "editorHistoryDiffEmptyValue");
-  const sep = props.locale === "zh-CN" ? "、" : ", ";
   const parts = [...names];
   const missing = ids.length - names.length;
   if (missing > 0) {
     parts.push(tf(props.locale, "editorHistoryDiffDeletedCount", { count: missing }));
   }
-  return parts.join(sep);
+  return joinList(props.locale, parts);
 }
 
 const metaDiffs = computed<MetaDiffRow[]>(() => {
@@ -131,17 +131,17 @@ const metaDiffs = computed<MetaDiffRow[]>(() => {
   return rows;
 });
 
-function splitChangeLines(value: string): string[] {
-  if (!value) return [];
-  const parts = value.split("\n");
-  if (value.endsWith("\n")) parts.pop();
-  return parts;
+// diffLines compares line terminators, so terminate every line, including the last.
+function toDiffText(doc: TiptapDoc): string {
+  return `${docToMarkdown(doc, { dialect: "penria" })}\n`;
 }
 
 const bodyDiff = computed(() => {
-  const beforeMd = docToMarkdown(props.before.contentJson, { dialect: "penria" });
-  const afterMd = docToMarkdown(props.after.contentJson, { dialect: "penria" });
-  const changes = diffLines(beforeMd, afterMd, { maxEditLength: MAX_EDIT_LENGTH });
+  const changes = diffLines(
+    toDiffText(props.before.contentJson),
+    toDiffText(props.after.contentJson),
+    { maxEditLength: MAX_EDIT_LENGTH },
+  );
   if (!changes) {
     return { tooLarge: true as const, added: 0, removed: 0, lines: [] as DiffLine[] };
   }
@@ -153,7 +153,7 @@ const bodyDiff = computed(() => {
   let removed = 0;
 
   for (const change of changes) {
-    const parts = splitChangeLines(change.value);
+    const parts = change.value.slice(0, -1).split("\n");
     if (change.added) {
       for (const text of parts) {
         lines.push({ kind: "added", text, oldLine: null, newLine: newLine++ });
@@ -175,8 +175,8 @@ const bodyDiff = computed(() => {
 });
 
 const displayItems = computed<DiffDisplayItem[]>(() => {
-  const { tooLarge, added, removed, lines } = bodyDiff.value;
-  if (tooLarge || (added === 0 && removed === 0)) return [];
+  const { added, removed, lines } = bodyDiff.value;
+  if (added === 0 && removed === 0) return [];
 
   const items: DiffDisplayItem[] = [];
   let index = 0;
@@ -193,55 +193,34 @@ const displayItems = computed<DiffDisplayItem[]>(() => {
     while (index < lines.length && lines[index]!.kind === "context") {
       index += 1;
     }
-    const runEnd = index;
-    const runLen = runEnd - runStart;
-    const isLeading = runStart === 0;
-    const isTrailing = runEnd === lines.length;
-    const expanded = expandedRuns.value.has(runStart);
-
     const pushRange = (from: number, to: number) => {
       for (let i = from; i < to; i++) {
         items.push({ type: "line", id: `l-${i}`, line: lines[i]! });
       }
     };
 
-    if (expanded) {
-      pushRange(runStart, runEnd);
-    } else if (isLeading && runLen > CONTEXT_LINES + 1) {
-      const hiddenEnd = runEnd - CONTEXT_LINES;
-      items.push({ type: "collapsed", id: runStart, count: hiddenEnd - runStart });
-      pushRange(hiddenEnd, runEnd);
-    } else if (isTrailing && runLen > CONTEXT_LINES + 1) {
-      const hiddenStart = runStart + CONTEXT_LINES;
-      pushRange(runStart, hiddenStart);
-      items.push({ type: "collapsed", id: runStart, count: runEnd - hiddenStart });
-    } else if (!isLeading && !isTrailing && runLen > CONTEXT_LINES * 2 + 1) {
-      const hiddenStart = runStart + CONTEXT_LINES;
-      const hiddenEnd = runEnd - CONTEXT_LINES;
-      pushRange(runStart, hiddenStart);
-      items.push({ type: "collapsed", id: runStart, count: hiddenEnd - hiddenStart });
-      pushRange(hiddenEnd, runEnd);
+    const hideFrom = runStart === 0 ? 0 : runStart + CONTEXT_LINES;
+    const hideTo = index === lines.length ? index : index - CONTEXT_LINES;
+    if (hideTo - hideFrom > 1 && !expandedRuns.value.has(runStart)) {
+      pushRange(runStart, hideFrom);
+      items.push({ type: "collapsed", id: runStart, count: hideTo - hideFrom });
+      pushRange(hideTo, index);
     } else {
-      pushRange(runStart, runEnd);
+      pushRange(runStart, index);
     }
   }
 
   return items;
 });
 
-function expandRun(runId: number) {
-  const next = new Set(expandedRuns.value);
-  next.add(runId);
-  expandedRuns.value = next;
-}
-
-const hasAnyChange = computed(
+// Markdown drops some attributes (e.g. image width), so equal text does not mean equal content.
+const contentChanged = computed(
   () =>
-    metaDiffs.value.length > 0 ||
-    bodyDiff.value.tooLarge ||
-    bodyDiff.value.added > 0 ||
-    bodyDiff.value.removed > 0,
+    JSON.stringify(normalizePenriaDoc(props.before.contentJson)) !==
+    JSON.stringify(normalizePenriaDoc(props.after.contentJson)),
 );
+
+const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged.value);
 </script>
 
 <template>
@@ -251,7 +230,7 @@ const hasAnyChange = computed(
         {{ tf(locale, "editorHistoryDiffFromTo", { from: beforeLabel, to: afterLabel }) }}
       </span>
       <div
-        v-if="!bodyDiff.tooLarge && (bodyDiff.added > 0 || bodyDiff.removed > 0)"
+        v-if="bodyDiff.added > 0 || bodyDiff.removed > 0"
         class="inline-flex items-center gap-1.5 font-mono text-[12px] font-ui-semibold tabular-nums shrink-0"
       >
         <span
@@ -305,7 +284,12 @@ const hasAnyChange = computed(
       </FeedbackNote>
 
       <p v-else-if="bodyDiff.added === 0 && bodyDiff.removed === 0" :class="EDITOR_UI.meta">
-        {{ t(locale, "editorHistoryDiffBodyNoChanges") }}
+        {{
+          t(
+            locale,
+            contentChanged ? "editorHistoryDiffAttrsOnly" : "editorHistoryDiffBodyNoChanges",
+          )
+        }}
       </p>
 
       <section
@@ -321,7 +305,7 @@ const hasAnyChange = computed(
             v-if="item.type === 'collapsed'"
             type="button"
             class="block w-full py-1.5 px-3 text-center bg-inset text-metadata hover:text-ink border-y border-hairline font-sans text-[12px] leading-[1.5] transition-colors duration-150 ease-ink"
-            @click="expandRun(item.id)"
+            @click="expandedRuns.add(item.id)"
           >
             ⋯ {{ tf(locale, "editorHistoryDiffCollapsed", { count: item.count }) }} ⋯
           </button>

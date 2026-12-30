@@ -131,15 +131,6 @@ const REQUIRED_BLOCK_CONTAINERS = new Set<TiptapNode["type"]>([
   "column",
 ]);
 
-function isUnavailableLocalUrl(
-  url: string | null | undefined,
-  readyMediaIds: ReadonlySet<string>,
-  baseOrigin?: string,
-): boolean {
-  const id = extractLocalMediaId(url, baseOrigin);
-  return id !== null && !readyMediaIds.has(id);
-}
-
 export function pruneMissingMediaFromDoc(
   doc: TiptapDoc,
   readyMediaIds: ReadonlySet<string>,
@@ -147,70 +138,48 @@ export function pruneMissingMediaFromDoc(
 ): { doc: TiptapDoc; droppedCount: number } {
   let droppedCount = 0;
 
+  function isUnavailable(url: string | null | undefined): boolean {
+    const id = extractLocalMediaId(url, baseOrigin);
+    return id !== null && !readyMediaIds.has(id);
+  }
+
   function pruneNode(node: TiptapNode): TiptapNode | null {
     if (isMedia(node)) {
       if (
         (node.attrs.mediaId && !readyMediaIds.has(node.attrs.mediaId)) ||
-        isUnavailableLocalUrl(node.attrs.src, readyMediaIds, baseOrigin)
+        isUnavailable(node.attrs.src)
       ) {
         droppedCount++;
         return null;
       }
-      if (
-        node.type === "video" &&
-        isUnavailableLocalUrl(node.attrs.poster, readyMediaIds, baseOrigin)
-      ) {
+      if (node.type === "video" && isUnavailable(node.attrs.poster)) {
         droppedCount++;
         return { ...node, attrs: { ...node.attrs, poster: null } };
       }
-      if (
-        node.type === "audio" &&
-        isUnavailableLocalUrl(node.attrs.cover, readyMediaIds, baseOrigin)
-      ) {
+      if (node.type === "audio" && isUnavailable(node.attrs.cover)) {
         droppedCount++;
         return { ...node, attrs: { ...node.attrs, cover: null } };
       }
-      return { ...node, attrs: { ...node.attrs } };
+      return node;
     }
 
-    let nextMarks = node.marks;
+    const next: TiptapNode = { ...node };
     if (node.marks?.length) {
-      const keptMarks = node.marks.filter((mark) => {
-        if (
-          mark.type === "link" &&
-          isUnavailableLocalUrl(mark.attrs.href, readyMediaIds, baseOrigin)
-        ) {
-          droppedCount++;
-          return false;
-        }
-        return true;
-      });
-      nextMarks = keptMarks.length ? keptMarks : undefined;
+      const marks = node.marks.filter(
+        (mark) => !(mark.type === "link" && isUnavailable(mark.attrs.href)),
+      );
+      droppedCount += node.marks.length - marks.length;
+      if (marks.length) next.marks = marks;
+      else delete next.marks;
     }
-
-    let nextContent = node.content;
-    if (node.content !== undefined) {
-      const keptChildren: TiptapNode[] = [];
-      for (const child of node.content) {
-        const pruned = pruneNode(child);
-        if (pruned) keptChildren.push(pruned);
-      }
-      if (keptChildren.length === 0 && REQUIRED_BLOCK_CONTAINERS.has(node.type)) {
-        keptChildren.push({ type: "paragraph" });
-      }
-      nextContent = keptChildren;
+    if (node.content) {
+      const content = node.content.flatMap((child) => pruneNode(child) ?? []);
+      next.content =
+        content.length || !REQUIRED_BLOCK_CONTAINERS.has(node.type)
+          ? content
+          : [{ type: "paragraph" }];
     }
-
-    const cloned: TiptapNode = { ...node };
-    if (nextMarks !== undefined) {
-      cloned.marks = nextMarks;
-    } else {
-      delete cloned.marks;
-    }
-    if (nextContent !== undefined) {
-      cloned.content = nextContent;
-    }
-    return cloned;
+    return next;
   }
 
   return { doc: pruneNode(doc) as TiptapDoc, droppedCount };

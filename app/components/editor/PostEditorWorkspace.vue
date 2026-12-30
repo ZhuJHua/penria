@@ -3,7 +3,7 @@ import "~/assets/css/editor.css";
 
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
-import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, toRaw, watch } from "vue";
 import type {
   AdminPostDetail,
   CategorySummary,
@@ -205,7 +205,8 @@ const currentDiffSnapshot = computed<RevisionDiffSnapshot>(() => ({
   categoryName: categoryName.value,
   tagIds: manuscript.value.tags.map((item) => item.id),
   tagNames: manuscript.value.tags.map((item) => item.name),
-  contentJson: manuscript.value.contentJson,
+  // Diffing walks the whole document; skip per-node reactivity.
+  contentJson: toRaw(manuscript.value.contentJson),
 }));
 
 function openHistoryModal() {

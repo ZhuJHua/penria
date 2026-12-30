@@ -32,7 +32,7 @@ export function attachPreviewEnhancements(root: HTMLElement, getLocale: () => Lo
     };
   }
 
-  const cleanupRich = enhanceRichBlocks(root);
+  const cleanupRich = enhanceRichBlocks(root, { getLocale });
   const cleanupDiagrams = enhanceDiagrams(root, { getLocale });
   const cleanupLightbox = enhanceMediaLightbox(root, { getLocale });
   return () => {
