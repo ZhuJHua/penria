@@ -481,11 +481,7 @@ async function handleConfirmDelete() {
 
       <!-- Right pane: diff / preview + actions -->
       <section class="flex flex-col min-w-0 min-h-0 gap-3">
-        <p v-if="!selectedId" :class="[EDITOR_UI.meta, 'py-6']">
-          {{ t(locale, "editorHistoryEmpty") }}
-        </p>
-
-        <template v-else>
+        <template v-if="selectedId">
           <div
             class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-hairline shrink-0"
           >

@@ -133,7 +133,8 @@ const metaDiffs = computed<MetaDiffRow[]>(() => {
 
 // diffLines compares line terminators, so terminate every line, including the last.
 function toDiffText(doc: TiptapDoc): string {
-  return `${docToMarkdown(doc, { dialect: "penria" })}\n`;
+  const markdown = docToMarkdown(doc, { dialect: "penria" });
+  return markdown && `${markdown}\n`;
 }
 
 const bodyDiff = computed(() => {
@@ -216,8 +217,11 @@ const displayItems = computed<DiffDisplayItem[]>(() => {
 // Markdown drops some attributes (e.g. image width), so equal text does not mean equal content.
 const contentChanged = computed(
   () =>
+    bodyDiff.value.tooLarge ||
+    bodyDiff.value.added > 0 ||
+    bodyDiff.value.removed > 0 ||
     JSON.stringify(normalizePenriaDoc(props.before.contentJson)) !==
-    JSON.stringify(normalizePenriaDoc(props.after.contentJson)),
+      JSON.stringify(normalizePenriaDoc(props.after.contentJson)),
 );
 
 const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged.value);

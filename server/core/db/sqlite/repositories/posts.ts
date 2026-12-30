@@ -722,7 +722,10 @@ export function createSqlitePostRepository(db: PenriaDatabase, runTx: RunSqliteT
           return findPostByIdTx(tx, id)!;
         }
 
-        assertPostVersions(post, { expectedVersion: input.expectedVersion });
+        assertPostVersions(post, {
+          expectedVersion: input.expectedVersion,
+          expectedDraftVersion: input.expectedDraftVersion,
+        });
 
         const existingLiveTagIds = getPostTagIdsTx(tx, post.id);
         // Checkpoint the outgoing content: this save is about to overwrite its only copy.
