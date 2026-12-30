@@ -1,4 +1,11 @@
-import { type DraftSnapshot, slugSchema, type WithdrawPostInput } from "../../../../shared/schema";
+import { isDeepStrictEqual } from "node:util";
+import { isMedia, plainText, walk } from "../../../../shared/editor/schema/ast";
+import {
+  type DraftSnapshot,
+  slugSchema,
+  type TiptapDoc,
+  type WithdrawPostInput,
+} from "../../../../shared/schema";
 import { PostError } from "../../errors";
 import { autoExcerpt, creationRecord, measureDocument } from "./helpers";
 import type {
@@ -14,6 +21,74 @@ import type {
 
 type DraftInput = SaveDraftAtomicInput["input"];
 type PostRefs = Pick<Post, "slug" | "coverMediaId" | "categoryId">;
+
+export const AUTO_REVISION_INTERVAL_MS = 5 * 60 * 1000;
+export const MAX_AUTO_REVISIONS_PER_POST = 30;
+
+export interface RevisionSnapshot {
+  title: string;
+  excerpt: string;
+  contentJson: TiptapDoc;
+  coverMediaId: string | null;
+  categoryId: string | null;
+  tagIds: string[];
+}
+
+export function normalizeTagIds(tagIds: readonly string[]): string[] {
+  return [...new Set(tagIds)].sort();
+}
+
+export function extractWorkingSnapshot(
+  post: Post,
+  liveTagIds: readonly string[],
+): RevisionSnapshot {
+  const snap = post.draftSnapshotJson;
+  return {
+    title: snap ? snap.title : post.title,
+    excerpt: snap ? snap.excerpt : post.excerpt,
+    contentJson: snap ? snap.contentJson : post.contentJson,
+    coverMediaId: snap ? snap.coverMediaId : post.coverMediaId,
+    categoryId: snap ? snap.categoryId : post.categoryId,
+    tagIds: normalizeTagIds(snap ? snap.tagIds : liveTagIds),
+  };
+}
+
+function canonicalRevisionSnapshot(snapshot: RevisionSnapshot): RevisionSnapshot {
+  return {
+    title: snapshot.title,
+    excerpt: snapshot.excerpt,
+    contentJson: snapshot.contentJson,
+    coverMediaId: snapshot.coverMediaId,
+    categoryId: snapshot.categoryId,
+    tagIds: normalizeTagIds(snapshot.tagIds),
+  };
+}
+
+export function isRevisionSnapshotEqual(a: RevisionSnapshot, b: RevisionSnapshot): boolean {
+  return isDeepStrictEqual(canonicalRevisionSnapshot(a), canonicalRevisionSnapshot(b));
+}
+
+function hasDocContent(doc: TiptapDoc): boolean {
+  if (plainText(doc).trim().length > 0) return true;
+  let nonEmpty = false;
+  walk(doc, (node) => {
+    if (isMedia(node) || node.type === "horizontalRule" || node.type === "table") {
+      nonEmpty = true;
+    }
+  });
+  return nonEmpty;
+}
+
+export function isEmptyRevisionSnapshot(snapshot: RevisionSnapshot): boolean {
+  return (
+    snapshot.title.trim() === "" &&
+    snapshot.excerpt.trim() === "" &&
+    snapshot.coverMediaId === null &&
+    snapshot.categoryId === null &&
+    snapshot.tagIds.length === 0 &&
+    !hasDocContent(snapshot.contentJson)
+  );
+}
 
 export const clearedDraft = {
   draftSnapshotJson: null,

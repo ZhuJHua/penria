@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Eye,
   FileCode2,
+  History,
   RotateCcw,
   Save,
   Send,
@@ -48,6 +49,7 @@ const emit = defineEmits<{
   openSettings: [];
   openMarkdown: [];
   openPreview: [];
+  openHistory: [];
   openPublish: [];
   requestWithdraw: [];
   requestDiscard: [];
@@ -158,6 +160,11 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
       <Button :class="EDITOR_UI.actionButton" @click="emit('openPreview')">
         <Eye :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "editorActionPreview") }}
+      </Button>
+
+      <Button v-if="hasPost" :class="EDITOR_UI.actionButton" @click="emit('openHistory')">
+        <History :size="15" class="shrink-0" aria-hidden="true" />
+        {{ t(locale, "editorActionHistory") }}
       </Button>
 
       <Button

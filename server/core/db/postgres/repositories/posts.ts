@@ -33,6 +33,7 @@ import {
   clearedDraft,
   draftPatch,
   draftProtection,
+  extractWorkingSnapshot,
   isPinOnlySave,
   mergeDraftSnapshot,
   newPostFields,
@@ -66,6 +67,12 @@ import {
   siteSettings,
   tags,
 } from "../schema";
+import {
+  createPostgresPostRevisionMethods,
+  deletePostRevisionsTx,
+  recordAutoRevisionIfDueTx,
+  recordPublishRevisionTx,
+} from "./post-revisions";
 import {
   assertInlineMediaValidTx,
   discoverable,
@@ -675,6 +682,19 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         }
         await setPostTagsTx(tx, post.id, tagIds);
         if (fields.status === "published") {
+          await recordPublishRevisionTx(
+            tx,
+            post.id,
+            {
+              title: post.title,
+              excerpt: post.excerpt,
+              contentJson: post.contentJson,
+              coverMediaId: post.coverMediaId,
+              categoryId: post.categoryId,
+              tagIds,
+            },
+            now,
+          );
           await enqueueSearchTx(tx, post.id);
           await reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
         }
@@ -696,6 +716,8 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
       input,
       baseOrigin,
       passwordHash,
+      now = new Date(),
+      autoRevisionIntervalMs,
     }: SaveDraftAtomicInput): Promise<Post> =>
       db.transaction(async (tx) => {
         // Acquire media visibility lock before reading post so a concurrent publish/withdraw cannot race our branch decision.
@@ -715,7 +737,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
             .set({
               ...pinPatch(post, input.pinned!),
               draftVersion: sql`${posts.draftVersion} + 1`,
-              updatedAt: new Date(),
+              updatedAt: now,
             })
             .where(
               and(
@@ -775,7 +797,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
               draftPasswordHash: protection.passwordHash,
               draftBaseVersion: post.draftBaseVersion ?? post.version,
               draftVersion: sql`${posts.draftVersion} + 1`,
-              draftUpdatedAt: new Date(),
+              draftUpdatedAt: now,
             })
             .where(
               and(
@@ -794,7 +816,15 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
                 (latest.version !== post.version || latest.status !== post.status),
             );
           }
-          return (await findPostByIdTx(tx, id))!;
+          const updatedPost = (await findPostByIdTx(tx, id))!;
+          await recordAutoRevisionIfDueTx(
+            tx,
+            post.id,
+            extractWorkingSnapshot(updatedPost, existingLiveTagIds),
+            now,
+            autoRevisionIntervalMs,
+          );
+          return updatedPost;
         }
 
         const trimmedDraftSlug = input.slug?.trim();
@@ -825,7 +855,6 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           existingLiveTagIds,
         );
 
-        const now = new Date();
         let savedRows: { id: string }[];
         try {
           savedRows = await tx
@@ -857,7 +886,15 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           );
         }
         await setPostTagsTx(tx, post.id, tagIds);
-        return (await findPostByIdTx(tx, id))!;
+        const updatedPost = (await findPostByIdTx(tx, id))!;
+        await recordAutoRevisionIfDueTx(
+          tx,
+          post.id,
+          extractWorkingSnapshot(updatedPost, tagIds),
+          now,
+          autoRevisionIntervalMs,
+        );
+        return updatedPost;
       }),
     publishAtomic: (params: PublishPostAtomicInput) =>
       db.transaction(async (tx) => {
@@ -913,11 +950,25 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         }
 
         await setPostTagsTx(tx, post.id, tagIds);
+        const publishedPost = (await findPostByIdTx(tx, params.id))!;
+        await recordPublishRevisionTx(
+          tx,
+          publishedPost.id,
+          {
+            title: publishedPost.title,
+            excerpt: publishedPost.excerpt,
+            contentJson: publishedPost.contentJson,
+            coverMediaId: publishedPost.coverMediaId,
+            categoryId: publishedPost.categoryId,
+            tagIds,
+          },
+          now,
+        );
         await enqueueSearchTx(tx, post.id);
         await reconcileMediaVisibilityTx(tx, now, params.baseOrigin);
 
         return {
-          post: (await findPostByIdTx(tx, params.id))!,
+          post: publishedPost,
           nextScheduledAt: await findNextScheduledTx(tx, now),
         };
       }),
@@ -1025,6 +1076,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           if (deleted.length !== 1) {
             throw new PostError("version_conflict", 409, "Post was modified concurrently");
           }
+          await deletePostRevisionsTx(tx, post.id);
           await reconcileMediaVisibilityTx(tx, now, baseOrigin);
           return { deleted: true as const, nextScheduledAt: await findNextScheduledTx(tx, now) };
         }
@@ -1080,6 +1132,7 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
           .returning({ id: posts.id });
         const deleted = rows.length === 1;
         if (deleted) {
+          await deletePostRevisionsTx(tx, id);
           await enqueueSearchTx(tx, id);
           await reconcileMediaVisibilityTx(tx, now, baseOrigin);
         }
@@ -1104,5 +1157,6 @@ export function createPostgresPostRepository(db: PenriaPostgresDatabase): PostRe
         for (const doc of newlyLive) await enqueueSearchTx(tx, doc.id);
         return { newlyLive, nextScheduledAt: await findNextScheduledTx(tx, now) };
       }),
+    ...createPostgresPostRevisionMethods(db),
   };
 }

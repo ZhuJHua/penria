@@ -3,6 +3,7 @@ import type {
   CommentTargetDto,
   DraftSnapshot,
   EffectivePostStatus,
+  PostRevisionReason,
   PostStatus,
   PostVisibility,
   SiteSettings,
@@ -106,6 +107,42 @@ export interface AdminPostsListResponse {
 }
 
 export type DiscardDraftResult = { deleted: true } | { deleted: false; post: AdminPostDetail };
+
+export interface AdminPostRevisionSummary {
+  id: string;
+  reason: PostRevisionReason;
+  label: string | null;
+  title: string;
+  createdAt: string;
+}
+
+export interface AdminPostRevisionDetail extends AdminPostRevisionSummary {
+  excerpt: string;
+  contentJson: TiptapDoc;
+  coverMediaId: string | null;
+  cover: MediaSummary | null;
+  categoryId: string | null;
+  category: CategorySummary | null;
+  tagIds: string[];
+  tags: TagSummary[];
+}
+
+export interface AdminPostRevisionsListResponse {
+  revisions: AdminPostRevisionSummary[];
+  hasMore: boolean;
+}
+
+export interface RestorePostRevisionWarnings {
+  droppedCover: boolean;
+  droppedCategory: boolean;
+  droppedTagCount: number;
+  droppedMediaCount: number;
+}
+
+export interface RestorePostRevisionResponse {
+  post: AdminPostDetail;
+  warnings: RestorePostRevisionWarnings;
+}
 
 export interface AdminTaxonomyResponse {
   categories: CategoryWithCount[];

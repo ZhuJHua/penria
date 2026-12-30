@@ -6,12 +6,8 @@ import { type Locale, t } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import { Dialog, FeedbackNote, LinkButton } from "~/components/ui";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { copyText } from "~/utils/copy";
-import { enhanceDiagrams } from "~/utils/diagrams";
-import { copyToClipboard } from "~/utils/format";
-import { enhanceMediaLightbox } from "~/utils/media-lightbox";
-import { enhanceRichBlocks } from "~/utils/rich-blocks";
 import { EDITOR_UI } from "./editor-helpers";
+import { attachPreviewEnhancements } from "./preview-enhancements";
 
 const props = withDefaults(
   defineProps<{
@@ -39,42 +35,6 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const preview = ref<PreviewResponse | null>(null);
 const bodyRef = ref<HTMLDivElement | null>(null);
-
-function attachEnhancements(root: HTMLDivElement) {
-  const main = document.getElementById("main");
-  if (main) {
-    main.dataset.copied = t(props.locale, "copied");
-    main.dataset.copyFailed = t(props.locale, "copyFailed");
-  }
-
-  for (const button of root.querySelectorAll<HTMLButtonElement>("[data-copy-code]")) {
-    button.textContent = t(props.locale, "copyCode");
-    button.onclick = () => {
-      const codeText = button.closest("figure")?.querySelector("pre")?.textContent ?? "";
-      if (document.getElementById("main")) {
-        void copyText(button, codeText);
-      } else {
-        void copyToClipboard(codeText).then((ok) => {
-          const prev = button.textContent;
-          button.textContent = t(props.locale, ok ? "copied" : "copyFailed");
-          setTimeout(() => {
-            button.textContent = prev;
-          }, 1800);
-        });
-      }
-    };
-  }
-
-  const getLocale = () => props.locale;
-  const cleanupRich = enhanceRichBlocks(root);
-  const cleanupDiagrams = enhanceDiagrams(root, { getLocale });
-  const cleanupLightbox = enhanceMediaLightbox(root, { getLocale });
-  return () => {
-    cleanupRich?.();
-    cleanupDiagrams?.();
-    cleanupLightbox();
-  };
-}
 
 watch(
   () => props.open,
@@ -118,7 +78,7 @@ watch(
 watch(
   [bodyRef, preview],
   ([root, result], _, onCleanup) => {
-    if (root && result) onCleanup(attachEnhancements(root));
+    if (root && result) onCleanup(attachPreviewEnhancements(root, () => props.locale));
   },
   { flush: "post" },
 );

@@ -25,6 +25,7 @@ import { buildRichNodeLabels, EDITOR_UI } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
+import type { RevisionDiffSnapshot } from "./PostRevisionDiff.vue";
 import PostSettingsDialog from "./PostSettingsDialog.vue";
 import PostConfirmDialogs, { type PostConfirmKind } from "./workspace/PostConfirmDialogs.vue";
 import PostConflictBanner from "./workspace/PostConflictBanner.vue";
@@ -36,6 +37,7 @@ import { usePostDraft } from "./workspace/usePostDraft";
 import { useWorkspaceLifecycle } from "./workspace/useWorkspaceLifecycle";
 
 const LazyPenriaEditor = defineAsyncComponent(() => import("./PenriaEditor.vue"));
+const LazyPostHistoryModal = defineAsyncComponent(() => import("./PostHistoryModal.vue"));
 
 const props = withDefaults(
   defineProps<{
@@ -60,6 +62,8 @@ const selectionTick = ref(0);
 
 const settingsOpen = ref(false);
 const previewOpen = ref(props.initialPreview);
+const historyOpen = ref(false);
+const historyMounted = ref(false);
 const markdownOpen = ref(false);
 const publishOpen = ref(false);
 const scheduleError = ref<string | null>(null);
@@ -127,6 +131,8 @@ const {
   handleConfirmWithdraw,
   handleConfirmDiscard,
   handleConfirmDelete,
+  handleCreateSnapshot,
+  handleRestoreRevision,
 } = usePostActions({
   draft,
   locale,
@@ -139,6 +145,9 @@ const {
   },
   onClosePublish: () => {
     publishOpen.value = false;
+  },
+  onCloseHistory: () => {
+    historyOpen.value = false;
   },
   onCloseWithdraw: closeConfirm,
   onCloseDiscard: closeConfirm,
@@ -180,11 +189,30 @@ const menusDisabled = computed(
     reloading.value ||
     settingsOpen.value ||
     previewOpen.value ||
+    historyOpen.value ||
     markdownOpen.value ||
     mediaPickerOpen.value ||
     publishOpen.value ||
     activeConfirm.value !== null,
 );
+
+const currentDiffSnapshot = computed<RevisionDiffSnapshot>(() => ({
+  title: manuscript.value.title,
+  excerpt: manuscript.value.excerpt,
+  coverMediaId: manuscript.value.cover?.id ?? null,
+  coverName: manuscript.value.cover?.originalName ?? null,
+  categoryId: manuscript.value.categoryId,
+  categoryName: categoryName.value,
+  tagIds: manuscript.value.tags.map((item) => item.id),
+  tagNames: manuscript.value.tags.map((item) => item.name),
+  contentJson: manuscript.value.contentJson,
+}));
+
+function openHistoryModal() {
+  if (!postMeta.value) return;
+  historyMounted.value = true;
+  historyOpen.value = true;
+}
 
 function resizeTitle() {
   const el = titleRef.value;
@@ -293,6 +321,7 @@ function handleConfirmLeave() {
         @open-settings="settingsOpen = true"
         @open-markdown="markdownOpen = true"
         @open-preview="previewOpen = true"
+        @open-history="openHistoryModal"
         @open-publish="openPublishDialog"
         @request-withdraw="activeConfirm = 'withdraw'"
         @request-discard="activeConfirm = 'discard'"
@@ -462,6 +491,20 @@ function handleConfirmLeave() {
       :content-json="manuscript.contentJson"
       :live-slug="liveSlug"
       @close="previewOpen = false"
+      @session-expired="sessionExpired = true"
+    />
+
+    <LazyPostHistoryModal
+      v-if="postMeta && historyMounted"
+      :open="historyOpen"
+      :locale="locale"
+      :post-id="postMeta.id"
+      :current-manuscript="currentDiffSnapshot"
+      :conflict="conflict"
+      :action-busy="actionBusy"
+      :save-snapshot="handleCreateSnapshot"
+      :restore-revision="handleRestoreRevision"
+      @close="historyOpen = false"
       @session-expired="sessionExpired = true"
     />
 

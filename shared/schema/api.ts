@@ -145,6 +145,22 @@ export const previewPostSchema = z.strictObject({
   title: z.string().max(200).optional(),
   contentJson,
 });
+export const postRevisionReasonSchema = z.enum(["publish", "auto", "manual", "pre_restore"]);
+export type PostRevisionReason = z.infer<typeof postRevisionReasonSchema>;
+export const createPostRevisionSchema = z.strictObject({
+  label: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+});
+export type CreatePostRevisionInput = z.input<typeof createPostRevisionSchema>;
+export const restorePostRevisionSchema = z.strictObject({
+  expectedVersion: z.int().positive(),
+  expectedDraftVersion: z.int().nonnegative(),
+});
+export type RestorePostRevisionInput = z.infer<typeof restorePostRevisionSchema>;
 export const createCategorySchema = z.strictObject({
   name: z.string().trim().min(1).max(64),
   slug: taxonomySlugSchema.optional(),

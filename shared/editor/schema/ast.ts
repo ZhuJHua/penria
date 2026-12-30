@@ -117,3 +117,101 @@ export function extractReferencedMediaIds(doc: TiptapDoc, baseOrigin?: string): 
   });
   return ids;
 }
+
+const REQUIRED_BLOCK_CONTAINERS = new Set<TiptapNode["type"]>([
+  "doc",
+  "blockquote",
+  "callout",
+  "listItem",
+  "taskItem",
+  "tableCell",
+  "tableHeader",
+  "detailsContent",
+  "tabPanel",
+  "column",
+]);
+
+function isUnavailableLocalUrl(
+  url: string | null | undefined,
+  readyMediaIds: ReadonlySet<string>,
+  baseOrigin?: string,
+): boolean {
+  const id = extractLocalMediaId(url, baseOrigin);
+  return id !== null && !readyMediaIds.has(id);
+}
+
+export function pruneMissingMediaFromDoc(
+  doc: TiptapDoc,
+  readyMediaIds: ReadonlySet<string>,
+  baseOrigin?: string,
+): { doc: TiptapDoc; droppedCount: number } {
+  let droppedCount = 0;
+
+  function pruneNode(node: TiptapNode): TiptapNode | null {
+    if (isMedia(node)) {
+      if (
+        (node.attrs.mediaId && !readyMediaIds.has(node.attrs.mediaId)) ||
+        isUnavailableLocalUrl(node.attrs.src, readyMediaIds, baseOrigin)
+      ) {
+        droppedCount++;
+        return null;
+      }
+      if (
+        node.type === "video" &&
+        isUnavailableLocalUrl(node.attrs.poster, readyMediaIds, baseOrigin)
+      ) {
+        droppedCount++;
+        return { ...node, attrs: { ...node.attrs, poster: null } };
+      }
+      if (
+        node.type === "audio" &&
+        isUnavailableLocalUrl(node.attrs.cover, readyMediaIds, baseOrigin)
+      ) {
+        droppedCount++;
+        return { ...node, attrs: { ...node.attrs, cover: null } };
+      }
+      return { ...node, attrs: { ...node.attrs } };
+    }
+
+    let nextMarks = node.marks;
+    if (node.marks?.length) {
+      const keptMarks = node.marks.filter((mark) => {
+        if (
+          mark.type === "link" &&
+          isUnavailableLocalUrl(mark.attrs.href, readyMediaIds, baseOrigin)
+        ) {
+          droppedCount++;
+          return false;
+        }
+        return true;
+      });
+      nextMarks = keptMarks.length ? keptMarks : undefined;
+    }
+
+    let nextContent = node.content;
+    if (node.content !== undefined) {
+      const keptChildren: TiptapNode[] = [];
+      for (const child of node.content) {
+        const pruned = pruneNode(child);
+        if (pruned) keptChildren.push(pruned);
+      }
+      if (keptChildren.length === 0 && REQUIRED_BLOCK_CONTAINERS.has(node.type)) {
+        keptChildren.push({ type: "paragraph" });
+      }
+      nextContent = keptChildren;
+    }
+
+    const cloned: TiptapNode = { ...node };
+    if (nextMarks !== undefined) {
+      cloned.marks = nextMarks;
+    } else {
+      delete cloned.marks;
+    }
+    if (nextContent !== undefined) {
+      cloned.content = nextContent;
+    }
+    return cloned;
+  }
+
+  return { doc: pruneNode(doc) as TiptapDoc, droppedCount };
+}

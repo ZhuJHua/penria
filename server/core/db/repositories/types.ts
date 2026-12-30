@@ -1,3 +1,4 @@
+import type { RestorePostRevisionWarnings } from "../../../../shared/contracts";
 import type {
   CommentStatus,
   CommentTarget,
@@ -9,6 +10,7 @@ import type {
   Moment,
   MomentQuery,
   PageDto,
+  PostRevisionReason,
   PostStatus,
   PostVisibility,
   SiteSettings,
@@ -330,6 +332,45 @@ export interface SaveDraftAtomicInput {
   id: string;
   input: Omit<UpdatePostDraftInput, "accessPassword">;
   baseOrigin?: string;
+  now?: Date;
+  autoRevisionIntervalMs?: number;
+}
+
+export interface PostRevisionSummary {
+  id: string;
+  postId: string;
+  reason: PostRevisionReason;
+  label: string | null;
+  title: string;
+  createdAt: Date;
+}
+
+export interface PostRevision extends PostRevisionSummary {
+  excerpt: string;
+  contentJson: TiptapDoc;
+  coverMediaId: string | null;
+  categoryId: string | null;
+  tagIds: string[];
+}
+
+export interface CreatePostRevisionAtomicInput {
+  postId: string;
+  label?: string;
+  now?: Date;
+}
+
+export interface RestorePostRevisionAtomicInput {
+  postId: string;
+  revisionId: string;
+  expectedVersion: number;
+  expectedDraftVersion: number;
+  baseOrigin?: string;
+  now?: Date;
+}
+
+export interface RestorePostRevisionAtomicResult {
+  post: Post;
+  warnings: RestorePostRevisionWarnings;
 }
 
 export interface PublishPostAtomicInput {
@@ -519,6 +560,16 @@ export interface PostRepository {
     dueSince?: Date;
     baseOrigin?: string;
   }): Promise<ReconcileScheduledResult>;
+  listRevisions(
+    postId: string,
+    options?: { limit?: number },
+  ): Promise<{ revisions: PostRevisionSummary[]; hasMore: boolean }>;
+  findRevisionById(postId: string, revisionId: string): Promise<PostRevision | undefined>;
+  createRevisionAtomic(params: CreatePostRevisionAtomicInput): Promise<PostRevision>;
+  restoreRevisionAtomic(
+    params: RestorePostRevisionAtomicInput,
+  ): Promise<RestorePostRevisionAtomicResult>;
+  deleteRevision(postId: string, revisionId: string): Promise<boolean>;
 }
 
 export interface MediaRepository {

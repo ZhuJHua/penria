@@ -943,6 +943,527 @@ function registerRepositoryContractSuite(name: string, setup: () => Promise<Harn
       await repos.taxonomy.deleteTag(summaryTag.id);
       await repos.taxonomy.deleteCategory(summaryCat.id);
     });
+
+    it("manages post revision history, auto throttling/pruning, restore reconciliation, and cleanup", async () => {
+      const { repos } = harness;
+      const admin = await ensureAdmin();
+      const baseOrigin = "https://contract.example.com";
+
+      const cat1 = await repos.taxonomy.createCategory({ name: "RevCat1", slug: "rev-cat-1" });
+      const [tagA, tagB] = await repos.taxonomy.ensureTags(["RevTagA", "RevTagB"]);
+      const coverMedia = await repos.media.claimPending({
+        sha256: `rev-cover-${randomBytes(8).toString("hex")}`,
+        storageDriver: "local",
+        storageKey: "rev-cover.png",
+        originalName: "rev-cover.png",
+        mimeType: "image/png",
+        sizeBytes: 128,
+        uploadedBy: admin.id,
+      });
+      await repos.media.markReady(coverMedia.id);
+      const inlineMedia = await repos.media.claimPending({
+        sha256: `rev-inline-${randomBytes(8).toString("hex")}`,
+        storageDriver: "local",
+        storageKey: "rev-inline.png",
+        originalName: "rev-inline.png",
+        mimeType: "image/png",
+        sizeBytes: 128,
+        uploadedBy: admin.id,
+      });
+      await repos.media.markReady(inlineMedia.id);
+
+      const docWithMedia: TiptapDoc = {
+        type: "doc",
+        attrs: { v: 3 },
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "V1 body" }] },
+          {
+            type: "image",
+            attrs: { src: `/api/media/${inlineMedia.id}`, mediaId: inlineMedia.id, alt: "pic" },
+          },
+        ],
+      };
+      const t0 = new Date("2026-01-01T00:00:00.000Z");
+
+      // 1. Publishing via createAtomic creates initial 'publish' revision; idempotent replay does not duplicate
+      const idem = { scopeKey: `rev-create-${randomBytes(4).toString("hex")}`, requestHash: "h1" };
+      const created = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Rev Post V1",
+        contentJson: docWithMedia,
+        idempotency: idem,
+        baseOrigin,
+        now: t0,
+        input: {
+          title: "Rev Post V1",
+          slug: "rev-post-v1",
+          excerpt: "V1 excerpt",
+          coverMediaId: coverMedia.id,
+          categoryId: cat1.id,
+          tagIds: [tagB!.id, tagA!.id],
+          status: "published",
+          visibility: "public",
+          pinned: false,
+          allowComments: true,
+        },
+        rendered: {
+          html: "<p>V1 body</p>",
+          text: "V1 body",
+          toc: [],
+          rendererVersion: "v1",
+          wordCount: 2,
+          readingTimeMinutes: 1,
+        },
+      });
+      if (created.kind !== "created") throw new Error("Expected created");
+      const post = created.post;
+
+      const replayed = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Rev Post V1",
+        contentJson: docWithMedia,
+        idempotency: idem,
+        baseOrigin,
+        now: new Date(t0.getTime() + 1000),
+        input: {
+          title: "Rev Post V1",
+          slug: "rev-post-v1",
+          excerpt: "V1 excerpt",
+          coverMediaId: coverMedia.id,
+          categoryId: cat1.id,
+          tagIds: [tagB!.id, tagA!.id],
+          status: "published",
+          visibility: "public",
+          pinned: false,
+          allowComments: true,
+        },
+        rendered: {
+          html: "<p>V1 body</p>",
+          text: "V1 body",
+          toc: [],
+          rendererVersion: "v1",
+          wordCount: 2,
+          readingTimeMinutes: 1,
+        },
+      });
+      expect(replayed.kind).toBe("replayed");
+
+      const afterCreate = await repos.posts.listRevisions(post.id);
+      expect(afterCreate.hasMore).toBe(false);
+      expect(afterCreate.revisions).toHaveLength(1);
+      expect(afterCreate.revisions[0]).toMatchObject({
+        reason: "publish",
+        label: null,
+        title: "Rev Post V1",
+      });
+      expect("contentJson" in afterCreate.revisions[0]!).toBe(false);
+      const firstPublishRevId = afterCreate.revisions[0]!.id;
+
+      // 2. Pin-only save and sub-interval draft saves do not insert auto revisions
+      const pinned = await repos.posts.saveDraftAtomic({
+        id: post.id,
+        input: {
+          pinned: true,
+          expectedVersion: post.version,
+          expectedDraftVersion: post.draftVersion,
+        },
+        now: new Date(t0.getTime() + 600_000),
+        baseOrigin,
+      });
+      expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(1);
+
+      const quickDraft = await repos.posts.saveDraftAtomic({
+        id: post.id,
+        input: {
+          title: "Quick Draft",
+          expectedVersion: pinned.version,
+          expectedDraftVersion: pinned.draftVersion,
+        },
+        now: new Date(t0.getTime() + 60_000),
+        autoRevisionIntervalMs: 300_000,
+        baseOrigin,
+      });
+      expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(1);
+
+      // 3. After interval elapses, changed draft inserts 'auto'; unchanged save after another interval skips
+      const autoSaved1 = await repos.posts.saveDraftAtomic({
+        id: post.id,
+        input: {
+          title: "Auto Snapshot 1",
+          slug: "staged-custom-slug",
+          visibility: "unlisted",
+          allowComments: false,
+          pinned: false,
+          publishedAt: "2026-06-01T00:00:00.000Z",
+          coverMediaId: null,
+          categoryId: null,
+          tagIds: [],
+          contentJson: sampleDoc,
+          expectedVersion: quickDraft.version,
+          expectedDraftVersion: quickDraft.draftVersion,
+        },
+        passwordHash: null,
+        now: new Date(t0.getTime() + 301_000),
+        autoRevisionIntervalMs: 300_000,
+        baseOrigin,
+      });
+      expect((await repos.posts.listRevisions(post.id)).revisions.map((r) => r.reason)).toEqual([
+        "auto",
+        "publish",
+      ]);
+
+      const unchangedDraft = await repos.posts.saveDraftAtomic({
+        id: post.id,
+        input: {
+          allowComments: true,
+          expectedVersion: autoSaved1.version,
+          expectedDraftVersion: autoSaved1.draftVersion,
+        },
+        now: new Date(t0.getTime() + 700_000),
+        autoRevisionIntervalMs: 300_000,
+        baseOrigin,
+      });
+      expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(2);
+
+      // 4. Manual checkpoint captures current working draft snapshot
+      const manualRev = await repos.posts.createRevisionAtomic({
+        postId: post.id,
+        label: "Before rewrite",
+        now: new Date(t0.getTime() + 750_000),
+      });
+      expect(manualRev).toMatchObject({
+        reason: "manual",
+        label: "Before rewrite",
+        title: "Auto Snapshot 1",
+      });
+
+      // 5. Re-publishing unchanged live 6 fields skips duplicate 'publish'; changed fields record 'publish'
+      const pub2 = await repos.posts.publishAtomic({
+        id: post.id,
+        expectedVersion: unchangedDraft.version,
+        expectedDraftVersion: unchangedDraft.draftVersion,
+        candidateTitle: "Rev Post V2",
+        candidateRawSlug: "rev-post-v1",
+        candidateExcerptRaw: "",
+        candidateCoverId: null,
+        candidateCategoryId: null,
+        candidateAllowComments: true,
+        candidatePinned: false,
+        candidatePublishedAt: t0.toISOString(),
+        candidateDoc: sampleDoc,
+        tagIds: [],
+        rendered: {
+          html: "<p>Contract body text</p>",
+          text: "Contract body text",
+          toc: [],
+          rendererVersion: "v1",
+          wordCount: 3,
+          readingTimeMinutes: 1,
+        },
+        baseOrigin,
+        now: new Date(t0.getTime() + 800_000),
+      });
+      const afterPub2 = await repos.posts.listRevisions(post.id);
+      expect(afterPub2.revisions[0]).toMatchObject({ reason: "publish", title: "Rev Post V2" });
+      const pub2RevDetail = (await repos.posts.findRevisionById(
+        post.id,
+        afterPub2.revisions[0]!.id,
+      ))!;
+      expect(pub2RevDetail.excerpt).toBe("Contract body text");
+
+      const pub2NoChange = await repos.posts.publishAtomic({
+        id: post.id,
+        expectedVersion: pub2.post.version,
+        expectedDraftVersion: pub2.post.draftVersion,
+        candidateTitle: "Rev Post V2",
+        candidateRawSlug: "rev-post-v1",
+        candidateExcerptRaw: "Contract body text",
+        candidateCoverId: null,
+        candidateCategoryId: null,
+        candidateAllowComments: false,
+        candidatePinned: true,
+        candidatePublishedAt: t0.toISOString(),
+        candidateDoc: sampleDoc,
+        tagIds: [],
+        rendered: {
+          html: "<p>Contract body text</p>",
+          text: "Contract body text",
+          toc: [],
+          rendererVersion: "v1",
+          wordCount: 3,
+          readingTimeMinutes: 1,
+        },
+        baseOrigin,
+        now: new Date(t0.getTime() + 810_000),
+      });
+      expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(
+        afterPub2.revisions.length,
+      );
+
+      // 6. Media/category/tag referenced only by old revision can be deleted, then restore reconciles with warnings
+      expect(
+        await repos.media.markDeletingIfUnusedAtomic(coverMedia.id, baseOrigin),
+      ).not.toBeNull();
+      expect(await repos.media.deleteById(coverMedia.id)).toBe(true);
+      expect(
+        await repos.media.markDeletingIfUnusedAtomic(inlineMedia.id, baseOrigin),
+      ).not.toBeNull();
+      expect(await repos.media.deleteById(inlineMedia.id)).toBe(true);
+      await repos.taxonomy.deleteCategory(cat1.id);
+      await repos.taxonomy.deleteTag(tagB!.id);
+
+      // Stage custom slug/visibility/password removal in draft before restoring
+      const stagedBeforeRestore = await repos.posts.saveDraftAtomic({
+        id: post.id,
+        input: {
+          slug: "staged-keep-slug",
+          visibility: "unlisted",
+          allowComments: false,
+          pinned: false,
+          publishedAt: "2027-01-01T00:00:00.000Z",
+          expectedVersion: pub2NoChange.post.version,
+          expectedDraftVersion: pub2NoChange.post.draftVersion,
+        },
+        passwordHash: "draft-pw-hash",
+        now: new Date(t0.getTime() + 820_000),
+        baseOrigin,
+      });
+
+      // Stale versions rejected
+      await expect(
+        repos.posts.restoreRevisionAtomic({
+          postId: post.id,
+          revisionId: firstPublishRevId,
+          expectedVersion: stagedBeforeRestore.version - 1,
+          expectedDraftVersion: stagedBeforeRestore.draftVersion,
+          baseOrigin,
+        }),
+      ).rejects.toMatchObject({ code: "version_conflict", status: 409 });
+      await expect(
+        repos.posts.restoreRevisionAtomic({
+          postId: post.id,
+          revisionId: firstPublishRevId,
+          expectedVersion: stagedBeforeRestore.version,
+          expectedDraftVersion: stagedBeforeRestore.draftVersion - 1,
+          baseOrigin,
+        }),
+      ).rejects.toMatchObject({ code: "draft_conflict", status: 409 });
+
+      const restored = await repos.posts.restoreRevisionAtomic({
+        postId: post.id,
+        revisionId: firstPublishRevId,
+        expectedVersion: stagedBeforeRestore.version,
+        expectedDraftVersion: stagedBeforeRestore.draftVersion,
+        baseOrigin,
+        now: new Date(t0.getTime() + 900_000),
+      });
+      expect(restored.warnings).toEqual({
+        droppedCover: true,
+        droppedCategory: true,
+        droppedTagCount: 1,
+        droppedMediaCount: 1,
+      });
+      // Live post untouched, draft updated with reconciled fields + preserved staged settings
+      expect(restored.post.version).toBe(stagedBeforeRestore.version);
+      expect(restored.post.draftVersion).toBe(stagedBeforeRestore.draftVersion + 1);
+      expect(restored.post.title).toBe("Rev Post V2");
+      expect(restored.post.draftPasswordHash).toBe("draft-pw-hash");
+      expect(restored.post.draftSnapshotJson).toMatchObject({
+        title: "Rev Post V1",
+        excerpt: "V1 excerpt",
+        coverMediaId: null,
+        categoryId: null,
+        tagIds: [tagA!.id],
+        slug: "staged-keep-slug",
+        visibility: "unlisted",
+        allowComments: false,
+        pinned: false,
+        publishedAt: "2027-01-01T00:00:00.000Z",
+      });
+      expect(restored.post.draftSnapshotJson?.contentJson.content).toHaveLength(1);
+
+      const revsAfterRestore = await repos.posts.listRevisions(post.id);
+      expect(revsAfterRestore.revisions[0]).toMatchObject({
+        reason: "pre_restore",
+        title: "Rev Post V2",
+      });
+
+      // Restoring the same revision again is a no-op (no new pre_restore, no draftVersion bump)
+      const noopRestore = await repos.posts.restoreRevisionAtomic({
+        postId: post.id,
+        revisionId: firstPublishRevId,
+        expectedVersion: restored.post.version,
+        expectedDraftVersion: restored.post.draftVersion,
+        baseOrigin,
+        now: new Date(t0.getTime() + 910_000),
+      });
+      expect(noopRestore.post.draftVersion).toBe(restored.post.draftVersion);
+      expect(noopRestore.warnings).toEqual(restored.warnings);
+      expect((await repos.posts.listRevisions(post.id)).revisions).toHaveLength(
+        revsAfterRestore.revisions.length,
+      );
+
+      // Unresolved draftConflict blocks restore with 409 draft_conflict
+      await repos.posts.updateWithVersion(post.id, restored.post.version, { title: "Bumped Live" });
+      const conflicted = (await repos.posts.findById(post.id))!;
+      await expect(
+        repos.posts.restoreRevisionAtomic({
+          postId: post.id,
+          revisionId: firstPublishRevId,
+          expectedVersion: conflicted.version,
+          expectedDraftVersion: conflicted.draftVersion,
+          baseOrigin,
+        }),
+      ).rejects.toMatchObject({ code: "draft_conflict", status: 409 });
+
+      // Discarding draft on published post keeps revisions intact
+      await repos.posts.discardDraftAtomic(post.id, {
+        expectedStatus: "published",
+        expectedVersion: conflicted.version,
+        expectedDraftVersion: conflicted.draftVersion,
+      });
+      expect((await repos.posts.listRevisions(post.id)).revisions.length).toBeGreaterThan(0);
+
+      // 7. Auto-revision cap at 30 on a draft post, preserving permanent revisions + hasMore pagination
+      const draftCreated = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "",
+        contentJson: { type: "doc", attrs: { v: 3 }, content: [{ type: "paragraph" }] },
+        input: {
+          title: "",
+          slug: "rev-draft-cap",
+          excerpt: "",
+          status: "draft",
+          visibility: "public",
+          pinned: false,
+          allowComments: true,
+        },
+        now: t0,
+      });
+      if (draftCreated.kind !== "created") throw new Error("Expected created");
+      let curDraft = draftCreated.post;
+
+      // Empty draft save skips auto revision
+      curDraft = await repos.posts.saveDraftAtomic({
+        id: curDraft.id,
+        input: { title: "   " },
+        now: new Date(t0.getTime() + 600_000),
+        autoRevisionIntervalMs: 1,
+      });
+      expect((await repos.posts.listRevisions(curDraft.id)).revisions).toHaveLength(0);
+
+      // Add a permanent manual revision + 32 auto revisions -> cap keeps 30 auto + 1 manual = 31
+      curDraft = await repos.posts.saveDraftAtomic({
+        id: curDraft.id,
+        input: { title: "Initial draft", contentJson: sampleDoc },
+        now: new Date(t0.getTime() + 1_000_000),
+        autoRevisionIntervalMs: 1,
+      });
+      const keptManual = await repos.posts.createRevisionAtomic({
+        postId: curDraft.id,
+        label: "Keep me",
+        now: new Date(t0.getTime() + 1_000_500),
+      });
+      for (let i = 1; i <= 31; i++) {
+        curDraft = await repos.posts.saveDraftAtomic({
+          id: curDraft.id,
+          input: { title: `Draft Auto ${i}` },
+          now: new Date(t0.getTime() + 1_000_500 + i * 1000),
+          autoRevisionIntervalMs: 1,
+        });
+      }
+      const cappedList = await repos.posts.listRevisions(curDraft.id, { limit: 100 });
+      expect(cappedList.hasMore).toBe(false);
+      expect(cappedList.revisions).toHaveLength(31);
+      expect(cappedList.revisions.filter((r) => r.reason === "auto")).toHaveLength(30);
+      expect(cappedList.revisions.some((r) => r.id === keptManual.id)).toBe(true);
+
+      const page10 = await repos.posts.listRevisions(curDraft.id, { limit: 10 });
+      expect(page10.revisions).toHaveLength(10);
+      expect(page10.hasMore).toBe(true);
+
+      // Cross-post scoping
+      expect(await repos.posts.findRevisionById(post.id, keptManual.id)).toBeUndefined();
+      expect(await repos.posts.deleteRevision(post.id, keptManual.id)).toBe(false);
+      await expect(
+        repos.posts.restoreRevisionAtomic({
+          postId: curDraft.id,
+          revisionId: firstPublishRevId,
+          expectedVersion: curDraft.version,
+          expectedDraftVersion: curDraft.draftVersion,
+        }),
+      ).rejects.toMatchObject({ code: "revision_not_found", status: 404 });
+
+      // Restore on standalone draft post updates draft fields + tags + records pre_restore
+      const draftRestored = await repos.posts.restoreRevisionAtomic({
+        postId: curDraft.id,
+        revisionId: keptManual.id,
+        expectedVersion: curDraft.version,
+        expectedDraftVersion: curDraft.draftVersion,
+        now: new Date(t0.getTime() + 2_000_000),
+      });
+      expect(draftRestored.post.title).toBe("Initial draft");
+      expect(draftRestored.post.draftVersion).toBe(curDraft.draftVersion + 1);
+
+      // Archived post cannot be restored
+      await repos.posts.updateWithVersion(curDraft.id, draftRestored.post.version, {
+        status: "archived",
+      });
+      const archived = (await repos.posts.findById(curDraft.id))!;
+      await expect(
+        repos.posts.restoreRevisionAtomic({
+          postId: archived.id,
+          revisionId: keptManual.id,
+          expectedVersion: archived.version,
+          expectedDraftVersion: archived.draftVersion,
+        }),
+      ).rejects.toMatchObject({ code: "version_conflict", status: 409 });
+
+      // Delete single revision works; soft-delete cleans up all revisions
+      expect(await repos.posts.deleteRevision(post.id, manualRev.id)).toBe(true);
+      expect(await repos.posts.findRevisionById(post.id, manualRev.id)).toBeUndefined();
+
+      await repos.posts.deleteAtomic(post.id, baseOrigin);
+      await expect(repos.posts.listRevisions(post.id)).rejects.toMatchObject({
+        code: "not_found",
+        status: 404,
+      });
+      expect(await repos.posts.findRevisionById(post.id, firstPublishRevId)).toBeUndefined();
+
+      // Standalone draft discard deletes all revisions
+      const discardableDraft = await repos.posts.createAtomic({
+        authorId: admin.id,
+        title: "Discardable",
+        contentJson: sampleDoc,
+        input: {
+          title: "Discardable",
+          slug: "rev-discardable",
+          excerpt: "",
+          status: "draft",
+          visibility: "public",
+          pinned: false,
+          allowComments: true,
+        },
+        now: t0,
+      });
+      if (discardableDraft.kind !== "created") throw new Error("Expected created");
+      const discardRev = await repos.posts.createRevisionAtomic({
+        postId: discardableDraft.post.id,
+        label: "Temp",
+      });
+      const discarded = await repos.posts.discardDraftAtomic(discardableDraft.post.id, {
+        expectedStatus: "draft",
+        expectedVersion: discardableDraft.post.version,
+        expectedDraftVersion: discardableDraft.post.draftVersion,
+      });
+      expect(discarded.deleted).toBe(true);
+      expect(
+        await repos.posts.findRevisionById(discardableDraft.post.id, discardRev.id),
+      ).toBeUndefined();
+
+      await repos.posts.deleteAtomic(archived.id);
+      await repos.taxonomy.deleteTag(tagA!.id);
+    });
   });
 }
 
