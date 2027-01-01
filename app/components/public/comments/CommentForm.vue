@@ -1,16 +1,11 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
+import { Button, type ControlHandle, FeedbackNote, Field, Input, Textarea } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import { type EngagementMessages, t } from "#shared/i18n";
 import { interpolate } from "#shared/i18n/format";
-import Button from "~/components/ui/Button.vue";
-import FeedbackNote from "~/components/ui/FeedbackNote.vue";
-import Field from "~/components/ui/Field.vue";
-import type { ControlHandle } from "~/components/ui/field-utils";
-import Input from "~/components/ui/Input.vue";
-import Textarea from "~/components/ui/Textarea.vue";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
 import { useSiteStore } from "~/stores/site";
 import { prefersReducedMotion } from "~/utils/format";
@@ -411,7 +406,7 @@ defineExpose({
       <div class="grid min-w-0 content-start gap-2">
         <div
           v-if="props.replyTarget"
-          class="flex flex-wrap items-center justify-between gap-2 border-l-2 border-(--control-edge) pl-2.5 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums sm:justify-start"
+          class="flex flex-wrap items-center justify-between gap-2 border-l-2 border-(--control-edge) pl-2.5 type-meta sm:justify-start"
         >
           <span class="min-w-0 [overflow-wrap:anywhere]">
             {{
@@ -420,7 +415,7 @@ defineExpose({
           </span>
           <Button
             variant="quiet"
-            class="min-h-10 shrink-0 md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
+            class="min-h-10 shrink-0 md:min-h-quiet pointer-coarse:min-h-touch"
             :disabled="submitting"
             @click="handleCancelReply"
           >
@@ -453,7 +448,7 @@ defineExpose({
           <div ref="turnstileContainerRef" />
           <Button
             v-if="turnstileError || turnstileExpired"
-            class="[@media(pointer:coarse)]:min-h-11"
+            class="pointer-coarse:min-h-touch"
             @click="retryTurnstile"
           >
             {{ props.messages.retry }}

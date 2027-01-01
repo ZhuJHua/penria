@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ExternalLink } from "@lucide/vue";
+import { Dialog, FeedbackNote, Heading } from "@penria/ui";
 import { ref, watch } from "vue";
 import type { MediaSummary, PreviewResponse } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
-import { Dialog, FeedbackNote, LinkButton } from "~/components/ui";
+import LinkButton from "~/components/app/LinkButton.vue";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { EDITOR_UI } from "./editor-helpers";
 import { attachPreviewEnhancements } from "./preview-enhancements";
 
 const props = withDefaults(
@@ -87,13 +87,11 @@ watch(
 <template>
   <Dialog :open="open" :title="t(locale, 'draftPreview')" size="wide" @close="emit('close')">
     <div class="grid gap-4 content-start">
-      <p v-if="categoryName" :class="EDITOR_UI.meta">{{ categoryName }}</p>
-      <h3
-        class="font-serif font-reading-semibold text-[28px] leading-[1.3] md:leading-[1.25] tracking-normal mb-3 [overflow-wrap:anywhere]"
-      >
+      <p v-if="categoryName" class="type-meta">{{ categoryName }}</p>
+      <Heading :level="3" size="lg" class="mb-3">
         {{ title.trim() || t(locale, "untitled") }}
-      </h3>
-      <p v-if="excerpt.trim()" :class="EDITOR_UI.meta">{{ excerpt }}</p>
+      </Heading>
+      <p v-if="excerpt.trim()" class="type-meta">{{ excerpt }}</p>
       <figure v-if="cover" class="m-0 mb-[22px] md:mb-7">
         <img
           :src="cover.url"
@@ -104,7 +102,7 @@ watch(
         >
       </figure>
 
-      <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+      <p v-if="loading" class="type-meta">{{ t(locale, "loading") }}</p>
       <FeedbackNote v-else-if="error" tone="error" role="alert">
         {{ error }}
       </FeedbackNote>

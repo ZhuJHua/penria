@@ -1,10 +1,5 @@
 <script setup lang="ts">
 import { Copy, Download, FileUp } from "@lucide/vue";
-import { computed, ref, watch } from "vue";
-import { docToMarkdown, markdownToPenriaDoc } from "#shared/editor/markdown";
-import { countDocWords, normalizePenriaDoc } from "#shared/editor/tiptap";
-import { type Locale, t } from "#shared/i18n/admin";
-import type { TiptapDoc } from "#shared/schema";
 import {
   Button,
   Dialog,
@@ -13,9 +8,13 @@ import {
   SegmentedControl,
   type SegmentedOption,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { computed, ref, watch } from "vue";
+import { docToMarkdown, markdownToPenriaDoc } from "#shared/editor/markdown";
+import { countDocWords, normalizePenriaDoc } from "#shared/editor/tiptap";
+import { type Locale, t } from "#shared/i18n/admin";
+import type { TiptapDoc } from "#shared/schema";
 import { copyToClipboard } from "~/utils/format";
-import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -125,20 +124,11 @@ function handleApplyImport() {
     @close="emit('close')"
   >
     <div class="grid gap-4 content-start">
-      <SegmentedControl
-        v-model="mode"
-        group-id="markdown-drawer-mode"
-        :label="isZh ? '操作模式' : 'Mode'"
-        :options="modeOptions"
-      />
+      <SegmentedControl v-model="mode" :label="isZh ? '操作模式' : 'Mode'" :options="modeOptions" />
 
       <template v-if="mode === 'export'">
-        <Field :label="isZh ? '导出方言' : 'Dialect'">
-          <SegmentedControl
-            v-model="dialect"
-            group-id="markdown-drawer-dialect"
-            :options="dialectOptions"
-          />
+        <Field group :label="isZh ? '导出方言' : 'Dialect'">
+          <SegmentedControl v-model="dialect" :options="dialectOptions" />
           <template #hint>
             {{
               dialect === "penria"
@@ -158,7 +148,7 @@ function handleApplyImport() {
             monospace
             readonly
             :rows="14"
-            class="text-[13px] leading-[1.55] [tab-size:2]"
+            class="text-meta leading-[1.55] [tab-size:2]"
             :model-value="exportedMarkdown"
           />
         </Field>
@@ -183,14 +173,9 @@ function handleApplyImport() {
             accept=".md,.markdown,text/markdown,text/plain"
             :disabled="disabled"
             @select="void handleReadFile($event[0])"
-          >
-            <template #default="{ open: openPicker, disabled: pickerDisabled }">
-              <Button :disabled="pickerDisabled" @click="openPicker">
-                <FileUp :size="14" class="shrink-0" aria-hidden="true" />
-                {{ isZh ? "选择 .md 文件" : "Choose .md file" }}
-              </Button>
-            </template>
-          </FilePicker>
+            :icon="FileUp"
+            :label="isZh ? '选择 .md 文件' : 'Choose .md file'"
+          />
         </div>
 
         <Field
@@ -206,13 +191,13 @@ function handleApplyImport() {
             v-model="importText"
             monospace
             :rows="14"
-            class="text-[13px] leading-[1.55] [tab-size:2]"
+            class="text-meta leading-[1.55] [tab-size:2]"
             :disabled="disabled"
             :placeholder="isZh ? '# 标题\n\n正文内容…' : '# Heading\n\nWrite or paste Markdown…'"
           />
         </Field>
 
-        <p v-if="parsedImportPreview" :class="EDITOR_UI.meta">
+        <p v-if="parsedImportPreview" class="type-meta">
           {{
             isZh
               ? `已解析 ${parsedImportPreview.blocks} 个内容块 · ${parsedImportPreview.words} 字`
@@ -220,7 +205,7 @@ function handleApplyImport() {
           }}
         </p>
 
-        <p :class="EDITOR_UI.meta">
+        <p class="type-meta">
           {{
             isZh
               ? "应用导入将替换当前正文内容。"

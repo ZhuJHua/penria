@@ -12,6 +12,23 @@ import {
   Trash2,
   Undo2,
 } from "@lucide/vue";
+import {
+  ActionMenu,
+  type ActionMenuEntry,
+  Button,
+  ConfirmDialog,
+  type DialogFeedback,
+  FeedbackNote,
+  type FeedbackTone,
+  Field,
+  Heading,
+  Icon,
+  SearchInput,
+  SegmentedControl,
+  Select,
+  type SelectOption,
+  Stamp,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type {
@@ -21,24 +38,9 @@ import type {
   CategoryTreeNode,
 } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
-import {
-  ActionMenu,
-  type ActionMenuEntry,
-  Button,
-  ConfirmDialog,
-  type DialogFeedback,
-  FeedbackNote,
-  Field,
-  FilterTabs,
-  Icon,
-  LinkButton,
-  SearchInput,
-  Select,
-  type SelectOption,
-  Stamp,
-} from "~/components/ui";
+import LinkButton from "~/components/app/LinkButton.vue";
 import { useSiteStore } from "~/stores/site";
-import { type FeedbackTone, useToastStore } from "~/stores/toast";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { collectCategoryBranchIds, flattenCategoryTree } from "./format";
 import SessionNotice from "./SessionNotice.vue";
@@ -397,12 +399,9 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
 <template>
   <section aria-labelledby="admin-articles-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-articles-heading"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-articles-heading">
         {{ t(locale, "adminArticlesTitle") }}
-      </h1>
+      </Heading>
       <LinkButton id="admin-new-article-link" variant="primary" href="/admin/posts/new">
         <Icon :icon="Plus" :size="15" />
         {{ t(locale, "adminNewArticle") }}
@@ -415,10 +414,9 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       <div
         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,212px)_minmax(0,200px)] items-start gap-3 sm:gap-x-4 sm:gap-y-3.5 lg:gap-4 pb-3 lg:pb-4 border-b border-hairline [&>:first-child]:sm:col-span-2 [&>:first-child]:lg:col-span-1"
       >
-        <FilterTabs
-          group-id="article-status"
+        <SegmentedControl
+          variant="underline"
           :label="t(locale, 'adminStatusFilterLabel')"
-          :bordered="false"
           :model-value="statusFilter"
           :options="statusOptions"
           @update:model-value="(next) => updateSearch({ status: next })"
@@ -481,19 +479,17 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
           <li
             v-for="(post, index) in filteredPosts"
             :key="post.id"
-            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
             :data-post-row="post.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
               <NuxtLink
-                class="block font-serif font-reading-semibold text-[20px]/[1.5] text-ink no-underline hover:underline wrap-anywhere"
+                class="block font-serif font-reading-semibold text-heading-sm/[1.5] text-ink no-underline hover:underline wrap-anywhere"
                 :to="`/admin/posts/${encodeURIComponent(post.id)}`"
               >
                 {{ post.title.trim() || t(locale, "untitled") }}
               </NuxtLink>
-              <div
-                class="flex flex-wrap items-center gap-2 min-w-0 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-              >
+              <div class="flex flex-wrap items-center gap-2 min-w-0 type-meta">
                 <span>{{ postMetaLine(post) }}</span>
                 <Stamp
                   v-if="
@@ -521,9 +517,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
                   </template>
                 </Stamp>
               </div>
-              <div
-                class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-              >
+              <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 type-meta">
                 <span class="inline-flex items-center gap-[5px] whitespace-nowrap">
                   <Icon :icon="BookOpen" :size="13" />
                   {{ tf(locale, "viewsCount", { count: post.viewCount }) }}
@@ -540,7 +534,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
             </div>
 
             <div
-              class="grid gap-[3px] content-start min-w-0 text-[13px]/[1.65] font-sans font-ui-medium text-metadata tabular-nums"
+              class="grid gap-[3px] content-start min-w-0 text-meta/[1.65] font-sans font-ui-medium text-metadata tabular-nums"
             >
               <div
                 class="inline-flex flex-wrap md:flex-nowrap items-center justify-start md:justify-end gap-1.5"
@@ -550,7 +544,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
                 </Stamp>
                 <a
                   v-if="post.liveSlug"
-                  class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
+                  class="inline-flex items-center justify-center gap-1.5 min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-fast ease-ink"
                   :href="`/posts/${encodeURIComponent(post.liveSlug)}`"
                   target="_blank"
                   rel="noopener noreferrer"

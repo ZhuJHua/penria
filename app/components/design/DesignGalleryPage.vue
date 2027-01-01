@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Moon, Sun } from "@lucide/vue";
+import { Heading, Icon, SegmentedControl, type SegmentedOption, Stamp } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, ref } from "vue";
 import type { Locale } from "#shared/i18n";
 import type { ResolvedTheme } from "#shared/lib/theme";
-import { FilterTabs, Icon, SegmentedControl, type SegmentedOption, Stamp } from "~/components/ui";
 import { useSystemThemeSync } from "~/composables/useSystemThemeSync";
 import { useSiteStore } from "~/stores/site";
 import DesignActionsSection from "./DesignActionsSection.vue";
@@ -85,11 +85,11 @@ function jumpToSection(section: SectionKey) {
       <div class="mx-auto max-w-(--home-measure) px-(--gutter) py-3.5 grid gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span class="font-serif text-[20px] leading-none font-reading-semibold text-ink">
+            <span class="font-serif text-heading-sm leading-none font-reading-semibold text-ink">
               Penria · Paper &amp; Ink
             </span>
             <Stamp tone="info" density="compact" nowrap>Dev Only · /__design</Stamp>
-            <span class="hidden sm:inline font-mono text-[12px] text-metadata tabular-nums">
+            <span class="hidden sm:inline font-mono text-caption text-metadata tabular-nums">
               {{ resolvedTheme === "dark" ? "paper: #161614" : "paper: #faf9f6" }}
             </span>
           </div>
@@ -102,7 +102,6 @@ function jumpToSection(section: SectionKey) {
                 class="text-secondary shrink-0"
               />
               <SegmentedControl
-                group-id="gallery-header-theme"
                 :label="isZh ? '主题模式切换' : 'Theme Preview Switch'"
                 :options="themeOptions"
                 :model-value="resolvedTheme"
@@ -112,7 +111,6 @@ function jumpToSection(section: SectionKey) {
             </div>
 
             <SegmentedControl
-              group-id="gallery-header-locale"
               :label="isZh ? '语言预览切换' : 'Locale Preview Toggle'"
               :options="localeOptions"
               :model-value="locale"
@@ -122,12 +120,11 @@ function jumpToSection(section: SectionKey) {
           </div>
         </div>
 
-        <FilterTabs
-          group-id="gallery-section-nav"
+        <SegmentedControl
+          variant="underline"
           :label="isZh ? '标本册章节导航' : 'Specimen Chapters'"
           :options="sectionOptions"
           :model-value="activeSection"
-          :bordered="false"
           @update:model-value="jumpToSection"
         />
       </div>
@@ -136,19 +133,17 @@ function jumpToSection(section: SectionKey) {
     <!-- Main Specimen Stream -->
     <main id="main" class="mx-auto max-w-(--home-measure) px-(--gutter) pt-8 pb-20 grid gap-12">
       <section class="grid gap-3 max-w-[72ch]">
-        <p class="font-mono text-[12px] text-metadata uppercase tracking-[0.08em]">
+        <p class="font-mono text-caption text-metadata uppercase tracking-[0.08em]">
           Interactive Specimen Sheet · Reka UI + Tailwind CSS v4 (@theme) + tailwind-variants (tv)
         </p>
-        <h1
-          class="font-serif text-[clamp(28px,4vw+10px,40px)] leading-[1.25] font-reading-semibold text-ink"
-        >
+        <Heading :level="1">
           {{
             isZh
               ? "Penria · 纸与墨交互组件标本册"
               : "Penria · Paper & Ink Interactive Specimen Sheet"
           }}
-        </h1>
-        <p class="text-[15px] leading-[1.7] text-secondary">
+        </Heading>
+        <p class="text-interface leading-[1.7] text-secondary">
           {{
             isZh
               ? "本页面仅在开发模式 (nuxt dev) 下挂载于 /__design，生产构建零字节打包。集中检验 Reka UI 无障碍原语 + Tailwind CSS v4 (@theme) + tailwind-variants (tv) 标准组件栈、源自 Radix 12 阶精选的五组 6 阶功能墨色、阻尼弹簧滑行游标与分层 Portal 浮层阶梯。"

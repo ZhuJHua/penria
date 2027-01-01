@@ -10,8 +10,6 @@ import {
   Sparkles,
   Trash2,
 } from "@lucide/vue";
-import { computed, ref } from "vue";
-import type { Locale } from "#shared/i18n";
 import {
   ActionMenu,
   type ActionMenuEntry,
@@ -22,13 +20,16 @@ import {
   Dialog,
   FeedbackNote,
   Field,
+  Heading,
   Icon,
   IconButton,
   Select,
   type SelectOption,
   Stamp,
   Tooltip,
-} from "~/components/ui";
+} from "@penria/ui";
+import { computed, ref } from "vue";
+import type { Locale } from "#shared/i18n";
 import { useToastStore } from "~/stores/toast";
 
 const props = defineProps<{
@@ -158,18 +159,18 @@ function openNestedSheet(variant: "dialog" | "drawer") {
     <header class="grid gap-2 max-w-[68ch]">
       <div class="flex items-center gap-2">
         <Stamp density="compact" nowrap>04</Stamp>
-        <span class="font-mono text-[12px] text-metadata uppercase tracking-[0.08em]">
+        <span class="font-mono text-caption text-metadata uppercase tracking-[0.08em]">
           Stamps, Feedback &amp; Reka Overlay Primitives
         </span>
       </div>
-      <h2 class="font-serif text-[26px] leading-[1.35] font-reading-semibold text-ink">
+      <Heading :level="2">
         {{
           isZh
             ? "印章、反馈批注与分层 Portal 浮层 (Reka Overlays)"
             : "Stamps, Feedback Notes & Layered Reka Overlays"
         }}
-      </h2>
-      <p class="text-[14px] leading-[1.65] text-secondary">
+      </Heading>
+      <p class="text-control leading-[1.65] text-secondary">
         {{
           isZh
             ? "Dialog、ConfirmDialog (AlertDialog)、ActionMenu (DropdownMenu)、DatePicker (Popover)、Tooltip 与 ToastViewport 统一构建于 Reka UI Portal 与 tailwind-variants (tv) 之上，通过 --z-dialog (35) < --z-popover (40) < --z-toast (45) 实现零跃迁叠放与逐级 Escape 收起。"
@@ -181,7 +182,7 @@ function openNestedSheet(variant: "dialog" | "drawer") {
     <!-- Stamps & FeedbackNotes -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="grid gap-4 content-start p-4 border border-hairline rounded-card">
-        <h3 class="font-serif text-[18px] font-reading-semibold text-ink">Stamp</h3>
+        <Heading :level="3">Stamp</Heading>
         <div class="flex flex-wrap items-center gap-2">
           <Stamp>{{ isZh ? "未分类印记" : "Neutral Stamp" }}</Stamp>
           <Stamp tone="info">{{ isZh ? "定时排期" : "Scheduled" }}</Stamp>
@@ -190,7 +191,7 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           <Stamp tone="error">{{ isZh ? "校验异常" : "Sync Failed" }}</Stamp>
         </div>
         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-hairline">
-          <span class="font-mono text-[11px] text-metadata">compact / iconless:</span>
+          <span class="font-mono text-micro text-metadata">compact / iconless:</span>
           <Stamp density="compact">v0.4.2</Stamp>
           <Stamp tone="info" density="compact" :show-icon="false">24h UTC+8</Stamp>
           <Stamp tone="success" density="compact">WCAG AA</Stamp>
@@ -200,9 +201,7 @@ function openNestedSheet(variant: "dialog" | "drawer") {
       </div>
 
       <div class="grid gap-3 content-start p-4 border border-hairline rounded-card">
-        <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
-          FeedbackNote (Neutral + 4 Semantic Tones)
-        </h3>
+        <Heading :level="3"> FeedbackNote (Neutral + 4 Semantic Tones) </Heading>
         <div class="grid gap-2">
           <FeedbackNote>
             {{
@@ -246,16 +245,10 @@ function openNestedSheet(variant: "dialog" | "drawer") {
     <!-- Tooltip, ActionMenu, ConfirmDialog & ToastViewport -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="grid gap-4 content-start p-4 border border-hairline rounded-card">
-        <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
-          Tooltip · ActionMenu (DropdownMenu)
-        </h3>
+        <Heading :level="3"> Tooltip · ActionMenu (DropdownMenu) </Heading>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <Tooltip
-            :content="isZh ? '立即保存手稿修订' : 'Save manuscript revision'"
-            shortcut="⌘S"
-            :delay="120"
-          >
+          <Tooltip :content="isZh ? '立即保存手稿修订' : 'Save manuscript revision'" shortcut="⌘S">
             <Button variant="default">
               <span>{{ isZh ? "悬停预览 Tooltip (Top)" : "Hover Tooltip (Top)" }}</span>
             </Button>
@@ -265,7 +258,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
             :content="isZh ? '底部方向弹出提示' : 'Bottom-aligned paper tooltip'"
             shortcut="⌘/"
             side="bottom"
-            :delay="120"
           >
             <Button variant="default">
               <span>{{ isZh ? "底部 Tooltip" : "Bottom Tooltip" }}</span>
@@ -293,15 +285,13 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           <ActionMenu :label="isZh ? '更多图标操作' : 'More Icon Actions'" :items="actionItems" />
         </div>
 
-        <p class="font-mono text-[12px] text-metadata tabular-nums">
+        <p class="font-mono text-caption text-metadata tabular-nums">
           {{ isZh ? "最近触发菜单项：" : "Last ActionMenu selection:" }} {{ lastMenuAction }}
         </p>
       </div>
 
       <div class="grid gap-4 content-start p-4 border border-hairline rounded-card">
-        <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
-          ToastViewport (Toast) &amp; ConfirmDialog (AlertDialog)
-        </h3>
+        <Heading :level="3"> ToastViewport (Toast) &amp; ConfirmDialog (AlertDialog) </Heading>
 
         <div class="flex flex-wrap items-center gap-2">
           <Button variant="default" @click="triggerToast('neutral')">
@@ -340,19 +330,19 @@ function openNestedSheet(variant: "dialog" | "drawer") {
         <div class="grid gap-1.5 max-w-[64ch]">
           <div class="flex flex-wrap items-center gap-2">
             <Stamp tone="info" density="compact" nowrap>Layered Portal Verification</Stamp>
-            <span class="font-mono text-[12px] text-metadata">
+            <span class="font-mono text-caption text-metadata">
               &lt;Dialog&gt; (35) &lt; (&lt;Select&gt; + &lt;DateTimePicker&gt; + &lt;Tooltip&gt;)
               (40) &lt; &lt;ToastViewport&gt; (45)
             </span>
           </div>
-          <h3 class="font-serif text-[20px] font-reading-semibold text-ink">
+          <Heading :level="3">
             {{
               isZh
                 ? "嵌套模态框与侧边抽屉实验室 (Modal & Drawer Portal Stack)"
                 : "Interactive Nested Dialog & Drawer Portal Playground"
             }}
-          </h3>
-          <p class="text-[13px] leading-[1.65] text-secondary">
+          </Heading>
+          <p class="text-meta leading-[1.65] text-secondary">
             {{
               isZh
                 ? "点击打开居中模态框 (Modal) 或贴边抽屉 (Drawer)，在内部展开 Select、DateTimePicker、DatePicker、Tooltip 或触发 Toast：子浮层按语义层级叠放于模态层之上，首次按 Escape 仅收起子浮层，再次按 Escape 才关闭对话框并归还焦点。"
@@ -382,7 +372,7 @@ function openNestedSheet(variant: "dialog" | "drawer") {
       </div>
 
       <div
-        class="flex flex-wrap items-center gap-4 font-mono text-[12px] text-metadata tabular-nums"
+        class="flex flex-wrap items-center gap-4 font-mono text-caption text-metadata tabular-nums"
       >
         <span>visibility="{{ nestedVisibility ?? "null" }}"</span>
         <span>publishAt="{{ nestedPublishAt || "∅" }}"</span>
@@ -392,7 +382,7 @@ function openNestedSheet(variant: "dialog" | "drawer") {
 
     <!-- ConfirmDialog instances -->
     <ConfirmDialog
-      :open="standardConfirmOpen"
+      v-model:open="standardConfirmOpen"
       :title="isZh ? '确认刊发排期' : 'Confirm Publication Schedule'"
       :message="
         isZh
@@ -400,12 +390,11 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           : 'This manuscript will automatically publish at the scheduled local timestamp and refresh syndication feeds.'
       "
       :busy="confirmBusy"
-      @close="standardConfirmOpen = false"
       @confirm="handleConfirmAction('standard')"
     />
 
     <ConfirmDialog
-      :open="destructiveConfirmOpen"
+      v-model:open="destructiveConfirmOpen"
       destructive
       :title="isZh ? '永久销毁此手稿？' : 'Permanently Delete Manuscript?'"
       :message="
@@ -415,14 +404,13 @@ function openNestedSheet(variant: "dialog" | "drawer") {
       "
       :confirm-label="isZh ? '确认永久销毁' : 'Delete Permanently'"
       :busy="confirmBusy"
-      @close="destructiveConfirmOpen = false"
       @confirm="handleConfirmAction('destructive')"
     />
 
     <!-- Nested Reka Dialog (Modal & Drawer) -->
     <Dialog
       id="gallery-nested-top-layer-dialog"
-      :open="overlaySheetOpen"
+      v-model:open="overlaySheetOpen"
       :variant="overlaySheetVariant"
       :title="
         overlaySheetVariant === 'dialog'
@@ -439,7 +427,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           ? '此对话框内的 Select、DateTimePicker、Tooltip 与 Toast 按语义层级 (--z-dialog < --z-popover < --z-toast) 叠放。'
           : 'Select, DateTimePicker, Tooltip, and Toast stack cleanly above this sheet via semantic z-index tokens.',
       }"
-      @close="overlaySheetOpen = false"
     >
       <div class="grid gap-4 content-start">
         <Field
@@ -497,7 +484,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
                   : 'Nested Reka Tooltip (--z-popover: 40 > --z-dialog: 35)'
               "
               shortcut="⌘⇧T"
-              :delay="80"
             >
               <Button variant="default" data-testid="nested-dialog-tooltip-trigger">
                 <Icon :icon="Sparkles" :size="14" />

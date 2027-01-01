@@ -64,8 +64,8 @@
     background-color: var(--paper);
     cursor: pointer;
     transition:
-      background-color var(--ink-fast) var(--ink-ease),
-      border-color var(--ink-fast) var(--ink-ease);
+      background-color var(--transition-duration-fast) var(--ease-ink),
+      border-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .ProseMirror
@@ -80,7 +80,7 @@
     border-bottom: 1.75px solid var(--paper);
     transform: translateY(-0.08em) rotate(45deg);
     opacity: 0;
-    transition: opacity var(--ink-fast) var(--ink-ease);
+    transition: opacity var(--transition-duration-fast) var(--ease-ink);
   }
 
   .ProseMirror
@@ -231,8 +231,8 @@
     text-transform: uppercase;
     cursor: pointer;
     transition:
-      border-color var(--ink-fast) var(--ink-ease),
-      background-color var(--ink-fast) var(--ink-ease);
+      border-color var(--transition-duration-fast) var(--ease-ink),
+      background-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .ProseMirror .editor-callout-select:focus {
@@ -288,9 +288,9 @@
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background-color var(--ink-fast) var(--ink-ease),
-      color var(--ink-fast) var(--ink-ease),
-      border-color var(--ink-fast) var(--ink-ease);
+      background-color var(--transition-duration-fast) var(--ease-ink),
+      color var(--transition-duration-fast) var(--ease-ink),
+      border-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .ProseMirror .editor-chip-btn svg {
@@ -322,7 +322,7 @@
     color: var(--ink);
     padding: 2px 0;
     outline: none;
-    transition: border-color var(--ink-fast) var(--ink-ease);
+    transition: border-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .ProseMirror .editor-inline-input:focus {
@@ -420,7 +420,7 @@
     border-inline-end: 1.5px solid var(--secondary);
     border-block-end: 1.5px solid var(--secondary);
     transform: rotate(45deg);
-    transition: transform var(--ink-fast) var(--ink-ease);
+    transition: transform var(--transition-duration-fast) var(--ease-ink);
   }
 
   .ProseMirror .editor-details-bar[data-preview-open="true"] .editor-details-toggle::after {

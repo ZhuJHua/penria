@@ -1,5 +1,17 @@
 <script setup lang="ts">
 import { Copy } from "@lucide/vue";
+import {
+  Button,
+  Checkline,
+  ConfirmDialog,
+  Field,
+  Heading,
+  Icon,
+  Input,
+  SegmentedControl,
+  Stamp,
+  Surface,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n/admin";
@@ -11,16 +23,6 @@ import {
   normalizeManualFontFamily,
 } from "#shared/lib/fonts";
 import type { CustomFontsSettings, FontSlot, ManualFontSlotConfig } from "#shared/schema";
-import {
-  Button,
-  Checkline,
-  ConfirmDialog,
-  Field,
-  Icon,
-  Input,
-  SegmentedControl,
-  Stamp,
-} from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -271,35 +273,29 @@ async function handleRestoreDefault() {
 <template>
   <section
     id="typography-fonts"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-theme ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-fonts-heading"
   >
-    <h2
-      id="settings-fonts-heading"
-      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
-    >
+    <Heading :level="2" id="settings-fonts-heading" class="mb-3">
       {{ t(locale, "settingsGroupFonts") }}
-    </h2>
+    </Heading>
 
     <div class="grid gap-4 content-start">
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <p class="type-meta">
         {{ t(locale, "fontsIntro") }}
       </p>
 
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <SegmentedControl
-          group-id="font-slot"
           :label="t(locale, 'fontsRoleLabel')"
           v-model="slot"
           :options="slotOptions"
         />
       </div>
 
-      <div
-        class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-4 content-start"
-      >
-        <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <Surface>
+        <span class="type-meta">
           {{ t(locale, "fontsCurrentActive") }} · {{ activeSlotLabel }}
         </span>
 
@@ -314,7 +310,7 @@ async function handleRestoreDefault() {
             </Stamp>
           </div>
 
-          <p class="text-[13px]/[1.65] font-sans text-metadata">
+          <p class="type-meta">
             {{ t(locale, "fontsManualActiveNote") }}
           </p>
 
@@ -335,7 +331,7 @@ async function handleRestoreDefault() {
 
         <div v-else class="flex flex-wrap items-center gap-2 min-w-0">
           <strong>{{ t(locale, "fontsSourceDefault") }}</strong>
-          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <span class="type-meta">
             {{
               slot === "reading"
                 ? t(locale, "fontsDefaultReadingStack")
@@ -343,7 +339,7 @@ async function handleRestoreDefault() {
             }}
           </span>
         </div>
-      </div>
+      </Surface>
 
       <div class="border-t border-hairline pt-3 grid gap-4 content-start">
         <Field
@@ -414,7 +410,7 @@ async function handleRestoreDefault() {
       </div>
 
       <div class="border-t border-hairline pt-3 grid gap-4 content-start">
-        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <p class="type-meta">
           {{ t(locale, "fontsSpecimenVariableTitle") }}
         </p>
 
@@ -428,13 +424,13 @@ async function handleRestoreDefault() {
             class="min-w-0 grid content-start gap-2 px-3 py-2.5 md:p-2.5 even:border-l even:border-hairline md:even:border-l-0 md:[&:nth-child(n+2)]:border-l md:[&:nth-child(n+2)]:border-hairline [&:nth-child(n+3)]:border-t [&:nth-child(n+3)]:border-hairline md:[&:nth-child(n+3)]:border-t-0"
           >
             <span
-              class="font-sans font-ui-medium text-[13px]/[1.5] tabular-nums text-metadata [&>span]:block [&>span]:wrap-anywhere"
+              class="font-sans font-ui-medium text-meta/[1.5] tabular-nums text-metadata [&>span]:block [&>span]:wrap-anywhere"
             >
               <span>{{ t(locale, `fontWeight_${key}`) }}</span>
               <span>{{ DEFAULT_FONT_WEIGHTS[key] }}</span>
             </span>
             <p
-              class="text-[15px] md:text-[17px] leading-[1.45] wrap-anywhere [font-family:var(--preview-font)] [font-weight:var(--sample-weight)] [font-synthesis:weight_style] [&>span]:block"
+              class="text-interface md:text-body leading-[1.45] wrap-anywhere [font-family:var(--preview-font)] [font-weight:var(--sample-weight)] [font-synthesis:weight_style] [&>span]:block"
               :style="{ '--sample-weight': String(DEFAULT_FONT_WEIGHTS[key]) }"
             >
               <span>{{ t(locale, "fontsSpecimenZh") }}</span>

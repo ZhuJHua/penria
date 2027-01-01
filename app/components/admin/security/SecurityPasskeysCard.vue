@@ -1,9 +1,5 @@
 <script setup lang="ts">
 import { KeyRound, RefreshCw, Trash2 } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, ref } from "vue";
-import type { AdminPasskeyItem } from "#shared/contracts";
-import { t } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
@@ -12,9 +8,14 @@ import {
   type DialogFeedback,
   FeedbackNote,
   Field,
+  Heading,
   Icon,
   Input,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, ref } from "vue";
+import type { AdminPasskeyItem } from "#shared/contracts";
+import { t } from "#shared/i18n/admin";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { authClient } from "~/utils/auth-client";
@@ -131,13 +132,10 @@ async function handleRemovePasskey() {
 
 <template>
   <div class="py-3.5 border-b border-hairline">
-    <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+    <Heading :level="3" size="xs" class="mb-1.5">
       {{ t(locale, "securityPasskeysTitle") }}
-    </h3>
-    <p
-      v-if="props.overviewState.status === 'loading' && !overview"
-      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-    >
+    </Heading>
+    <p v-if="props.overviewState.status === 'loading' && !overview" class="type-meta">
       {{ t(locale, "loading") }}
     </p>
     <div
@@ -173,7 +171,7 @@ async function handleRemovePasskey() {
           >
             <div class="min-w-0 [overflow-wrap:anywhere]">
               <div>{{ pk.name || t(locale, "securityPasskeyDefaultName") }}</div>
-              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <div class="type-meta">
                 {{ pk.deviceType }}{{
                   pk.backedUp ? ` · ${t(locale, "adminPasskeySynced")}` : ""
                 }}{{ pk.createdAt ? ` · ${formatLocalDateTime(pk.createdAt, locale)}` : "" }}
@@ -185,7 +183,7 @@ async function handleRemovePasskey() {
             </Button>
           </div>
         </template>
-        <p v-else class="py-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <p v-else class="py-2 type-meta">
           {{ t(locale, "securityPasskeysEmpty") }}
         </p>
         <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">

@@ -1,9 +1,5 @@
 <script setup lang="ts">
 import { ImagePlus } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, ref, useId } from "vue";
-import { t } from "#shared/i18n/admin";
-import type { Moment } from "#shared/schema";
 import {
   Button,
   type ControlHandle,
@@ -14,7 +10,11 @@ import {
   type SelectOption,
   Switch,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, ref, useId } from "vue";
+import { t } from "#shared/i18n/admin";
+import type { Moment } from "#shared/schema";
 import { useSiteStore } from "~/stores/site";
 import { adminApi } from "~/utils/admin-api";
 import { momentPatch } from "./moment-patch";
@@ -119,10 +119,10 @@ function onSubmit() {
       :aria-label="t(locale, 'editorMetaTags')"
       :placeholder="t(locale, 'momentTags')"
     />
-    <p v-if="invalid" role="alert" data-tone="error" class="text-[14px] text-feedback-text">
+    <p v-if="invalid" role="alert" data-tone="error" class="text-control text-feedback-text">
       {{ t(locale, "momentTagLimit") }}
     </p>
-    <p v-if="failed" role="alert" data-tone="error" class="text-[14px] text-feedback-text">
+    <p v-if="failed" role="alert" data-tone="error" class="text-control text-feedback-text">
       {{ t(locale, "errorGeneric") }}
     </p>
     <div class="flex flex-wrap items-center gap-3 min-w-0">
@@ -132,14 +132,10 @@ function onSubmit() {
         accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
         :disabled="props.busy || upload"
         @select="onFileSelect"
-      >
-        <template #default="{ open, disabled }">
-          <Button variant="quiet" :disabled="disabled" @click="open">
-            <Icon :icon="ImagePlus" :size="16" />
-            {{ t(locale, "editorToolImage") }}
-          </Button>
-        </template>
-      </FilePicker>
+        :icon="ImagePlus"
+        variant="quiet"
+        :label="t(locale, 'editorToolImage')"
+      />
       <Select
         :id="`${fieldId}-visibility`"
         name="visibility"

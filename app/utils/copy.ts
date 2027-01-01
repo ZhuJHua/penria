@@ -1,3 +1,5 @@
+import { copyToClipboard } from "./format";
+
 const timers = new WeakMap<HTMLElement, number>();
 
 const feedback = new WeakMap<HTMLElement, { original: string; label: string }>();
@@ -14,21 +16,7 @@ export async function copyText(button: HTMLElement, text: string, copiedLabel?: 
   cancelCopyFeedback(button);
   const current = { original: button.textContent, label: button.textContent };
   feedback.set(button, current);
-  let copied = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    copied = true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.readOnly = true;
-    area.style.cssText = "position:fixed;top:0;opacity:0";
-    document.body.append(area);
-    area.select();
-    copied = document.execCommand("copy");
-    area.remove();
-    button.focus({ preventScroll: true });
-  }
+  const copied = await copyToClipboard(text);
   if (feedback.get(button) !== current || button.textContent !== current.original) return;
   const labels = document.getElementById("main")?.dataset;
   current.label =

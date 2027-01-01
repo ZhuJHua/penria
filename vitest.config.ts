@@ -19,6 +19,7 @@ export default defineConfig({
       "shared/**/*.test.ts",
       "server/**/*.test.ts",
       "app/**/*.test.ts",
+      "packages/**/*.test.ts",
       "tests/**/*.test.ts",
     ],
   },

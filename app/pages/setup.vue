@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
+import { Button, FeedbackNote, Icon } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { watch } from "vue";
 import { t } from "#shared/i18n/admin";
 import type { SetupStateResponse } from "#shared/schema";
 import SetupWizard from "~/components/admin/SetupWizard.vue";
-import { Button, FeedbackNote, Icon } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 
 definePageMeta({
@@ -49,7 +49,7 @@ watch(setupState, (next) => {
       </Button>
     </div>
   </div>
-  <p v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+  <p v-else class="type-meta">
     {{ t(locale, "loading") }}
   </p>
 </template>

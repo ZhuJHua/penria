@@ -1,25 +1,22 @@
 <script setup lang="ts">
-import { setLucideProps } from "@lucide/vue";
+import { UiProvider } from "@penria/ui";
 import { storeToRefs } from "pinia";
-import { ConfigProvider, TooltipProvider } from "reka-ui";
-import { useId } from "vue";
-import { ICON_STROKE_WIDTH } from "~/components/ui/field-utils";
-import ToastViewport from "~/components/ui/ToastViewport.vue";
+import { computed } from "vue";
+import ToastHost from "~/components/app/ToastHost.vue";
 import { useSiteStore } from "~/stores/site";
+import { afterPageTransition } from "~/utils/page-transition";
+import { uiLabels } from "~/utils/ui-labels";
 
-setLucideProps({ strokeWidth: ICON_STROKE_WIDTH });
-
-const useIdFn = () => useId();
 const { locale } = storeToRefs(useSiteStore());
+
+const labels = computed(() => uiLabels(locale.value));
 </script>
 
 <template>
-  <ConfigProvider :use-id="useIdFn" :locale="locale" dir="ltr" :scroll-body="false">
-    <TooltipProvider :delay-duration="350" :skip-delay-duration="300">
-      <NuxtLayout>
-        <NuxtPage />
-      </NuxtLayout>
-      <ToastViewport />
-    </TooltipProvider>
-  </ConfigProvider>
+  <UiProvider :locale="locale" :labels="labels" :schedule-measure="afterPageTransition">
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+    <ToastHost />
+  </UiProvider>
 </template>

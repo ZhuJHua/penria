@@ -1,4 +1,17 @@
 <script setup lang="ts">
+import {
+  Button,
+  type DateControlHandle,
+  DatePicker,
+  FeedbackNote,
+  Field,
+  Heading,
+  Input,
+  RadioGroup,
+  type RadioOption,
+  SegmentedControl,
+  Surface,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n/admin";
@@ -16,16 +29,6 @@ import type {
   SiteSettings,
   UpdateSiteMotifSettingsInput,
 } from "#shared/schema";
-import {
-  Button,
-  DatePicker,
-  FeedbackNote,
-  Field,
-  Input,
-  RadioGroup,
-  type RadioOption,
-  SegmentedControl,
-} from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -50,7 +53,7 @@ const density = ref<MotifDensity>(props.motif.density);
 const greeting = ref(props.motif.greeting);
 const expiresAt = ref(props.motif.expiresAt);
 const expiresAtIncomplete = ref(false);
-const expiresAtResetKey = ref(0);
+const expiresAtRef = ref<DateControlHandle | null>(null);
 const expiresAtError = ref("");
 const saving = ref(false);
 const error = ref("");
@@ -98,7 +101,7 @@ function applyDraftFrom(source: SiteMotifSettings) {
   expiresAt.value = source.expiresAt;
   expiresAtIncomplete.value = false;
   expiresAtError.value = "";
-  expiresAtResetKey.value += 1;
+  expiresAtRef.value?.reset();
   error.value = "";
 }
 
@@ -168,7 +171,6 @@ watch(mode, (next, prev) => {
     if (expiresAtIncomplete.value) expiresAt.value = baseline.value.expiresAt;
     expiresAtIncomplete.value = false;
     expiresAtError.value = "";
-    expiresAtResetKey.value += 1;
   }
 });
 
@@ -227,19 +229,16 @@ async function handleSubmit() {
 <template>
   <section
     id="seasonal-motifs"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-theme ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-motif-heading"
   >
-    <h2
-      id="settings-motif-heading"
-      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
-    >
+    <Heading :level="2" id="settings-motif-heading" class="mb-3">
       {{ t(locale, "settingsGroupMotif") }}
-    </h2>
+    </Heading>
 
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSubmit">
-      <p class="text-[13px]/[1.65] font-sans text-metadata">
+      <p class="type-meta">
         {{ t(locale, "settingsMotifDesc") }}
       </p>
 
@@ -256,7 +255,7 @@ async function handleSubmit() {
       </FeedbackNote>
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="saving">
-        <Field :label="t(locale, 'settingsMotifMode')" :disabled="saving">
+        <Field group :label="t(locale, 'settingsMotifMode')" :disabled="saving">
           <RadioGroup
             v-model="mode"
             name="motif-mode"
@@ -269,6 +268,7 @@ async function handleSubmit() {
 
         <Field
           v-if="mode === 'manual'"
+          group
           :label="t(locale, 'settingsMotifSelect')"
           :disabled="saving"
         >
@@ -281,7 +281,7 @@ async function handleSubmit() {
           >
             <template #option="{ option }">
               <span
-                class="inline-flex items-center gap-2 font-sans text-[14px]/[1.4] font-ui-semibold text-ink min-w-0"
+                class="inline-flex items-center gap-2 font-sans text-control/[1.4] font-ui-semibold text-ink min-w-0"
               >
                 <span
                   class="inline-block size-2 rounded-full shrink-0"
@@ -292,7 +292,7 @@ async function handleSubmit() {
               </span>
               <p
                 v-if="option.description"
-                class="mt-0.5 font-sans text-[12.5px]/[1.55] font-ui-regular text-metadata"
+                class="mt-0.5 font-sans text-meta/[1.55] font-ui-regular text-metadata"
               >
                 {{ option.description }}
               </p>
@@ -300,8 +300,13 @@ async function handleSubmit() {
           </RadioGroup>
         </Field>
 
-        <Field v-if="mode !== 'off'" :label="t(locale, 'settingsMotifDensity')" :disabled="saving">
-          <SegmentedControl group-id="motif-density" v-model="density" :options="densityOptions" />
+        <Field
+          v-if="mode !== 'off'"
+          group
+          :label="t(locale, 'settingsMotifDensity')"
+          :disabled="saving"
+        >
+          <SegmentedControl v-model="density" :options="densityOptions" />
         </Field>
 
         <div
@@ -331,7 +336,7 @@ async function handleSubmit() {
             :error="expiresAtError || undefined"
           >
             <DatePicker
-              :key="expiresAtResetKey"
+              ref="expiresAtRef"
               id="motif-expires-at"
               v-model="expiresAt"
               clearable
@@ -340,18 +345,15 @@ async function handleSubmit() {
           </Field>
         </div>
 
-        <div
-          v-if="mode === 'auto'"
-          class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-2.5 content-start"
-        >
-          <span class="text-[13px]/[1.65] font-sans font-ui-medium text-secondary">
+        <Surface v-if="mode === 'auto'" class="gap-2.5">
+          <span class="text-meta/[1.65] font-sans font-ui-medium text-secondary">
             {{ t(locale, "settingsMotifScheduleHeading") }}
           </span>
           <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 m-0">
             <div
               v-for="item in MOTIF_LIST"
               :key="item.id"
-              class="flex items-baseline justify-between gap-3 text-[13px]/[1.55] font-sans"
+              class="flex items-baseline justify-between gap-3 text-meta/[1.55] font-sans"
             >
               <dt class="inline-flex items-center gap-1.5 text-ink font-ui-medium min-w-0">
                 <span
@@ -366,12 +368,12 @@ async function handleSubmit() {
               </dd>
             </div>
           </dl>
-        </div>
+        </Surface>
 
         <div
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"
         >
-          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <span class="type-meta">
             {{ t(locale, dirty ? "settingsSectionDirty" : "settingsSectionSaved") }}
           </span>
           <div class="flex flex-wrap items-center gap-2 min-w-0">

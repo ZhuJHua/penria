@@ -1,5 +1,19 @@
 <script setup lang="ts">
 import { BookmarkPlus, RotateCcw, Trash2 } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  FeedbackNote,
+  type FeedbackTone,
+  Field,
+  FieldLine,
+  Heading,
+  Input,
+  SegmentedControl,
+  type SegmentedOption,
+  Stamp,
+} from "@penria/ui";
 import { computed, ref, shallowReactive, watch } from "vue";
 import type {
   AdminPostRevisionDetail,
@@ -8,22 +22,9 @@ import type {
 } from "#shared/contracts";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { PostRevisionReason } from "#shared/schema";
-import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  FeedbackNote,
-  Field,
-  FieldLine,
-  Input,
-  SegmentedControl,
-  type SegmentedOption,
-  Stamp,
-} from "~/components/ui";
-import { type FeedbackTone, useToastStore } from "~/stores/toast";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { toDatetimeLocal } from "~/utils/format";
-import { EDITOR_UI } from "./editor-helpers";
 import PostRevisionDiff, { type RevisionDiffSnapshot } from "./PostRevisionDiff.vue";
 import { attachPreviewEnhancements } from "./preview-enhancements";
 import { formatRestoreWarnings, type RestoreRevisionResult } from "./workspace/usePostActions";
@@ -416,7 +417,7 @@ async function handleConfirmDelete() {
         <div
           class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-h-[240px] md:max-h-none grid content-start gap-2 pe-0.5"
         >
-          <p v-if="listLoading && revisions.length === 0" :class="EDITOR_UI.meta">
+          <p v-if="listLoading && revisions.length === 0" class="type-meta">
             {{ t(locale, "loading") }}
           </p>
 
@@ -427,7 +428,7 @@ async function handleConfirmDelete() {
             </Button>
           </div>
 
-          <p v-else-if="revisions.length === 0" :class="EDITOR_UI.meta">
+          <p v-else-if="revisions.length === 0" class="type-meta">
             {{ t(locale, "editorHistoryEmpty") }}
           </p>
 
@@ -451,17 +452,14 @@ async function handleConfirmDelete() {
                     <Stamp :tone="reasonTone(rev.reason)" :show-icon="false">
                       {{ reasonLabel(rev.reason) }}
                     </Stamp>
-                    <time
-                      :datetime="rev.createdAt"
-                      :class="[EDITOR_UI.meta, 'text-[12px] shrink-0']"
-                    >
+                    <time :datetime="rev.createdAt" class="type-meta text-caption shrink-0">
                       {{ formatRevisionTime(rev.createdAt) }}
                     </time>
                   </span>
-                  <span v-if="rev.label" class="text-[13.5px] font-ui-medium text-ink truncate">
+                  <span v-if="rev.label" class="text-control font-ui-medium text-ink truncate">
                     {{ rev.label }}
                   </span>
-                  <span class="text-[13px] text-secondary truncate">
+                  <span class="text-meta text-secondary truncate">
                     {{ rev.title.trim() || t(locale, "untitled") }}
                   </span>
                 </Button>
@@ -489,14 +487,12 @@ async function handleConfirmDelete() {
             <div class="flex flex-wrap items-center gap-2 min-w-0">
               <SegmentedControl
                 v-model="viewMode"
-                group-id="post-history-view-mode"
                 :label="t(locale, 'editorHistoryViewMode')"
                 :options="viewModeOptions"
               />
               <SegmentedControl
                 v-if="viewMode === 'diff'"
                 v-model="compareTarget"
-                group-id="post-history-compare-target"
                 :label="t(locale, 'editorHistoryCompareWith')"
                 :options="compareTargetOptions"
               />
@@ -528,7 +524,7 @@ async function handleConfirmDelete() {
           </div>
 
           <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain pe-0.5">
-            <p v-if="detailLoading && !selectedDetail" :class="EDITOR_UI.meta">
+            <p v-if="detailLoading && !selectedDetail" class="type-meta">
               {{ t(locale, "loading") }}
             </p>
 
@@ -543,7 +539,7 @@ async function handleConfirmDelete() {
               <template v-if="viewMode === 'diff'">
                 <p
                   v-if="detailLoading && compareTarget === 'previous' && !previousDetail"
-                  :class="EDITOR_UI.meta"
+                  class="type-meta"
                 >
                   {{ t(locale, "loading") }}
                 </p>
@@ -559,7 +555,7 @@ async function handleConfirmDelete() {
                   v-if="selectedDetail.category || selectedDetail.tags.length > 0"
                   class="flex flex-wrap items-center gap-2"
                 >
-                  <span v-if="selectedDetail.category" :class="EDITOR_UI.meta">
+                  <span v-if="selectedDetail.category" class="type-meta">
                     {{ selectedDetail.category.name }}
                   </span>
                   <Stamp v-for="tag in selectedDetail.tags" :key="tag.id" :show-icon="false">
@@ -567,13 +563,11 @@ async function handleConfirmDelete() {
                   </Stamp>
                 </div>
 
-                <h3
-                  class="font-serif font-reading-semibold text-[26px] leading-[1.3] md:leading-[1.25] tracking-normal [overflow-wrap:anywhere]"
-                >
+                <Heading :level="3" size="md">
                   {{ selectedDetail.title.trim() || t(locale, "untitled") }}
-                </h3>
+                </Heading>
 
-                <p v-if="selectedDetail.excerpt.trim()" :class="EDITOR_UI.meta">
+                <p v-if="selectedDetail.excerpt.trim()" class="type-meta">
                   {{ selectedDetail.excerpt }}
                 </p>
 
@@ -587,7 +581,7 @@ async function handleConfirmDelete() {
                   >
                 </figure>
 
-                <p v-if="previewLoading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+                <p v-if="previewLoading" class="type-meta">{{ t(locale, "loading") }}</p>
                 <div v-else-if="previewError" class="grid gap-2 content-start">
                   <FeedbackNote tone="error" role="alert">{{ previewError }}</FeedbackNote>
                   <Button class="w-fit" @click="void loadPreview(selectedDetail)">

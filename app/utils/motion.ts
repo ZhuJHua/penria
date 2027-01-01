@@ -105,43 +105,6 @@ export function animateZoom(
   return group(animations);
 }
 
-const gliding = new WeakMap<HTMLElement, Animation>();
-
-function stop(el: HTMLElement) {
-  gliding.get(el)?.cancel();
-  gliding.delete(el);
-}
-
-function currentTransform(el: HTMLElement): string {
-  return gliding.has(el) ? getComputedStyle(el).transform : el.style.transform || "none";
-}
-
-function glide(
-  el: HTMLElement,
-  transform: [from: string, to: string],
-  timing: MotionTiming,
-  onDone?: () => void,
-) {
-  const anim = el.animate({ transform }, { ...timing, fill: "both" });
-  gliding.set(el, anim);
-  anim.onfinish = () => {
-    stop(el);
-    onDone?.();
-  };
-}
-
-export function placeAt(el: HTMLElement, transform: string) {
-  stop(el);
-  el.style.transform = transform;
-}
-
-/** Springs an element from wherever it is to `transform`. */
-export function springTo(el: HTMLElement, transform: string) {
-  const from = currentTransform(el);
-  placeAt(el, transform);
-  if (!prefersReducedMotion()) glide(el, [from, transform], getMotionPreset("snappy"));
-}
-
 /** Shows an ink rule beside a heading, long enough to outlast the scroll. */
 export function flashJumpMark(heading: HTMLElement): Animation {
   const keyframes = prefersReducedMotion()
@@ -190,32 +153,4 @@ export function animateRollLeave(el: Element, direction: number, done: () => voi
     { duration: 180, easing: INK_EXIT },
     done,
   );
-}
-
-export function animateDrawerOpen(dialog: HTMLDialogElement) {
-  dialog.showModal();
-  dialog.dataset.visible = "";
-  if (!prefersReducedMotion()) {
-    glide(dialog, ["translate3d(100%, 0, 0)", "translate3d(0, 0, 0)"], getMotionPreset("page"));
-  }
-}
-
-/** Slides an open drawer closed from wherever it is; `onClosed` must close the dialog. */
-export function animateDrawerClose(dialog: HTMLDialogElement, onClosed: () => void) {
-  if (dialog.dataset.visible === undefined) return;
-
-  const from = currentTransform(dialog);
-  stopDrawerAnimation(dialog);
-  if (prefersReducedMotion()) {
-    onClosed();
-    return;
-  }
-  // Pixels, because a percentage cannot be blended from a mid-flight matrix on the GPU.
-  const to = `translate3d(${dialog.offsetWidth}px, 0, 0)`;
-  glide(dialog, [from, to], { duration: 180, easing: INK_EXIT }, onClosed);
-}
-
-export function stopDrawerAnimation(dialog: HTMLDialogElement) {
-  stop(dialog);
-  delete dialog.dataset.visible;
 }

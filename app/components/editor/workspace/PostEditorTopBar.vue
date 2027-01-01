@@ -13,11 +13,10 @@ import {
   Trash2,
   Undo2,
 } from "@lucide/vue";
+import { ActionMenu, type ActionMenuEntry, Button, type FeedbackTone, Stamp } from "@penria/ui";
 import { computed } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
-import { ActionMenu, type ActionMenuEntry, Button, LinkButton, Stamp } from "~/components/ui";
-import type { FeedbackTone } from "~/stores/toast";
-import { EDITOR_UI } from "../editor-helpers";
+import LinkButton from "~/components/app/LinkButton.vue";
 import type { SavePhase } from "./usePostDraft";
 
 const props = defineProps<{
@@ -117,7 +116,7 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
       </Stamp>
       <span
         v-if="saveLabel"
-        :class="[EDITOR_UI.meta, 'inline-flex items-center gap-1.5 data-[tone]:text-feedback-text']"
+        class="type-meta inline-flex items-center gap-1.5 data-[tone]:text-feedback-text"
         :data-tone="saveTone"
         role="status"
       >
@@ -127,7 +126,6 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
 
     <div class="flex flex-wrap items-center gap-1.5">
       <Button
-        :class="EDITOR_UI.actionButton"
         :disabled="
           (!dirty && savePhase !== 'error') || actionBusy || conflict || savePhase === 'saving'
         "
@@ -137,13 +135,12 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         {{ t(locale, "saveDraft") }}
       </Button>
 
-      <Button :class="EDITOR_UI.actionButton" @click="emit('openSettings')">
+      <Button @click="emit('openSettings')">
         <SlidersHorizontal :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "editorActionSettings") }}
       </Button>
 
       <Button
-        :class="EDITOR_UI.actionButton"
         :aria-label="locale === 'zh-CN' ? 'Markdown 导入 / 导出' : 'Markdown'"
         @click="emit('openMarkdown')"
       >
@@ -151,22 +148,17 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         Markdown
       </Button>
 
-      <Button :class="EDITOR_UI.actionButton" @click="emit('openPreview')">
+      <Button @click="emit('openPreview')">
         <Eye :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "editorActionPreview") }}
       </Button>
 
-      <Button v-if="hasPost" :class="EDITOR_UI.actionButton" @click="emit('openHistory')">
+      <Button v-if="hasPost" @click="emit('openHistory')">
         <History :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "editorActionHistory") }}
       </Button>
 
-      <Button
-        variant="primary"
-        :class="EDITOR_UI.actionButton"
-        :disabled="conflict || actionBusy"
-        @click="emit('openPublish')"
-      >
+      <Button variant="primary" :disabled="conflict || actionBusy" @click="emit('openPublish')">
         <Send :size="15" class="shrink-0" aria-hidden="true" />
         {{ publishLabel }}
       </Button>
@@ -174,7 +166,6 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
       <ActionMenu
         :label="t(locale, 'moreActions')"
         trigger-variant="button"
-        :trigger-class="EDITOR_UI.actionButton"
         :disabled="actionBusy"
         :items="moreMenuItems"
       />

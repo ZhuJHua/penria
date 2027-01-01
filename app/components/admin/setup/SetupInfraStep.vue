@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { ArrowLeft } from "@lucide/vue";
-import { computed } from "vue";
-import { type Locale, t, tf } from "#shared/i18n/admin";
-import type { OpenSetupState, SslMode } from "#shared/schema";
 import {
   Button,
   FeedbackNote,
   Field,
   FieldError,
+  Heading,
   Icon,
   Input,
   PasswordInput,
   SegmentedControl,
   Select,
   type SelectOption,
-  ServiceStamp,
-} from "~/components/ui";
+  Stamp,
+} from "@penria/ui";
+import { computed } from "vue";
+import { type Locale, t, tf } from "#shared/i18n/admin";
+import type { OpenSetupState, SslMode } from "#shared/schema";
 import {
   DEFAULT_MEILISEARCH_INDEX,
   DEFAULT_POSTGRES_PORT,
@@ -82,14 +83,10 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
 <template>
   <form class="grid gap-6 content-start min-w-0" novalidate @submit.prevent="emit('submit')">
     <div class="grid gap-1.5">
-      <h1
-        id="setup-stage-title"
-        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
-        tabindex="-1"
-      >
+      <Heading :level="1" size="lg" id="setup-stage-title" tabindex="-1">
         {{ t(props.locale, "setupStepConnect") }}
-      </h1>
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      </Heading>
+      <p class="type-meta">
         {{ t(props.locale, "setupInfraDesc") }}
       </p>
     </div>
@@ -98,25 +95,27 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
       <div
         v-for="key in SERVICE_KEYS"
         :key="key"
-        class="border border-hairline rounded-control px-3 py-3.5 md:px-4 min-w-0 grid gap-3 transition-colors duration-180 ease-out"
+        class="border border-hairline rounded-control px-3 py-3.5 md:px-4 min-w-0 grid gap-3 transition-colors duration-theme ease-out"
       >
         <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div class="flex-1 min-w-0 grid gap-0.5 content-start [&>*]:wrap-anywhere">
             <strong>{{ serviceTitle(props.locale, key) }}</strong>
-            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere">
+            <span class="type-meta wrap-anywhere">
               {{
                 getEffectiveDriverLabel(props.locale, props.initialState, props.services, key, true)
               }}
             </span>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <ServiceStamp
+            <Stamp
+              density="compact"
+              nowrap
               :tone="
                 getServiceStampInfo(props.locale, props.initialState, props.services, key).tone
               "
             >
               {{ getServiceStampInfo(props.locale, props.initialState, props.services, key).label }}
-            </ServiceStamp>
+            </Stamp>
             <Button
               v-if="!props.initialState.lockedByEnv[key]"
               variant="quiet"
@@ -145,7 +144,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
           v-if="props.initialState.lockedByEnv[key]"
           class="flex flex-wrap items-center gap-2 min-w-0"
         >
-          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere">
+          <span class="type-meta wrap-anywhere">
             {{ t(props.locale, "setupEnvManagedNotice") }}
           </span>
           <Button
@@ -170,7 +169,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
           "
         >
           <SegmentedControl
-            :group-id="`setup-driver-${key}`"
             :label="serviceTitle(props.locale, key)"
             :model-value="props.services[key].driver"
             :options="driverOptions(key)"
@@ -185,7 +183,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
             class="grid gap-3"
           >
             <SegmentedControl
-              group-id="setup-db-method"
               :label="t(props.locale, 'setupDbMethodLabel')"
               :model-value="props.services.database.method"
               :options="dbMethodOptions"
@@ -336,7 +333,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
       </div>
     </div>
 
-    <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+    <p class="type-meta">
       {{ tf(props.locale, "setupMediaLocalHint", { path: "/data/uploads" }) }}
     </p>
     <FieldError :message="props.infraError" />

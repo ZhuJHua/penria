@@ -31,12 +31,11 @@ import {
   Underline,
   Workflow,
 } from "@lucide/vue";
+import { ActionMenu, type ActionMenuItem, Button, IconButton, Input } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
-import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import type { CalloutVariant } from "#shared/editor/tiptap";
+import { computed } from "vue";
+import { CALLOUT_VARIANTS } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n/admin";
-import { Button, type ControlHandle, EditorToolButton, Input } from "~/components/ui";
-import { computeFloatingPosition } from "~/utils/floating";
 import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
@@ -56,23 +55,6 @@ const emit = defineEmits<{
   openLink: [];
   pickMedia: [kind: "image" | "audio" | "video", position?: number];
 }>();
-
-interface InsertMenuItem {
-  id: string;
-  label: string;
-  icon: Component;
-  run: () => void;
-}
-
-const calloutMenuOpen = ref(false);
-const calloutTriggerRef = ref<ControlHandle<HTMLButtonElement> | null>(null);
-const calloutMenuRef = ref<HTMLDivElement | null>(null);
-const calloutPos = ref<{ left: number; top: number }>({ left: 0, top: 0 });
-
-const insertMenuOpen = ref(false);
-const insertTriggerRef = ref<ControlHandle<HTMLButtonElement> | null>(null);
-const insertMenuRef = ref<HTMLDivElement | null>(null);
-const insertPos = ref<{ left: number; top: number }>({ left: 0, top: 0 });
 
 const isZh = computed(() => props.locale === "zh-CN");
 
@@ -94,12 +76,6 @@ const codeFilename = computed(() => {
 function updateCodeFilename(raw: string) {
   const value = raw.trim() ? raw : null;
   props.editor?.chain().updateAttributes("codeBlock", { filename: value }).run();
-}
-
-function insertCallout(variant: CalloutVariant) {
-  calloutMenuOpen.value = false;
-  insertMenuOpen.value = false;
-  props.editor?.chain().focus().setCallout(variant).run();
 }
 
 function insertInlineMath() {
@@ -139,79 +115,59 @@ function triggerMedia(kind: "image" | "audio" | "video") {
   emit("pickMedia", kind, props.editor.state.selection.from);
 }
 
-const calloutOptions: { variant: CalloutVariant; label: string }[] = [
-  { variant: "info", label: "NOTE · Info" },
-  { variant: "tip", label: "TIP" },
-  { variant: "warning", label: "WARNING" },
-  { variant: "danger", label: "DANGER" },
-];
+const calloutMenuItems: ActionMenuItem[] = CALLOUT_VARIANTS.map((variant) => ({
+  id: variant,
+  label: variant === "info" ? "NOTE · Info" : variant.toUpperCase(),
+  onSelect: () => props.editor?.chain().focus().setCallout(variant).run(),
+}));
 
-const insertMenuItems = computed<InsertMenuItem[]>(() => [
+const insertMenuItems = computed<ActionMenuItem[]>(() => [
   {
     id: "code",
     label: t(props.locale, "editorToolCodeBlock"),
     icon: Code2,
-    run: () => props.editor?.chain().focus().toggleCodeBlock().run(),
+    onSelect: () => props.editor?.chain().focus().toggleCodeBlock().run(),
   },
-  {
-    id: "callout-info",
-    label: `${t(props.locale, "editorToolCallout")} · NOTE`,
+  ...calloutMenuItems.map((item) => ({
+    ...item,
     icon: Info,
-    run: () => insertCallout("info"),
-  },
-  {
-    id: "callout-tip",
-    label: `${t(props.locale, "editorToolCallout")} · TIP`,
-    icon: Info,
-    run: () => insertCallout("tip"),
-  },
-  {
-    id: "callout-warning",
-    label: `${t(props.locale, "editorToolCallout")} · WARNING`,
-    icon: Info,
-    run: () => insertCallout("warning"),
-  },
-  {
-    id: "callout-danger",
-    label: `${t(props.locale, "editorToolCallout")} · DANGER`,
-    icon: Info,
-    run: () => insertCallout("danger"),
-  },
+    label: `${t(props.locale, "editorToolCallout")} · ${item.id === "info" ? "NOTE" : item.label}`,
+  })),
   {
     id: "math-inline",
     label: isZh.value ? "行内公式 ($…$)" : "Inline math ($…$)",
     icon: Sigma,
-    run: insertInlineMath,
+    onSelect: insertInlineMath,
   },
   {
     id: "math-block",
     label: isZh.value ? "块级公式 (KaTeX)" : "Math block (KaTeX)",
     icon: SquareSigma,
-    run: insertBlockMath,
+    onSelect: insertBlockMath,
   },
   {
     id: "mermaid",
     label: isZh.value ? "Mermaid 图表" : "Mermaid diagram",
     icon: Workflow,
-    run: insertMermaid,
+    onSelect: insertMermaid,
   },
   {
     id: "audio",
     label: t(props.locale, "editorToolAudio"),
     icon: Music,
-    run: () => triggerMedia("audio"),
+    onSelect: () => triggerMedia("audio"),
   },
   {
     id: "video",
     label: t(props.locale, "editorToolVideo"),
     icon: Film,
-    run: () => triggerMedia("video"),
+    onSelect: () => triggerMedia("video"),
   },
   {
     id: "details",
     label: t(props.locale, "editorToolDetails"),
     icon: ChevronsUpDown,
-    run: () =>
+    onSelect: () =>
       props.editor
         ?.chain()
         .focus()
@@ -222,193 +178,34 @@ const insertMenuItems = computed<InsertMenuItem[]>(() => [
     id: "tabs",
     label: t(props.locale, "editorToolTabs"),
     icon: PanelTop,
-    run: () => props.editor?.chain().focus().setTabs(["Tab 1", "Tab 2"]).run(),
+    onSelect: () => props.editor?.chain().focus().setTabs(["Tab 1", "Tab 2"]).run(),
   },
   {
     id: "columns-2",
     label: `${t(props.locale, "editorToolColumns")} · ${t(props.locale, "editorColumnsTwo")}`,
     icon: Columns2,
-    run: () => props.editor?.chain().focus().setColumns(2).run(),
+    onSelect: () => props.editor?.chain().focus().setColumns(2).run(),
   },
   {
     id: "columns-3",
     label: `${t(props.locale, "editorToolColumns")} · ${t(props.locale, "editorColumnsThree")}`,
     icon: Columns3,
-    run: () => props.editor?.chain().focus().setColumns(3).run(),
+    onSelect: () => props.editor?.chain().focus().setColumns(3).run(),
   },
   {
     id: "table",
     label: t(props.locale, "editorToolTable"),
     icon: Table,
-    run: () =>
+    onSelect: () =>
       props.editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   },
   {
     id: "divider",
     label: t(props.locale, "editorToolDivider"),
     icon: Minus,
-    run: () => props.editor?.chain().focus().setHorizontalRule().run(),
+    onSelect: () => props.editor?.chain().focus().setHorizontalRule().run(),
   },
 ]);
-
-function positionMenu(
-  trigger: HTMLElement | null,
-  menu: HTMLElement | null,
-  fallback: { width: number; height: number },
-) {
-  if (!trigger) return { left: 12, top: 12 };
-  const size = menu
-    ? { width: menu.offsetWidth || fallback.width, height: menu.offsetHeight || fallback.height }
-    : fallback;
-  return computeFloatingPosition(trigger.getBoundingClientRect(), size, {
-    placement: "bottom-start-flip",
-    gap: 4,
-    padding: 12,
-    respectHeader: true,
-  });
-}
-
-function syncOpenMenus() {
-  if (calloutMenuOpen.value) {
-    calloutPos.value = positionMenu(
-      calloutTriggerRef.value?.element ?? null,
-      calloutMenuRef.value,
-      {
-        width: 192,
-        height: 168,
-      },
-    );
-  }
-  if (insertMenuOpen.value) {
-    insertPos.value = positionMenu(insertTriggerRef.value?.element ?? null, insertMenuRef.value, {
-      width: 224,
-      height: 320,
-    });
-  }
-}
-
-async function toggleCalloutMenu() {
-  insertMenuOpen.value = false;
-  calloutMenuOpen.value = !calloutMenuOpen.value;
-  if (!calloutMenuOpen.value) return;
-  calloutPos.value = positionMenu(calloutTriggerRef.value?.element ?? null, null, {
-    width: 192,
-    height: 168,
-  });
-  await nextTick();
-  syncOpenMenus();
-}
-
-async function toggleInsertMenu() {
-  calloutMenuOpen.value = false;
-  insertMenuOpen.value = !insertMenuOpen.value;
-  if (!insertMenuOpen.value) return;
-  insertPos.value = positionMenu(insertTriggerRef.value?.element ?? null, null, {
-    width: 224,
-    height: 320,
-  });
-  await nextTick();
-  syncOpenMenus();
-}
-
-function closeMenus(restoreFocus?: "callout" | "insert") {
-  calloutMenuOpen.value = false;
-  insertMenuOpen.value = false;
-  if (restoreFocus === "callout") calloutTriggerRef.value?.focus();
-  if (restoreFocus === "insert") insertTriggerRef.value?.focus();
-}
-
-function handleMenuKeyDown(event: KeyboardEvent, which: "callout" | "insert") {
-  const menu = which === "callout" ? calloutMenuRef.value : insertMenuRef.value;
-  if (event.key === "Escape") {
-    event.preventDefault();
-    closeMenus(which);
-    return;
-  }
-  if (!menu) return;
-  const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
-  if (items.length === 0) return;
-  const current = items.indexOf(document.activeElement as HTMLButtonElement);
-  let nextIdx: number | null = null;
-  if (event.key === "ArrowDown") nextIdx = current < 0 ? 0 : (current + 1) % items.length;
-  else if (event.key === "ArrowUp")
-    nextIdx = current < 0 ? items.length - 1 : (current - 1 + items.length) % items.length;
-  else if (event.key === "Home") nextIdx = 0;
-  else if (event.key === "End") nextIdx = items.length - 1;
-  if (nextIdx === null) return;
-  event.preventDefault();
-  items[nextIdx]?.focus();
-  items[nextIdx]?.scrollIntoView({ block: "nearest" });
-}
-
-function handleTriggerKeyDown(event: KeyboardEvent, which: "callout" | "insert") {
-  if (event.key === "Escape" && (calloutMenuOpen.value || insertMenuOpen.value)) {
-    event.preventDefault();
-    closeMenus(which);
-    return;
-  }
-  if (event.key === "ArrowDown") {
-    event.preventDefault();
-    const openMenu = which === "callout" ? toggleCalloutMenu : toggleInsertMenu;
-    const isOpen = which === "callout" ? calloutMenuOpen.value : insertMenuOpen.value;
-    void (isOpen ? Promise.resolve() : openMenu()).then(() => {
-      const menu = which === "callout" ? calloutMenuRef.value : insertMenuRef.value;
-      menu?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
-    });
-  }
-}
-
-function runInsertItem(item: InsertMenuItem) {
-  insertMenuOpen.value = false;
-  item.run();
-}
-
-function onDocumentPointerDown(event: PointerEvent) {
-  const target = event.target as Node | null;
-  if (
-    calloutMenuOpen.value &&
-    !calloutTriggerRef.value?.element?.contains(target) &&
-    !calloutMenuRef.value?.contains(target)
-  ) {
-    calloutMenuOpen.value = false;
-  }
-  if (
-    insertMenuOpen.value &&
-    !insertTriggerRef.value?.element?.contains(target) &&
-    !insertMenuRef.value?.contains(target)
-  ) {
-    insertMenuOpen.value = false;
-  }
-}
-
-function onGlobalKeyDown(event: KeyboardEvent) {
-  if (event.key !== "Escape") return;
-  if (calloutMenuOpen.value) {
-    event.preventDefault();
-    closeMenus("callout");
-  } else if (insertMenuOpen.value) {
-    event.preventDefault();
-    closeMenus("insert");
-  }
-}
-
-onMounted(() => {
-  document.addEventListener("pointerdown", onDocumentPointerDown);
-  document.addEventListener("keydown", onGlobalKeyDown);
-  window.addEventListener("scroll", syncOpenMenus, { passive: true, capture: true });
-  window.addEventListener("resize", syncOpenMenus);
-});
-
-onBeforeUnmount(() => {
-  document.removeEventListener("pointerdown", onDocumentPointerDown);
-  document.removeEventListener("keydown", onGlobalKeyDown);
-  window.removeEventListener("scroll", syncOpenMenus, { capture: true });
-  window.removeEventListener("resize", syncOpenMenus);
-});
-
-const desktopOnlyBtn = `${EDITOR_UI.toolButton} hidden md:inline-flex`;
-const menuItemClass =
-  "justify-start gap-2 w-full min-h-[42px] md:min-h-[36px] px-2.5 py-1.5 border-0 rounded-control bg-transparent text-ink font-sans font-ui-medium text-[14px] leading-[1.45] text-start no-underline hover:not-disabled:no-underline hover:not-disabled:bg-inset focus-visible:bg-inset disabled:text-metadata disabled:opacity-65";
 </script>
 
 <template>
@@ -421,247 +218,259 @@ const menuItemClass =
         role="toolbar"
         :aria-label="t(locale, 'editorPageTitle')"
       >
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolBold')"
           :pressed="isActive('bold')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleBold().run()"
         >
           <Bold :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolItalic')"
           :pressed="isActive('italic')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleItalic().run()"
         >
           <Italic :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="isZh ? '下划线' : 'Underline'"
           :pressed="isActive('underline')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleUnderline().run()"
         >
           <Underline :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolStrike')"
           :pressed="isActive('strike')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleStrike().run()"
         >
           <Strikethrough :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="isZh ? '高亮' : 'Highlight'"
           :pressed="isActive('highlight')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleHighlight().run()"
         >
           <Highlighter :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolCode')"
           :pressed="isActive('code')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleCode().run()"
         >
           <Code :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolLink')"
           :pressed="isActive('link')"
           :disabled="!editor || disabled"
           @click="emit('openLink')"
         >
           <Link2 :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolH2')"
           :pressed="isActive('heading', { level: 2 })"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleHeading({ level: 2 }).run()"
         >
           <Heading2 :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolH3')"
           :pressed="isActive('heading', { level: 3 })"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleHeading({ level: 3 }).run()"
         >
           <Heading3 :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="isZh ? '四级标题' : 'Heading 4'"
           :pressed="isActive('heading', { level: 4 })"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleHeading({ level: 4 }).run()"
         >
           <Heading4 :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolQuote')"
           :pressed="isActive('blockquote')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleBlockquote().run()"
         >
           <Quote :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolBulletList')"
           :pressed="isActive('bulletList')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleBulletList().run()"
         >
           <List :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolOrderedList')"
           :pressed="isActive('orderedList')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleOrderedList().run()"
         >
           <ListOrdered :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolTaskList')"
           :pressed="isActive('taskList')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleTaskList().run()"
         >
           <CheckSquare :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="EDITOR_UI.toolButton"
+        <IconButton
+          variant="toolbar"
           :label="t(locale, 'editorToolImage')"
           :disabled="!editor || disabled"
           @click="triggerMedia('image')"
         >
           <ImagePlus :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
         <!-- Mobile consolidated block insert trigger -->
-        <EditorToolButton
-          ref="insertTriggerRef"
-          :class="[EDITOR_UI.toolButton, 'md:hidden border-hairline px-2.5']"
+        <ActionMenu
+          class="flex-none md:hidden"
+          trigger-variant="toolbar"
+          trigger-class="border-hairline px-2.5"
           :label="t(locale, 'editorInsertBlock')"
-          :tooltip="!insertMenuOpen"
-          :aria-expanded="insertMenuOpen"
-          aria-haspopup="menu"
+          :items="insertMenuItems"
           :disabled="!editor || disabled"
-          @click="void toggleInsertMenu()"
-          @keydown="handleTriggerKeyDown($event, 'insert')"
+          :restore-focus-on-select="false"
+          align="start"
+          loop
+          @mousedown.prevent
         >
-          <Plus :size="15" class="shrink-0" aria-hidden="true" />
-          <span class="text-[13px] whitespace-nowrap">{{ t(locale, "editorInsertBlock") }}</span>
-        </EditorToolButton>
+          <template #trigger>
+            <Plus :size="15" class="shrink-0" aria-hidden="true" />
+            <span class="text-meta whitespace-nowrap">{{ t(locale, "editorInsertBlock") }}</span>
+          </template>
+        </ActionMenu>
 
         <!-- Desktop block insert buttons -->
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolCodeBlock')"
           :pressed="isCodeBlockActive"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().toggleCodeBlock().run()"
         >
           <Code2 :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          ref="calloutTriggerRef"
-          :class="desktopOnlyBtn"
+        <ActionMenu
+          class="hidden flex-none md:inline-flex"
+          trigger-variant="toolbar"
+          :trigger-pressed="isActive('callout')"
           :label="t(locale, 'editorToolCallout')"
-          :tooltip="!calloutMenuOpen"
-          :pressed="isActive('callout')"
-          :aria-expanded="calloutMenuOpen"
-          aria-haspopup="menu"
+          :items="calloutMenuItems"
           :disabled="!editor || disabled"
-          @click="void toggleCalloutMenu()"
-          @keydown="handleTriggerKeyDown($event, 'callout')"
+          :restore-focus-on-select="false"
+          align="start"
+          loop
+          @mousedown.prevent
         >
-          <Info :size="15" class="shrink-0" aria-hidden="true" />
-          <ChevronDown :size="12" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+          <template #trigger>
+            <Info :size="15" class="shrink-0" aria-hidden="true" />
+            <ChevronDown :size="12" class="shrink-0" aria-hidden="true" />
+          </template>
+        </ActionMenu>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="isZh ? '行内公式' : 'Inline math'"
           :tooltip="isZh ? '行内公式 ($…$)' : 'Inline math ($…$)'"
           :disabled="!editor || disabled"
           @click="insertInlineMath"
         >
           <Sigma :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="isZh ? '块级公式' : 'Math block'"
           :tooltip="isZh ? '块级公式 (KaTeX)' : 'Math block (KaTeX)'"
           :disabled="!editor || disabled"
           @click="insertBlockMath"
         >
           <SquareSigma :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="isZh ? 'Mermaid 图表' : 'Mermaid diagram'"
           :disabled="!editor || disabled"
           @click="insertMermaid"
         >
           <Workflow :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolAudio')"
           :disabled="!editor || disabled"
           @click="triggerMedia('audio')"
         >
           <Music :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolVideo')"
           :disabled="!editor || disabled"
           @click="triggerMedia('video')"
         >
           <Film :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolDetails')"
           :pressed="isActive('details')"
           :disabled="!editor || disabled"
@@ -674,30 +483,33 @@ const menuItemClass =
           "
         >
           <ChevronsUpDown :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolTabs')"
           :pressed="isActive('tabs')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().setTabs(['Tab 1', 'Tab 2']).run()"
         >
           <PanelTop :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolColumns')"
           :pressed="isActive('columns')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().setColumns(2).run()"
         >
           <Columns2 :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolTable')"
           :pressed="isTableActive"
           :disabled="!editor || disabled"
@@ -706,24 +518,25 @@ const menuItemClass =
           "
         >
           <Table :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
 
-        <EditorToolButton
-          :class="desktopOnlyBtn"
+        <IconButton
+          variant="toolbar"
+          class="hidden md:inline-flex"
           :label="t(locale, 'editorToolDivider')"
           :disabled="!editor || disabled"
           @click="editor?.chain().focus().setHorizontalRule().run()"
         >
           <Minus :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
       </div>
 
       <fieldset
         v-if="isCodeBlockActive && editor"
-        class="fixed inset-x-0 bottom-0 z-(--z-sticky) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-(--popover-shadow) min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
+        class="fixed inset-x-0 bottom-0 z-(--z-sticky) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-popover min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
         :aria-label="t(locale, 'editorToolCodeBlock')"
       >
-        <label :class="EDITOR_UI.meta" for="editor-code-filename">
+        <label class="type-meta" for="editor-code-filename">
           {{ isZh ? "文件名" : "Filename" }}
         </label>
         <Input
@@ -731,7 +544,7 @@ const menuItemClass =
           type="text"
           size="compact"
           monospace
-          class="w-[min(260px,100%)] text-[13px]"
+          class="w-[min(260px,100%)] text-meta"
           :placeholder="isZh ? '可选，如 index.ts' : 'Optional, e.g. index.ts'"
           :model-value="codeFilename"
           :disabled="disabled"
@@ -741,7 +554,7 @@ const menuItemClass =
 
       <fieldset
         v-if="isTableActive && editor"
-        class="fixed inset-x-0 bottom-0 z-(--z-sticky) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-(--popover-shadow) min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
+        class="fixed inset-x-0 bottom-0 z-(--z-sticky) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-0 border-t border-hairline m-0 px-3 py-2 pb-[calc(8px+env(safe-area-inset-bottom))] shadow-popover min-w-0 flex flex-wrap items-center gap-2 md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:px-0 md:py-0 md:pt-2 md:mt-2 md:shadow-none"
         :aria-label="t(locale, 'editorToolTable')"
       >
         <Button
@@ -782,52 +595,5 @@ const menuItemClass =
         </Button>
       </fieldset>
     </div>
-
-    <Teleport v-if="calloutMenuOpen || insertMenuOpen" to="body">
-      <div
-        v-if="calloutMenuOpen"
-        ref="calloutMenuRef"
-        class="fixed z-(--z-popover) min-w-[180px] max-w-[min(260px,calc(100vw-24px))] p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow) grid gap-0.5"
-        :style="{ left: `${calloutPos.left}px`, top: `${calloutPos.top}px` }"
-        role="menu"
-        :aria-label="t(locale, 'editorToolCallout')"
-        @keydown="handleMenuKeyDown($event, 'callout')"
-      >
-        <Button
-          v-for="opt in calloutOptions"
-          :key="opt.variant"
-          variant="quiet"
-          role="menuitem"
-          :class="menuItemClass"
-          @mousedown.prevent
-          @click="insertCallout(opt.variant)"
-        >
-          <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{ opt.label }}</span>
-        </Button>
-      </div>
-
-      <div
-        v-if="insertMenuOpen"
-        ref="insertMenuRef"
-        class="fixed z-(--z-popover) min-w-[220px] max-w-[min(280px,calc(100vw-24px))] max-h-[min(60dvh,360px)] overflow-y-auto p-1 bg-paper border border-hairline rounded-[3px] shadow-(--popover-shadow) grid gap-0.5"
-        :style="{ left: `${insertPos.left}px`, top: `${insertPos.top}px` }"
-        role="menu"
-        :aria-label="t(locale, 'editorInsertBlock')"
-        @keydown="handleMenuKeyDown($event, 'insert')"
-      >
-        <Button
-          v-for="item in insertMenuItems"
-          :key="item.id"
-          variant="quiet"
-          role="menuitem"
-          :class="menuItemClass"
-          @mousedown.prevent
-          @click="runInsertItem(item)"
-        >
-          <component :is="item.icon" :size="15" class="shrink-0" aria-hidden="true" />
-          <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{ item.label }}</span>
-        </Button>
-      </div>
-    </Teleport>
   </div>
 </template>

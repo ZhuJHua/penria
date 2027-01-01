@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "@lucide/vue";
+import { ActionMenu, Button, Icon, IconButton } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t, tf } from "#shared/i18n/admin";
-import { ActionMenu, Button, Icon, IconButton } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 
 const props = withDefaults(
@@ -53,7 +53,7 @@ function branchCountText(node: CategoryTreeNode) {
   >
     <li v-for="node in props.nodes" :key="node.id" :data-category-row="node.id">
       <div
-        class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-start border-b border-hairline py-3 transition-colors duration-180 ease-out"
+        class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-start border-b border-hairline py-3 transition-colors duration-theme ease-out"
       >
         <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
@@ -77,16 +77,13 @@ function branchCountText(node: CategoryTreeNode) {
             <span class="font-ui-semibold text-ink wrap-anywhere">{{ node.name }}</span>
           </div>
           <div
-            class="inline-flex flex-wrap items-center gap-1.5 tabular-nums text-metadata text-[13px]"
+            class="inline-flex flex-wrap items-center gap-1.5 tabular-nums text-metadata text-meta"
           >
             <span class="font-mono">/{{ node.slug }}</span>
             <span aria-hidden="true">·</span>
             <span>{{ branchCountText(node) }}</span>
           </div>
-          <span
-            v-if="node.description"
-            class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere"
-          >
+          <span v-if="node.description" class="type-meta wrap-anywhere">
             {{ node.description }}
           </span>
         </div>

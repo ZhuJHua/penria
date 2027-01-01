@@ -10,22 +10,15 @@ import {
   Settings,
   Sparkles,
   Tags,
-  X,
 } from "@lucide/vue";
+import { Button, Dialog, Icon, IconButton, useInkIndicator } from "@penria/ui";
 import { storeToRefs } from "pinia";
-import {
-  DialogClose,
-  DialogContent,
-  DialogOverlay,
-  DialogPortal,
-  DialogRoot,
-  DialogTitle,
-} from "reka-ui";
 import { computed, ref } from "vue";
 import { t } from "#shared/i18n/admin";
-import { Button, Icon, IconButton, LocaleToggle, ThemeToggle } from "~/components/ui";
-import { dialogStyles, useNavDrawer } from "~/components/ui/dialog-shared";
-import { useInkIndicator, useStickyHeaderMetrics } from "~/composables/useInkIndicator";
+import LocaleToggle from "~/components/app/LocaleToggle.vue";
+import ThemeToggle from "~/components/app/ThemeToggle.vue";
+import { useNavDrawer } from "~/composables/useNavDrawer";
+import { useStickyHeaderMetrics } from "~/composables/useStickyHeaderMetrics";
 import { useSiteStore } from "~/stores/site";
 
 const links = [
@@ -66,7 +59,6 @@ useStickyHeaderMetrics();
 useInkIndicator(navRef, () => `${activeNavId.value}:${locale.value}`, "underline");
 
 const drawerOpen = ref(false);
-const drawerStyles = dialogStyles({ variant: "navDrawer" });
 const { requestClose, onCloseAutoFocus } = useNavDrawer({
   open: () => drawerOpen.value,
   close: () => {
@@ -88,22 +80,22 @@ const year = new Date().getFullYear();
 
   <header
     id="site-header"
-    class="sticky top-0 z-(--z-header) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
+    class="sticky top-0 z-(--z-header) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-theme ease-out"
   >
     <div
       class="min-w-0 max-w-[1200px] mx-auto flex flex-nowrap items-center justify-between lg:justify-start gap-x-4 xl:gap-x-5 min-h-[54px] lg:min-h-14"
     >
       <NuxtLink
         to="/admin"
-        class="min-w-0 flex-1 lg:flex-none lg:max-w-[170px] xl:max-w-[240px] min-h-11 lg:min-h-0 inline-flex items-center lg:items-baseline gap-x-2 no-underline hover:no-underline"
+        class="min-w-0 flex-1 lg:flex-none lg:max-w-[170px] xl:max-w-[240px] min-h-touch lg:min-h-0 inline-flex items-center lg:items-baseline gap-x-2 no-underline hover:no-underline"
       >
         <span
-          class="min-w-0 font-serif font-reading-bold text-[19px] md:text-[20px] leading-[1.15] tracking-[-0.02em] whitespace-nowrap truncate text-ink"
+          class="min-w-0 font-serif font-reading-bold text-heading-sm leading-[1.15] tracking-[-0.02em] whitespace-nowrap truncate text-ink"
         >
           {{ site.title }}
         </span>
         <span
-          class="hidden xl:inline shrink-0 font-sans font-ui-regular text-[13px]/[1.5] text-metadata tracking-[0.02em] whitespace-nowrap"
+          class="hidden xl:inline shrink-0 font-sans font-ui-regular text-meta/[1.5] text-metadata tracking-[0.02em] whitespace-nowrap"
         >
           {{ t(locale, "editorialDesk") }}
         </span>
@@ -114,7 +106,7 @@ const year = new Date().getFullYear();
         aria-haspopup="dialog"
         :aria-expanded="drawerOpen"
         aria-controls="admin-menu-drawer"
-        class="lg:hidden -mr-2 size-11 md:w-11 md:min-h-11 shrink-0 rounded-lg active:bg-inset [&>svg]:size-[22px]"
+        class="lg:hidden -mr-2 size-touch md:w-touch md:min-h-touch shrink-0 rounded-card active:bg-inset [&>svg]:size-[22px]"
         @click="drawerOpen = true"
       >
         <Menu :size="22" :stroke-width="1.75" aria-hidden="true" />
@@ -123,14 +115,14 @@ const year = new Date().getFullYear();
       <nav
         ref="navRef"
         class="group/nav relative isolate hidden lg:flex flex-1 min-w-0 min-h-14 flex-nowrap items-center gap-x-3.5 xl:gap-x-4"
-        data-ink-group="admin-nav"
+        data-ink-group=""
         :aria-label="t(locale, 'editorialDesk')"
       >
         <NuxtLink
           v-for="item in links"
           :key="item.href"
           :to="item.href"
-          class="flex-none whitespace-nowrap inline-flex items-center justify-center min-h-14 p-0 border-0 text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1.5px_var(--ink)] group-data-[ink-ready]/nav:aria-[current]:shadow-none"
+          class="flex-none whitespace-nowrap inline-flex items-center justify-center min-h-14 p-0 border-0 text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1.5px_var(--ink)] group-data-[ink-ready]/nav:aria-[current]:shadow-none"
           :aria-current="item.href === activeNavId ? 'page' : undefined"
         >
           {{ t(locale, item.key) }}
@@ -141,7 +133,7 @@ const year = new Date().getFullYear();
         <ThemeToggle />
         <LocaleToggle />
         <a
-          class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink"
+          class="inline-flex items-center justify-center gap-1.5 min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink"
           href="/"
         >
           {{ t(locale, "viewSite") }}
@@ -159,94 +151,75 @@ const year = new Date().getFullYear();
     </div>
   </header>
 
-  <DialogRoot v-model:open="drawerOpen">
-    <DialogPortal>
-      <DialogOverlay data-dialog-backdrop="" :class="drawerStyles.overlay()" />
-      <DialogContent
-        id="admin-menu-drawer"
-        :aria-describedby="undefined"
-        :class="drawerStyles.content()"
-        @close-auto-focus="onCloseAutoFocus"
+  <Dialog
+    id="admin-menu-drawer"
+    v-model:open="drawerOpen"
+    variant="menu"
+    :title="t(locale, 'navMenu')"
+    @close-auto-focus="onCloseAutoFocus"
+  >
+    <template #header>
+      <NuxtLink
+        to="/admin"
+        class="inline-flex min-w-0 items-baseline gap-2 py-3 no-underline hover:no-underline"
+        @click="requestClose()"
       >
-        <DialogTitle class="sr-only">{{ t(locale, "navMenu") }}</DialogTitle>
+        <span
+          class="truncate font-serif font-reading-semibold text-heading-sm leading-none text-ink"
+        >
+          {{ site.title }}
+        </span>
+        <span class="shrink-0 font-sans font-ui-regular text-meta/[1.4] text-metadata">
+          {{ t(locale, "editorialDesk") }}
+        </span>
+      </NuxtLink>
+    </template>
 
-        <header :class="drawerStyles.header()">
-          <NuxtLink
-            to="/admin"
-            class="inline-flex min-h-11 min-w-0 items-baseline gap-2 no-underline hover:no-underline"
-            @click="requestClose()"
-          >
-            <span
-              class="truncate font-serif font-reading-semibold text-[20px] leading-none text-ink"
-            >
-              {{ site.title }}
-            </span>
-            <span class="shrink-0 font-sans font-ui-regular text-[13px]/[1.4] text-metadata">
-              {{ t(locale, "editorialDesk") }}
-            </span>
-          </NuxtLink>
-          <DialogClose as-child>
-            <IconButton
-              :label="t(locale, 'close')"
-              class="-mr-2 size-11 md:w-11 md:min-h-11 shrink-0 rounded-lg text-metadata active:bg-inset [&>svg]:size-[22px]"
-            >
-              <X :size="22" :stroke-width="1.75" aria-hidden="true" />
-            </IconButton>
-          </DialogClose>
-        </header>
+    <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'editorialDesk')">
+      <NuxtLink
+        v-for="item in links"
+        :key="item.href"
+        :to="item.href"
+        :aria-current="item.href === activeNavId ? 'page' : undefined"
+        :class="[
+          'flex min-h-touch items-center gap-3 rounded-card px-2.5 py-2 font-sans text-interface leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
+          item.href === activeNavId
+            ? 'bg-inset font-ui-semibold text-ink'
+            : 'font-ui-regular text-secondary hover:text-ink',
+        ]"
+        @click="requestClose()"
+      >
+        <component :is="item.icon" :size="17" class="shrink-0 opacity-75" aria-hidden="true" />
+        <span>{{ t(locale, item.key) }}</span>
+      </NuxtLink>
+    </nav>
 
-        <div :class="drawerStyles.body({ class: '-mx-2 px-2 pb-4' })">
-          <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'editorialDesk')">
-            <NuxtLink
-              v-for="item in links"
-              :key="item.href"
-              :to="item.href"
-              :aria-current="item.href === activeNavId ? 'page' : undefined"
-              :class="[
-                'flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2 font-sans text-[15px] leading-[1.4] no-underline transition-colors duration-160 ease-ink hover:no-underline',
-                item.href === activeNavId
-                  ? 'bg-inset font-ui-semibold text-ink'
-                  : 'font-ui-regular text-secondary hover:text-ink',
-              ]"
-              @click="requestClose()"
-            >
-              <component
-                :is="item.icon"
-                :size="17"
-                class="shrink-0 opacity-75"
-                aria-hidden="true"
-              />
-              <span>{{ t(locale, item.key) }}</span>
-            </NuxtLink>
-          </nav>
+    <template #footer>
+      <div class="grid gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <ThemeToggle class="size-touch md:size-touch" />
+          <LocaleToggle class="min-h-touch px-2" />
         </div>
-
-        <footer class="shrink-0 border-t border-hairline pt-3 grid gap-2">
-          <div class="flex items-center justify-between gap-2">
-            <ThemeToggle class="size-11 md:size-11" />
-            <LocaleToggle class="min-h-11 px-2" />
-          </div>
-          <div class="-mx-2.5 grid gap-1">
-            <a
-              href="/"
-              class="flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2 font-sans font-ui-medium text-[14.5px] leading-[1.4] text-secondary no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink hover:no-underline"
-            >
-              <Icon :icon="ExternalLink" :size="16" class="opacity-75" />
-              <span>{{ t(locale, "viewSite") }}</span>
-            </a>
-            <Button
-              variant="quiet"
-              class="flex min-h-11 w-full justify-start gap-3 rounded-lg px-2.5 py-2 text-start text-[14.5px] leading-[1.4] hover:bg-inset hover:no-underline"
-              @click="requestClose(() => emit('signOut'))"
-            >
-              <Icon :icon="LogOut" :size="16" class="opacity-75" />
-              <span>{{ t(locale, "signOut") }}</span>
-            </Button>
-          </div>
-        </footer>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+        <div class="-mx-2.5 grid gap-1">
+          <a
+            href="/"
+            class="flex min-h-touch items-center gap-3 rounded-card px-2.5 py-2 font-sans font-ui-medium text-interface leading-[1.4] text-secondary no-underline transition-colors duration-fast ease-ink hover:bg-inset hover:text-ink hover:no-underline"
+          >
+            <Icon :icon="ExternalLink" :size="16" class="opacity-75" />
+            <span>{{ t(locale, "viewSite") }}</span>
+          </a>
+          <Button
+            variant="quiet"
+            class="flex min-h-touch w-full justify-start gap-3 rounded-card px-2.5 py-2 text-start text-interface leading-[1.4] hover:bg-inset hover:no-underline"
+            @click="requestClose(() => emit('signOut'))"
+          >
+            <Icon :icon="LogOut" :size="16" class="opacity-75" />
+            <span>{{ t(locale, "signOut") }}</span>
+          </Button>
+        </div>
+      </div>
+    </template>
+  </Dialog>
 
   <main
     id="main"
@@ -260,17 +233,17 @@ const year = new Date().getFullYear();
   </main>
 
   <footer
-    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
+    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-theme ease-out"
   >
     <div
       class="min-w-0 max-w-[1200px] mx-auto border-t border-hairline flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4"
     >
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <p class="type-meta">
         <span>{{ site.title }}</span> · {{ t(locale, "editorialDesk") }}
         <span aria-hidden="true">/</span> {{ year }}
       </p>
       <a
-        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-[13px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
+        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-meta/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-fast ease-ink"
         href="/"
       >
         {{ t(locale, "viewSite") }}

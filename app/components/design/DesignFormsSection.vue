@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { AtSign, Check, RotateCcw } from "@lucide/vue";
-import { computed, ref } from "vue";
-import type { Locale } from "#shared/i18n";
 import {
   Button,
   Checkbox,
@@ -12,6 +10,7 @@ import {
   FieldLine,
   FilePicker,
   FormGroup,
+  Heading,
   Icon,
   Input,
   NumberInput,
@@ -24,7 +23,9 @@ import {
   Stamp,
   Switch,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { computed, ref } from "vue";
+import type { Locale } from "#shared/i18n";
 
 const props = defineProps<{
   locale: Locale;
@@ -153,14 +154,14 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
     <header class="grid gap-2 max-w-[68ch]">
       <div class="flex items-center gap-2">
         <Stamp density="compact" nowrap>03</Stamp>
-        <span class="font-mono text-[12px] text-metadata uppercase tracking-[0.08em]">
+        <span class="font-mono text-caption text-metadata uppercase tracking-[0.08em]">
           Paper Controls &amp; Forms
         </span>
       </div>
-      <h2 class="font-serif text-[26px] leading-[1.35] font-reading-semibold text-ink">
+      <Heading :level="2">
         {{ isZh ? "纸面表单控件与复合选择器" : "Paper Form Controls & Pickers" }}
-      </h2>
-      <p class="text-[14px] leading-[1.65] text-secondary">
+      </Heading>
+      <p class="text-control leading-[1.65] text-secondary">
         {{
           isZh
             ? "彻底告别浏览器原生下拉框、日期控件与数值微调器：全部控件共享 42px 标准高度（紧凑态 36px）、2px 切角与 ≥ 3:1 描边对比度。"
@@ -200,10 +201,10 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
         >
           <Input v-model="slugPart" monospace>
             <template #prefix>
-              <span class="font-mono text-[13px] text-metadata">https://penria.ink/posts/</span>
+              <span class="font-mono text-meta text-metadata">https://penria.ink/posts/</span>
             </template>
             <template #suffix>
-              <span class="font-mono text-[12px] text-metadata">.html</span>
+              <span class="font-mono text-caption text-metadata">.html</span>
             </template>
           </Input>
         </Field>
@@ -320,8 +321,8 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
           html-for="gallery-select-category"
           :hint="
             isZh
-              ? `当前绑定值：${selectedCategory ?? 'null (SELECT_EMPTY_SENTINEL)'}`
-              : `Model value: ${selectedCategory ?? 'null (SELECT_EMPTY_SENTINEL)'}`
+              ? `当前绑定值：${selectedCategory ?? 'null'}`
+              : `Model value: ${selectedCategory ?? 'null'}`
           "
         >
           <Select
@@ -406,8 +407,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
               :min="-20"
               :max="20"
               :step="2.5"
-              :decrement-label="isZh ? '减小偏移' : 'Decrease offset'"
-              :increment-label="isZh ? '增大偏移' : 'Increase offset'"
             />
           </Field>
         </div>
@@ -433,7 +432,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
           </div>
           <ul
             v-if="pickedFiles.length > 0"
-            class="mt-1 grid gap-1 text-[13px] text-secondary font-mono tabular-nums"
+            class="mt-1 grid gap-1 text-meta text-secondary font-mono tabular-nums"
           >
             <li v-for="file in pickedFiles" :key="file.name" class="flex items-center gap-1.5">
               <Icon :icon="Check" :size="13" class="text-ink" />
@@ -524,7 +523,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             />
             <label
               for="gallery-parent-check"
-              class="text-[15px] font-ui-semibold text-ink cursor-pointer"
+              class="text-interface font-ui-semibold text-ink cursor-pointer"
             >
               {{
                 isZh
@@ -558,7 +557,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
         "
       >
         <div class="grid gap-2">
-          <span class="text-[14px] font-ui-medium text-secondary">
+          <span class="text-control font-ui-medium text-secondary">
             {{
               isZh
                 ? "代码高亮主题 (variant='inline', horizontal)"
@@ -575,7 +574,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
         </div>
 
         <div class="grid gap-2 pt-2">
-          <span class="text-[14px] font-ui-medium text-secondary">
+          <span class="text-control font-ui-medium text-secondary">
             {{
               isZh
                 ? "读者来信审阅策略 (variant='card')"

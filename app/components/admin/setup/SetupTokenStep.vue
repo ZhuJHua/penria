@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { Copy } from "@lucide/vue";
-import { computed, ref } from "vue";
-import { type Locale, t } from "#shared/i18n/admin";
 import {
   Button,
   type ControlHandle,
   Field,
   FieldLine,
   FormGroup,
+  Heading,
   Icon,
   PasswordInput,
-} from "~/components/ui";
+} from "@penria/ui";
+import { computed, ref } from "vue";
+import { type Locale, t } from "#shared/i18n/admin";
 import { useToastStore } from "~/stores/toast";
 import { copyToClipboard } from "../format";
 
@@ -48,14 +49,10 @@ defineExpose({
 <template>
   <form class="grid gap-6 content-start min-w-0" novalidate @submit.prevent="emit('submit')">
     <div class="grid gap-1.5">
-      <h1
-        id="setup-stage-title"
-        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
-        tabindex="-1"
-      >
+      <Heading :level="1" size="lg" id="setup-stage-title" tabindex="-1">
         {{ t(props.locale, "setupStepStart") }}
-      </h1>
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      </Heading>
+      <p class="type-meta">
         {{ t(props.locale, "setupTokenDesc") }}
       </p>
     </div>
@@ -71,10 +68,10 @@ defineExpose({
             :aria-pressed="props.locale === 'zh-CN'"
             @click="emit('selectLocale', 'zh-CN')"
           >
-            <strong class="font-sans font-ui-semibold text-[15px]/[1.4]">
+            <strong class="font-sans font-ui-semibold text-interface/[1.4]">
               {{ t("zh-CN", "localeZh") }}
             </strong>
-            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+            <span class="type-meta">
               {{ t("en", "localeOther") }}
             </span>
           </Button>
@@ -83,10 +80,10 @@ defineExpose({
             :aria-pressed="props.locale === 'en'"
             @click="emit('selectLocale', 'en')"
           >
-            <strong class="font-sans font-ui-semibold text-[15px]/[1.4]">
+            <strong class="font-sans font-ui-semibold text-interface/[1.4]">
               {{ t("en", "localeEn") }}
             </strong>
-            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+            <span class="type-meta">
               {{ t("zh-CN", "localeOther") }}
             </span>
           </Button>
@@ -96,8 +93,8 @@ defineExpose({
       <FormGroup :legend="t(props.locale, 'setupTokenField')">
         <FieldLine>
           <pre
-            class="flex-[1_1_220px] min-w-0 max-w-full min-h-[42px] px-2.5 py-[9px] m-0 border border-hairline rounded-control bg-inset text-ink whitespace-pre-wrap wrap-anywhere"
-          ><code class="text-[13px]">{{ tokenCommand }}</code></pre>
+            class="flex-[1_1_220px] min-w-0 max-w-full min-h-control px-2.5 py-[9px] m-0 border border-hairline rounded-control bg-inset text-ink whitespace-pre-wrap wrap-anywhere"
+          ><code class="text-meta">{{ tokenCommand }}</code></pre>
           <Button @click="copyTokenCommand">
             <Icon :icon="Copy" :size="14" />
             {{ t(props.locale, "setupTokenCopyCmd") }}

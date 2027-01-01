@@ -1,4 +1,4 @@
-import { type Component, createApp, defineComponent, h, reactive } from "vue";
+import { type Component, createApp, h, reactive, type VNode } from "vue";
 
 export interface NodeViewSelectOption {
   value: string;
@@ -7,9 +7,11 @@ export interface NodeViewSelectOption {
 }
 
 export interface NodeViewUiComponents {
+  /** Gives each island the locale and labels of the page around the editor. */
+  Provider: Component;
   Select: Component;
-  EditorToolButton: Component;
-  TooltipProvider?: Component;
+  Icon: Component;
+  IconButton: Component;
 }
 
 export interface NodeViewSelectState {
@@ -27,6 +29,20 @@ export interface NodeViewSelectHandle {
   destroy: () => void;
 }
 
+let islandCount = 0;
+
+/** Node views live outside the page's component tree, so each control is a Vue app of its own. */
+function mountIsland(
+  container: HTMLElement,
+  ui: NodeViewUiComponents,
+  render: () => VNode,
+): () => void {
+  const app = createApp({ render: () => h(ui.Provider, null, { default: render }) });
+  app.config.idPrefix = `node-view-${islandCount++}`;
+  app.mount(container);
+  return () => app.unmount();
+}
+
 export function mountNodeViewSelect(
   container: HTMLElement,
   ui: NodeViewUiComponents,
@@ -35,35 +51,25 @@ export function mountNodeViewSelect(
 ): NodeViewSelectHandle {
   const state = reactive<NodeViewSelectState>({ ...initial });
 
-  const app = createApp(
-    defineComponent({
-      name: "NodeViewSelectIsland",
-      setup() {
-        return () =>
-          h(ui.Select, {
-            size: "compact",
-            modelValue: state.modelValue,
-            options: state.options,
-            emptyLabel: state.emptyLabel,
-            emptyValue: state.emptyValue,
-            ariaLabel: state.ariaLabel,
-            disabled: state.disabled,
-            class: state.triggerClass,
-            "onUpdate:modelValue": onChange,
-          });
-      },
+  const destroy = mountIsland(container, ui, () =>
+    h(ui.Select, {
+      size: "compact",
+      modelValue: state.modelValue,
+      options: state.options,
+      emptyLabel: state.emptyLabel,
+      emptyValue: state.emptyValue,
+      ariaLabel: state.ariaLabel,
+      disabled: state.disabled,
+      class: state.triggerClass,
+      "onUpdate:modelValue": onChange,
     }),
   );
-
-  app.mount(container);
 
   return {
     update(patch) {
       Object.assign(state, patch);
     },
-    destroy() {
-      app.unmount();
-    },
+    destroy,
   };
 }
 
@@ -87,32 +93,22 @@ export function mountNodeViewTooltipButton(
 ): NodeViewTooltipButtonHandle {
   const state = reactive<NodeViewTooltipButtonState>({ ...initial });
 
-  const app = createApp(
-    defineComponent({
-      name: "NodeViewTooltipButtonIsland",
-      setup() {
-        return () =>
-          h(ui.EditorToolButton, {
-            label: state.label,
-            disabled: state.disabled,
-            class: state.buttonClass,
-            "aria-expanded":
-              state.ariaExpanded === undefined ? undefined : String(state.ariaExpanded),
-            onClick,
-          });
-      },
+  const destroy = mountIsland(container, ui, () =>
+    h(ui.IconButton, {
+      variant: "toolbar",
+      label: state.label,
+      disabled: state.disabled,
+      class: state.buttonClass,
+      "aria-expanded": state.ariaExpanded === undefined ? undefined : String(state.ariaExpanded),
+      onClick,
     }),
   );
-
-  app.mount(container);
 
   return {
     update(patch) {
       Object.assign(state, patch);
     },
-    destroy() {
-      app.unmount();
-    },
+    destroy,
   };
 }
 
@@ -139,53 +135,35 @@ export function mountNodeViewActionStrip(
     items: initialItems,
   });
 
-  const app = createApp(
-    defineComponent({
-      name: "NodeViewActionStripIsland",
-      setup() {
-        const renderStrip = () =>
-          h(
-            "div",
-            { class: "editor-node-actions" },
-            state.items.map((item) =>
-              h(
-                ui.EditorToolButton,
-                {
-                  key: item.key,
-                  label: item.label,
-                  disabled: item.disabled,
-                  tone: item.tone,
-                  class: "editor-chip-btn min-w-[26px] min-h-[26px] px-1.5 py-0.5 [&>svg]:size-3.5",
-                  onClick: item.onClick,
-                },
-                {
-                  default: () =>
-                    h(item.icon, { size: 14, class: "shrink-0", "aria-hidden": "true" }),
-                },
-              ),
-            ),
-          );
-
-        return () =>
-          ui.TooltipProvider
-            ? h(
-                ui.TooltipProvider,
-                { delayDuration: 400, skipDelayDuration: 300 },
-                { default: renderStrip },
-              )
-            : renderStrip();
-      },
-    }),
+  const destroy = mountIsland(container, ui, () =>
+    h(
+      "div",
+      { class: "editor-node-actions" },
+      state.items.map((item) =>
+        h(
+          ui.IconButton,
+          {
+            variant: "toolbar",
+            key: item.key,
+            label: item.label,
+            disabled: item.disabled,
+            tone: item.tone,
+            size: "xs",
+            class: "editor-chip-btn",
+            onClick: item.onClick,
+          },
+          {
+            default: () => h(ui.Icon, { icon: item.icon, size: 14 }),
+          },
+        ),
+      ),
+    ),
   );
-
-  app.mount(container);
 
   return {
     update(items) {
       state.items = items;
     },
-    destroy() {
-      app.unmount();
-    },
+    destroy,
   };
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowUpRight, Menu, Search } from "@lucide/vue";
+import { IconButton } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
 import { msUntilNextMotifDay } from "#shared/lib/motif";
@@ -7,7 +8,6 @@ import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
 import SearchModal from "~/components/public/SearchModal.vue";
-import IconButton from "~/components/ui/IconButton.vue";
 import { useSystemThemeSync } from "~/composables/useSystemThemeSync";
 import { useSiteStore } from "~/stores/site";
 import { OPEN_SEARCH_KEY } from "~/utils/public-frame";
@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 
-const mobileIconBtnClass = "size-11 md:w-11 md:min-h-11 shrink-0 text-metadata";
+const mobileIconBtnClass = "size-touch md:w-touch md:min-h-touch shrink-0 text-metadata";
 </script>
 
 <template>
@@ -125,7 +125,7 @@ const mobileIconBtnClass = "size-11 md:w-11 md:min-h-11 shrink-0 text-metadata";
       <a
         v-if="props.isError"
         href="/"
-        class="inline-flex min-h-11 min-w-0 items-center gap-2 font-serif font-reading-semibold text-[19px] leading-none text-ink no-underline hover:no-underline"
+        class="inline-flex min-h-touch min-w-0 items-center gap-2 font-serif font-reading-semibold text-heading-sm leading-none text-ink no-underline hover:no-underline"
         @click.prevent="clearError({ redirect: '/' })"
       >
         <ArrowLeft
@@ -139,7 +139,7 @@ const mobileIconBtnClass = "size-11 md:w-11 md:min-h-11 shrink-0 text-metadata";
       <div v-else class="flex min-w-0 items-center gap-1.5">
         <NuxtLink
           to="/"
-          class="inline-flex min-h-11 min-w-0 items-center gap-2 font-serif font-reading-semibold text-[19px] leading-none text-ink no-underline transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
+          class="inline-flex min-h-touch min-w-0 items-center gap-2 font-serif font-reading-semibold text-heading-sm leading-none text-ink no-underline transition-opacity duration-fast ease-ink hover:opacity-80 hover:no-underline"
         >
           <ArrowLeft
             v-if="!isListingPage"
@@ -194,7 +194,7 @@ const mobileIconBtnClass = "size-11 md:w-11 md:min-h-11 shrink-0 text-metadata";
 
   <footer
     :class="[
-      'pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-left))] pr-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-right))] transition-[border-color] duration-180 ease-out md:pl-[max(32px,env(safe-area-inset-left))] md:pr-[max(32px,env(safe-area-inset-right))]',
+      'pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-left))] pr-[max(clamp(18px,4.8vw,24px),env(safe-area-inset-right))] transition-[border-color] duration-theme ease-out md:pl-[max(32px,env(safe-area-inset-left))] md:pr-[max(32px,env(safe-area-inset-right))]',
       !props.isError && 'lg:hidden',
     ]"
   >
@@ -203,7 +203,7 @@ const mobileIconBtnClass = "size-11 md:w-11 md:min-h-11 shrink-0 text-metadata";
         class="flex flex-col items-center gap-x-5 gap-y-1.5 text-center @min-[32rem]:flex-row @min-[32rem]:justify-between"
       >
         <a
-          class="inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap font-sans font-ui-regular text-[12px] leading-normal text-metadata no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline sm:min-h-9 sm:text-[12.5px]"
+          class="inline-flex min-h-touch shrink-0 items-center gap-1 whitespace-nowrap font-sans font-ui-regular text-caption leading-normal text-metadata no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline sm:min-h-button sm:text-meta"
           href="https://github.com/ZhuJHua/penria"
           target="_blank"
           rel="noopener noreferrer"
@@ -215,7 +215,7 @@ const mobileIconBtnClass = "size-11 md:w-11 md:min-h-11 shrink-0 text-metadata";
         </a>
         <div
           v-if="site.footerHtml"
-          class="inline-flex min-w-0 max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-center font-sans font-ui-regular text-[11px] leading-[1.65] text-metadata tabular-nums sm:gap-x-3 sm:text-[12.5px] @min-[32rem]:justify-end [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center [&_a]:whitespace-nowrap [&_a]:text-inherit [&_a]:no-underline [&_a]:transition-colors [&_a]:duration-160 [&_a]:ease-ink [&_a:hover]:text-ink [&_a:hover]:underline sm:[&_a]:min-h-8 [&_img]:inline-block [&_img]:max-h-4 [&_img]:w-auto [&_img]:align-[-2px]"
+          class="inline-flex min-w-0 max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-center font-sans font-ui-regular text-micro leading-[1.65] text-metadata tabular-nums sm:gap-x-3 sm:text-meta @min-[32rem]:justify-end [&_a]:inline-flex [&_a]:min-h-10 [&_a]:items-center [&_a]:whitespace-nowrap [&_a]:text-inherit [&_a]:no-underline [&_a]:transition-colors [&_a]:duration-fast [&_a]:ease-ink [&_a:hover]:text-ink [&_a:hover]:underline sm:[&_a]:min-h-8 [&_img]:inline-block [&_img]:max-h-4 [&_img]:w-auto [&_img]:align-[-2px]"
           v-html="site.footerHtml"
         />
       </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft } from "@lucide/vue";
+import { Button, Field, FormGroup, Heading, Icon, Input, PasswordInput } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n/admin";
-import { Button, Field, FormGroup, Icon, Input, PasswordInput } from "~/components/ui";
 import type { SiteFormState } from "../setup-helpers";
 import type { SiteFieldErrors } from "./types";
 
@@ -29,14 +29,10 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
 <template>
   <form class="grid gap-6 content-start min-w-0" novalidate @submit.prevent="emit('submit')">
     <div class="grid gap-1.5">
-      <h1
-        id="setup-stage-title"
-        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
-        tabindex="-1"
-      >
+      <Heading :level="1" size="lg" id="setup-stage-title" tabindex="-1">
         {{ t(props.locale, "setupStepCreateSite") }}
-      </h1>
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      </Heading>
+      <p class="type-meta">
         {{ t(props.locale, "setupSiteDesc") }}
       </p>
     </div>

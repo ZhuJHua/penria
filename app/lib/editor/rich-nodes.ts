@@ -1048,7 +1048,7 @@ function createInteractiveTabs(
             if (renamingIndex === i) {
               const input = document.createElement("input");
               input.type = "text";
-              input.className = "penria-control penria-control-compact editor-tab-rename-input";
+              input.className = "editor-tab-rename-input";
               input.value = labelText;
               input.setAttribute("aria-label", labels.tabsRename);
               let cancelled = false;

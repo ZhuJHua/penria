@@ -1,15 +1,5 @@
 <script setup lang="ts">
 import { Pencil, Plus, RefreshCw, Trash2 } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import type {
-  CategorySummary,
-  CategoryTreeNode,
-  CategoryWithCount,
-  TagSummary,
-  TagWithCount,
-} from "#shared/contracts";
-import { t, tf } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
@@ -20,14 +10,25 @@ import {
   Field,
   FieldError,
   FieldLine,
-  FilterTabs,
+  Heading,
   Icon,
   IconButton,
   Input,
+  SegmentedControl,
   Select,
   type SelectOption,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import type {
+  CategorySummary,
+  CategoryTreeNode,
+  CategoryWithCount,
+  TagSummary,
+  TagWithCount,
+} from "#shared/contracts";
+import { t, tf } from "#shared/i18n/admin";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -410,12 +411,9 @@ async function handleConfirmDeleteTag() {
 <template>
   <section aria-labelledby="taxonomy-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="taxonomy-heading"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="taxonomy-heading">
         {{ t(locale, "adminTaxonomyTitle") }}
-      </h1>
+      </Heading>
       <Button
         v-if="tab === 'categories' && loadState !== 'unauthorized'"
         id="taxonomy-new-category-btn"
@@ -430,8 +428,9 @@ async function handleConfirmDeleteTag() {
     <SessionNotice v-if="loadState === 'unauthorized'" />
 
     <template v-else>
-      <FilterTabs
-        group-id="taxonomy-kind"
+      <SegmentedControl
+        variant="underline"
+        divided
         :label="t(locale, 'adminTaxonomyTitle')"
         v-model="tab"
         :options="tabOptions"
@@ -479,7 +478,7 @@ async function handleConfirmDeleteTag() {
                 required
                 @input="newTagError && (newTagError = null)"
               />
-              <Button class="min-h-[42px]" type="submit" :disabled="busy || !newTagName.trim()">
+              <Button class="min-h-control" type="submit" :disabled="busy || !newTagName.trim()">
                 <Icon :icon="Plus" :size="15" />
                 {{ t(locale, "add") }}
               </Button>
@@ -495,12 +494,12 @@ async function handleConfirmDeleteTag() {
             v-for="(tag, idx) in tags"
             v-else
             :key="tag.id"
-            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
             :data-tag-row="tag.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
               <span class="font-ui-semibold text-ink">{{ tag.name }}</span>
-              <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <span class="type-meta">
                 <span class="font-mono">/{{ tag.slug }}</span> ·
                 {{ tf(locale, "articleCount", { count: tag.postCount ?? 0 }) }}
               </span>

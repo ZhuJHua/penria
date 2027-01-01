@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Archive, ArrowUpRight, BookOpen, Sparkles } from "@lucide/vue";
+import { Button, Heading, IconButton, Tooltip } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import {
   formatIsoDate,
@@ -15,9 +16,6 @@ import CategoryTree from "~/components/public/CategoryTree.vue";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
-import Button from "~/components/ui/Button.vue";
-import IconButton from "~/components/ui/IconButton.vue";
-import Tooltip from "~/components/ui/Tooltip.vue";
 import { useSiteStore } from "~/stores/site";
 
 const COMPACT_TAG_LIMIT = 8;
@@ -156,7 +154,7 @@ const colophonLine = computed(() => {
 });
 
 const modeBtnClass =
-  "relative -mb-px min-h-0 rounded-none border-b-[1.5px] pb-2 text-[12.5px] leading-none hover:not-disabled:no-underline";
+  "relative -mb-px min-h-0 rounded-none border-b-[1.5px] pb-2 text-meta leading-none hover:not-disabled:no-underline";
 </script>
 
 <template>
@@ -172,7 +170,7 @@ const modeBtnClass =
         <div class="flex min-w-0 items-center gap-1.5">
           <NuxtLink
             to="/"
-            class="block min-w-0 font-serif font-reading-semibold text-[24px] leading-none tracking-tight text-ink no-underline [overflow-wrap:anywhere] transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
+            class="block min-w-0 font-serif font-reading-semibold text-heading-md leading-none tracking-tight text-ink no-underline [overflow-wrap:anywhere] transition-opacity duration-fast ease-ink hover:opacity-80 hover:no-underline"
           >
             {{ site.title }}
           </NuxtLink>
@@ -185,13 +183,13 @@ const modeBtnClass =
         </div>
         <div
           v-if="effectiveMotif && !showToc && motifGreeting && !motifGreetingDismissed"
-          class="mt-2.5 flex items-baseline justify-between gap-2 border-l-[1.5px] border-(--motif-primary,var(--hairline)) py-0.5 pl-2.5 font-serif text-[12.5px] leading-relaxed text-secondary"
+          class="mt-2.5 flex items-baseline justify-between gap-2 border-l-[1.5px] border-(--motif-primary,var(--hairline)) py-0.5 pl-2.5 font-serif text-meta leading-relaxed text-secondary"
         >
           <span class="min-w-0 [overflow-wrap:anywhere]">{{ motifGreeting }}</span>
           <IconButton
             :label="t(locale, 'motifDismissGreeting')"
             size="sm"
-            class="min-w-5 min-h-5 md:w-5 md:min-h-5 shrink-0 text-xs leading-none text-metadata opacity-55 hover:opacity-100"
+            class="min-w-5 min-h-5 md:w-5 md:min-h-5 shrink-0 text-caption leading-none text-metadata opacity-55 hover:opacity-100"
             @click="motifGreetingDismissed = true"
           >
             <span aria-hidden="true">×</span>
@@ -233,7 +231,7 @@ const modeBtnClass =
         v-if="showToc"
         ref="tocNavRef"
         data-sidebar-toc-scroll
-        class="-ml-1.5 min-h-[160px] flex-1 overflow-y-auto overscroll-contain pr-1 pl-1.5 font-sans font-ui-regular text-[13.5px] leading-[1.55]"
+        class="-ml-1.5 min-h-[160px] flex-1 overflow-y-auto overscroll-contain pr-1 pl-1.5 font-sans font-ui-regular text-control leading-[1.55]"
         :aria-label="t(locale, 'tocTitle')"
       >
         <slot name="toc" />
@@ -247,7 +245,7 @@ const modeBtnClass =
             :to="item.href"
             :aria-current="item.exact ? 'page' : undefined"
             :class="[
-              'flex min-h-[38px] items-center justify-between rounded-lg px-2.5 py-2 font-sans text-[13.5px] leading-[1.4] no-underline transition-colors duration-160 ease-ink hover:no-underline',
+              'flex min-h-[38px] items-center justify-between rounded-card px-2.5 py-2 font-sans text-control leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
               item.active
                 ? 'bg-inset font-ui-semibold text-ink'
                 : 'font-ui-regular text-secondary hover:text-ink',
@@ -262,32 +260,28 @@ const modeBtnClass =
               />
               <span class="truncate">{{ item.label }}</span>
             </span>
-            <span v-if="item.count" class="text-[11.5px] text-metadata tabular-nums">
+            <span v-if="item.count" class="text-micro text-metadata tabular-nums">
               {{ item.count }}
             </span>
           </NuxtLink>
         </nav>
 
         <section v-if="hasCategories">
-          <h2
-            class="mb-2 font-sans font-ui-medium text-[11.5px] leading-[1.4] tracking-[0.04em] text-metadata"
-          >
+          <Heading :level="2" size="label" class="mb-2">
             {{ t(locale, "navCategories") }}
-          </h2>
+          </Heading>
           <CategoryTree :nodes="sidebar.categoryTree" hide-empty compact />
         </section>
 
         <section v-if="visibleTags.length > 0">
           <div class="mb-2 flex items-baseline justify-between gap-3">
-            <h2
-              class="font-sans font-ui-medium text-[11.5px] leading-[1.4] tracking-[0.04em] text-metadata"
-            >
+            <Heading :level="2" size="label">
               {{ t(locale, "popularTagsHeading") }}
-            </h2>
+            </Heading>
             <Button
               v-if="hasMoreTags"
               variant="quiet"
-              class="min-h-0 flex-none font-ui-regular text-[11.5px] leading-[1.4] text-metadata hover:not-disabled:no-underline"
+              class="min-h-0 flex-none font-ui-regular text-micro leading-[1.4] text-metadata hover:not-disabled:no-underline"
               @click="tagsExpanded = !tagsExpanded"
             >
               {{
@@ -304,7 +298,7 @@ const modeBtnClass =
               :aria-current="
                 normalizedPath === `/tags/${encodeURIComponent(tag.slug)}` ? 'page' : undefined
               "
-              class="font-sans font-ui-regular text-[12.5px] leading-[1.75] text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4"
+              class="font-sans font-ui-regular text-meta leading-[1.75] text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4"
               :to="`/tags/${encodeURIComponent(tag.slug)}`"
             >
               #{{ tag.name }}
@@ -316,7 +310,7 @@ const modeBtnClass =
       <section class="grid shrink-0 gap-3.5 border-t border-hairline pt-4">
         <template v-if="!showToc">
           <div
-            class="font-sans font-ui-regular text-[12px] leading-[1.6] text-metadata tabular-nums"
+            class="font-sans font-ui-regular text-caption leading-[1.6] text-metadata tabular-nums"
           >
             <div>
               {{
@@ -334,7 +328,7 @@ const modeBtnClass =
                   : undefined
               "
             >
-              <div class="mt-0.5 w-fit text-[11.5px] text-metadata">
+              <div class="mt-0.5 w-fit text-micro text-metadata">
                 {{ colophonLine }}
               </div>
             </Tooltip>
@@ -342,7 +336,7 @@ const modeBtnClass =
 
           <nav
             v-if="navigation.pages.length > 0"
-            class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-sans text-[12.5px] leading-[1.6]"
+            class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-sans text-meta leading-[1.6]"
             :aria-label="t(locale, 'navPages')"
           >
             <template v-for="(pg, index) in navigation.pages" :key="pg.slug">
@@ -351,7 +345,7 @@ const modeBtnClass =
                 :to="`/${pg.slug}`"
                 :aria-current="normalizedPath === `/${pg.slug}` ? 'page' : undefined"
                 :class="[
-                  'no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline',
+                  'no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline',
                   normalizedPath === `/${pg.slug}`
                     ? 'font-ui-semibold text-ink'
                     : 'font-ui-regular text-secondary',
@@ -371,10 +365,10 @@ const modeBtnClass =
         />
 
         <div
-          class="grid gap-1 pt-0.5 font-sans font-ui-regular text-[11.5px] leading-[1.55] text-metadata tabular-nums"
+          class="grid gap-1 pt-0.5 font-sans font-ui-regular text-micro leading-[1.55] text-metadata tabular-nums"
         >
           <a
-            class="inline-flex w-fit items-center gap-1 whitespace-nowrap text-metadata no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+            class="inline-flex w-fit items-center gap-1 whitespace-nowrap text-metadata no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline"
             href="https://github.com/ZhuJHua/penria"
             target="_blank"
             rel="noopener noreferrer"
@@ -386,7 +380,7 @@ const modeBtnClass =
           </a>
           <div
             v-if="site.footerHtml"
-            class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 [&_a]:whitespace-nowrap [&_a]:text-inherit [&_a]:no-underline [&_a]:transition-colors [&_a]:duration-160 [&_a]:ease-ink [&_a:hover]:text-ink [&_a:hover]:underline [&_img]:inline-block [&_img]:max-h-3.5 [&_img]:w-auto [&_img]:align-[-2px]"
+            class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 [&_a]:whitespace-nowrap [&_a]:text-inherit [&_a]:no-underline [&_a]:transition-colors [&_a]:duration-fast [&_a]:ease-ink [&_a:hover]:text-ink [&_a:hover]:underline [&_img]:inline-block [&_img]:max-h-3.5 [&_img]:w-auto [&_img]:align-[-2px]"
             v-html="site.footerHtml"
           />
         </div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import "~/assets/css/editor.css";
 
+import { type ControlHandle, Textarea } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, toRaw, watch } from "vue";
@@ -15,7 +16,6 @@ import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
-import { type ControlHandle, Textarea } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { copyToClipboard } from "~/utils/format";
@@ -380,7 +380,7 @@ function handleConfirmLeave() {
         "
       />
 
-      <p :class="[EDITOR_UI.meta, 'mb-3 min-h-[1.65em]']">
+      <p class="type-meta mb-3 min-h-[1.65em]">
         <template v-if="stats.wordCount > 0">
           {{
             `${stats.wordCount} · ${tf(locale, "readingMinutes", { minutes: stats.readingTimeMinutes })}`
@@ -412,7 +412,7 @@ function handleConfirmLeave() {
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
           <template #fallback>
-            <p :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+            <p class="type-meta">{{ t(locale, "loading") }}</p>
           </template>
         </ClientOnly>
       </div>

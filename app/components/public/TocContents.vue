@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useInkIndicator } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
 import type { TocItem } from "#shared/schema";
-import { useInkIndicator } from "~/composables/useInkIndicator";
 
 const props = defineProps<{
   items: readonly TocItem[];
@@ -35,9 +35,9 @@ useInkIndicator(groupRef, () => props.activeId, "rail");
           :aria-current="activeId === item.id ? 'location' : undefined"
           :class="[
             inline
-              ? 'flex items-center py-[5px] [@media(pointer:coarse)]:min-h-11'
-              : 'inline-flex items-center [@media(pointer:coarse)]:min-h-11',
-            'text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current]:font-ui-medium aria-[current]:text-ink',
+              ? 'flex items-center py-[5px] pointer-coarse:min-h-touch'
+              : 'inline-flex items-center pointer-coarse:min-h-touch',
+            'text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink hover:no-underline aria-[current]:font-ui-medium aria-[current]:text-ink',
           ]"
         >
           {{ item.text || t(locale, "tocUntitledSection") }}

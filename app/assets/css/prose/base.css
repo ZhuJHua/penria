@@ -114,8 +114,8 @@
     text-decoration: none;
     opacity: 0;
     transition:
-      opacity var(--ink-fast) var(--ink-ease),
-      color var(--ink-fast) var(--ink-ease);
+      opacity var(--transition-duration-fast) var(--ease-ink),
+      color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .penria-prose .heading-anchor:is(:hover, :focus-visible) {
@@ -148,7 +148,7 @@
     text-decoration-color: var(--hairline);
     text-underline-offset: 4px;
     text-decoration-thickness: 1px;
-    transition: text-decoration-color var(--ink-fast) var(--ink-ease);
+    transition: text-decoration-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   @media (hover: hover) {
@@ -223,8 +223,8 @@
     background-color: var(--paper);
     cursor: pointer;
     transition:
-      background-color var(--ink-fast) var(--ink-ease),
-      border-color var(--ink-fast) var(--ink-ease);
+      background-color var(--transition-duration-fast) var(--ease-ink),
+      border-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .penria-prose
@@ -238,7 +238,7 @@
     border-bottom: 1.75px solid var(--paper);
     transform: translateY(-0.08em) rotate(45deg);
     opacity: 0;
-    transition: opacity var(--ink-fast) var(--ink-ease);
+    transition: opacity var(--transition-duration-fast) var(--ease-ink);
   }
 
   .penria-prose

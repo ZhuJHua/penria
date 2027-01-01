@@ -1,0 +1,9 @@
+/* Import after "tailwindcss" in the host stylesheet. */
+@import "./tokens.css";
+@import "./theme.css";
+@import "./utilities.css";
+@import "./base.css";
+@import "./indicator.css";
+@import "./motion.css";
+
+@source "../";

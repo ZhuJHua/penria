@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
-import { computed, ref, watch } from "vue";
-import { t } from "#shared/i18n/admin";
-import type { SiteSettings, UpdateSiteSettingsInput } from "#shared/schema";
 import {
   Button,
+  type DateControlHandle,
   DatePicker,
   FeedbackNote,
   Field,
+  Heading,
   Input,
   Select,
   type SelectOption,
   Switch,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, ref, watch } from "vue";
+import { t } from "#shared/i18n/admin";
+import type { SiteSettings, UpdateSiteSettingsInput } from "#shared/schema";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -56,7 +58,7 @@ const saving = ref(false);
 const error = ref("");
 const faviconError = ref("");
 const analyticsUrlError = ref("");
-const dateResetKey = ref(0);
+const startedAtRef = ref<DateControlHandle | null>(null);
 
 const localeOptions = computed<SelectOption<SiteSettings["defaultLocale"]>[]>(() => [
   { value: "zh-CN", label: t(locale.value, "localeZh") },
@@ -87,7 +89,7 @@ function applyDraftFrom(source: SiteSettings) {
   description.value = source.description;
   author.value = source.author;
   startedAt.value = source.startedAt;
-  dateResetKey.value += 1;
+  startedAtRef.value?.reset();
   defaultLocale.value = source.defaultLocale;
   defaultTheme.value = source.defaultTheme;
   codeTheme.value = source.codeTheme;
@@ -239,16 +241,13 @@ const lockedHint = computed(() =>
 <template>
   <section
     id="site-profile"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-theme ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-profile-heading"
   >
-    <h2
-      id="settings-profile-heading"
-      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
-    >
+    <Heading :level="2" id="settings-profile-heading" class="mb-3">
       {{ t(locale, "settingsGroupProfile") }}
-    </h2>
+    </Heading>
 
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSubmit">
       <FeedbackNote v-if="props.locked" tone="warning">
@@ -300,7 +299,7 @@ const lockedHint = computed(() =>
             html-for="settings-started-at"
             :hint="t(locale, 'settingsStartedAtHint')"
           >
-            <DatePicker :key="dateResetKey" id="settings-started-at" v-model="startedAt" />
+            <DatePicker ref="startedAtRef" id="settings-started-at" v-model="startedAt" />
           </Field>
 
           <Field
@@ -438,7 +437,7 @@ const lockedHint = computed(() =>
         <div
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"
         >
-          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <span class="type-meta">
             {{ t(locale, dirty ? "settingsSectionDirty" : "settingsSectionSaved") }}
           </span>
           <div class="flex flex-wrap items-center gap-2 min-w-0">

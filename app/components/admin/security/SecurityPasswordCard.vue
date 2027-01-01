@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { Button, Checkline, Dialog, Field, Heading, PasswordInput } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { ref } from "vue";
 import { t } from "#shared/i18n/admin";
-import { Button, Checkline, Dialog, Field, PasswordInput } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -75,13 +75,11 @@ async function handleChangePassword() {
 
 <template>
   <div class="py-3.5 border-b border-hairline">
-    <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+    <Heading :level="3" size="xs" class="mb-1.5">
       {{ t(locale, "securityPasswordTitle") }}
-    </h3>
+    </Heading>
     <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
-      <span
-        class="min-w-0 [overflow-wrap:anywhere] text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-      >
+      <span class="min-w-0 [overflow-wrap:anywhere] type-meta">
         {{ props.email ?? "—" }}
       </span>
       <Button @click="openPasswordDialog">{{ t(locale, "securityChangePassword") }}</Button>

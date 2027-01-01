@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { Check, ChevronRight, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
-import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import { Check, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "@lucide/vue";
 import {
   ActionMenu,
   type ActionMenuEntry,
   Button,
   ConfirmDialog,
+  type ControlHandle,
+  Disclosure,
   FeedbackNote,
   Field,
-  FilterTabs,
+  Heading,
   Icon,
+  SegmentedControl,
   Stamp,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
+import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -49,7 +52,7 @@ const deleteTarget = ref<{
 } | null>(null);
 const deleteReturnFocus = ref<HTMLElement | null>(null);
 
-const headingRef = ref<HTMLHeadingElement | null>(null);
+const headingRef = ref<ControlHandle<HTMLHeadingElement> | null>(null);
 let mounted = true;
 let reqSeq = 0;
 
@@ -69,7 +72,7 @@ function resolveCommentFocusTarget(focusId: string | null): HTMLElement | null {
       ) ?? document.querySelector<HTMLElement>(`[data-comment-row="${focusId}"]`);
     if (target) return target;
   }
-  return headingRef.value;
+  return headingRef.value?.element ?? null;
 }
 
 async function loadComments() {
@@ -306,21 +309,17 @@ const tabOptions = computed(() => [
 <template>
   <section aria-labelledby="admin-letters-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-letters-heading"
-        ref="headingRef"
-        tabindex="-1"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-letters-heading" ref="headingRef" tabindex="-1">
         {{ t(locale, "adminLettersTitle") }}
-      </h1>
+      </Heading>
     </div>
 
     <SessionNotice v-if="notice === 'standalone'" />
 
     <template v-else>
-      <FilterTabs
-        group-id="moderation-status"
+      <SegmentedControl
+        variant="underline"
+        divided
         :label="t(locale, 'adminLettersFilterLabel')"
         :model-value="status"
         :options="tabOptions"
@@ -352,7 +351,7 @@ const tabOptions = computed(() => [
           v-for="(comment, index) in comments"
           v-else
           :key="comment.id"
-          class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-180 ease-out"
+          class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-theme ease-out"
           :data-comment-row="comment.id"
           tabindex="-1"
         >
@@ -364,11 +363,9 @@ const tabOptions = computed(() => [
             v-html="comment.contentHtml"
           />
 
-          <div
-            class="flex flex-wrap items-center gap-2 min-w-0 mt-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-          >
+          <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2 type-meta">
             <strong class="font-ui-semibold text-ink">{{ comment.authorName }}</strong>
-            <span v-if="comment.isAuthor" class="tracking-[0.08em] text-[11px] text-metadata">
+            <span v-if="comment.isAuthor" class="tracking-[0.08em] text-micro text-metadata">
               {{ t(locale, "letterAuthorBadge") }}
             </span>
             <Stamp
@@ -413,21 +410,15 @@ const tabOptions = computed(() => [
             </span>
           </div>
 
-          <details v-if="!comment.isAuthor" class="group/contact mt-1.5">
-            <summary
-              class="inline-flex items-center gap-1.5 min-h-[30px] cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
-            >
-              <Icon
-                :icon="ChevronRight"
-                :size="14"
-                class="transition-transform duration-160 ease-ink group-open/contact:rotate-90"
-              />
-              <span>{{ t(locale, "adminLetterContactDetails") }}</span>
-            </summary>
-            <p class="mt-1 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <Disclosure
+            v-if="!comment.isAuthor"
+            class="mt-1.5"
+            :label="t(locale, 'adminLetterContactDetails')"
+          >
+            <p class="mt-1 type-meta">
               {{ contactInfo(comment) }}
             </p>
-          </details>
+          </Disclosure>
 
           <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2">
             <Button

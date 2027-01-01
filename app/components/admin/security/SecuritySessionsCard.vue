@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, ref } from "vue";
-import { t } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
   type DialogFeedback,
   FeedbackNote,
+  Heading,
   Icon,
   Stamp,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, ref } from "vue";
+import { t } from "#shared/i18n/admin";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -72,12 +73,12 @@ async function handleRevokeOtherSessions() {
 
 <template>
   <div class="py-3.5 border-b border-hairline">
-    <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+    <Heading :level="3" size="xs" class="mb-1.5">
       {{ t(locale, "securitySessionsTitle") }}
-    </h3>
+    </Heading>
     <p
       v-if="props.state.status === 'loading' && props.state.sessions.length === 0"
-      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+      class="type-meta"
     >
       {{ t(locale, "loading") }}
     </p>
@@ -101,19 +102,19 @@ async function handleRevokeOtherSessions() {
       >
         <div class="min-w-0 [overflow-wrap:anywhere]">
           <div>{{ summarizeUserAgent(item.userAgent, locale) }}</div>
-          <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <div class="type-meta">
             {{ formatLocalDateTime(item.createdAt, locale) }}
           </div>
         </div>
         <Stamp v-if="item.current" tone="success">
           {{ t(locale, "securityCurrentDevice") }}
         </Stamp>
-        <span v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <span v-else class="type-meta">
           {{ t(locale, "securityOtherDevice") }}
         </span>
       </div>
       <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
-        <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <span class="type-meta">
           {{ otherSessionCount === 0 ? t(locale, "securityNoOtherSessions") : "" }}
         </span>
         <Button v-if="otherSessionCount > 0" tone="error" @click="openRevokeSessions">

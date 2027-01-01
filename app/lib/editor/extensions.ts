@@ -237,7 +237,7 @@ function createInteractiveCodeBlock(
                 ariaLabel: getUi().codeLanguageLabel,
                 disabled: !editor.isEditable,
                 triggerClass:
-                  "code-language mono w-auto min-w-[128px] min-h-[28px] py-0.5 text-[12px]",
+                  "code-language mono w-auto min-w-[128px] min-h-[28px] py-0.5 text-caption",
               },
               (nextValue) => {
                 if (!editor.isEditable) return;

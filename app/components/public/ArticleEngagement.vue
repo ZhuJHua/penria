@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Heart } from "@lucide/vue";
+import { Button } from "@penria/ui";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import ArticleComments from "~/components/public/ArticleComments.vue";
-import Button from "~/components/ui/Button.vue";
 import { animateLikePop, animateRollEnter, animateRollLeave } from "~/utils/motion";
 
 const props = defineProps<{
@@ -82,7 +82,7 @@ function handleApprovedComment() {
   >
     <Button
       v-if="targetKind === 'post'"
-      class="aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset [@media(pointer:coarse)]:min-h-11"
+      class="aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset pointer-coarse:min-h-touch"
       :aria-pressed="visitor.liked.value"
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
@@ -97,10 +97,7 @@ function handleApprovedComment() {
         />
       </span>
       {{ visitor.liked.value ? messages.liked : messages.like }}
-      <span
-        class="ink-roll font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-        aria-hidden="true"
-      >
+      <span class="ink-roll type-meta" aria-hidden="true">
         <Transition :css="false" @enter="onRollEnter" @leave="onRollLeave">
           <span :key="likes">{{ likes }}</span>
         </Transition>
@@ -110,18 +107,18 @@ function handleApprovedComment() {
     <span
       v-if="failed"
       role="alert"
-      class="inline-flex items-center gap-1.5 font-sans font-ui-regular text-[13px] leading-[1.65] text-feedback-text tabular-nums"
+      class="inline-flex items-center gap-1.5 font-sans font-ui-regular text-meta leading-[1.65] text-feedback-text tabular-nums"
       data-tone="error"
     >
       {{ messages.errorGeneric }}
     </span>
     <div v-if="visitor.failed.value" role="status" class="flex flex-wrap items-center gap-2">
-      <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
+      <span class="type-meta">
         {{ messages.visitorStatusLoadFailed }}
       </span>
       <Button
         variant="quiet"
-        class="min-h-10 md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
+        class="min-h-10 md:min-h-quiet pointer-coarse:min-h-touch"
         @click="visitor.refresh()"
       >
         {{ messages.visitorReloadStatus }}

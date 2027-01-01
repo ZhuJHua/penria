@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "@lucide/vue";
+import { IconButton, Tooltip } from "@penria/ui";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { ThemePreference } from "#shared/lib/theme";
-import IconButton from "~/components/ui/IconButton.vue";
-import Tooltip from "~/components/ui/Tooltip.vue";
 import { useThemeCycle } from "~/composables/useThemeCycle";
 
 const props = withDefaults(
@@ -61,14 +60,14 @@ const containerClass = computed(() =>
 
 const dockBtnClass = computed(() =>
   isTouch.value
-    ? "size-11 md:w-11 md:min-h-11 text-metadata [&>svg]:size-5"
+    ? "size-touch md:w-touch md:min-h-touch text-metadata [&>svg]:size-5"
     : "size-8 min-w-8 min-h-8 md:w-8 md:min-h-8 text-metadata [&>svg]:size-[15px]",
 );
 
 const dockLinkClass = computed(() =>
   isTouch.value
-    ? "inline-flex size-11 items-center justify-center rounded-control text-metadata no-underline transition-[scale,color,background-color] duration-150 ease-ink hover:bg-inset hover:text-ink hover:no-underline motion-safe:active:scale-[0.985]"
-    : "inline-flex size-8 [@media(pointer:coarse)]:min-w-(--touch-target) [@media(pointer:coarse)]:min-h-(--touch-target) items-center justify-center rounded-control text-metadata no-underline transition-[scale,color,background-color] duration-150 ease-ink hover:bg-inset hover:text-ink hover:no-underline motion-safe:active:scale-[0.985]",
+    ? "inline-flex size-touch items-center justify-center rounded-control text-metadata no-underline transition-[scale,color,background-color] duration-fast ease-ink hover:bg-inset hover:text-ink hover:no-underline motion-safe:active:scale-[0.985]"
+    : "inline-flex size-8 pointer-coarse:min-w-touch pointer-coarse:min-h-touch items-center justify-center rounded-control text-metadata no-underline transition-[scale,color,background-color] duration-fast ease-ink hover:bg-inset hover:text-ink hover:no-underline motion-safe:active:scale-[0.985]",
 );
 </script>
 

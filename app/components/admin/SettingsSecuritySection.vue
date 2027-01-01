@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { onMounted, ref } from "vue";
 import { t } from "#shared/i18n/admin";
@@ -79,16 +80,13 @@ onMounted(() => {
 <template>
   <section
     id="account-security"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-theme ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-security-heading"
   >
-    <h2
-      id="settings-security-heading"
-      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
-    >
+    <Heading :level="2" id="settings-security-heading" class="mb-3">
       {{ t(locale, "settingsGroupSecurity") }}
-    </h2>
+    </Heading>
 
     <SecurityPasswordCard
       :email="sessionState.data?.user.email"

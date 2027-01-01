@@ -3,7 +3,7 @@
     text-decoration: underline;
     text-decoration-color: var(--hairline);
     text-underline-offset: 3px;
-    transition: text-decoration-color var(--ink-fast) var(--ink-ease);
+    transition: text-decoration-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   @media (hover: hover) {

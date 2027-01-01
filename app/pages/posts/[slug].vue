@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Heading, PagerLabel } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicPostResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t, tf } from "#shared/i18n";
@@ -9,7 +10,6 @@ import PostMetadata from "~/components/public/PostMetadata.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import UnlockCard from "~/components/public/UnlockCard.vue";
-import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { playContentEntrance } from "~/utils/content-entrance";
 import { beginPageTransition, endPageTransition } from "~/utils/page-transition";
@@ -159,14 +159,11 @@ async function handleUnlocked() {
   >
     <template #before-toc>
       <KatexStyles v-if="readable.hasMath" />
-      <div
-        v-if="readable.preview"
-        class="mb-3 flex flex-wrap items-center gap-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-      >
+      <div v-if="readable.preview" class="mb-3 flex flex-wrap items-center gap-2 type-meta">
         {{ t(locale, readable.preview === "draft" ? "draftPreview" : "adminStatusPublished") }}
         <NuxtLink
           external
-          class="inline-flex min-h-[34px] items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline"
+          class="inline-flex min-h-quiet items-center justify-center gap-1.5 font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:underline"
           :to="`/admin/posts/${encodeURIComponent(readable.post.id)}`"
         >
           {{ t(locale, "backToEditor") }}
@@ -174,17 +171,9 @@ async function handleUnlocked() {
       </div>
       <header class="mb-6 md:mb-8">
         <Breadcrumbs v-if="readable.trail.length > 0" :locale="locale" :items="readable.trail" />
-        <h1
-          :lang="detectTextLang(articleTitle, locale)"
-          :class="[
-            'mb-3 w-fit font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
-            detectTextLang(articleTitle, locale) === 'en'
-              ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
-              : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-          ]"
-        >
+        <Heading :level="1" :lang="detectTextLang(articleTitle, locale)" class="mb-3 w-fit">
           {{ articleTitle }}
-        </h1>
+        </Heading>
         <PostMetadata
           :linkable-tag-ids="readable.linkableTagIds"
           :post="readable.post"
@@ -192,7 +181,7 @@ async function handleUnlocked() {
         />
         <div
           v-if="readable.comments !== null"
-          class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [&>span]:inline-flex [&>span]:items-center [&>span]:whitespace-nowrap"
+          class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 type-meta [&>span]:inline-flex [&>span]:items-center [&>span]:whitespace-nowrap"
         >
           <span>{{ tf(locale, "viewsCount", { count: readable.post.viewCount ?? 0 }) }}</span>
           <span data-like-count>{{ tf(locale, "likesCount", { count: likeCount }) }}</span>
@@ -215,7 +204,7 @@ async function handleUnlocked() {
       <MotifFleuron v-if="effectiveMotif" :motif="effectiveMotif" />
       <nav
         v-if="readable.post.neighbors.prev || readable.post.neighbors.next"
-        class="mt-8 grid grid-cols-1 gap-3 border-y border-hairline py-4 font-serif font-reading-regular text-[16px] leading-normal [overflow-wrap:anywhere] transition-[border-color] duration-180 ease-out sm:grid-cols-2 sm:gap-5"
+        class="mt-8 grid grid-cols-1 gap-3 border-y border-hairline py-4 font-serif font-reading-regular text-body leading-normal [overflow-wrap:anywhere] transition-[border-color] duration-theme ease-out sm:grid-cols-2 sm:gap-5"
         :aria-label="t(locale, 'adjacentNav')"
       >
         <div :class="!readable.post.neighbors.prev && 'hidden sm:block'">
@@ -224,9 +213,7 @@ async function handleUnlocked() {
             class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.prev.slug)}`"
           >
-            <span
-              class="mb-[3px] block font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-            >
+            <span class="mb-[3px] block type-meta">
               <PagerLabel direction="prev">{{ t(locale, "adjacentPrev") }}</PagerLabel>
             </span>
             <span class="ink-link">{{
@@ -248,9 +235,7 @@ async function handleUnlocked() {
             class="block py-1 no-underline [overflow-wrap:anywhere] hover:no-underline sm:py-0"
             :to="`/posts/${encodeURIComponent(readable.post.neighbors.next.slug)}`"
           >
-            <span
-              class="mb-[3px] block font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-            >
+            <span class="mb-[3px] block type-meta">
               <PagerLabel direction="next">{{ t(locale, "adjacentNext") }}</PagerLabel>
             </span>
             <span class="ink-link">{{

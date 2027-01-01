@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Button } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
-import Button from "~/components/ui/Button.vue";
 
 defineProps<{ locale: Locale }>();
 defineEmits<{ retry: [] }>();

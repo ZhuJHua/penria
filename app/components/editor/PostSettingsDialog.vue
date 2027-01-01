@@ -1,9 +1,5 @@
 <script setup lang="ts">
 import { Image as ImageIcon, Plus, RefreshCw } from "@lucide/vue";
-import { computed, nextTick, ref, watch } from "vue";
-import type { AdminMediaItem, CategoryTreeNode, MediaSummary, TagSummary } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n/admin";
-import type { PostVisibility } from "#shared/schema";
 import {
   Button,
   Checkline,
@@ -20,7 +16,11 @@ import {
   type SelectOption,
   Switch,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { computed, nextTick, ref, watch } from "vue";
+import type { AdminMediaItem, CategoryTreeNode, MediaSummary, TagSummary } from "#shared/contracts";
+import { type Locale, t } from "#shared/i18n/admin";
+import type { PostVisibility } from "#shared/schema";
 import { adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_IMAGE_MIME,
@@ -29,7 +29,6 @@ import {
   IMAGE_ACCEPT,
   prefersReducedMotion,
 } from "~/utils/format";
-import { EDITOR_UI } from "./editor-helpers";
 
 export interface PostSettingsValues {
   visibility: PostVisibility;
@@ -322,7 +321,7 @@ defineExpose({ focusSlug });
       <!-- Protection section rendered at top when confirming a conflict -->
       <fieldset v-if="confirmProtection" class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
         <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-[20px] leading-[1.4] text-ink"
+          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
         >
           {{ t(locale, "visibility") }}
         </legend>
@@ -373,7 +372,7 @@ defineExpose({ focusSlug });
             }}
           </FeedbackNote>
         </fieldset>
-        <p :class="EDITOR_UI.meta">{{ t(locale, "accessHint") }}</p>
+        <p class="type-meta">{{ t(locale, "accessHint") }}</p>
         <Button variant="primary" :disabled="Boolean(password)" @click="emit('confirmProtection')">
           {{ t(locale, "confirmProtection") }}
         </Button>
@@ -381,7 +380,7 @@ defineExpose({ focusSlug });
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
         <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-[20px] leading-[1.4] text-ink"
+          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
         >
           {{ t(locale, "editorMetaGroupTaxonomy") }}
         </legend>
@@ -399,7 +398,7 @@ defineExpose({ focusSlug });
 
         <fieldset class="px-3 py-2.5 border border-hairline m-0 min-w-0">
           <legend
-            class="inline-flex items-center gap-1.5 text-[14px] text-secondary font-ui-medium px-1"
+            class="inline-flex items-center gap-1.5 text-control text-secondary font-ui-medium px-1"
           >
             {{ t(locale, "editorMetaTags") }}
           </legend>
@@ -443,7 +442,7 @@ defineExpose({ focusSlug });
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
         <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-[20px] leading-[1.4] text-ink"
+          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
         >
           {{ t(locale, "editorMetaGroupAppearance") }}
         </legend>
@@ -531,7 +530,7 @@ defineExpose({ focusSlug });
               class="block w-auto max-w-full max-h-[140px] object-contain my-1.5"
             >
             <div class="flex flex-wrap items-center gap-2 min-w-0">
-              <span :class="[EDITOR_UI.meta, 'min-w-0 [overflow-wrap:anywhere]']">
+              <span class="type-meta min-w-0 [overflow-wrap:anywhere]">
                 {{ values.cover.originalName }}
               </span>
               <Button variant="quiet" @click="emit('change', { cover: null })">
@@ -549,7 +548,7 @@ defineExpose({ focusSlug });
       <!-- Protection section in default position when not confirming a conflict -->
       <fieldset v-if="!confirmProtection" class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
         <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-[20px] leading-[1.4] text-ink"
+          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
         >
           {{ t(locale, "visibility") }}
         </legend>
@@ -597,12 +596,12 @@ defineExpose({ focusSlug });
             }}
           </FeedbackNote>
         </fieldset>
-        <p :class="EDITOR_UI.meta">{{ t(locale, "accessHint") }}</p>
+        <p class="type-meta">{{ t(locale, "accessHint") }}</p>
       </fieldset>
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
         <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-[20px] leading-[1.4] text-ink"
+          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
         >
           {{ t(locale, "editorMetaGroupDiscussion") }}
         </legend>
@@ -625,7 +624,7 @@ defineExpose({ focusSlug });
       <div
         class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"
       >
-        <span :class="EDITOR_UI.meta">{{ t(locale, "editorMetaAutoSavedHint") }}</span>
+        <span class="type-meta">{{ t(locale, "editorMetaAutoSavedHint") }}</span>
         <div
           v-if="unappliedPasswordPrompt && password.trim()"
           ref="passwordPromptRef"

@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { Icon, IconButton, Select, UiProvider } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/vue-3";
-import { onBeforeUnmount, watch } from "vue";
+import { type FunctionalComponent, h, onBeforeUnmount, watch } from "vue";
 import { EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
 import type { TiptapDoc } from "#shared/schema";
-import { EditorToolButton, Select, TooltipProvider } from "~/components/ui";
 import {
   createPenriaEditorExtensions,
   type EditorUiStrings,
@@ -12,6 +12,8 @@ import {
   type RichNodeLabels,
 } from "~/lib/editor/extensions";
 import { DEFAULT_RICH_NODE_LABELS } from "~/lib/editor/rich-nodes";
+import { useSiteStore } from "~/stores/site";
+import { uiLabels } from "~/utils/ui-labels";
 
 const props = withDefaults(
   defineProps<{
@@ -92,10 +94,14 @@ const initialContent: TiptapDoc = props.content
   ? normalizePenriaDoc(props.content)
   : structuredClone(EMPTY_PENRIA_DOC);
 
+const site = useSiteStore();
+const NodeViewProvider: FunctionalComponent = (_, { slots }) =>
+  h(UiProvider, { locale: site.locale, labels: uiLabels(site.locale) }, slots);
+
 const extensions = createPenriaEditorExtensions({
   getUi: () => currentUi,
   subscribeUi,
-  uiComponents: { Select, EditorToolButton, TooltipProvider },
+  uiComponents: { Provider: NodeViewProvider, Select, Icon, IconButton },
   onPickMediaAsset: (kind, onSelect) => {
     props.onPickMediaAsset?.(kind, onSelect);
   },

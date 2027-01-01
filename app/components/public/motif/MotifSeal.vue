@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { Button, Tooltip } from "@penria/ui";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { MotifId } from "#shared/lib/motif";
-import Button from "~/components/ui/Button.vue";
-import Tooltip from "~/components/ui/Tooltip.vue";
 import { useSiteStore } from "~/stores/site";
 import { emitMotifBurst } from "./burst";
 import { MOTIF_SEAL_SVGS } from "./icons";

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { Play, RotateCcw } from "@lucide/vue";
+import { Button, Heading, Icon, Stamp, springTo } from "@penria/ui";
 import { computed, ref } from "vue";
 import type { Locale } from "#shared/i18n";
 import type { ResolvedTheme } from "#shared/lib/theme";
-import { Button, Icon, Stamp } from "~/components/ui";
-import { springTo } from "~/utils/motion";
 import { INK_SCALE_CURATION_NOTE, INK_WASH_SCALES, pickCopy } from "./gallery-copy";
 
 const props = defineProps<{
@@ -53,8 +52,8 @@ const geometryCards = computed(() => [
     height: "36px / 42px",
     title: isZh.value ? "控件切角 · Control" : "Control Corner",
     note: isZh.value
-      ? "按钮 36px (--button-height)、输入框 42px (--control-height)、触屏自动扩展至 44px"
-      : "Buttons 36px (--button-height), inputs 42px (--control-height), coarse touch 44px",
+      ? "按钮 36px (--spacing-button)、输入框 42px (--spacing-control)、触屏自动扩展至 44px"
+      : "Buttons 36px (--spacing-button), inputs 42px (--spacing-control), coarse touch 44px",
   },
   {
     token: "--radius-panel",
@@ -95,14 +94,14 @@ function toggleMotionStage() {
     <header class="grid gap-2 max-w-[68ch]">
       <div class="flex items-center gap-2">
         <Stamp density="compact" nowrap>01</Stamp>
-        <span class="font-mono text-[12px] text-metadata uppercase tracking-[0.08em]">
+        <span class="font-mono text-caption text-metadata uppercase tracking-[0.08em]">
           Foundations · Tokens
         </span>
       </div>
-      <h2 class="font-serif text-[26px] leading-[1.35] font-reading-semibold text-ink">
+      <Heading :level="2">
         {{ isZh ? "纸墨基石与色阶体系" : "Paper & Ink Foundations" }}
-      </h2>
-      <p class="text-[14px] leading-[1.65] text-secondary">
+      </Heading>
+      <p class="text-control leading-[1.65] text-secondary">
         {{
           isZh
             ? "以暖白宣纸 (#faf9f6) 与深炭夜墨 (#161614) 为基底，从 Radix 12 阶色尺中精选 6 个功能墨阶（Sand 取 3, 6, 9, 10, 11, 12；语义色取 3, 6, 7, 9, 11, 12），配合 ≥ 3:1 无障碍控件边界、印刷级微切角与三声部排版。"
@@ -113,9 +112,9 @@ function toggleMotionStage() {
 
     <!-- Paper & Ink Surfaces -->
     <div class="grid gap-3">
-      <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
+      <Heading :level="3">
         {{ isZh ? "纸面与主墨色 (Surfaces & Primary Ink)" : "Paper Surfaces & Primary Ink" }}
-      </h3>
+      </Heading>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div
           v-for="item in surfaces"
@@ -123,11 +122,11 @@ function toggleMotionStage() {
           class="grid gap-3 p-3.5 border border-hairline rounded-card"
           :style="{ backgroundColor: item.bgVar, color: item.fgVar }"
         >
-          <div class="flex items-center justify-between gap-2 font-mono text-[12px] tabular-nums">
+          <div class="flex items-center justify-between gap-2 font-mono text-caption tabular-nums">
             <span>{{ item.token }}</span>
             <span class="opacity-80">{{ item.hex }}</span>
           </div>
-          <p class="text-[13px] font-ui-medium">{{ item.label }}</p>
+          <p class="text-meta font-ui-medium">{{ item.label }}</p>
         </div>
       </div>
     </div>
@@ -136,18 +135,18 @@ function toggleMotionStage() {
     <div class="grid gap-4">
       <div class="grid gap-1">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
+          <Heading :level="3">
             {{
               isZh
                 ? "五组精选语义墨阶 · 6 功能阶源自 Radix 12 阶 (Sand / Blue / Jade / Amber / Red)"
                 : "Five Curated Ink Wash Scales · 6 Functional Steps from Radix 12-Step"
             }}
-          </h3>
-          <span class="font-mono text-[12px] text-metadata tabular-nums">
+          </Heading>
+          <span class="font-mono text-caption text-metadata tabular-nums">
             {{ isDark ? 'data-theme="dark"' : 'data-theme="light"' }}
           </span>
         </div>
-        <p class="text-[13px] text-secondary">
+        <p class="text-meta text-secondary">
           {{ pickCopy(props.locale, INK_SCALE_CURATION_NOTE) }}
         </p>
       </div>
@@ -160,14 +159,14 @@ function toggleMotionStage() {
         >
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div class="flex flex-wrap items-baseline gap-2">
-              <span class="font-sans text-[14px] font-ui-semibold text-ink">
+              <span class="font-sans text-control font-ui-semibold text-ink">
                 {{ pickCopy(props.locale, scale.name) }}
               </span>
-              <span class="font-mono text-[11px] text-metadata tabular-nums">
+              <span class="font-mono text-micro text-metadata tabular-nums">
                 ({{ scale.curatedSteps }})
               </span>
             </div>
-            <span class="text-[13px] text-metadata">
+            <span class="text-meta text-metadata">
               {{ pickCopy(props.locale, scale.meaning) }}
             </span>
           </div>
@@ -182,12 +181,12 @@ function toggleMotionStage() {
                 :style="{ backgroundColor: `var(${step.token})` }"
               />
               <div
-                class="flex items-center justify-between gap-1 font-mono text-[11px] tabular-nums"
+                class="flex items-center justify-between gap-1 font-mono text-micro tabular-nums"
               >
                 <span class="text-ink font-ui-medium">{{ step.token }}</span>
                 <span class="text-metadata">{{ isDark ? step.darkHex : step.lightHex }}</span>
               </div>
-              <span class="text-[12px] leading-[1.4] text-secondary">
+              <span class="text-caption leading-[1.4] text-secondary">
                 {{ pickCopy(props.locale, step.role) }}
               </span>
             </div>
@@ -199,14 +198,14 @@ function toggleMotionStage() {
     <!-- Edge Contrast vs Hairline + Print Geometry -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="grid gap-3 content-start p-4 border border-hairline rounded-card">
-        <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
+        <Heading :level="3">
           {{
             isZh
               ? "边界对比纪律：--control-edge vs --hairline"
               : "Edge Contrast: --control-edge (≥ 3:1 AA) vs --hairline"
           }}
-        </h3>
-        <p class="text-[13px] leading-[1.6] text-secondary">
+        </Heading>
+        <p class="text-meta leading-[1.6] text-secondary">
           {{
             isZh
               ? "所有交互表单控件均采用 --control-edge (var(--sand9)) 保证与纸面对比度 ≥ 3:1 (WCAG AA 1.4.11)，而版面分隔采用退后的 --hairline (var(--sand6))。"
@@ -216,15 +215,15 @@ function toggleMotionStage() {
         <div class="grid sm:grid-cols-2 gap-3 pt-1">
           <div class="grid gap-1.5 p-3 border border-(--control-edge) rounded-control bg-paper">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[12px] text-ink font-ui-semibold">--control-edge</span>
+              <span class="font-mono text-caption text-ink font-ui-semibold">--control-edge</span>
               <Stamp tone="success" density="compact" nowrap>≥ 3:1 AA</Stamp>
             </div>
-            <span class="font-mono text-[11px] text-metadata tabular-nums">
+            <span class="font-mono text-micro text-metadata tabular-nums">
               {{
                 isDark ? "var(--sand9) · #6f6d66 on #161614" : "var(--sand9) · #8d8d86 on #faf9f6"
               }}
             </span>
-            <span class="text-[12px] text-secondary">
+            <span class="text-caption text-secondary">
               {{
                 isZh
                   ? "用于输入框、选择器、开关与复选框边界"
@@ -234,15 +233,15 @@ function toggleMotionStage() {
           </div>
           <div class="grid gap-1.5 p-3 border border-hairline rounded-control bg-paper">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[12px] text-ink font-ui-semibold">--hairline</span>
+              <span class="font-mono text-caption text-ink font-ui-semibold">--hairline</span>
               <Stamp density="compact" nowrap>Structural</Stamp>
             </div>
-            <span class="font-mono text-[11px] text-metadata tabular-nums">
+            <span class="font-mono text-micro text-metadata tabular-nums">
               {{
                 isDark ? "var(--sand6) · #3b3a37 on #161614" : "var(--sand6) · #dad9d6 on #faf9f6"
               }}
             </span>
-            <span class="text-[12px] text-secondary">
+            <span class="text-caption text-secondary">
               {{
                 isZh
                   ? "用于章节标尺、卡片外框与安静分隔线"
@@ -254,9 +253,9 @@ function toggleMotionStage() {
       </div>
 
       <div class="grid gap-3 content-start p-4 border border-hairline rounded-card">
-        <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
+        <Heading :level="3">
           {{ isZh ? "印刷几何切角 (2px / 3px / 4px)" : "Print Geometry (2px / 3px / 4px)" }}
-        </h3>
+        </Heading>
         <div class="grid sm:grid-cols-3 gap-2.5">
           <div
             v-for="geo in geometryCards"
@@ -264,12 +263,14 @@ function toggleMotionStage() {
             class="grid gap-1.5 p-3 border border-(--control-edge) bg-inset/50"
             :style="{ borderRadius: `var(${geo.token})` }"
           >
-            <div class="flex items-center justify-between gap-1 font-mono text-[12px] tabular-nums">
+            <div
+              class="flex items-center justify-between gap-1 font-mono text-caption tabular-nums"
+            >
               <span class="font-ui-semibold text-ink">{{ geo.radius }}</span>
               <span class="text-metadata">{{ geo.token }}</span>
             </div>
-            <span class="text-[13px] font-ui-medium text-ink">{{ geo.title }}</span>
-            <span class="text-[12px] leading-[1.5] text-metadata">{{ geo.note }}</span>
+            <span class="text-meta font-ui-medium text-ink">{{ geo.title }}</span>
+            <span class="text-caption leading-[1.5] text-metadata">{{ geo.note }}</span>
           </div>
         </div>
       </div>
@@ -278,13 +279,13 @@ function toggleMotionStage() {
     <!-- Tri-Voice Typography & Damped Spring Motion -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="grid gap-3.5 content-start p-4 border border-hairline rounded-card">
-        <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
+        <Heading :level="3">
           {{ isZh ? "三声部排版体系 (Tri-Voice Typography)" : "Tri-Voice Typography" }}
-        </h3>
+        </Heading>
         <div class="grid gap-3 divide-y divide-hairline">
           <div class="grid gap-1 pb-3">
-            <span class="font-mono text-[11px] text-metadata">01 · --serif (Reading Voice)</span>
-            <p class="font-serif text-[22px] leading-[1.45] font-reading-semibold text-ink">
+            <span class="font-mono text-micro text-metadata">01 · --serif (Reading Voice)</span>
+            <p class="font-serif text-heading-sm leading-[1.45] font-reading-semibold text-ink">
               {{
                 isZh
                   ? "纸上留白与墨迹呼吸：长文阅读的静谧尺度"
@@ -293,10 +294,10 @@ function toggleMotionStage() {
             </p>
           </div>
           <div class="grid gap-1 py-3">
-            <span class="font-mono text-[11px] text-metadata">
+            <span class="font-mono text-micro text-metadata">
               02 · --sans + tabular-nums (Interface &amp; Metadata Voice)
             </span>
-            <p class="font-sans text-[14px] leading-[1.6] text-ink tabular-nums">
+            <p class="font-sans text-control leading-[1.6] text-ink tabular-nums">
               {{
                 isZh
                   ? "2026-12-31 17:45 · 字数 04,820 · 阅读 12 分钟 · 修订 #09 / #12"
@@ -305,8 +306,8 @@ function toggleMotionStage() {
             </p>
           </div>
           <div class="grid gap-1 pt-3">
-            <span class="font-mono text-[11px] text-metadata">03 · --mono (Technical Voice)</span>
-            <p class="font-mono text-[13px] leading-[1.6] text-secondary tabular-nums">
+            <span class="font-mono text-micro text-metadata">03 · --mono (Technical Voice)</span>
+            <p class="font-mono text-meta leading-[1.6] text-secondary tabular-nums">
               penria.control.edge = "var(--sand9)" // sha256: 0d195a0d · 160ms
             </p>
           </div>
@@ -315,11 +316,11 @@ function toggleMotionStage() {
 
       <div class="grid gap-3.5 content-start p-4 border border-hairline rounded-card">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
+          <Heading :level="3">
             {{
               isZh ? "阻尼弹簧与水墨缓动 (Damped Springs)" : "Damped Spring & Ink Motion Presets"
             }}
-          </h3>
+          </Heading>
           <Button variant="default" @click="toggleMotionStage">
             <Icon :icon="motionExpanded ? RotateCcw : Play" :size="14" />
             <span>{{ isZh ? "触发滑行对比" : "Glide Specimen" }}</span>
@@ -329,7 +330,7 @@ function toggleMotionStage() {
         <div class="grid gap-3">
           <div class="grid gap-1">
             <div
-              class="flex items-center justify-between font-mono text-[11px] text-metadata tabular-nums"
+              class="flex items-center justify-between font-mono text-micro text-metadata tabular-nums"
             >
               <span>spring("snappy") · k=480, c=38 (useInkIndicator)</span>
               <span>320ms linear(...)</span>
@@ -344,16 +345,16 @@ function toggleMotionStage() {
 
           <div class="grid gap-1">
             <div
-              class="flex items-center justify-between font-mono text-[11px] text-metadata tabular-nums"
+              class="flex items-center justify-between font-mono text-micro text-metadata tabular-nums"
             >
-              <span>--ink-ease · cubic-bezier(0.22, 1, 0.36, 1)</span>
-              <span>--ink-page (180ms)</span>
+              <span>--ease-ink · cubic-bezier(0.22, 1, 0.36, 1)</span>
+              <span>--transition-duration-page (180ms)</span>
             </div>
             <div
               class="relative h-8 p-1 border border-hairline rounded-control bg-inset overflow-hidden"
             >
               <span
-                class="block h-full w-16 rounded-control bg-secondary transition-[margin-inline-start] duration-180 ease-ink"
+                class="block h-full w-16 rounded-control bg-secondary transition-[margin-inline-start] duration-theme ease-ink"
                 :class="motionExpanded ? 'ms-[calc(100%-4rem)]' : 'ms-0'"
               />
             </div>
@@ -361,16 +362,16 @@ function toggleMotionStage() {
 
           <div class="grid gap-1">
             <div
-              class="flex items-center justify-between font-mono text-[11px] text-metadata tabular-nums"
+              class="flex items-center justify-between font-mono text-micro text-metadata tabular-nums"
             >
-              <span>--ink-exit · cubic-bezier(0.4, 0, 1, 1)</span>
-              <span>--ink-fast (160ms)</span>
+              <span>--ease-ink-exit · cubic-bezier(0.4, 0, 1, 1)</span>
+              <span>--transition-duration-fast (160ms)</span>
             </div>
             <div
               class="relative h-8 p-1 border border-hairline rounded-control bg-inset overflow-hidden"
             >
               <span
-                class="block h-full w-16 rounded-control border border-(--control-edge) bg-paper transition-[margin-inline-start] duration-160 ease-ink-exit"
+                class="block h-full w-16 rounded-control border border-(--control-edge) bg-paper transition-[margin-inline-start] duration-fast ease-ink-exit"
                 :class="motionExpanded ? 'ms-[calc(100%-4rem)]' : 'ms-0'"
               />
             </div>

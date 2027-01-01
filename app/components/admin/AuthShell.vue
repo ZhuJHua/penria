@@ -2,8 +2,9 @@
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t } from "#shared/i18n/admin";
-import { LocaleToggle, ThemeToggle } from "~/components/ui";
-import { useStickyHeaderMetrics } from "~/composables/useInkIndicator";
+import LocaleToggle from "~/components/app/LocaleToggle.vue";
+import ThemeToggle from "~/components/app/ThemeToggle.vue";
+import { useStickyHeaderMetrics } from "~/composables/useStickyHeaderMetrics";
 import { useSiteStore } from "~/stores/site";
 
 const props = withDefaults(
@@ -48,7 +49,7 @@ const year = new Date().getFullYear();
 
   <header
     id="site-header"
-    class="sticky top-0 z-(--z-header) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
+    class="sticky top-0 z-(--z-header) bg-paper supports-[backdrop-filter]:bg-paper/96 supports-[backdrop-filter]:backdrop-blur-[8px] border-b border-hairline pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-theme ease-out"
   >
     <div :class="measureClass">
       <div
@@ -64,14 +65,14 @@ const year = new Date().getFullYear();
         >
           <span
             :class="[
-              'font-serif font-reading-bold leading-[1.08] tracking-[-0.025em] wrap-anywhere text-ink',
-              resolvedCompactHeader ? 'text-[24px]' : 'text-[26px] md:text-[30px]',
+              'font-serif font-reading-bold text-heading-md leading-[1.08] tracking-[-0.025em] wrap-anywhere text-ink',
+              !resolvedCompactHeader && 'md:text-heading-lg',
             ]"
           >
             {{ site.title }}
           </span>
           <span
-            class="font-sans font-ui-regular text-[13px]/[1.5] text-metadata tracking-[0.02em] whitespace-nowrap"
+            class="font-sans font-ui-regular text-meta/[1.5] text-metadata tracking-[0.02em] whitespace-nowrap"
           >
             {{ label }}
           </span>
@@ -82,14 +83,14 @@ const year = new Date().getFullYear();
         >
           <span
             :class="[
-              'font-serif font-reading-bold leading-[1.08] tracking-[-0.025em] wrap-anywhere text-ink',
-              resolvedCompactHeader ? 'text-[24px]' : 'text-[26px] md:text-[30px]',
+              'font-serif font-reading-bold text-heading-md leading-[1.08] tracking-[-0.025em] wrap-anywhere text-ink',
+              !resolvedCompactHeader && 'md:text-heading-lg',
             ]"
           >
             Penria
           </span>
           <span
-            class="font-sans font-ui-regular text-[13px]/[1.5] text-metadata tracking-[0.02em] whitespace-nowrap"
+            class="font-sans font-ui-regular text-meta/[1.5] text-metadata tracking-[0.02em] whitespace-nowrap"
           >
             {{ label }}
           </span>
@@ -100,7 +101,7 @@ const year = new Date().getFullYear();
           <LocaleToggle v-if="!resolvedHideLocaleToggle" />
           <a
             v-if="resolvedShowSiteLink"
-            class="inline-flex items-center justify-center gap-1.5 min-h-[40px] md:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink"
+            class="inline-flex items-center justify-center gap-1.5 min-h-10 md:min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink"
             href="/"
           >
             {{ t(locale, "viewSite") }}
@@ -121,7 +122,7 @@ const year = new Date().getFullYear();
   </main>
 
   <footer
-    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-180 ease-out"
+    class="pt-0 pb-[calc(36px+env(safe-area-inset-bottom))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] transition-colors duration-theme ease-out"
   >
     <div
       :class="[
@@ -129,13 +130,13 @@ const year = new Date().getFullYear();
         measureClass,
       ]"
     >
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <p class="type-meta">
         <span>{{ isSetup ? "Penria" : site.title }}</span> · {{ label }}
         <span aria-hidden="true">/</span> {{ year }}
       </p>
       <a
         v-if="resolvedShowSiteLink"
-        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-[13px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
+        class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-meta/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-fast ease-ink"
         href="/"
       >
         {{ t(locale, "viewSite") }}

@@ -1,3 +1,4 @@
+import type { FeedbackTone } from "@penria/ui";
 import type { Ref } from "vue";
 import type {
   AdminPostDetail,
@@ -5,7 +6,6 @@ import type {
   RestorePostRevisionWarnings,
 } from "#shared/contracts";
 import { type Locale, t, tf } from "#shared/i18n/admin";
-import type { FeedbackTone } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { fromDatetimeLocal, isScheduledTime } from "~/utils/format";
 import { isValidSlug } from "~/utils/validation";

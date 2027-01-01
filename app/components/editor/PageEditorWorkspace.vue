@@ -2,6 +2,20 @@
 import "~/assets/css/editor.css";
 
 import { ArrowLeft, Eye, FileCode2, ImagePlus, SlidersHorizontal } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  type ControlHandle,
+  Dialog,
+  FeedbackNote,
+  type FeedbackTone,
+  Field,
+  Input,
+  NumberInput,
+  Stamp,
+  Switch,
+  Textarea,
+} from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
 import {
@@ -25,23 +39,10 @@ import {
   type TiptapDoc,
 } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
-import {
-  Button,
-  ConfirmDialog,
-  type ControlHandle,
-  Dialog,
-  FeedbackNote,
-  Field,
-  Input,
-  LinkButton,
-  NumberInput,
-  Stamp,
-  Switch,
-  Textarea,
-} from "~/components/ui";
+import LinkButton from "~/components/app/LinkButton.vue";
 import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
-import { type FeedbackTone, useToastStore } from "~/stores/toast";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { copyToClipboard } from "~/utils/format";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
@@ -443,32 +444,27 @@ function handleMarkdownImport(doc: TiptapDoc) {
           class="border-0 m-0 p-0 min-w-0 flex flex-wrap items-center gap-1.5"
           :disabled="busy"
         >
-          <Button :class="EDITOR_UI.actionButton" @click="settingsOpen = true">
+          <Button @click="settingsOpen = true">
             <SlidersHorizontal :size="15" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "pageSettings") }}
           </Button>
 
-          <Button :class="EDITOR_UI.actionButton" @click="markdownOpen = true">
+          <Button @click="markdownOpen = true">
             <FileCode2 :size="15" class="shrink-0" aria-hidden="true" />
             Markdown
           </Button>
 
-          <Button :class="EDITOR_UI.actionButton" @click="previewOpen = true">
+          <Button @click="previewOpen = true">
             <Eye :size="15" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "editorActionPreview") }}
           </Button>
 
-          <Button
-            :class="EDITOR_UI.actionButton"
-            :disabled="!title.trim() || conflict"
-            @click="handleDraftOrWithdrawClick"
-          >
+          <Button :disabled="!title.trim() || conflict" @click="handleDraftOrWithdrawClick">
             {{ t(locale, published ? "editorActionWithdraw" : "saveDraft") }}
           </Button>
 
           <Button
             variant="primary"
-            :class="EDITOR_UI.actionButton"
             :disabled="!title.trim() || conflict"
             @click="void save('published')"
           >
@@ -575,7 +571,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
           <template #fallback>
-            <p :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+            <p class="type-meta">{{ t(locale, "loading") }}</p>
           </template>
         </ClientOnly>
       </div>
@@ -615,9 +611,8 @@ function handleMarkdownImport(doc: TiptapDoc) {
     <Dialog
       variant="drawer"
       :title="t(locale, 'pageSettings')"
-      :open="settingsOpen"
+      v-model:open="settingsOpen"
       initial-focus-selector="#page-slug-input"
-      @close="settingsOpen = false"
     >
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="busy">
         <Field :label="t(locale, 'editorMetaSlug')" html-for="page-slug-input" :error="slugError">
@@ -652,7 +647,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
             :model-value="navOrder"
             :step="1"
             :disabled="busy"
-            :locale="locale"
             @update:model-value="
               navOrder = Math.trunc($event ?? 0);
               markDirty();

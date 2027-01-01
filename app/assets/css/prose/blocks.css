@@ -4,8 +4,8 @@
     border-inline-start: 2px solid var(--feedback-accent, var(--blue9));
     padding: 14px 16px;
     transition:
-      background-color var(--ink-theme) ease-out,
-      border-color var(--ink-theme) ease-out;
+      background-color var(--transition-duration-theme) ease-out,
+      border-color var(--transition-duration-theme) ease-out;
   }
 
   .penria-prose aside[data-callout] > :not(header) + *,
@@ -36,8 +36,8 @@
     border-radius: 2px;
     overflow: hidden;
     transition:
-      background-color var(--ink-theme) ease-out,
-      border-color var(--ink-theme) ease-out;
+      background-color var(--transition-duration-theme) ease-out,
+      border-color var(--transition-duration-theme) ease-out;
   }
 
   .penria-prose figure[data-code-block] > [hidden] {
@@ -55,7 +55,7 @@
     font: var(--interface-weight-regular) 13px / 1.5 var(--sans);
     color: var(--metadata);
     overflow-wrap: anywhere;
-    transition: border-color var(--ink-theme) ease-out;
+    transition: border-color var(--transition-duration-theme) ease-out;
   }
 
   .penria-prose figure[data-code-block] .code-tools {
@@ -84,7 +84,7 @@
     font: var(--interface-weight-medium) 13px / 1.5 var(--sans);
     text-decoration: none;
     cursor: pointer;
-    transition: color var(--ink-fast) var(--ink-ease);
+    transition: color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .penria-prose figure[data-code-block] .code-tools button[hidden] {
@@ -118,8 +118,8 @@
     white-space: pre;
     tab-size: 2;
     transition:
-      background-color var(--ink-theme) ease-out,
-      color var(--ink-theme) ease-out;
+      background-color var(--transition-duration-theme) ease-out,
+      color var(--transition-duration-theme) ease-out;
   }
 
   .penria-prose pre > code {
@@ -288,7 +288,7 @@
     padding: 16px;
     background: var(--paper);
     cursor: zoom-in;
-    animation: penria-diagram-in var(--ink-fast) var(--ink-ease) both;
+    animation: penria-diagram-in var(--transition-duration-fast) var(--ease-ink) both;
   }
 
   .penria-prose .diagram svg {

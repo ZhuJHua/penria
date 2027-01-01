@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
+import { Button, FeedbackNote, Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, ref, watch } from "vue";
 import type {
@@ -10,9 +11,9 @@ import type {
 } from "#shared/contracts";
 import { t } from "#shared/i18n/admin";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
+import LinkButton from "~/components/app/LinkButton.vue";
 import { EDITOR_UI } from "~/components/editor/editor-helpers";
 import PostEditorWorkspace from "~/components/editor/PostEditorWorkspace.vue";
-import { Button, FeedbackNote, LinkButton } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 
@@ -136,7 +137,7 @@ watch(postId, (id) => {
     v-else-if="state.status === 'not_found'"
     :class="[EDITOR_UI.desk, 'grid gap-4 content-start']"
   >
-    <h1 :class="EDITOR_UI.pageTitle">{{ t(locale, "draftNotFound") }}</h1>
+    <Heading :level="1">{{ t(locale, "draftNotFound") }}</Heading>
     <div>
       <LinkButton href="/admin">
         {{ t(locale, "navArticles") }}

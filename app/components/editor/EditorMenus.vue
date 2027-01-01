@@ -29,14 +29,13 @@ import {
   Underline,
   Workflow,
 } from "@lucide/vue";
+import { Button, Dialog, Field, IconButton, Input } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { type Component, computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import type { CalloutVariant } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n/admin";
-import { Button, Dialog, EditorToolButton, Field, Input } from "~/components/ui";
 import { computeFloatingPosition } from "~/utils/floating";
 import { isSafeLinkUrl } from "~/utils/validation";
-import { EDITOR_UI } from "./editor-helpers";
 
 export interface EditorMenusHandle {
   scheduleUpdate: () => void;
@@ -500,73 +499,80 @@ defineExpose<EditorMenusHandle>({
       <div
         v-if="bubble && editor"
         ref="bubbleRef"
-        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) flex flex-wrap items-center gap-1"
+        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-panel p-1 shadow-popover flex flex-wrap items-center gap-1"
         :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
         role="toolbar"
         :aria-label="t(locale, 'editorBubbleToolbar')"
       >
-        <EditorToolButton
-          :class="EDITOR_UI.bubbleButton"
+        <IconButton
+          variant="toolbar"
+          size="sm"
           :label="t(locale, 'editorToolBold')"
           :pressed="isMarkActive('bold')"
           @click="editor.chain().focus().toggleBold().run()"
         >
           <Bold :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
-        <EditorToolButton
-          :class="EDITOR_UI.bubbleButton"
+        </IconButton>
+        <IconButton
+          variant="toolbar"
+          size="sm"
           :label="t(locale, 'editorToolItalic')"
           :pressed="isMarkActive('italic')"
           @click="editor.chain().focus().toggleItalic().run()"
         >
           <Italic :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
-        <EditorToolButton
-          :class="EDITOR_UI.bubbleButton"
+        </IconButton>
+        <IconButton
+          variant="toolbar"
+          size="sm"
           :label="isZh ? '下划线' : 'Underline'"
           :pressed="isMarkActive('underline')"
           @click="editor.chain().focus().toggleUnderline().run()"
         >
           <Underline :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
-        <EditorToolButton
-          :class="EDITOR_UI.bubbleButton"
+        </IconButton>
+        <IconButton
+          variant="toolbar"
+          size="sm"
           :label="t(locale, 'editorToolStrike')"
           :pressed="isMarkActive('strike')"
           @click="editor.chain().focus().toggleStrike().run()"
         >
           <Strikethrough :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
-        <EditorToolButton
-          :class="EDITOR_UI.bubbleButton"
+        </IconButton>
+        <IconButton
+          variant="toolbar"
+          size="sm"
           :label="isZh ? '高亮' : 'Highlight'"
           :pressed="isMarkActive('highlight')"
           @click="editor.chain().focus().toggleHighlight().run()"
         >
           <Highlighter :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
-        <EditorToolButton
-          :class="EDITOR_UI.bubbleButton"
+        </IconButton>
+        <IconButton
+          variant="toolbar"
+          size="sm"
           :label="t(locale, 'editorToolCode')"
           :pressed="isMarkActive('code')"
           @click="editor.chain().focus().toggleCode().run()"
         >
           <Code :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
-        <EditorToolButton
-          :class="EDITOR_UI.bubbleButton"
+        </IconButton>
+        <IconButton
+          variant="toolbar"
+          size="sm"
           :label="t(locale, 'editorToolLink')"
           :pressed="isMarkActive('link')"
           @click="openLinkDialog"
         >
           <Link2 :size="15" class="shrink-0" aria-hidden="true" />
-        </EditorToolButton>
+        </IconButton>
       </div>
 
       <div
         v-if="slash && filteredSlashItems.length > 0"
         ref="slashRef"
-        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-[3px] p-1 shadow-(--popover-shadow) grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
+        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-panel p-1 shadow-popover grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
         :style="{ left: `${slash.left}px`, top: `${slash.top}px` }"
         role="listbox"
         :aria-label="t(locale, 'editorBodyPlaceholder')"
@@ -576,7 +582,7 @@ defineExpose<EditorMenusHandle>({
           :key="item.id"
           variant="quiet"
           role="option"
-          class="justify-start gap-2 w-full min-h-0 px-2.5 py-1.5 border-0 rounded-control text-start text-ink font-sans font-ui-regular tracking-normal text-[14px] leading-[1.45] hover:not-disabled:no-underline hover:not-disabled:bg-inset aria-selected:bg-inset"
+          class="justify-start gap-2 w-full min-h-0 px-2.5 py-1.5 border-0 rounded-control text-start text-ink font-sans font-ui-regular tracking-normal text-control leading-[1.45] hover:not-disabled:no-underline hover:not-disabled:bg-inset aria-selected:bg-inset"
           :aria-selected="idx === slashIndex % filteredSlashItems.length"
           @mousedown.prevent
           @mouseenter="slashIndex = idx"
@@ -589,10 +595,9 @@ defineExpose<EditorMenusHandle>({
     </Teleport>
 
     <Dialog
-      :open="linkOpen"
+      v-model:open="linkOpen"
       :title="t(locale, 'editorToolLink')"
       initial-focus-selector="#editor-link-url"
-      @close="linkOpen = false"
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="void handleSaveLink()">
         <Field :label="t(locale, 'editorToolLink')" html-for="editor-link-url" :error="linkError">

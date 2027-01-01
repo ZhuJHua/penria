@@ -1,0 +1,78 @@
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-inset: var(--inset);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-metadata: var(--metadata);
+  --color-hairline: var(--hairline);
+  --color-control-edge: var(--control-edge);
+  --color-scrim: var(--scrim);
+
+  --color-sand-3: var(--sand3);
+  --color-sand-6: var(--sand6);
+  --color-sand-9: var(--sand9);
+  --color-sand-10: var(--sand10);
+  --color-sand-11: var(--sand11);
+  --color-sand-12: var(--sand12);
+
+  --color-feedback-bg: var(--feedback-bg);
+  --color-feedback-line: var(--feedback-line);
+  --color-feedback-edge: var(--feedback-edge);
+  --color-feedback-text: var(--feedback-text);
+  --color-feedback-accent: var(--feedback-accent);
+
+  --color-danger: var(--red11);
+  --color-danger-bg: var(--red3);
+  --color-danger-line: var(--red6);
+  --color-danger-edge: var(--red7);
+  --color-danger-accent: var(--red9);
+
+  --font-serif: var(--serif);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+
+  --shadow-popover: var(--popover-shadow);
+}
+
+@theme static {
+  --radius-control: 2px;
+  --radius-panel: 3px;
+  --radius-card: 4px;
+
+  /* Control heights: quiet actions, buttons, fields, and the coarse-pointer minimum. */
+  --spacing-quiet: 34px;
+  --spacing-button: 36px;
+  --spacing-control: 42px;
+  --spacing-touch: 44px;
+
+  --text-micro: 11px;
+  --text-caption: 12px;
+  --text-meta: 13px;
+  --text-control: 14px;
+  --text-interface: 15px;
+  --text-body: 16px;
+  --text-heading-sm: 20px;
+  --text-heading-md: 26px;
+  --text-heading-lg: 30px;
+  --text-heading-page: clamp(26px, 5vw + 7px, 36px);
+  --text-heading-page-latin: clamp(27px, 5vw + 8px, 37px);
+
+  --ease-ink: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ink-exit: cubic-bezier(0.4, 0, 1, 1);
+  --transition-duration-fast: 160ms;
+  --transition-duration-theme: 180ms;
+  --transition-duration-page: 180ms;
+
+  --animate-backdrop-in: ink-backdrop-in var(--transition-duration-fast) var(--ease-ink) both;
+  --animate-backdrop-out: ink-backdrop-out var(--transition-duration-fast) var(--ease-ink-exit) both;
+  --animate-dialog-in: ink-dialog-in var(--transition-duration-page) var(--ease-ink) both;
+  --animate-dialog-out: ink-dialog-out var(--transition-duration-fast) var(--ease-ink-exit) both;
+  --animate-drawer-in: ink-drawer-in var(--transition-duration-page) var(--ease-ink) both;
+  --animate-drawer-out: ink-drawer-out var(--transition-duration-fast) var(--ease-ink-exit) both;
+  --animate-overlay-in: ink-overlay-in var(--transition-duration-fast) var(--ease-ink) both;
+  --animate-overlay-out: ink-overlay-out var(--transition-duration-fast) var(--ease-ink-exit) both;
+  --animate-toast-in: ink-toast-in var(--transition-duration-page) var(--ease-ink) both;
+  --animate-toast-out: ink-toast-out var(--transition-duration-fast) var(--ease-ink-exit) both;
+}

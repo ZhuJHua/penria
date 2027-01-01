@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicCategoryDetailResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
@@ -54,20 +55,13 @@ usePublicHead(() => ({
   <div v-if="data" class="min-w-0">
     <header class="mb-8">
       <Breadcrumbs :locale="locale" :items="data.ancestors" />
-      <h1
-        :class="[
-          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
-          locale === 'en'
-            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
-            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-        ]"
-      >
+      <Heading :level="1">
         {{ data.category.name }}
-      </h1>
+      </Heading>
       <p
         v-if="data.category.description"
         :class="[
-          'mt-2.5 mb-4 font-serif font-reading-regular text-[16px] text-secondary [overflow-wrap:anywhere]',
+          'mt-2.5 mb-4 font-serif font-reading-regular text-body text-secondary [overflow-wrap:anywhere]',
           locale === 'en' ? 'leading-[1.6]' : 'leading-[1.75]',
         ]"
       >
@@ -81,7 +75,7 @@ usePublicHead(() => ({
         <NuxtLink
           v-for="child in data.children"
           :key="child.id"
-          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
+          class="inline-flex min-h-touch items-center justify-center gap-1.5 font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline md:min-h-quiet"
           :to="`/categories/${encodeURIComponent(child.slug)}`"
         >
           {{ child.name }}

@@ -1,3 +1,4 @@
+import type { FeedbackTone } from "@penria/ui";
 import { computed, type Ref, ref } from "vue";
 import type {
   AdminPostDetail,
@@ -8,7 +9,6 @@ import type {
 import { countDocWords, EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
-import type { FeedbackTone } from "~/stores/toast";
 import { AdminApiError, adminApi, extractIdempotencyConflict } from "~/utils/admin-api";
 import { createIdempotencyKey, fromDatetimeLocal, toDatetimeLocal } from "~/utils/format";
 import { isValidSlug } from "~/utils/validation";

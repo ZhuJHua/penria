@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  FeedbackNote,
+  Heading,
+  Icon,
+  Tooltip,
+  useInkIndicator,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n/admin";
 import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
-import { Button, ConfirmDialog, FeedbackNote, Icon, Tooltip } from "~/components/ui";
-import { useInkIndicator } from "~/composables/useInkIndicator";
 import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -238,20 +245,14 @@ function jumpToSection(id: SectionId) {
 <template>
   <section aria-labelledby="admin-settings-title">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-settings-title"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-settings-title">
         {{ t(locale, "adminSettingsTitle") }}
-      </h1>
+      </Heading>
     </div>
 
     <SessionNotice v-if="loadState === 'unauthorized' && !settings" />
 
-    <p
-      v-else-if="loadState === 'loading' && !settings"
-      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-    >
+    <p v-else-if="loadState === 'loading' && !settings" class="type-meta">
       {{ t(locale, "loading") }}
     </p>
 
@@ -275,8 +276,8 @@ function jumpToSection(id: SectionId) {
       >
         <nav
           ref="navRef"
-          class="group/snav sticky isolate z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-180 ease-out"
-          data-ink-group="settings"
+          class="group/snav sticky isolate z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-theme ease-out"
+          data-ink-group=""
           data-ink-scrollable=""
           :aria-label="t(locale, 'adminSettingsGroups')"
         >
@@ -288,8 +289,7 @@ function jumpToSection(id: SectionId) {
           >
             <a
               :href="`#${section.id}`"
-              class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] lg:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
-              :data-ink-item="section.id"
+              class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-10 lg:min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
               :aria-current="activeSection === section.id ? 'location' : undefined"
               @click.prevent="jumpToSection(section.id)"
             >

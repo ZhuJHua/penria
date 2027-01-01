@@ -1,3 +1,4 @@
+import type { FeedbackTone } from "@penria/ui";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type {
   OpenSetupState,
@@ -9,7 +10,6 @@ import type {
   SslMode,
 } from "#shared/schema";
 import { meilisearchUrlSchema, postgresHostSchema } from "#shared/schema";
-import type { FeedbackTone } from "~/stores/toast";
 import { isValidSchemeUrl } from "./format";
 
 export type ServiceKey = "database" | "search";

@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { Send } from "@lucide/vue";
-import { computed, ref, watch } from "vue";
-import { type Locale, t, tf } from "#shared/i18n/admin";
 import {
   Button,
+  type DateControlHandle,
   DateTimePicker,
   Dialog,
   Field,
   SegmentedControl,
   type SegmentedOption,
-} from "~/components/ui";
+  Surface,
+} from "@penria/ui";
+import { computed, ref, watch } from "vue";
+import { type Locale, t, tf } from "#shared/i18n/admin";
 import { isScheduledTime } from "~/utils/format";
-import { EDITOR_UI } from "../editor-helpers";
 
 const props = defineProps<{
   open: boolean;
@@ -37,6 +38,8 @@ const scheduleDraft = ref("");
 
 const localTimeZone = computed(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Local");
 
+const scheduleRef = ref<DateControlHandle | null>(null);
+
 const timingOptions = computed<SegmentedOption<"now" | "schedule">[]>(() => [
   { value: "now", label: t(props.locale, "editorPublishNow") },
   { value: "schedule", label: t(props.locale, "editorPublishScheduled") },
@@ -58,11 +61,7 @@ function onTimingChange(value: "now" | "schedule") {
 }
 
 function focusScheduleInput() {
-  requestAnimationFrame(() => {
-    const root = document.getElementById("publish-schedule-input");
-    const segment = root?.querySelector<HTMLElement>("[role='spinbutton'], [tabindex]");
-    (segment ?? root)?.focus();
-  });
+  requestAnimationFrame(() => scheduleRef.value?.focus());
 }
 
 defineExpose({ focusScheduleInput });
@@ -77,18 +76,17 @@ defineExpose({ focusScheduleInput });
     @close="!busy && emit('close')"
   >
     <div class="grid gap-4">
-      <div class="min-w-0 grid gap-1.5 px-3.5 py-3 bg-inset border border-hairline rounded-control">
+      <Surface class="gap-1.5 px-3.5 py-3">
         <strong class="min-w-0 [overflow-wrap:anywhere]">
           {{ title.trim() || t(locale, "untitled") }}
         </strong>
-        <span :class="[EDITOR_UI.meta, 'min-w-0 [overflow-wrap:anywhere]']">
+        <span class="type-meta min-w-0 [overflow-wrap:anywhere]">
           /posts/{{ slug.trim() || "auto" }}{{ categoryName ? ` · ${categoryName}` : "" }}
         </span>
-      </div>
+      </Surface>
 
       <SegmentedControl
         :model-value="publishTiming"
-        group-id="editor-publish-timing"
         :label="t(locale, 'editorPublishTiming')"
         :options="timingOptions"
         :disabled="busy"
@@ -103,9 +101,9 @@ defineExpose({ focusScheduleInput });
         :error="scheduleError"
       >
         <DateTimePicker
+          ref="scheduleRef"
           id="publish-schedule-input"
           v-model="scheduleDraft"
-          :locale="locale"
           :disabled="busy"
           @update:model-value="emit('clearScheduleError')"
         />

@@ -12,20 +12,19 @@ import {
   Sparkles,
   Trash2,
 } from "@lucide/vue";
-import { computed, ref } from "vue";
-import type { Locale } from "#shared/i18n";
 import {
   Button,
-  EditorToolButton,
-  FilterTabs,
+  Heading,
   Icon,
   IconButton,
   Kbd,
-  LinkButton,
   SegmentedControl,
   type SegmentedOption,
   Stamp,
-} from "~/components/ui";
+} from "@penria/ui";
+import { computed, ref } from "vue";
+import type { Locale } from "#shared/i18n";
+import LinkButton from "~/components/app/LinkButton.vue";
 
 const props = defineProps<{
   locale: Locale;
@@ -83,14 +82,14 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
     <header class="grid gap-2 max-w-[68ch]">
       <div class="flex items-center gap-2">
         <Stamp density="compact" nowrap>02</Stamp>
-        <span class="font-mono text-[12px] text-metadata uppercase tracking-[0.08em]">
+        <span class="font-mono text-caption text-metadata uppercase tracking-[0.08em]">
           Actions &amp; Navigation
         </span>
       </div>
-      <h2 class="font-serif text-[26px] leading-[1.35] font-reading-semibold text-ink">
+      <Heading :level="2">
         {{ isZh ? "按钮动作、快捷键与游标导航" : "Actions, Shortcuts & Sliding Ink Navigation" }}
-      </h2>
-      <p class="text-[14px] leading-[1.65] text-secondary">
+      </Heading>
+      <p class="text-control leading-[1.65] text-secondary">
         {{
           isZh
             ? "统一按钮层级（默认纸面、浓墨主操作、静默文字、图标与编辑器工具条），配合 useInkIndicator 驱动的水墨滑行底线与填充指示器。"
@@ -103,8 +102,8 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="grid gap-4 content-start p-4 border border-hairline rounded-card">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-serif text-[18px] font-reading-semibold text-ink">Button</h3>
-          <span class="font-mono text-[11px] text-metadata">default · primary · quiet · icon</span>
+          <Heading :level="3">Button</Heading>
+          <span class="font-mono text-micro text-metadata">default · primary · quiet · icon</span>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
@@ -146,12 +145,10 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
         </div>
       </div>
 
-      <!-- IconButton, EditorToolButton, LinkButton & Kbd -->
+      <!-- IconButton, LinkButton & Kbd -->
       <div class="grid gap-4 content-start p-4 border border-hairline rounded-card">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
-            IconButton · EditorToolButton · LinkButton · Kbd
-          </h3>
+          <Heading :level="3"> IconButton · LinkButton · Kbd </Heading>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
@@ -179,51 +176,56 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
             </IconButton>
           </div>
 
-          <!-- EditorToolButton Strip -->
+          <!-- Toolbar variant -->
           <div
             role="toolbar"
             :aria-label="isZh ? '排版格式工具条' : 'Formatting Toolbar'"
             class="inline-flex items-center gap-0.5 p-1 border border-hairline rounded-control bg-paper"
           >
-            <EditorToolButton
+            <IconButton
+              variant="toolbar"
               :label="isZh ? '加粗' : 'Bold'"
               shortcut="⌘B"
               :pressed="activeTools.bold"
               @click="toggleTool('bold')"
             >
               <Icon :icon="Bold" :size="15" />
-            </EditorToolButton>
-            <EditorToolButton
+            </IconButton>
+            <IconButton
+              variant="toolbar"
               :label="isZh ? '斜体' : 'Italic'"
               shortcut="⌘I"
               :pressed="activeTools.italic"
               @click="toggleTool('italic')"
             >
               <Icon :icon="Italic" :size="15" />
-            </EditorToolButton>
-            <EditorToolButton
+            </IconButton>
+            <IconButton
+              variant="toolbar"
               :label="isZh ? '行内代码' : 'Inline Code'"
               shortcut="⌘E"
               :pressed="activeTools.code"
               @click="toggleTool('code')"
             >
               <Icon :icon="Code" :size="15" />
-            </EditorToolButton>
-            <EditorToolButton
+            </IconButton>
+            <IconButton
+              variant="toolbar"
               :label="isZh ? '引文块' : 'Blockquote'"
               shortcut="⇧⌘B"
               :pressed="activeTools.quote"
               @click="toggleTool('quote')"
             >
               <Icon :icon="Quote" :size="15" />
-            </EditorToolButton>
-            <EditorToolButton
+            </IconButton>
+            <IconButton
+              variant="toolbar"
               :label="isZh ? '清除格式' : 'Clear Formatting'"
               tone="error"
               @click="clearTools"
             >
               <Icon :icon="Eraser" :size="15" />
-            </EditorToolButton>
+            </IconButton>
           </div>
         </div>
 
@@ -241,7 +243,7 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[12px] text-metadata">{{ isZh ? "快捷键：" : "Shortcuts:" }}</span>
+            <span class="text-caption text-metadata">{{ isZh ? "快捷键：" : "Shortcuts:" }}</span>
             <Kbd>⌘K</Kbd>
             <Kbd>⇧⌘P</Kbd>
             <Kbd>Esc</Kbd>
@@ -251,24 +253,23 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
       </div>
     </div>
 
-    <!-- FilterTabs (underline) & SegmentedControl (fill) -->
+    <!-- SegmentedControl: underline & pill -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="grid gap-3 content-start p-4 border border-hairline rounded-card">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
-            FilterTabs · InkIndicator (underline)
-          </h3>
-          <span class="font-mono text-[12px] text-metadata tabular-nums">
+          <Heading :level="3"> SegmentedControl · underline </Heading>
+          <span class="font-mono text-caption text-metadata tabular-nums">
             active="{{ activeFilter }}"
           </span>
         </div>
-        <FilterTabs
+        <SegmentedControl
+          variant="underline"
+          divided
           v-model="activeFilter"
-          group-id="gallery-filter-tabs"
           :label="isZh ? '稿件状态筛选' : 'Manuscript Status Filter'"
           :options="filterOptions"
         />
-        <p class="text-[13px] text-secondary">
+        <p class="text-meta text-secondary">
           {{
             isZh
               ? "点击上方标签观察底部 1px 浓墨标尺通过阻尼弹簧 (springTo) 平滑追随。"
@@ -279,20 +280,17 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
 
       <div class="grid gap-3 content-start p-4 border border-hairline rounded-card">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
-            SegmentedControl · InkIndicator (fill)
-          </h3>
-          <span class="font-mono text-[12px] text-metadata tabular-nums">
+          <Heading :level="3"> SegmentedControl · pill </Heading>
+          <span class="font-mono text-caption text-metadata tabular-nums">
             active="{{ activeDensity }}"
           </span>
         </div>
         <SegmentedControl
           v-model="activeDensity"
-          group-id="gallery-segmented-density"
           :label="isZh ? '视图排版密度' : 'Editorial Density Mode'"
           :options="densityOptions"
         />
-        <p class="text-[13px] text-secondary">
+        <p class="text-meta text-secondary">
           {{
             isZh
               ? "填充模式将 --inset 底纹作为滑动衬块，保持边框清晰且无系统原生高亮残留。"

@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { ArrowLeft, KeyRound } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, ref, watch } from "vue";
-import { t, tf } from "#shared/i18n/admin";
-import { isNetworkError, isPasskeyCancelledError } from "~/components/admin/format";
 import {
   Button,
   type ControlHandle,
   FeedbackNote,
   Field,
   FieldError,
+  Heading,
   Icon,
   Input,
   PasswordInput,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, ref, watch } from "vue";
+import { t, tf } from "#shared/i18n/admin";
+import { isNetworkError, isPasskeyCancelledError } from "~/components/admin/format";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { isSafeAdminRedirect } from "~/utils/admin-api";
@@ -198,15 +199,13 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
 
 <template>
   <div class="mb-5">
-    <h1
-      class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-    >
+    <Heading :level="1">
       {{ t(locale, twoFactorStep ? "authTwoFactorTitle" : "authSignIn") }}
-    </h1>
+    </Heading>
   </div>
 
   <template v-if="twoFactorStep">
-    <p class="mb-4 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+    <p class="mb-4 type-meta">
       {{ tf(locale, "authTwoFactorForEmail", { email: trimmedEmail }) }}
     </p>
     <form

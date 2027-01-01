@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import { Button, Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
-import type { ComponentPublicInstance } from "vue";
 import { t } from "#shared/i18n";
-import Button from "~/components/ui/Button.vue";
 import { useSiteStore } from "~/stores/site";
-import { cancelCopyFeedback, copyText } from "~/utils/copy";
+import { copyToClipboard } from "~/utils/format";
 
 definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const { locale, baseUrl } = storeToRefs(useSiteStore());
 
-const copyButtonRefs = ref<ComponentPublicInstance[]>([]);
+const copyResult = ref<{ format: string; label: "copied" | "copyFailed" } | null>(null);
+let copyTimer: number | undefined;
 
 const title = computed(() => t(locale.value, "feedDialogTitle"));
 const feeds = computed(() =>
@@ -23,41 +23,25 @@ const feeds = computed(() =>
 
 usePublicHead(() => ({ title: title.value }));
 
-watch(locale, (nextLocale) => {
-  if (!import.meta.client) return;
-  const label = t(nextLocale, "feedCopyUrl");
-  for (const instance of copyButtonRefs.value) {
-    const button = instance.$el;
-    if (button instanceof HTMLElement) {
-      cancelCopyFeedback(button);
-      button.textContent = label;
-    }
-  }
-});
-
-function handleCopy(event: MouseEvent, url: string) {
-  if (event.currentTarget instanceof HTMLElement) {
-    void copyText(event.currentTarget, url);
-  }
+async function copyFeedUrl(format: string, url: string) {
+  const copied = await copyToClipboard(url);
+  copyResult.value = { format, label: copied ? "copied" : "copyFailed" };
+  window.clearTimeout(copyTimer);
+  copyTimer = window.setTimeout(() => {
+    copyResult.value = null;
+  }, 1800);
 }
 </script>
 
 <template>
   <div class="grid min-w-0 content-start gap-8">
     <header>
-      <h1
-        :class="[
-          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
-          locale === 'en'
-            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
-            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-        ]"
-      >
+      <Heading :level="1">
         {{ title }}
-      </h1>
+      </Heading>
       <p
         :class="[
-          'mt-2.5 mb-4 font-serif font-reading-regular text-[16px] text-secondary [overflow-wrap:anywhere]',
+          'mt-2.5 mb-4 font-serif font-reading-regular text-body text-secondary [overflow-wrap:anywhere]',
           locale === 'en' ? 'leading-[1.6]' : 'leading-[1.75]',
         ]"
       >
@@ -65,22 +49,20 @@ function handleCopy(event: MouseEvent, url: string) {
       </p>
     </header>
     <section v-for="feed in feeds" :key="feed.format" class="grid content-start gap-4">
-      <h2
-        class="font-serif font-reading-semibold text-[26px] leading-[1.4] [overflow-wrap:anywhere]"
-      >
+      <Heading :level="2">
         {{ feed.label }}
-      </h2>
+      </Heading>
       <code
-        class="block max-h-[42vh] overflow-auto bg-inset p-3.5 font-mono text-[13px] leading-[1.6] font-normal whitespace-pre-wrap text-secondary [overflow-wrap:anywhere]"
+        class="block max-h-[42vh] overflow-auto bg-inset p-3.5 font-mono text-meta leading-[1.6] font-normal whitespace-pre-wrap text-secondary [overflow-wrap:anywhere]"
       >
         {{ feed.url }}
       </code>
       <div class="flex flex-wrap items-center gap-2">
-        <Button ref="copyButtonRefs" @click="handleCopy($event, feed.url)">
-          {{ t(locale, "feedCopyUrl") }}
+        <Button aria-live="polite" @click="copyFeedUrl(feed.format, feed.url)">
+          {{ t(locale, copyResult?.format === feed.format ? copyResult.label : "feedCopyUrl") }}
         </Button>
         <a
-          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
+          class="inline-flex min-h-touch items-center justify-center gap-1.5 font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:underline md:min-h-quiet"
           :href="feed.url"
           target="_blank"
           rel="noopener"

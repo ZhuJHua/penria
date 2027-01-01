@@ -1,21 +1,7 @@
 <script setup lang="ts">
-import { X } from "@lucide/vue";
-import {
-  DialogClose,
-  DialogContent,
-  DialogOverlay,
-  DialogPortal,
-  DialogRoot,
-  DialogTitle,
-} from "reka-ui";
+import { Button, type ControlHandle, Dialog, Kbd, SearchInput } from "@penria/ui";
 import type { SearchResultItem } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
-import Button from "~/components/ui/Button.vue";
-import { dialogStyles } from "~/components/ui/dialog-shared";
-import type { ControlHandle } from "~/components/ui/field-utils";
-import IconButton from "~/components/ui/IconButton.vue";
-import Kbd from "~/components/ui/Kbd.vue";
-import SearchInput from "~/components/ui/SearchInput.vue";
 
 const props = defineProps<{
   locale: Locale;
@@ -23,7 +9,6 @@ const props = defineProps<{
 
 const route = useRoute();
 const listboxId = useId();
-const styles = dialogStyles({ variant: "search" });
 
 const inputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 const listRef = ref<HTMLElement | null>(null);
@@ -200,122 +185,103 @@ defineExpose({ open, close });
 </script>
 
 <template>
-  <DialogRoot v-model:open="isOpen">
-    <DialogPortal>
-      <DialogOverlay data-dialog-backdrop="" :class="styles.overlay()" />
-      <DialogContent
-        :aria-describedby="undefined"
-        :class="styles.content()"
-        @open-auto-focus="onOpenAutoFocus"
-        @escape-key-down="onEscapeKeyDown"
+  <Dialog
+    v-model:open="isOpen"
+    variant="search"
+    :title="t(locale, 'searchTitle')"
+    @open-auto-focus="onOpenAutoFocus"
+    @escape-key-down="onEscapeKeyDown"
+  >
+    <template #toolbar>
+      <SearchInput
+        :id="`${listboxId}-input`"
+        ref="inputRef"
+        v-model="query"
+        name="q"
+        tabindex="0"
+        role="combobox"
+        aria-autocomplete="list"
+        :aria-controls="listboxId"
+        :aria-expanded="results.length > 0"
+        :aria-activedescendant="selected >= 0 ? `${listboxId}-${selected}` : undefined"
+        :aria-label="t(locale, 'searchLabel')"
+        :placeholder="t(locale, 'searchLabel')"
+        autocomplete="off"
+        @clear="clearQuery"
+        @compositionstart="onCompositionStart"
+        @compositionend="onCompositionEnd"
+        @input="onInput"
+        @keydown="onKeyDown"
+      />
+      <p role="status" class="flex-none type-meta [&:not(:empty)]:py-3">
+        {{ status }}
+      </p>
+      <Button v-if="failed" class="self-start" @click="onRetry">
+        {{ t(locale, "retry") }}
+      </Button>
+    </template>
+
+    <div
+      :id="listboxId"
+      ref="listRef"
+      role="listbox"
+      :aria-label="t(locale, 'searchResultsLabel')"
+      class="mt-3 empty:hidden"
+    >
+      <NuxtLink
+        v-for="(item, index) in results"
+        :id="`${listboxId}-${index}`"
+        :key="item.slug"
+        :to="`/posts/${encodeURIComponent(item.slug)}`"
+        class="grid w-full gap-0.5 border-0 border-t border-hairline border-s-2 border-s-transparent px-2.5 py-[11px] text-start no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:bg-inset aria-[selected=true]:border-s-ink aria-[selected=true]:bg-inset sm:py-[9px]"
+        tabindex="-1"
+        role="option"
+        :aria-selected="selected === index"
+        @mouseenter="selected = index"
+        @click="close"
       >
-        <div :class="styles.header()">
-          <DialogTitle :class="styles.title()">
-            {{ t(locale, "searchTitle") }}
-          </DialogTitle>
-          <DialogClose as-child>
-            <IconButton :label="t(locale, 'close')">
-              <X :size="16" class="size-4 shrink-0" aria-hidden="true" />
-            </IconButton>
-          </DialogClose>
-        </div>
-        <div class="flex-none">
-          <SearchInput
-            :id="`${listboxId}-input`"
-            ref="inputRef"
-            v-model="query"
-            name="q"
-            tabindex="0"
-            role="combobox"
-            aria-autocomplete="list"
-            :aria-controls="listboxId"
-            :aria-expanded="results.length > 0"
-            :aria-activedescendant="selected >= 0 ? `${listboxId}-${selected}` : undefined"
-            :aria-label="t(locale, 'searchLabel')"
-            :placeholder="t(locale, 'searchLabel')"
-            :clear-label="t(locale, 'clearSearch')"
-            autocomplete="off"
-            @clear="clearQuery"
-            @compositionstart="onCompositionStart"
-            @compositionend="onCompositionEnd"
-            @input="onInput"
-            @keydown="onKeyDown"
-          />
-        </div>
-        <p
-          role="status"
-          class="flex-none font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [&:not(:empty)]:py-3"
+        <span
+          class="font-serif font-reading-semibold text-body leading-[1.45] [overflow-wrap:anywhere]"
         >
-          {{ status }}
-        </p>
-        <Button v-if="failed" class="self-start" @click="onRetry">
-          {{ t(locale, "retry") }}
-        </Button>
-        <div
-          :id="listboxId"
-          ref="listRef"
-          role="listbox"
-          :aria-label="t(locale, 'searchResultsLabel')"
-          :class="styles.body()"
-        >
-          <NuxtLink
-            v-for="(item, index) in results"
-            :id="`${listboxId}-${index}`"
-            :key="item.slug"
-            :to="`/posts/${encodeURIComponent(item.slug)}`"
-            class="grid w-full gap-0.5 border-0 border-t border-hairline border-s-2 border-s-transparent px-2.5 py-[11px] text-start no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:bg-inset aria-[selected=true]:border-s-ink aria-[selected=true]:bg-inset sm:py-[9px]"
-            tabindex="-1"
-            role="option"
-            :aria-selected="selected === index"
-            @mouseenter="selected = index"
-            @click="close"
-          >
-            <span
-              class="font-serif font-reading-semibold text-[18px] leading-[1.45] [overflow-wrap:anywhere]"
+          <template v-for="(seg, segIdx) in highlightSegments(item.title)" :key="segIdx">
+            <mark
+              v-if="seg.hit"
+              class="rounded-control bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] text-ink"
             >
-              <template v-for="(seg, segIdx) in highlightSegments(item.title)" :key="segIdx">
-                <mark
-                  v-if="seg.hit"
-                  class="rounded-control bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] text-ink"
-                >
-                  {{ seg.text }}
-                </mark>
-                <template v-else>{{ seg.text }}</template>
-              </template>
-            </span>
-            <span
-              class="line-clamp-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+              {{ seg.text }}
+            </mark>
+            <template v-else>{{ seg.text }}</template>
+          </template>
+        </span>
+        <span class="line-clamp-2 type-meta">
+          <template v-for="(seg, segIdx) in highlightSegments(item.snippet)" :key="segIdx">
+            <mark
+              v-if="seg.hit"
+              class="rounded-control bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] font-ui-medium text-ink"
             >
-              <template v-for="(seg, segIdx) in highlightSegments(item.snippet)" :key="segIdx">
-                <mark
-                  v-if="seg.hit"
-                  class="rounded-control bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] font-ui-medium text-ink"
-                >
-                  {{ seg.text }}
-                </mark>
-                <template v-else>{{ seg.text }}</template>
-              </template>
-            </span>
-          </NuxtLink>
-        </div>
-        <div
-          class="mt-3 hidden flex-none flex-wrap gap-x-3 gap-y-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums sm:flex"
-        >
-          <span class="inline-flex items-center gap-1">
-            <Kbd>↑</Kbd>
-            <Kbd>↓</Kbd>
-            {{ t(locale, "searchKeySelect") }}
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <Kbd>↵</Kbd>
-            {{ t(locale, "searchKeyOpen") }}
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <Kbd>Esc</Kbd>
-            {{ t(locale, "searchKeyClose") }}
-          </span>
-        </div>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+              {{ seg.text }}
+            </mark>
+            <template v-else>{{ seg.text }}</template>
+          </template>
+        </span>
+      </NuxtLink>
+    </div>
+    <template #footer>
+      <div class="mt-3 hidden flex-none flex-wrap gap-x-3 gap-y-1 type-meta sm:flex">
+        <span class="inline-flex items-center gap-1">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+          {{ t(locale, "searchKeySelect") }}
+        </span>
+        <span class="inline-flex items-center gap-1">
+          <Kbd>↵</Kbd>
+          {{ t(locale, "searchKeyOpen") }}
+        </span>
+        <span class="inline-flex items-center gap-1">
+          <Kbd>Esc</Kbd>
+          {{ t(locale, "searchKeyClose") }}
+        </span>
+      </div>
+    </template>
+  </Dialog>
 </template>

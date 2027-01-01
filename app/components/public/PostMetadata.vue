@@ -14,7 +14,7 @@ const linkableSet = computed(() => (props.linkableTagIds ? new Set(props.linkabl
 
 <template>
   <div
-    class="flex flex-wrap items-baseline gap-x-2 gap-y-[1px] font-sans font-ui-regular text-[12.5px] leading-[1.65] tracking-normal text-metadata tabular-nums [overflow-wrap:anywhere] md:text-[13px]"
+    class="flex flex-wrap items-baseline gap-x-2 gap-y-[1px] type-meta [overflow-wrap:anywhere]"
     :lang="locale"
   >
     <time v-if="post.publishedAt" :datetime="post.publishedAt">

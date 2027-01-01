@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
-import { computed, ref, watch } from "vue";
-import { t } from "#shared/i18n/admin";
-import type { CommentModerationPolicy, CommentSettings, SiteSettings } from "#shared/schema";
 import {
   Button,
   FeedbackNote,
   Field,
+  Heading,
   NumberInput,
   Select,
   type SelectOption,
   Switch,
   Textarea,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, ref, watch } from "vue";
+import { t } from "#shared/i18n/admin";
+import type { CommentModerationPolicy, CommentSettings, SiteSettings } from "#shared/schema";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -111,16 +112,13 @@ async function handleSubmit() {
 <template>
   <section
     id="comment-policy"
-    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-180 ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
+    class="pt-5 pb-[26px] border-t border-hairline transition-colors duration-theme ease-out scroll-mt-[var(--settings-bar-height,0px)] lg:scroll-mt-0 focus:outline-none"
     tabindex="-1"
     aria-labelledby="settings-comments-heading"
   >
-    <h2
-      id="settings-comments-heading"
-      class="font-serif font-reading-semibold text-[26px]/[1.4] wrap-anywhere text-ink mb-3"
-    >
+    <Heading :level="2" id="settings-comments-heading" class="mb-3">
       {{ t(locale, "settingsGroupComments") }}
-    </h2>
+    </Heading>
 
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSubmit">
       <FeedbackNote v-if="error" tone="error">{{ error }}</FeedbackNote>
@@ -166,7 +164,7 @@ async function handleSubmit() {
         <div
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"
         >
-          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <span class="type-meta">
             {{ t(locale, dirty ? "settingsSectionDirty" : "settingsSectionSaved") }}
           </span>
           <div class="flex flex-wrap items-center gap-2 min-w-0">

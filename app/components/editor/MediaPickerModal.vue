@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Film, Image as ImageIcon, Music, Search } from "@lucide/vue";
+import { Button, Dialog, FeedbackNote, Field, FilePicker, SearchInput } from "@penria/ui";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n/admin";
-import { Button, Dialog, FeedbackNote, Field, FilePicker, SearchInput } from "~/components/ui";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_AUDIO_MIME,
@@ -14,7 +14,6 @@ import {
   IMAGE_ACCEPT,
   VIDEO_ACCEPT,
 } from "~/utils/format";
-import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -198,7 +197,7 @@ function chooseItem(item: AdminMediaItem) {
             :label="uploading ? t(locale, 'saving') : t(locale, 'adminMediaUploadLabel')"
             @select="void uploadFile($event[0])"
           />
-          <span :class="EDITOR_UI.meta">
+          <span class="type-meta">
             {{ isZh ? "或将文件拖拽到此处上传" : "Or drop a file here to upload" }}
           </span>
         </div>
@@ -221,7 +220,7 @@ function chooseItem(item: AdminMediaItem) {
         />
       </Field>
 
-      <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+      <p v-if="loading" class="type-meta">{{ t(locale, "loading") }}</p>
       <div v-else-if="loadError" class="grid gap-2 justify-items-start">
         <FeedbackNote tone="error" role="alert">
           {{ loadError }}
@@ -251,7 +250,7 @@ function chooseItem(item: AdminMediaItem) {
             loading="lazy"
             class="block w-full h-[84px] object-cover rounded-control"
           >
-          <span class="text-[12px] text-secondary truncate">{{ item.originalName }}</span>
+          <span class="text-caption text-secondary truncate">{{ item.originalName }}</span>
         </Button>
       </div>
 
@@ -266,8 +265,8 @@ function chooseItem(item: AdminMediaItem) {
             <Music v-if="kind === 'audio'" :size="16" class="shrink-0" aria-hidden="true" />
             <Film v-else-if="kind === 'video'" :size="16" class="shrink-0" aria-hidden="true" />
             <ImageIcon v-else :size="16" class="shrink-0" aria-hidden="true" />
-            <span class="flex-1 min-w-0 truncate text-[14px]">{{ item.originalName }}</span>
-            <span :class="EDITOR_UI.meta">{{ formatByteSize(item.sizeBytes) }}</span>
+            <span class="flex-1 min-w-0 truncate text-control">{{ item.originalName }}</span>
+            <span class="type-meta">{{ formatByteSize(item.sizeBytes) }}</span>
           </Button>
         </li>
       </ul>

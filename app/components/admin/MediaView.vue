@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { Copy, RefreshCw, Trash2, Upload } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import type { AdminMediaItem } from "#shared/contracts";
-import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
   Dialog,
   FeedbackNote,
   FilePicker,
-  FilterTabs,
+  Heading,
   Icon,
   IconButton,
+  SegmentedControl,
   Stamp,
-} from "~/components/ui";
+  Surface,
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import type { AdminMediaItem } from "#shared/contracts";
+import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -170,12 +172,14 @@ function closeDelete() {
   deleteTarget.value = null;
 }
 
+const uploadRef = ref<InstanceType<typeof FilePicker> | null>(null);
+
 function resolveDeleteReturnFocus(nextId: string | null): HTMLElement | null {
   if (nextId) {
     const btn = document.querySelector<HTMLElement>(`[data-media-row="${nextId}"] button`);
     if (btn) return btn;
   }
-  return document.getElementById("media-upload-btn");
+  return uploadRef.value?.element ?? null;
 }
 
 async function handleConfirmDelete() {
@@ -220,38 +224,33 @@ function mediaDetail(item: AdminMediaItem) {
   <section
     aria-labelledby="admin-media-heading"
     :data-dragging="dragging ? '' : undefined"
-    class="rounded-control transition-colors duration-180 ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
+    class="rounded-control transition-colors duration-theme ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-media-heading"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-media-heading">
         {{ t(locale, "adminMediaTitle") }}
-      </h1>
+      </Heading>
       <FilePicker
+        ref="uploadRef"
         v-if="loadState !== 'unauthorized'"
         id="media-file-input"
         :disabled="uploading"
         @select="onFileSelect"
-      >
-        <template #default="{ open, disabled }">
-          <Button id="media-upload-btn" variant="primary" :disabled="disabled" @click="open">
-            <Icon :icon="Upload" :size="15" />
-            {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
-          </Button>
-        </template>
-      </FilePicker>
+        :icon="Upload"
+        variant="primary"
+        :label="uploading ? t(locale, 'saving') : t(locale, 'adminMediaUploadLabel')"
+      />
     </div>
 
     <SessionNotice v-if="loadState === 'unauthorized'" />
 
     <template v-else>
-      <FilterTabs
-        group-id="media-visibility"
+      <SegmentedControl
+        variant="underline"
+        divided
         :label="t(locale, 'adminMediaTitle')"
         :model-value="filter"
         :options="filterOptions"
@@ -267,10 +266,7 @@ function mediaDetail(item: AdminMediaItem) {
         <FeedbackNote tone="error">{{ uploadError }}</FeedbackNote>
       </div>
 
-      <div
-        v-if="outsideFilterUpload"
-        class="mt-3 bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-4 content-start"
-      >
+      <Surface v-if="outsideFilterUpload" class="mt-3">
         <FeedbackNote tone="info">
           {{
             tf(locale, "adminMediaUploadedOutsideFilter", {
@@ -283,7 +279,7 @@ function mediaDetail(item: AdminMediaItem) {
             {{ t(locale, "adminMediaViewUploaded") }}
           </Button>
         </div>
-      </div>
+      </Surface>
 
       <div v-if="inUseNotice" class="mt-3">
         <FeedbackNote tone="warning">{{ inUseNotice }}</FeedbackNote>
@@ -313,7 +309,7 @@ function mediaDetail(item: AdminMediaItem) {
         <li
           v-for="(item, idx) in filtered"
           :key="item.id"
-          class="flex flex-col border border-hairline rounded-control bg-paper transition-colors duration-180 ease-out min-w-0"
+          class="flex flex-col border border-hairline rounded-control bg-paper transition-colors duration-theme ease-out min-w-0"
           :data-media-row="item.id"
         >
           <Button
@@ -322,7 +318,7 @@ function mediaDetail(item: AdminMediaItem) {
             @click="previewItem = item"
           >
             <span
-              class="block w-full border-b border-hairline bg-inset overflow-hidden group-hover:opacity-90 transition-opacity duration-160 ease-ink"
+              class="block w-full border-b border-hairline bg-inset overflow-hidden group-hover:opacity-90 transition-opacity duration-fast ease-ink"
             >
               <img
                 v-if="item.mimeType.startsWith('image/')"
@@ -333,14 +329,14 @@ function mediaDetail(item: AdminMediaItem) {
               >
               <span
                 v-else
-                class="flex w-full aspect-[4/3] items-center justify-center px-3 font-mono text-[12px] uppercase tracking-wider text-metadata"
+                class="flex w-full aspect-[4/3] items-center justify-center px-3 font-mono text-caption uppercase tracking-wider text-metadata"
               >
                 {{ item.mimeType.split("/")[1] || item.mimeType }}
               </span>
             </span>
             <span class="px-3 pt-3 pb-1 flex items-start justify-between gap-2 min-w-0">
               <span
-                class="min-w-0 flex-1 font-sans font-ui-semibold text-[14px]/[1.4] text-ink wrap-anywhere group-hover:underline"
+                class="min-w-0 flex-1 font-sans font-ui-semibold text-control/[1.4] text-ink wrap-anywhere group-hover:underline"
               >
                 {{ item.originalName }}
               </span>
@@ -353,7 +349,7 @@ function mediaDetail(item: AdminMediaItem) {
           </Button>
 
           <div class="px-3 pb-3 pt-1 flex flex-col gap-2 flex-1 min-w-0">
-            <span class="text-[12px]/[1.55] font-sans text-metadata tabular-nums wrap-anywhere">
+            <span class="text-caption/[1.55] font-sans text-metadata tabular-nums wrap-anywhere">
               {{ mediaDetail(item) }}
             </span>
 
@@ -384,7 +380,7 @@ function mediaDetail(item: AdminMediaItem) {
       @close="previewItem = null"
     >
       <div v-if="previewItem" class="grid gap-4 content-start">
-        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <p class="type-meta">
           {{ previewItem.mimeType }} · {{ formatByteSize(previewItem.sizeBytes) }}
         </p>
         <img
@@ -393,7 +389,7 @@ function mediaDetail(item: AdminMediaItem) {
           :alt="previewItem.originalName"
           class="max-w-full max-h-[65dvh] w-auto h-auto mx-auto object-contain rounded-control"
         >
-        <p v-else class="text-[13px]/[1.65] font-sans text-metadata">
+        <p v-else class="type-meta">
           {{ t(locale, "adminMediaNoPreview") }}
         </p>
       </div>

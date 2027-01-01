@@ -348,7 +348,7 @@ describe("static architecture boundaries", () => {
       join(ROOT, "app/layouts/public.vue"),
       ...(existsSync(middlewareDir) ? walkSourceFiles(middlewareDir) : []),
       ...walkSourceFiles(join(ROOT, "app/components/public")),
-      ...walkSourceFiles(join(ROOT, "app/components/ui")),
+      ...walkSourceFiles(join(ROOT, "app/components/app")),
       ...walkSourceFiles(join(ROOT, "app/composables")),
       ...walkSourceFiles(join(ROOT, "app/stores")),
       ...walkSourceFiles(join(ROOT, "app/utils")),
@@ -449,7 +449,7 @@ describe("static architecture boundaries", () => {
   });
 
   it("enforces semantic --z-* elevation tokens in Vue components instead of ad-hoc numeric z-index utilities", () => {
-    const tokensCss = readFileSync(join(ROOT, "app/assets/css/tokens.css"), "utf8");
+    const tokensCss = readFileSync(join(ROOT, "packages/ui/src/styles/tokens.css"), "utf8");
     const tokenValues = new Map<string, number>();
     for (const match of tokensCss.matchAll(/(--z-[a-z-]+)\s*:\s*(-?\d+)\s*;/g)) {
       tokenValues.set(match[1]!, Number(match[2]));
@@ -465,7 +465,9 @@ describe("static architecture boundaries", () => {
       "--z-skip",
     ] as const;
     for (const name of orderedLayers) {
-      expect(tokenValues.has(name), `missing ${name} in app/assets/css/tokens.css`).toBe(true);
+      expect(tokenValues.has(name), `missing ${name} in packages/ui/src/styles/tokens.css`).toBe(
+        true,
+      );
     }
     for (let i = 1; i < orderedLayers.length; i += 1) {
       const prev = orderedLayers[i - 1]!;
@@ -473,7 +475,9 @@ describe("static architecture boundaries", () => {
       expect(tokenValues.get(prev)!).toBeLessThan(tokenValues.get(curr)!);
     }
 
-    const vueFiles = walkSourceFiles(join(ROOT, "app")).filter((file) => file.endsWith(".vue"));
+    const vueFiles = [join(ROOT, "app"), join(ROOT, "packages/ui/src")]
+      .flatMap(walkSourceFiles)
+      .filter((file) => file.endsWith(".vue"));
     const rawNumericZRe =
       /(?:^|[\s"'`])(?:[a-z0-9-[\]]+:)*-?z-(?:\d+|\[\s*-?\d+\s*\])(?=$|[\s"'`])/g;
     const tokenZRe = /z-\((--[a-z0-9-]+)\)/g;

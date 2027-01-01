@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import { ChevronRight, Copy, RefreshCw, ShieldCheck } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, ref, watch } from "vue";
-import { t, tf } from "#shared/i18n/admin";
+import { Copy, RefreshCw, ShieldCheck } from "@lucide/vue";
 import {
   Button,
   type ControlHandle,
   Dialog,
   type DialogFeedback,
+  Disclosure,
   FeedbackNote,
   Field,
+  Heading,
   Icon,
   Input,
   PasswordInput,
   Stamp,
-} from "~/components/ui";
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, ref, watch } from "vue";
+import { t, tf } from "#shared/i18n/admin";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { authClient } from "~/utils/auth-client";
@@ -217,13 +219,10 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
 
 <template>
   <div class="py-3.5 border-b border-hairline">
-    <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+    <Heading :level="3" size="xs" class="mb-1.5">
       {{ t(locale, "securityTotpTitle") }}
-    </h3>
-    <p
-      v-if="props.overviewState.status === 'loading' && !overview"
-      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-    >
+    </Heading>
+    <p v-if="props.overviewState.status === 'loading' && !overview" class="type-meta">
       {{ t(locale, "loading") }}
     </p>
     <div
@@ -290,7 +289,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
       novalidate
       @submit.prevent="handleTotpEnableStart"
     >
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <p class="type-meta">
         {{ t(locale, "securityTotpConfirmPasswordHint") }}
       </p>
       <Field
@@ -324,23 +323,13 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
       novalidate
       @submit.prevent="handleTotpVerify"
     >
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <p class="type-meta">
         {{ t(locale, "securityTotpQrHint") }}
       </p>
       <QrCode :value="totpUri" :label="t(locale, 'securityTotpTitle')" />
-      <details v-if="totpSecret" class="group/totp-key">
-        <summary
-          class="inline-flex items-center gap-1.5 min-h-[30px] cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
-        >
-          <Icon
-            :icon="ChevronRight"
-            :size="14"
-            class="transition-transform duration-160 ease-ink group-open/totp-key:rotate-90"
-          />
-          <span>{{ t(locale, "securityTotpManualKeyToggle") }}</span>
-        </summary>
+      <Disclosure v-if="totpSecret" :label="t(locale, 'securityTotpManualKeyToggle')">
         <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2">
-          <code class="min-w-0 break-all font-mono font-normal text-[14px]/[1.55] select-all">
+          <code class="min-w-0 break-all font-mono font-normal text-control/[1.55] select-all">
             {{ totpSecret }}
           </code>
           <Button type="button" @click="handleCopyText(totpSecret, 'totp')">
@@ -348,7 +337,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
             <span>{{ t(locale, "copy") }}</span>
           </Button>
         </div>
-      </details>
+      </Disclosure>
       <Field
         :label="t(locale, 'authTotpCode')"
         html-for="totp-verify-code"
@@ -408,7 +397,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
       novalidate
       @submit.prevent="handleResetBackupCodes"
     >
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <p class="type-meta">
         {{ t(locale, "securityTotpResetRecoveryConfirm") }}
       </p>
       <Field
@@ -452,7 +441,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
     @close="!disableTotpBusy && (disableTotpOpen = false)"
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleDisableTotp">
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      <p class="type-meta">
         {{ t(locale, "securityTotpDisableConfirm") }}
       </p>
       <Field

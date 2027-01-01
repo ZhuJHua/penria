@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
 import { Lock, Pin, RefreshCw } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  FeedbackNote,
+  Heading,
+  Icon,
+  PagerLabel,
+  Surface,
+  Tooltip,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";
 import { formatIsoDate, t } from "#shared/i18n/admin";
 import type { Moment } from "#shared/schema";
-import { Button, ConfirmDialog, FeedbackNote, Icon, PagerLabel, Tooltip } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import MomentComposer from "./MomentComposer.vue";
@@ -100,11 +109,9 @@ async function confirmDeleteMoment() {
 <template>
   <section>
     <header class="mb-8">
-      <h1
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1">
         {{ t(locale, "navMoments") }}
-      </h1>
+      </Heading>
     </header>
 
     <SessionNotice v-if="unauthorized" />
@@ -117,10 +124,7 @@ async function confirmDeleteMoment() {
         <FeedbackNote tone="error">{{ t(locale, "errorGeneric") }}</FeedbackNote>
       </div>
 
-      <div
-        v-if="conflict"
-        class="mb-4 bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-3 content-start"
-      >
+      <Surface v-if="conflict" class="mb-4 gap-3">
         <FeedbackNote tone="warning">{{ t(locale, "momentConflict") }}</FeedbackNote>
         <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button
@@ -133,7 +137,7 @@ async function confirmDeleteMoment() {
             {{ t(locale, "reloadMoments") }}
           </Button>
         </div>
-      </div>
+      </Surface>
 
       <div :hidden="Boolean(editing)">
         <MomentComposer :key="composerKey" :busy="busy" :commit="commit" />
@@ -165,7 +169,7 @@ async function confirmDeleteMoment() {
           <li
             v-for="item in items"
             :key="item.id"
-            class="py-6 border-t border-hairline wrap-anywhere transition-colors duration-180 ease-out"
+            class="py-6 border-t border-hairline wrap-anywhere transition-colors duration-theme ease-out"
           >
             <MomentComposer
               v-if="editing?.id === item.id"
@@ -175,9 +179,7 @@ async function confirmDeleteMoment() {
               :cancel="() => (editing = null)"
             />
             <template v-else>
-              <div
-                class="flex flex-wrap items-center gap-2 min-w-0 mb-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-              >
+              <div class="flex flex-wrap items-center gap-2 min-w-0 mb-2 type-meta">
                 <time :datetime="item.createdAt">{{ formatIsoDate(item.createdAt) }}</time>
                 <Tooltip v-if="item.pinned" :content="t(locale, 'pinned')">
                   <span

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { ConfirmDialog } from "@penria/ui";
 import { type Locale, t, tf } from "#shared/i18n/admin";
-import { ConfirmDialog } from "~/components/ui";
 
 export type PostConfirmKind = "replace" | "reload" | "discard" | "withdraw" | "delete";
 
