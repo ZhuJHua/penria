@@ -11,92 +11,99 @@ import FilePicker from "./FilePicker.vue";
 import Input from "./Input.vue";
 import NumberInput from "./NumberInput.vue";
 import PasswordInput from "./PasswordInput.vue";
+import RadioGroup from "./RadioGroup.vue";
 import SearchInput from "./SearchInput.vue";
 import Select from "./Select.vue";
 import Switch from "./Switch.vue";
 import Textarea from "./Textarea.vue";
 import { mountComponent, renderSsr } from "./test-sfc-harness";
 
-const SELECT_OPTIONS = [
+const CHOICE_OPTIONS = [
   { value: "public", label: "Public" },
   { value: "private", label: "Private" },
 ] as const;
 
 interface ControlCase {
   name: string;
-  render: (id?: string) => VNode;
+  render: () => VNode;
+  expectsControlId?: boolean;
+  getAriaTarget?: (container: HTMLElement, id: string) => HTMLElement | null;
 }
 
 const CONTROL_CASES: readonly ControlCase[] = [
   {
     name: "Input",
-    render: (id) => h(Input, { ...(id ? { id } : {}), modelValue: "hello" }),
+    render: () => h(Input, { modelValue: "hello" }),
   },
   {
     name: "Input (with affix)",
-    render: (id) =>
-      h(Input, { ...(id ? { id } : {}), modelValue: "slug" }, { prefix: () => "/posts/" }),
+    render: () => h(Input, { modelValue: "slug" }, { prefix: () => "/posts/" }),
   },
   {
     name: "Textarea",
-    render: (id) => h(Textarea, { ...(id ? { id } : {}), modelValue: "notes" }),
-  },
-  {
-    name: "PasswordInput",
-    render: (id) => h(PasswordInput, { ...(id ? { id } : {}), modelValue: "secret" }),
-  },
-  {
-    name: "SearchInput",
-    render: (id) => h(SearchInput, { ...(id ? { id } : {}), modelValue: "query" }),
-  },
-  {
-    name: "FilePicker",
-    render: (id) => h(FilePicker, { ...(id ? { id } : {}), label: "Choose" }),
+    render: () => h(Textarea, { modelValue: "notes" }),
   },
   {
     name: "Select",
-    render: (id) =>
-      h(Select, { ...(id ? { id } : {}), modelValue: "public", options: SELECT_OPTIONS }),
+    render: () => h(Select, { modelValue: "public", options: CHOICE_OPTIONS }),
   },
   {
     name: "NumberInput",
-    render: (id) => h(NumberInput, { ...(id ? { id } : {}), modelValue: 5 }),
-  },
-  {
-    name: "Checkbox",
-    render: (id) => h(Checkbox, { ...(id ? { id } : {}), modelValue: false }),
-  },
-  {
-    name: "Checkline",
-    render: (id) => h(Checkline, { ...(id ? { id } : {}), modelValue: true, label: "Agree" }),
-  },
-  {
-    name: "Switch (standalone)",
-    render: (id) => h(Switch, { ...(id ? { id } : {}), modelValue: false }),
-  },
-  {
-    name: "Switch (with label)",
-    render: (id) =>
-      h(Switch, { ...(id ? { id } : {}), modelValue: true, label: "Enable notifications" }),
+    render: () => h(NumberInput, { modelValue: 5 }),
   },
   {
     name: "DatePicker",
-    render: (id) =>
-      h(DatePicker, { ...(id ? { id } : {}), modelValue: "2026-05-15", locale: "en-US" }),
+    render: () => h(DatePicker, { modelValue: "2026-05-15", locale: "en-US" }),
+    getAriaTarget: (container) => container.querySelector<HTMLElement>('[role="group"]'),
   },
   {
     name: "DateTimePicker",
-    render: (id) =>
-      h(DateTimePicker, {
-        ...(id ? { id } : {}),
-        modelValue: "2026-05-15T18:30",
-        locale: "en-US",
-      }),
+    render: () => h(DateTimePicker, { modelValue: "2026-05-15T18:30", locale: "en-US" }),
+    getAriaTarget: (container) => container.querySelector<HTMLElement>('[role="group"]'),
+  },
+  {
+    name: "Checkbox",
+    render: () => h(Checkbox, { modelValue: false }),
+  },
+  {
+    name: "Checkline",
+    render: () => h(Checkline, { modelValue: true, label: "Agree" }),
+  },
+  {
+    name: "Switch (standalone)",
+    render: () => h(Switch, { modelValue: false }),
+  },
+  {
+    name: "Switch (with label)",
+    render: () => h(Switch, { modelValue: true, label: "Enable notifications" }),
+  },
+  {
+    name: "FilePicker",
+    render: () => h(FilePicker, { label: "Choose" }),
+    getAriaTarget: (container) => container.querySelector<HTMLElement>("button"),
+  },
+  {
+    name: "PasswordInput",
+    render: () => h(PasswordInput, { modelValue: "secret" }),
+  },
+  {
+    name: "SearchInput",
+    render: () => h(SearchInput, { modelValue: "query" }),
+  },
+  {
+    name: "RadioGroup",
+    render: () => h(RadioGroup, { modelValue: "public", options: CHOICE_OPTIONS }),
+    expectsControlId: false,
+    getAriaTarget: (container) => container.querySelector<HTMLElement>('[role="radiogroup"]'),
   },
 ];
 
 function extractFirstLabelFor(html: string): string | null {
   return html.match(/<label[^>]*\bfor="([^"]+)"/)?.[1] ?? null;
+}
+
+function splitTokens(raw: string | null): string[] {
+  return raw ? raw.trim().split(/\s+/).filter(Boolean) : [];
 }
 
 beforeEach(() => {
@@ -107,39 +114,71 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("Field.vue & Form Controls SSR + DOM control ID wiring", () => {
+describe("Field.vue & Form Controls SSR + DOM control ID and ARIA wiring", () => {
   it.each(CONTROL_CASES)(
-    "(a) matches auto-generated Reka field ID across SSR and DOM for $name",
-    async ({ render }) => {
+    "(a) wires Reka auto-generated fieldId, aria-invalid, and aria-describedby across SSR and DOM for $name",
+    async ({ render, expectsControlId = true, getAriaTarget }) => {
+      const observedRekaFieldIds: string[] = [];
+      const RekaFieldIdProbe = defineComponent({
+        setup() {
+          const ctx = injectFieldRootContext();
+          observedRekaFieldIds.push(ctx.fieldId.value);
+          return () => null;
+        },
+      });
+
       const Spec = defineComponent({
         render: () =>
-          h(Field, { label: "Field Label", hint: "Helpful hint", error: "Validation error" }, () =>
-            render(),
+          h(
+            Field,
+            { label: "Field Label", hint: "Helpful hint", error: "Validation error" },
+            () => [render(), h(RekaFieldIdProbe)],
           ),
       });
 
       const ssrHtml = await renderSsr(Spec);
       const ssrFor = extractFirstLabelFor(ssrHtml);
       expect(ssrFor).toBeTruthy();
-      expect(ssrHtml).toContain(`id="${ssrFor}"`);
+      expect(ssrFor).toBe(observedRekaFieldIds[0]);
+      if (expectsControlId) {
+        expect(ssrHtml).toContain(`id="${ssrFor}"`);
+      }
+      expect(ssrHtml).toContain('aria-invalid="true"');
       expect(ssrHtml).toContain(`id="${ssrFor}-hint"`);
       expect(ssrHtml).toContain(`id="${ssrFor}-error"`);
 
       const mounted = mountComponent(Spec);
       await nextTick();
+      await nextTick();
       const label = mounted.container.querySelector("label")!;
       const domFor = label.getAttribute("for")!;
       expect(domFor).toBeTruthy();
-      expect(mounted.container.querySelector(`[id="${domFor}"]`)).not.toBeNull();
+      expect(domFor).toBe(observedRekaFieldIds[1]);
+      if (expectsControlId) {
+        expect(mounted.container.querySelector(`[id="${domFor}"]`)).not.toBeNull();
+      }
       expect(mounted.container.querySelector(`[id="${domFor}-hint"]`)).not.toBeNull();
       expect(mounted.container.querySelector(`[id="${domFor}-error"]`)).not.toBeNull();
+
+      const ariaTarget = getAriaTarget
+        ? getAriaTarget(mounted.container, domFor)
+        : mounted.container.querySelector<HTMLElement>(`[id="${domFor}"]`);
+      expect(ariaTarget).not.toBeNull();
+      expect(ariaTarget!.getAttribute("aria-invalid")).toBe("true");
+      const describedByTokens = splitTokens(ariaTarget!.getAttribute("aria-describedby"));
+      expect(describedByTokens).toContain(`${domFor}-hint`);
+      expect(describedByTokens).toContain(`${domFor}-error`);
+      if (!expectsControlId) {
+        expect(splitTokens(ariaTarget!.getAttribute("aria-labelledby"))).toContain(label.id);
+      }
+
       mounted.unmount();
     },
   );
 
   it.each(CONTROL_CASES)(
-    "(b) matches <Field html-for='custom'> across SSR and DOM for $name without mutating Reka fieldContext.fieldId",
-    async ({ name, render }) => {
+    "(b) wires <Field html-for='custom'> across SSR and DOM for $name without mutating Reka fieldContext.fieldId",
+    async ({ name, render, expectsControlId = true, getAriaTarget }) => {
       const customId = `custom-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
       const observedRekaFieldIds: string[] = [];
 
@@ -167,19 +206,33 @@ describe("Field.vue & Form Controls SSR + DOM control ID wiring", () => {
 
       const ssrHtml = await renderSsr(Spec);
       expect(extractFirstLabelFor(ssrHtml)).toBe(customId);
-      expect(ssrHtml).toContain(`id="${customId}"`);
+      if (expectsControlId) {
+        expect(ssrHtml).toContain(`id="${customId}"`);
+      }
+      expect(ssrHtml).toContain('aria-invalid="true"');
       expect(ssrHtml).toContain(`id="${customId}-hint"`);
       expect(ssrHtml).toContain(`id="${customId}-error"`);
 
       const mounted = mountComponent(Spec);
       await nextTick();
+      await nextTick();
       const label = mounted.container.querySelector("label")!;
       expect(label.getAttribute("for")).toBe(customId);
-      expect(mounted.container.querySelector(`[id="${customId}"]`)).not.toBeNull();
+      if (expectsControlId) {
+        expect(mounted.container.querySelector(`[id="${customId}"]`)).not.toBeNull();
+      }
       expect(mounted.container.querySelector(`[id="${customId}-hint"]`)).not.toBeNull();
       expect(mounted.container.querySelector(`[id="${customId}-error"]`)).not.toBeNull();
 
-      // Reka's internal fieldContext.fieldId must NEVER be overwritten with htmlFor.
+      const ariaTarget = getAriaTarget
+        ? getAriaTarget(mounted.container, customId)
+        : mounted.container.querySelector<HTMLElement>(`[id="${customId}"]`);
+      expect(ariaTarget).not.toBeNull();
+      expect(ariaTarget!.getAttribute("aria-invalid")).toBe("true");
+      const describedByTokens = splitTokens(ariaTarget!.getAttribute("aria-describedby"));
+      expect(describedByTokens).toContain(`${customId}-hint`);
+      expect(describedByTokens).toContain(`${customId}-error`);
+
       expect(observedRekaFieldIds.length).toBeGreaterThanOrEqual(2);
       for (const rekaId of observedRekaFieldIds) {
         expect(rekaId).not.toBe(customId);
@@ -190,63 +243,77 @@ describe("Field.vue & Form Controls SSR + DOM control ID wiring", () => {
     },
   );
 
-  it.each(CONTROL_CASES)(
-    "(c) matches <Control id='direct'> across SSR and DOM for $name when <Field> omits htmlFor",
-    async ({ name, render }) => {
-      const directId = `direct-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-      const Spec = defineComponent({
-        render: () =>
-          h(Field, { label: "Field Label", hint: "Helpful hint", error: "Validation error" }, () =>
-            render(directId),
-          ),
-      });
-
-      const ssrHtml = await renderSsr(Spec);
-      expect(extractFirstLabelFor(ssrHtml)).toBe(directId);
-      expect(ssrHtml).toContain(`id="${directId}"`);
-      expect(ssrHtml).toContain(`id="${directId}-hint"`);
-      expect(ssrHtml).toContain(`id="${directId}-error"`);
-
-      const mounted = mountComponent(Spec);
-      await nextTick();
-      const label = mounted.container.querySelector("label")!;
-      expect(label.getAttribute("for")).toBe(directId);
-      expect(mounted.container.querySelector(`[id="${directId}"]`)).not.toBeNull();
-      expect(mounted.container.querySelector(`[id="${directId}-hint"]`)).not.toBeNull();
-      expect(mounted.container.querySelector(`[id="${directId}-error"]`)).not.toBeNull();
-      mounted.unmount();
-    },
-  );
-
-  it("matches <Control id='nested'> inside a wrapper element in both SSR and DOM and reacts to dynamic id updates", async () => {
-    const dynamicId = ref("nested-initial");
+  it("reacts cleanly to dynamic htmlFor updates and custom hintId / errorId overrides", async () => {
+    const htmlFor = ref<string | undefined>("slug-initial");
     const Spec = defineComponent({
       setup() {
         return () =>
-          h(Field, { label: "Wrapped Input", hint: "Nested control" }, () =>
-            h("div", { id: "layout-row", class: "flex gap-2" }, [
-              h(Input, { id: dynamicId.value, modelValue: "val" }),
-            ]),
+          h(
+            Field,
+            {
+              label: "Post Slug",
+              htmlFor: htmlFor.value,
+              hint: "Lowercase URL segment",
+              error: "Slug is taken",
+            },
+            () => h(Input, { modelValue: "hello-world" }),
           );
       },
     });
 
-    const ssrHtml = await renderSsr(Spec);
-    expect(extractFirstLabelFor(ssrHtml)).toBe("nested-initial");
-    expect(ssrHtml).toContain('id="nested-initial"');
-    expect(ssrHtml).toContain('id="nested-initial-hint"');
-
     const mounted = mountComponent(Spec);
     await nextTick();
-    expect(mounted.container.querySelector("label")?.getAttribute("for")).toBe("nested-initial");
-    expect(mounted.container.querySelector("#nested-initial")).not.toBeNull();
 
-    dynamicId.value = "nested-updated";
+    expect(mounted.container.querySelector("label")?.getAttribute("for")).toBe("slug-initial");
+    const initialInput = mounted.container.querySelector<HTMLInputElement>("#slug-initial")!;
+    expect(initialInput).not.toBeNull();
+    expect(splitTokens(initialInput.getAttribute("aria-describedby"))).toEqual([
+      "slug-initial-hint",
+      "slug-initial-error",
+    ]);
+
+    htmlFor.value = "slug-updated";
     await nextTick();
-    expect(mounted.container.querySelector("label")?.getAttribute("for")).toBe("nested-updated");
-    expect(mounted.container.querySelector("#nested-updated")).not.toBeNull();
-    expect(mounted.container.querySelector("#nested-updated-hint")).not.toBeNull();
+    expect(mounted.container.querySelector("label")?.getAttribute("for")).toBe("slug-updated");
+    const updatedInput = mounted.container.querySelector<HTMLInputElement>("#slug-updated")!;
+    expect(updatedInput).not.toBeNull();
+    expect(splitTokens(updatedInput.getAttribute("aria-describedby"))).toEqual([
+      "slug-updated-hint",
+      "slug-updated-error",
+    ]);
+
+    htmlFor.value = undefined;
+    await nextTick();
+    const fallbackFor = mounted.container.querySelector("label")?.getAttribute("for") ?? "";
+    expect(fallbackFor).toContain("reka-field");
+    expect(mounted.container.querySelector(`[id="${fallbackFor}"]`)).not.toBeNull();
 
     mounted.unmount();
+
+    const CustomIdsSpec = defineComponent({
+      render: () =>
+        h(
+          Field,
+          {
+            label: "Token",
+            htmlFor: "api-token",
+            hint: "Keep secret",
+            hintId: "token-help",
+            error: "Expired",
+            errorId: "token-err",
+          },
+          () => h(Input, { modelValue: "" }),
+        ),
+    });
+    const customMounted = mountComponent(CustomIdsSpec);
+    await nextTick();
+    const tokenInput = customMounted.container.querySelector<HTMLInputElement>("#api-token")!;
+    expect(splitTokens(tokenInput.getAttribute("aria-describedby"))).toEqual([
+      "token-help",
+      "token-err",
+    ]);
+    expect(customMounted.container.querySelector("#token-help")).not.toBeNull();
+    expect(customMounted.container.querySelector("#token-err")).not.toBeNull();
+    customMounted.unmount();
   });
 });

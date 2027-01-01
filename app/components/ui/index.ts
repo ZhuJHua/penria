@@ -35,11 +35,7 @@ export {
 } from "./dialog-shared";
 export { default as EditorToolButton } from "./EditorToolButton.vue";
 export { default as FeedbackNote } from "./FeedbackNote.vue";
-export {
-  default as Field,
-  type FieldControlAttrs,
-  type FieldSlotProps,
-} from "./Field.vue";
+export { default as Field } from "./Field.vue";
 export { default as FieldError } from "./FieldError.vue";
 export { default as FieldLine } from "./FieldLine.vue";
 export { default as FilePicker } from "./FilePicker.vue";

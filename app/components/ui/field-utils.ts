@@ -6,11 +6,9 @@ import {
   type InjectionKey,
   inject,
   type MaybeRefOrGetter,
-  onBeforeUnmount,
   provide,
   type Ref,
   toValue,
-  watch,
 } from "vue";
 
 export type UiClassValue = HTMLAttributes["class"];
@@ -24,9 +22,8 @@ export interface ControlHandle<T extends HTMLElement = HTMLElement> {
 }
 
 export interface FieldBridgeContext {
-  readonly htmlFor: Readonly<Ref<string | undefined>>;
+  readonly id: Readonly<Ref<string>>;
   readonly describedBy: Readonly<Ref<string | undefined>>;
-  registerDirectControlId(token: symbol, id: string | undefined): void;
 }
 
 const FIELD_BRIDGE_KEY: InjectionKey<FieldBridgeContext> = Symbol("PenriaFieldBridge");
@@ -51,30 +48,7 @@ export function useFieldControlId(
 ): ComputedRef<string | undefined> {
   const bridge = inject(FIELD_BRIDGE_KEY, null);
   const rekaField = injectFieldRootContext(null);
-  const normalizedExplicit = computed(() => {
-    const raw = toValue(explicitId);
-    return typeof raw === "string" && raw.length > 0 ? raw : undefined;
-  });
-
-  if (bridge) {
-    const token = Symbol("FieldControlId");
-    const stop = watch(
-      [normalizedExplicit, bridge.htmlFor, () => rekaField?.fieldId.value],
-      ([id, htmlFor, fieldId]) => {
-        const isInherited = !id || id === htmlFor || id === fieldId;
-        bridge.registerDirectControlId(token, isInherited ? undefined : id);
-      },
-      { immediate: true },
-    );
-    onBeforeUnmount(() => {
-      stop();
-      bridge.registerDirectControlId(token, undefined);
-    });
-  }
-
-  return computed(
-    () => normalizedExplicit.value ?? bridge?.htmlFor.value ?? rekaField?.fieldId.value,
-  );
+  return computed(() => toValue(explicitId) || bridge?.id.value || rekaField?.fieldId.value);
 }
 
 export function useFieldDescribedBy(
