@@ -42,7 +42,7 @@ import LinkButton from "~/components/app/LinkButton.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { collectCategoryBranchIds, flattenCategoryTree } from "./format";
+import { collectCategoryBranchIds, flattenCategoryTree } from "~/utils/format";
 import SessionNotice from "./SessionNotice.vue";
 
 const visibilityLabels = {

@@ -2,14 +2,14 @@ import { onBeforeUnmount, onMounted } from "vue";
 import { type LeaveConfirmControls, useLeaveConfirm } from "~/composables/useLeaveConfirm";
 
 export interface UseWorkspaceLifecycleOptions {
-  getCurrentPostId: () => string | undefined;
+  getCurrentId: () => string | undefined;
   shouldBlockNavigation: () => boolean;
-  hasPendingSaveTimer: () => boolean;
+  /** Clears unsaved state so a confirmed full page load is not blocked again. */
+  allowLeave: () => void;
   onSaveShortcut: () => void;
-  onResize: () => void;
-  onScroll?: () => void;
-  onLinkIntercept: (href: string) => void;
-  onUnmount: () => void;
+  onViewportChange: () => void;
+  /** Autosave waiting for its delay. It runs when the tab is hidden. */
+  hasPendingSaveTimer?: () => boolean;
 }
 
 export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): LeaveConfirmControls {
@@ -17,7 +17,7 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): Le
 
   onBeforeRouteUpdate((to, from) =>
     to.params.id === from.params.id ||
-    to.params.id === options.getCurrentPostId() ||
+    to.params.id === options.getCurrentId() ||
     !options.shouldBlockNavigation()
       ? true
       : leaveConfirm.requestConfirm(),
@@ -31,7 +31,7 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): Le
   }
 
   function onVisibilityChange() {
-    if (document.hidden && options.hasPendingSaveTimer()) {
+    if (document.hidden && options.hasPendingSaveTimer?.()) {
       options.onSaveShortcut();
     }
   }
@@ -65,14 +65,18 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): Le
     }
     event.preventDefault();
     event.stopPropagation();
-    options.onLinkIntercept(link.href);
+    void leaveConfirm.requestConfirm().then((allowed) => {
+      if (!allowed) return;
+      options.allowLeave();
+      window.location.assign(link.href);
+    });
   }
 
   onMounted(() => {
-    options.onResize();
-    document.fonts?.ready.then(options.onResize);
-    window.addEventListener("resize", options.onResize);
-    if (options.onScroll) window.addEventListener("scroll", options.onScroll, { passive: true });
+    options.onViewportChange();
+    document.fonts?.ready.then(options.onViewportChange);
+    window.addEventListener("resize", options.onViewportChange);
+    window.addEventListener("scroll", options.onViewportChange, { passive: true });
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onDocumentClick, { capture: true });
     document.addEventListener("keydown", onGlobalKeyDown);
@@ -80,13 +84,12 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): Le
   });
 
   onBeforeUnmount(() => {
-    window.removeEventListener("resize", options.onResize);
-    if (options.onScroll) window.removeEventListener("scroll", options.onScroll);
+    window.removeEventListener("resize", options.onViewportChange);
+    window.removeEventListener("scroll", options.onViewportChange);
     window.removeEventListener("beforeunload", onBeforeUnload);
     document.removeEventListener("click", onDocumentClick, { capture: true });
     document.removeEventListener("keydown", onGlobalKeyDown);
     document.removeEventListener("visibilitychange", onVisibilityChange);
-    options.onUnmount();
   });
 
   return leaveConfirm;

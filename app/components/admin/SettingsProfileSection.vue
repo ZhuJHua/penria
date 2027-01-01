@@ -19,7 +19,7 @@ import type { SiteSettings, UpdateSiteSettingsInput } from "#shared/schema";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { isValidSchemeUrl } from "./format";
+import { isValidSchemeUrl } from "~/utils/format";
 
 const props = defineProps<{
   settings: SiteSettings;

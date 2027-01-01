@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, BookOpen, FileText, Sparkles } from "@lucide/vue";
+import { FileText } from "@lucide/vue";
 import { Dialog, Heading } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
@@ -7,6 +7,7 @@ import type { ThemePreference } from "#shared/lib/theme";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import { useNavDrawer } from "~/composables/useNavDrawer";
+import { usePublicNavigation } from "~/composables/usePublicNavigation";
 
 const props = withDefaults(
   defineProps<{
@@ -38,52 +39,7 @@ const { requestClose, onCloseAutoFocus } = useNavDrawer({
   closeOnDesktop: () => !props.isError,
 });
 
-const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
-
-const primaryItems = computed(() => [
-  {
-    href: "/",
-    label: t(props.locale, "navArticles"),
-    icon: BookOpen,
-    count: props.sidebar.stats.totalPosts > 0 ? String(props.sidebar.stats.totalPosts) : "",
-    active:
-      normalizedPath.value === "/" ||
-      normalizedPath.value.startsWith("/posts/") ||
-      normalizedPath.value.startsWith("/categories/") ||
-      normalizedPath.value.startsWith("/tags/"),
-    exact: normalizedPath.value === "/",
-  },
-  ...(props.navigation.moments
-    ? [
-        {
-          href: "/moments",
-          label: t(props.locale, "navMoments"),
-          icon: Sparkles,
-          count: "",
-          active: normalizedPath.value === "/moments",
-          exact: normalizedPath.value === "/moments",
-        },
-      ]
-    : []),
-  {
-    href: "/archives",
-    label: t(props.locale, "navArchive"),
-    icon: Archive,
-    count: "",
-    active: normalizedPath.value === "/archives",
-    exact: normalizedPath.value === "/archives",
-  },
-]);
-
-const hasCategories = computed(() =>
-  props.sidebar.categoryTree.some((node) => node.totalPostCount > 0),
-);
-
-const nonEmptyTags = computed(() =>
-  props.sidebar.tags
-    .filter((tag) => tag.postCount > 0)
-    .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, props.locale)),
-);
+const { primaryItems, hasCategories, tags, currentPage } = usePublicNavigation(props);
 
 function handleOpenSearch() {
   requestClose(() => emit("openSearch"));
@@ -117,7 +73,7 @@ defineExpose({ closeAndRun: requestClose });
           v-for="item in primaryItems"
           :key="item.href"
           :to="item.href"
-          :aria-current="item.exact ? 'page' : undefined"
+          :aria-current="currentPage(item.href)"
           :class="[
             'flex min-h-touch items-center justify-between rounded-card px-2.5 py-2 font-sans text-interface leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
             item.active
@@ -145,10 +101,10 @@ defineExpose({ closeAndRun: requestClose });
             v-for="pg in navigation.pages"
             :key="pg.slug"
             :to="`/${pg.slug}`"
-            :aria-current="normalizedPath === `/${pg.slug}` ? 'page' : undefined"
+            :aria-current="currentPage(`/${pg.slug}`)"
             :class="[
               'flex min-h-touch items-center gap-3 rounded-card px-2.5 py-2 font-sans text-interface leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
-              normalizedPath === `/${pg.slug}`
+              currentPage(`/${pg.slug}`)
                 ? 'bg-inset font-ui-semibold text-ink'
                 : 'font-ui-regular text-secondary hover:text-ink',
             ]"
@@ -167,18 +123,16 @@ defineExpose({ closeAndRun: requestClose });
         <CategoryTree :nodes="sidebar.categoryTree" hide-empty @navigate="requestClose()" />
       </section>
 
-      <section v-if="nonEmptyTags.length > 0">
+      <section v-if="tags.length > 0">
         <Heading :level="2" size="label" class="mb-2">
           {{ t(locale, "popularTagsHeading") }}
         </Heading>
         <div class="flex flex-wrap gap-x-3 gap-y-1.5">
           <NuxtLink
-            v-for="tag in nonEmptyTags"
+            v-for="tag in tags"
             :key="tag.id"
-            :to="`/tags/${encodeURIComponent(tag.slug)}`"
-            :aria-current="
-              normalizedPath === `/tags/${encodeURIComponent(tag.slug)}` ? 'page' : undefined
-            "
+            :to="tag.href"
+            :aria-current="currentPage(tag.href)"
             class="-mx-1.5 px-1.5 py-1.5 font-sans font-ui-regular text-control leading-[1.75] text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4"
             @click="requestClose()"
           >

@@ -14,7 +14,7 @@ import {
 import { computed, ref } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
 import { useToastStore } from "~/stores/toast";
-import { copyToClipboard } from "../format";
+import { copyToClipboard } from "~/utils/format";
 
 const props = defineProps<{
   locale: Locale;

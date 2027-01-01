@@ -20,7 +20,7 @@ import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { copyToClipboard, formatByteSize } from "./format";
+import { copyToClipboard, formatByteSize } from "~/utils/format";
 import SessionNotice from "./SessionNotice.vue";
 
 type MediaFilter = "all" | "public" | "private";

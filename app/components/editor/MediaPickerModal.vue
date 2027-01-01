@@ -3,7 +3,7 @@ import { Film, Image as ImageIcon, Music, Search } from "@lucide/vue";
 import { Button, Dialog, FeedbackNote, Field, FilePicker, SearchInput } from "@penria/ui";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n/admin";
+import { type Locale, t, tf } from "#shared/i18n/admin";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_AUDIO_MIME,
@@ -41,8 +41,6 @@ const uploadError = ref<string | null>(null);
 const query = ref("");
 const dragOver = ref(false);
 let activeSession = 0;
-
-const isZh = computed(() => props.locale === "zh-CN");
 
 const acceptAttr = computed(() => {
   if (props.kind === "audio") return AUDIO_ACCEPT;
@@ -110,9 +108,7 @@ watch(
 async function uploadFile(file: File | undefined) {
   if (!file || uploading.value) return;
   if (!isAllowedMime(file.type)) {
-    uploadError.value = isZh.value
-      ? `不支持的文件格式：${file.type || file.name}`
-      : `Unsupported file type: ${file.type || file.name}`;
+    uploadError.value = tf(props.locale, "mediaUnsupportedType", { type: file.type || file.name });
     return;
   }
   const sid = activeSession;
@@ -197,7 +193,7 @@ function chooseItem(item: AdminMediaItem) {
             @select="void uploadFile($event[0])"
           />
           <span class="type-meta">
-            {{ isZh ? "或将文件拖拽到此处上传" : "Or drop a file here to upload" }}
+            {{ t(locale, "mediaDropHint") }}
           </span>
         </div>
       </section>
@@ -215,7 +211,7 @@ function chooseItem(item: AdminMediaItem) {
           id="media-picker-search"
           v-model="query"
           :disabled="uploading"
-          :placeholder="isZh ? '按文件名筛选…' : 'Filter by filename…'"
+          :placeholder="t(locale, 'mediaFilterPlaceholder')"
         />
       </Field>
 

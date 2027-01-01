@@ -20,7 +20,7 @@ import { t, tf } from "#shared/i18n/admin";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { authClient } from "~/utils/auth-client";
-import { copyToClipboard } from "../format";
+import { copyToClipboard } from "~/utils/format";
 import QrCode from "../QrCode.vue";
 import RecoveryCodesPanel from "./RecoveryCodesPanel.vue";
 import { extractTotpSecret, type OverviewState } from "./types";

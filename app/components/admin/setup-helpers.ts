@@ -10,7 +10,7 @@ import type {
   SslMode,
 } from "#shared/schema";
 import { meilisearchUrlSchema, postgresHostSchema } from "#shared/schema";
-import { isValidSchemeUrl } from "./format";
+import { isValidSchemeUrl } from "~/utils/format";
 
 export type ServiceKey = "database" | "search";
 export const SERVICE_KEYS: readonly ServiceKey[] = ["database", "search"];

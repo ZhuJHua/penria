@@ -5,7 +5,7 @@ import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { OpenSetupState, SetupCompleteResponse } from "#shared/schema";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { isValidSchemeUrl } from "./format";
+import { isValidSchemeUrl } from "~/utils/format";
 import SetupInfraStep from "./setup/SetupInfraStep.vue";
 import SetupReviewStep from "./setup/SetupReviewStep.vue";
 import SetupSiteAdminStep from "./setup/SetupSiteAdminStep.vue";

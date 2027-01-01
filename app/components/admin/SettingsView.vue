@@ -16,7 +16,7 @@ import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
 import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { prefersReducedMotion } from "./format";
+import { prefersReducedMotion } from "~/utils/format";
 import SessionNotice from "./SessionNotice.vue";
 import SettingsCommentsSection from "./SettingsCommentsSection.vue";
 import SettingsFontsSection from "./SettingsFontsSection.vue";

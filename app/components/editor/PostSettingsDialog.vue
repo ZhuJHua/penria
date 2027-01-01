@@ -11,7 +11,6 @@ import {
   FieldLine,
   FilePicker,
   Input,
-  PasswordInput,
   Select,
   type SelectOption,
   Switch,
@@ -29,6 +28,7 @@ import {
   IMAGE_ACCEPT,
   prefersReducedMotion,
 } from "~/utils/format";
+import PostVisibilityFields from "./PostVisibilityFields.vue";
 
 export interface PostSettingsValues {
   visibility: PostVisibility;
@@ -84,15 +84,8 @@ const tagBusy = ref(false);
 const tagError = ref<string | null>(null);
 const slugInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 
-const isZh = computed(() => props.locale === "zh-CN");
 const categoryOptions = computed(() => flattenCategoryTree(props.categoryTree));
 const selectedTagIds = computed(() => new Set(props.values.tags.map((item) => item.id)));
-
-const visibilityOptions = computed<SelectOption<PostVisibility>[]>(() => [
-  { value: "public", label: t(props.locale, "visibilityPublic") },
-  { value: "unlisted", label: t(props.locale, "visibilityUnlisted") },
-  { value: "private", label: t(props.locale, "visibilityPrivate") },
-]);
 
 const categorySelectOptions = computed<SelectOption[]>(() =>
   categoryOptions.value.map((cat) => ({ value: cat.id, label: cat.label })),
@@ -114,9 +107,7 @@ const dialogFeedback = computed<DialogFeedback | null>(() => {
   if (!unappliedPasswordPrompt.value || !password.value.trim()) return null;
   return {
     tone: "info",
-    message: isZh.value
-      ? "你已输入访问密码但尚未应用。请先点击下方按钮应用或放弃密码后再关闭。"
-      : "You typed a password without applying it. Apply or discard it below before closing.",
+    message: t(props.locale, "accessUnappliedClose"),
   };
 });
 
@@ -161,6 +152,11 @@ function applyPassword() {
   emit("change", { accessPassword: clean, passwordProtected: true });
   password.value = "";
   unappliedPasswordPrompt.value = false;
+}
+
+function removePassword() {
+  emit("change", { accessPassword: null, passwordProtected: false });
+  password.value = "";
 }
 
 const passwordPromptRef = ref<HTMLElement | null>(null);
@@ -319,65 +315,20 @@ defineExpose({ focusSlug });
     @close="requestClose"
   >
     <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-8 content-start" :disabled="disabled">
-      <!-- Protection section rendered at top when confirming a conflict -->
-      <fieldset v-if="confirmProtection" class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
-        <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
-        >
-          {{ t(locale, "visibility") }}
-        </legend>
-        <FeedbackNote tone="error" role="alert">
-          {{ t(locale, "protectionConflict") }}
-        </FeedbackNote>
-        <Field html-for="edit-visibility">
-          <Select
-            id="edit-visibility"
-            :aria-label="t(locale, 'visibility')"
-            :options="visibilityOptions"
-            :model-value="values.visibility"
-            :disabled="disabled"
-            @update:model-value="onVisibilityChange"
-          />
-        </Field>
-        <fieldset
-          class="border-0 m-0 p-0 min-w-0 grid gap-1.5 content-start"
-          :disabled="values.visibility === 'private'"
-        >
-          <Field :label="t(locale, 'protectedPost')" html-for="new-access-conflict">
-            <PasswordInput
-              id="new-access-conflict"
-              v-model="password"
-              autocomplete="new-password"
-              maxlength="128"
-              :disabled="disabled || values.visibility === 'private'"
-            />
-          </Field>
-          <div class="flex flex-wrap items-center gap-2">
-            <Button :disabled="!password.trim()" @click="applyPassword">
-              {{ t(locale, values.passwordProtected ? "replaceAccess" : "setAccess") }}
-            </Button>
-            <Button
-              v-if="values.passwordProtected"
-              variant="quiet"
-              @click="
-                emit('change', { accessPassword: null, passwordProtected: false });
-                password = '';
-              "
-            >
-              {{ t(locale, "removeAccess") }}
-            </Button>
-          </div>
-          <FeedbackNote v-if="password.trim()" tone="warning" role="status">
-            {{
-              isZh ? "点击上方按钮应用此密码。" : "Click the button above to apply this password."
-            }}
-          </FeedbackNote>
-        </fieldset>
-        <p class="type-meta">{{ t(locale, "accessHint") }}</p>
-        <Button variant="primary" :disabled="Boolean(password)" @click="emit('confirmProtection')">
-          {{ t(locale, "confirmProtection") }}
-        </Button>
-      </fieldset>
+      <!-- A conflict to confirm comes first. -->
+      <PostVisibilityFields
+        v-if="confirmProtection"
+        v-model:password="password"
+        confirm
+        :locale="locale"
+        :visibility="values.visibility"
+        :password-protected="values.passwordProtected"
+        :disabled="disabled"
+        @visibility-change="onVisibilityChange"
+        @apply-password="applyPassword"
+        @remove-password="removePassword"
+        @confirm="emit('confirmProtection')"
+      />
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
         <legend
@@ -549,59 +500,17 @@ defineExpose({ focusSlug });
         </section>
       </fieldset>
 
-      <!-- Protection section in default position when not confirming a conflict -->
-      <fieldset v-if="!confirmProtection" class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
-        <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
-        >
-          {{ t(locale, "visibility") }}
-        </legend>
-        <Field html-for="edit-visibility">
-          <Select
-            id="edit-visibility"
-            :aria-label="t(locale, 'visibility')"
-            :options="visibilityOptions"
-            :model-value="values.visibility"
-            :disabled="disabled"
-            @update:model-value="onVisibilityChange"
-          />
-        </Field>
-        <fieldset
-          class="border-0 m-0 p-0 min-w-0 grid gap-1.5 content-start"
-          :disabled="values.visibility === 'private'"
-        >
-          <Field :label="t(locale, 'protectedPost')" html-for="new-access">
-            <PasswordInput
-              id="new-access"
-              v-model="password"
-              autocomplete="new-password"
-              maxlength="128"
-              :disabled="disabled || values.visibility === 'private'"
-            />
-          </Field>
-          <div class="flex flex-wrap items-center gap-2">
-            <Button :disabled="!password.trim()" @click="applyPassword">
-              {{ t(locale, values.passwordProtected ? "replaceAccess" : "setAccess") }}
-            </Button>
-            <Button
-              v-if="values.passwordProtected"
-              variant="quiet"
-              @click="
-                emit('change', { accessPassword: null, passwordProtected: false });
-                password = '';
-              "
-            >
-              {{ t(locale, "removeAccess") }}
-            </Button>
-          </div>
-          <FeedbackNote v-if="password.trim()" tone="warning" role="status">
-            {{
-              isZh ? "点击上方按钮应用此密码。" : "Click the button above to apply this password."
-            }}
-          </FeedbackNote>
-        </fieldset>
-        <p class="type-meta">{{ t(locale, "accessHint") }}</p>
-      </fieldset>
+      <PostVisibilityFields
+        v-if="!confirmProtection"
+        v-model:password="password"
+        :locale="locale"
+        :visibility="values.visibility"
+        :password-protected="values.passwordProtected"
+        :disabled="disabled"
+        @visibility-change="onVisibilityChange"
+        @apply-password="applyPassword"
+        @remove-password="removePassword"
+      />
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
         <legend

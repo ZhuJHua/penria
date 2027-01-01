@@ -18,16 +18,7 @@ import {
 } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
-import {
-  computed,
-  defineAsyncComponent,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  watch,
-} from "vue";
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
 import { docToMarkdown } from "#shared/editor/markdown";
 import { EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t } from "#shared/i18n/admin";
@@ -40,7 +31,6 @@ import {
 } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import LinkButton from "~/components/app/LinkButton.vue";
-import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -53,6 +43,7 @@ import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
 import PostConflictBanner from "./workspace/PostConflictBanner.vue";
 import { useEditorMedia } from "./workspace/useEditorMedia";
+import { useWorkspaceLifecycle } from "./workspace/useWorkspaceLifecycle";
 
 const LazyPenriaEditor = defineAsyncComponent(() => import("./PenriaEditor.vue"));
 
@@ -175,86 +166,18 @@ function markDirty() {
   dirty.value = true;
 }
 
-const shouldBlockNavigation = () => !allowLeave && (dirty.value || busy.value || conflict.value);
-const leaveConfirm = useLeaveConfirm({ isDirty: shouldBlockNavigation });
-onBeforeRouteUpdate((to, from) =>
-  to.params.id === from.params.id || to.params.id === saved.value?.id || !shouldBlockNavigation()
-    ? true
-    : leaveConfirm.requestConfirm(),
-);
-
-function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (shouldBlockNavigation()) event.preventDefault();
-}
-
-function onGlobalKeyDown(event: KeyboardEvent) {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
-    event.preventDefault();
+const leaveConfirm = useWorkspaceLifecycle({
+  getCurrentId: () => saved.value?.id,
+  shouldBlockNavigation: () => !allowLeave && (dirty.value || busy.value || conflict.value),
+  allowLeave: () => {
+    allowLeave = true;
+  },
+  onSaveShortcut: () => {
     if (title.value.trim() && !busy.value && !conflict.value) {
       void save(published.value ? "published" : "draft");
     }
-  }
-}
-
-function onResize() {
-  menusRef.value?.scheduleUpdate();
-}
-
-function onScroll() {
-  menusRef.value?.scheduleUpdate();
-}
-
-function onDocumentClick(event: MouseEvent) {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    event.altKey ||
-    !shouldBlockNavigation()
-  ) {
-    return;
-  }
-  const link =
-    event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-  if (
-    !link ||
-    link.target === "_blank" ||
-    link.hasAttribute("download") ||
-    link.getAttribute("href")?.startsWith("#") ||
-    link.isContentEditable
-  ) {
-    return;
-  }
-  event.preventDefault();
-  event.stopPropagation();
-  const href = link.href;
-  void leaveConfirm.requestConfirm().then((allowed) => {
-    if (!allowed) return;
-    allowLeave = true;
-    dirty.value = false;
-    conflict.value = false;
-    window.location.assign(href);
-  });
-}
-
-onMounted(() => {
-  onResize();
-  document.fonts?.ready.then(onResize);
-  window.addEventListener("resize", onResize);
-  window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("beforeunload", onBeforeUnload);
-  document.addEventListener("click", onDocumentClick, { capture: true });
-  document.addEventListener("keydown", onGlobalKeyDown);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", onResize);
-  window.removeEventListener("scroll", onScroll);
-  window.removeEventListener("beforeunload", onBeforeUnload);
-  document.removeEventListener("click", onDocumentClick, { capture: true });
-  document.removeEventListener("keydown", onGlobalKeyDown);
+  },
+  onViewportChange: () => menusRef.value?.scheduleUpdate(),
 });
 
 async function save(status: PageStatus, opts: { forceVersion?: number } = {}) {

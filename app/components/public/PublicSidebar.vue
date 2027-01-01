@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, ArrowUpRight, BookOpen, Sparkles } from "@lucide/vue";
+import { ArrowUpRight } from "@lucide/vue";
 import { Button, Heading, IconButton, Tooltip } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import {
@@ -16,6 +16,7 @@ import CategoryTree from "~/components/public/CategoryTree.vue";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
+import { usePublicNavigation } from "~/composables/usePublicNavigation";
 import { useSiteStore } from "~/stores/site";
 
 const COMPACT_TAG_LIMIT = 8;
@@ -73,58 +74,13 @@ watch(showToc, async (visible) => {
     scroller.scrollTop += activeRect.bottom - (scrollerRect.bottom - pad);
   }
 });
-const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
-
-const primaryItems = computed(() => [
-  {
-    href: "/",
-    label: t(props.locale, "navArticles"),
-    icon: BookOpen,
-    count: props.sidebar.stats.totalPosts > 0 ? String(props.sidebar.stats.totalPosts) : "",
-    active:
-      normalizedPath.value === "/" ||
-      normalizedPath.value.startsWith("/posts/") ||
-      normalizedPath.value.startsWith("/categories/") ||
-      normalizedPath.value.startsWith("/tags/"),
-    exact: normalizedPath.value === "/",
-  },
-  ...(props.navigation.moments
-    ? [
-        {
-          href: "/moments",
-          label: t(props.locale, "navMoments"),
-          icon: Sparkles,
-          count: "",
-          active: normalizedPath.value === "/moments",
-          exact: normalizedPath.value === "/moments",
-        },
-      ]
-    : []),
-  {
-    href: "/archives",
-    label: t(props.locale, "navArchive"),
-    icon: Archive,
-    count: "",
-    active: normalizedPath.value === "/archives",
-    exact: normalizedPath.value === "/archives",
-  },
-]);
-
-const hasCategories = computed(() =>
-  props.sidebar.categoryTree.some((node) => node.totalPostCount > 0),
-);
-
-const nonEmptyTags = computed(() =>
-  props.sidebar.tags
-    .filter((tag) => tag.postCount > 0)
-    .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, props.locale)),
-);
+const { primaryItems, hasCategories, tags, currentPage } = usePublicNavigation(props);
 
 const visibleTags = computed(() =>
-  tagsExpanded.value ? nonEmptyTags.value : nonEmptyTags.value.slice(0, COMPACT_TAG_LIMIT),
+  tagsExpanded.value ? tags.value : tags.value.slice(0, COMPACT_TAG_LIMIT),
 );
 
-const hasMoreTags = computed(() => nonEmptyTags.value.length > COMPACT_TAG_LIMIT);
+const hasMoreTags = computed(() => tags.value.length > COMPACT_TAG_LIMIT);
 
 const runningDays = computed(() =>
   props.site.startedAt
@@ -243,7 +199,7 @@ const modeBtnClass =
             v-for="item in primaryItems"
             :key="item.href"
             :to="item.href"
-            :aria-current="item.exact ? 'page' : undefined"
+            :aria-current="currentPage(item.href)"
             :class="[
               'flex min-h-[38px] items-center justify-between rounded-card px-2.5 py-2 font-sans text-control leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
               item.active
@@ -287,7 +243,7 @@ const modeBtnClass =
               {{
                 tagsExpanded
                   ? t(locale, "collapseTags")
-                  : tf(locale, "allTagsLink", { count: nonEmptyTags.length })
+                  : tf(locale, "allTagsLink", { count: tags.length })
               }}
             </Button>
           </div>
@@ -295,11 +251,9 @@ const modeBtnClass =
             <NuxtLink
               v-for="tag in visibleTags"
               :key="tag.id"
-              :aria-current="
-                normalizedPath === `/tags/${encodeURIComponent(tag.slug)}` ? 'page' : undefined
-              "
+              :aria-current="currentPage(tag.href)"
               class="font-sans font-ui-regular text-meta leading-[1.75] text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4"
-              :to="`/tags/${encodeURIComponent(tag.slug)}`"
+              :to="tag.href"
             >
               #{{ tag.name }}
             </NuxtLink>
@@ -343,10 +297,10 @@ const modeBtnClass =
               <span v-if="index > 0" class="text-sand-9" aria-hidden="true">·</span>
               <NuxtLink
                 :to="`/${pg.slug}`"
-                :aria-current="normalizedPath === `/${pg.slug}` ? 'page' : undefined"
+                :aria-current="currentPage(`/${pg.slug}`)"
                 :class="[
                   'no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline',
-                  normalizedPath === `/${pg.slug}`
+                  currentPage(`/${pg.slug}`)
                     ? 'font-ui-semibold text-ink'
                     : 'font-ui-regular text-secondary',
                 ]"

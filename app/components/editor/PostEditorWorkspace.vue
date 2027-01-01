@@ -4,7 +4,16 @@ import "~/assets/css/editor.css";
 import { type ControlHandle, Textarea } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
-import { computed, defineAsyncComponent, nextTick, ref, shallowRef, toRaw, watch } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  toRaw,
+  watch,
+} from "vue";
 import type {
   AdminPostDetail,
   CategorySummary,
@@ -215,25 +224,14 @@ function openHistoryModal() {
 }
 
 const leaveConfirm = useWorkspaceLifecycle({
-  getCurrentPostId: () => postMeta.value?.id,
+  getCurrentId: () => postMeta.value?.id,
   shouldBlockNavigation: draft.shouldBlockNavigation,
+  allowLeave: draft.markAllowLeave,
   hasPendingSaveTimer: draft.hasPendingSaveTimer,
   onSaveShortcut: () => void performSave(),
-  onResize: () => {
-    menusRef.value?.scheduleUpdate();
-  },
-  onScroll: () => {
-    menusRef.value?.scheduleUpdate();
-  },
-  onLinkIntercept: (href) => {
-    void leaveConfirm.requestConfirm().then((allowed) => {
-      if (!allowed) return;
-      draft.markAllowLeave();
-      window.location.assign(href);
-    });
-  },
-  onUnmount: draft.cancelPendingSave,
+  onViewportChange: () => menusRef.value?.scheduleUpdate(),
 });
+onBeforeUnmount(draft.cancelPendingSave);
 
 function openPublishDialog() {
   if (draft.isActionInFlight() || conflict.value) return;
