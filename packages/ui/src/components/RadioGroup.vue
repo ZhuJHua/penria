@@ -135,7 +135,6 @@ function handleUpdate(value: AcceptableValue) {
   <RadioGroupRoot
     :model-value="props.modelValue"
     :name="props.name"
-    :orientation="props.orientation"
     :disabled="field.disabled"
     :required="field.required"
     :aria-invalid="field.invalid ? 'true' : undefined"
