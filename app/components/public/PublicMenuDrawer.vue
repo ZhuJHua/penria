@@ -13,6 +13,7 @@ import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "
 import type { ThemePreference } from "#shared/lib/theme";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
+import { dialogStyles, useNavDrawer } from "~/components/ui/dialog-shared";
 import IconButton from "~/components/ui/IconButton.vue";
 
 const props = withDefaults(
@@ -37,8 +38,7 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-let pendingAfterClose: (() => void) | null = null;
-let desktopQuery: MediaQueryList | null = null;
+const styles = dialogStyles({ variant: "navDrawer" });
 
 const isOpen = computed({
   get: () => props.open,
@@ -49,70 +49,11 @@ const isOpen = computed({
   },
 });
 
-function flushPendingAfterClose(): boolean {
-  const next = pendingAfterClose;
-  pendingAfterClose = null;
-  if (!next) return false;
-  next();
-  return true;
-}
-
-function requestClose(afterClose?: () => void) {
-  if (afterClose) pendingAfterClose = afterClose;
-  if (props.open) {
-    emit("close");
-  } else {
-    flushPendingAfterClose();
-  }
-}
-
-function onCloseAutoFocus(event: Event) {
-  if (flushPendingAfterClose()) {
-    event.preventDefault();
-  }
-}
-
-function isToastTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest("[data-toast-viewport]"));
-}
-
-function onOutsideInteract(event: Event) {
-  const originalTarget =
-    "detail" in event &&
-    event.detail &&
-    typeof event.detail === "object" &&
-    "originalEvent" in event.detail &&
-    event.detail.originalEvent instanceof Event
-      ? event.detail.originalEvent.target
-      : event.target;
-  if (isToastTarget(originalTarget) || isToastTarget(event.target)) {
-    event.preventDefault();
-  }
-}
-
-function onDesktopBreakpoint(event: MediaQueryListEvent) {
-  if (event.matches && !props.isError && props.open) {
-    emit("close");
-  }
-}
-
-watch(
-  () => route.fullPath,
-  () => {
-    if (props.open) {
-      emit("close");
-    }
-  },
-);
-
-onMounted(() => {
-  desktopQuery = window.matchMedia("(min-width: 1024px)");
-  desktopQuery.addEventListener("change", onDesktopBreakpoint);
-});
-
-onBeforeUnmount(() => {
-  pendingAfterClose = null;
-  desktopQuery?.removeEventListener("change", onDesktopBreakpoint);
+const { requestClose, onCloseAutoFocus } = useNavDrawer({
+  open: () => props.open,
+  close: () => emit("close"),
+  routePath: () => route.fullPath,
+  closeOnDesktop: () => !props.isError,
 });
 
 const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
@@ -172,21 +113,16 @@ defineExpose({ closeAndRun: requestClose });
 <template>
   <DialogRoot v-model:open="isOpen">
     <DialogPortal>
-      <DialogOverlay
-        data-dialog-backdrop=""
-        class="fixed inset-0 z-(--z-dialog) bg-(--scrim) backdrop-blur-[1px] data-[state=open]:animate-[ink-backdrop-in_var(--ink-fast)_var(--ink-ease)_both] data-[state=closed]:animate-[ink-backdrop-out_var(--ink-fast)_var(--ink-exit)_both] motion-reduce:animate-none"
-      />
+      <DialogOverlay data-dialog-backdrop="" :class="styles.overlay()" />
       <DialogContent
         id="public-menu-drawer"
         :aria-describedby="undefined"
-        class="fixed top-0 right-0 z-(--z-dialog) flex h-dvh w-[min(360px,86vw)] flex-col overflow-hidden border-s border-hairline bg-paper pl-6 pr-[max(24px,env(safe-area-inset-right))] pt-[calc(14px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))] text-ink shadow-(--popover-shadow) outline-none data-[state=open]:animate-[ink-drawer-in_var(--ink-page)_var(--ink-ease)_both] data-[state=closed]:animate-[ink-drawer-out_var(--ink-fast)_var(--ink-exit)_both] motion-reduce:animate-none"
+        :class="styles.content()"
         @close-auto-focus="onCloseAutoFocus"
-        @pointer-down-outside="onOutsideInteract"
-        @interact-outside="onOutsideInteract"
       >
         <DialogTitle class="sr-only">{{ t(locale, "navMenu") }}</DialogTitle>
 
-        <header class="mb-4 flex shrink-0 items-center justify-between gap-4">
+        <header :class="styles.header()">
           <NuxtLink
             to="/"
             class="inline-flex min-h-11 min-w-0 items-center font-serif font-reading-semibold text-[20px] leading-none text-ink no-underline hover:no-underline"
@@ -204,7 +140,7 @@ defineExpose({ closeAndRun: requestClose });
           </DialogClose>
         </header>
 
-        <div class="-mx-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-1 pb-4">
+        <div :class="styles.body({ class: '-mx-3.5 px-3.5 pt-1 pb-4' })">
           <div class="grid gap-6">
             <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'siteNavigation')">
               <NuxtLink

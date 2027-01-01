@@ -11,6 +11,7 @@ import {
 import type { SearchResultItem } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n";
 import Button from "~/components/ui/Button.vue";
+import { dialogStyles } from "~/components/ui/dialog-shared";
 import type { ControlHandle } from "~/components/ui/field-utils";
 import IconButton from "~/components/ui/IconButton.vue";
 import Kbd from "~/components/ui/Kbd.vue";
@@ -22,6 +23,7 @@ const props = defineProps<{
 
 const route = useRoute();
 const listboxId = useId();
+const styles = dialogStyles({ variant: "search" });
 
 const inputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 const listRef = ref<HTMLElement | null>(null);
@@ -107,24 +109,6 @@ function onOpenAutoFocus(event: Event) {
 
 function onEscapeKeyDown(event: KeyboardEvent) {
   if (composing.value || event.isComposing) {
-    event.preventDefault();
-  }
-}
-
-function isToastTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest("[data-toast-viewport]"));
-}
-
-function onOutsideInteract(event: Event) {
-  const originalTarget =
-    "detail" in event &&
-    event.detail &&
-    typeof event.detail === "object" &&
-    "originalEvent" in event.detail &&
-    event.detail.originalEvent instanceof Event
-      ? event.detail.originalEvent.target
-      : event.target;
-  if (isToastTarget(originalTarget) || isToastTarget(event.target)) {
     event.preventDefault();
   }
 }
@@ -218,22 +202,15 @@ defineExpose({ open, close });
 <template>
   <DialogRoot v-model:open="isOpen">
     <DialogPortal>
-      <DialogOverlay
-        data-dialog-backdrop=""
-        class="fixed inset-0 z-(--z-dialog) bg-(--scrim) backdrop-blur-[1px] data-[state=open]:animate-[ink-backdrop-in_var(--ink-fast)_var(--ink-ease)_both] data-[state=closed]:animate-[ink-backdrop-out_var(--ink-fast)_var(--ink-exit)_both] motion-reduce:animate-none"
-      />
+      <DialogOverlay data-dialog-backdrop="" :class="styles.overlay()" />
       <DialogContent
         :aria-describedby="undefined"
-        class="fixed inset-x-0 top-[max(16px,env(safe-area-inset-top))] z-(--z-dialog) mx-auto flex min-w-0 w-[min(560px,calc(100%-24px))] max-h-[calc(100dvh-32px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-panel border border-hairline bg-paper px-4 py-4 text-ink shadow-(--popover-shadow) outline-none sm:top-[min(12dvh,96px)] sm:w-[min(560px,calc(100%-40px))] sm:max-h-[min(82dvh,640px)] sm:px-6 sm:pt-5 sm:pb-6 data-[state=open]:animate-[ink-dialog-in_var(--ink-page)_var(--ink-ease)_both] data-[state=closed]:animate-[ink-dialog-out_var(--ink-fast)_var(--ink-exit)_both] motion-reduce:animate-none"
+        :class="styles.content()"
         @open-auto-focus="onOpenAutoFocus"
         @escape-key-down="onEscapeKeyDown"
-        @pointer-down-outside="onOutsideInteract"
-        @interact-outside="onOutsideInteract"
       >
-        <div class="mb-3 flex flex-none items-center justify-between gap-2">
-          <DialogTitle
-            class="font-serif font-reading-semibold text-[22px] leading-[1.3] sm:text-[26px] sm:leading-[1.4]"
-          >
+        <div :class="styles.header()">
+          <DialogTitle :class="styles.title()">
             {{ t(locale, "searchTitle") }}
           </DialogTitle>
           <DialogClose as-child>
@@ -279,7 +256,7 @@ defineExpose({ open, close });
           ref="listRef"
           role="listbox"
           :aria-label="t(locale, 'searchResultsLabel')"
-          class="mt-3 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0 empty:hidden"
+          :class="styles.body()"
         >
           <NuxtLink
             v-for="(item, index) in results"
@@ -299,7 +276,7 @@ defineExpose({ open, close });
               <template v-for="(seg, segIdx) in highlightSegments(item.title)" :key="segIdx">
                 <mark
                   v-if="seg.hit"
-                  class="rounded-[2px] bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] text-ink"
+                  class="rounded-control bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] text-ink"
                 >
                   {{ seg.text }}
                 </mark>
@@ -312,7 +289,7 @@ defineExpose({ open, close });
               <template v-for="(seg, segIdx) in highlightSegments(item.snippet)" :key="segIdx">
                 <mark
                   v-if="seg.hit"
-                  class="rounded-[2px] bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] font-ui-medium text-ink"
+                  class="rounded-control bg-[color-mix(in_srgb,var(--amber9)_24%,transparent)] px-[2px] font-ui-medium text-ink"
                 >
                   {{ seg.text }}
                 </mark>

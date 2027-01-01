@@ -21,9 +21,10 @@ import {
   DialogRoot,
   DialogTitle,
 } from "reka-ui";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { t } from "#shared/i18n/admin";
 import { Button, Icon, IconButton, LocaleToggle, ThemeToggle } from "~/components/ui";
+import { dialogStyles, useNavDrawer } from "~/components/ui/dialog-shared";
 import { useInkIndicator, useStickyHeaderMetrics } from "~/composables/useInkIndicator";
 import { useSiteStore } from "~/stores/site";
 
@@ -65,73 +66,13 @@ useStickyHeaderMetrics();
 useInkIndicator(navRef, () => `${activeNavId.value}:${locale.value}`, "underline");
 
 const drawerOpen = ref(false);
-let pendingAfterClose: (() => void) | null = null;
-let desktopQuery: MediaQueryList | null = null;
-
-function flushPendingAfterClose(): boolean {
-  const next = pendingAfterClose;
-  pendingAfterClose = null;
-  if (!next) return false;
-  next();
-  return true;
-}
-
-function requestClose(afterClose?: () => void) {
-  if (afterClose) pendingAfterClose = afterClose;
-  if (drawerOpen.value) {
+const drawerStyles = dialogStyles({ variant: "navDrawer" });
+const { requestClose, onCloseAutoFocus } = useNavDrawer({
+  open: () => drawerOpen.value,
+  close: () => {
     drawerOpen.value = false;
-  } else {
-    flushPendingAfterClose();
-  }
-}
-
-function onCloseAutoFocus(event: Event) {
-  if (flushPendingAfterClose()) {
-    event.preventDefault();
-  }
-}
-
-function isToastTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest("[data-toast-viewport]"));
-}
-
-function onOutsideInteract(event: Event) {
-  const originalTarget =
-    "detail" in event &&
-    event.detail &&
-    typeof event.detail === "object" &&
-    "originalEvent" in event.detail &&
-    event.detail.originalEvent instanceof Event
-      ? event.detail.originalEvent.target
-      : event.target;
-  if (isToastTarget(originalTarget) || isToastTarget(event.target)) {
-    event.preventDefault();
-  }
-}
-
-function onDesktopBreakpoint(event: MediaQueryListEvent) {
-  if (event.matches && drawerOpen.value) {
-    drawerOpen.value = false;
-  }
-}
-
-watch(
-  () => route.fullPath,
-  () => {
-    if (drawerOpen.value) {
-      drawerOpen.value = false;
-    }
   },
-);
-
-onMounted(() => {
-  desktopQuery = window.matchMedia("(min-width: 1024px)");
-  desktopQuery.addEventListener("change", onDesktopBreakpoint);
-});
-
-onBeforeUnmount(() => {
-  pendingAfterClose = null;
-  desktopQuery?.removeEventListener("change", onDesktopBreakpoint);
+  routePath: () => route.fullPath,
 });
 
 const year = new Date().getFullYear();
@@ -220,21 +161,16 @@ const year = new Date().getFullYear();
 
   <DialogRoot v-model:open="drawerOpen">
     <DialogPortal>
-      <DialogOverlay
-        data-dialog-backdrop=""
-        class="fixed inset-0 z-(--z-dialog) bg-(--scrim) backdrop-blur-[1px] data-[state=open]:animate-[ink-backdrop-in_var(--ink-fast)_var(--ink-ease)_both] data-[state=closed]:animate-[ink-backdrop-out_var(--ink-fast)_var(--ink-exit)_both] motion-reduce:animate-none"
-      />
+      <DialogOverlay data-dialog-backdrop="" :class="drawerStyles.overlay()" />
       <DialogContent
         id="admin-menu-drawer"
         :aria-describedby="undefined"
-        class="fixed top-0 right-0 z-(--z-dialog) flex h-dvh w-[min(360px,86vw)] flex-col overflow-hidden border-s border-hairline bg-paper pl-6 pr-[max(24px,env(safe-area-inset-right))] pt-[calc(14px+env(safe-area-inset-top))] pb-[calc(20px+env(safe-area-inset-bottom))] text-ink shadow-(--popover-shadow) outline-none data-[state=open]:animate-[ink-drawer-in_var(--ink-page)_var(--ink-ease)_both] data-[state=closed]:animate-[ink-drawer-out_var(--ink-fast)_var(--ink-exit)_both] motion-reduce:animate-none"
+        :class="drawerStyles.content()"
         @close-auto-focus="onCloseAutoFocus"
-        @pointer-down-outside="onOutsideInteract"
-        @interact-outside="onOutsideInteract"
       >
         <DialogTitle class="sr-only">{{ t(locale, "navMenu") }}</DialogTitle>
 
-        <header class="mb-4 flex shrink-0 items-center justify-between gap-4">
+        <header :class="drawerStyles.header()">
           <NuxtLink
             to="/admin"
             class="inline-flex min-h-11 min-w-0 items-baseline gap-2 no-underline hover:no-underline"
@@ -259,7 +195,7 @@ const year = new Date().getFullYear();
           </DialogClose>
         </header>
 
-        <div class="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4">
+        <div :class="drawerStyles.body({ class: '-mx-2 px-2 pb-4' })">
           <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'editorialDesk')">
             <NuxtLink
               v-for="item in links"

@@ -1,34 +1,7 @@
-<script lang="ts">
-import { cn, tv } from "./tv";
-
-const confirmDialogStyles = tv({
-  slots: {
-    overlay: [
-      "fixed inset-0 z-(--z-dialog) bg-scrim backdrop-blur-[1px]",
-      "data-[state=open]:animate-backdrop-in data-[state=closed]:animate-backdrop-out",
-    ],
-    content: [
-      "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-(--z-dialog)",
-      "flex flex-col overflow-hidden bg-paper text-ink border border-hairline rounded-panel shadow-popover outline-none",
-      "w-[min(560px,calc(100%-24px))] sm:w-[min(560px,calc(100%-40px))] max-h-[min(86dvh,720px)]",
-      "data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out",
-    ],
-    header: "flex flex-none items-center justify-between gap-2 pt-5 px-4 md:px-6 pb-2",
-    title:
-      "min-w-0 [overflow-wrap:anywhere] font-serif text-[26px] leading-[1.4] font-reading-semibold text-ink",
-    close: "shrink-0",
-    body: "min-w-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 px-4 md:px-6 pb-6",
-    stack: "grid gap-4 content-start",
-    actions: "flex flex-wrap items-center gap-2 min-w-0",
-  },
-});
-</script>
-
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import {
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -37,14 +10,20 @@ import {
   AlertDialogRoot,
   AlertDialogTitle,
 } from "reka-ui";
-import { type ComponentPublicInstance, computed, ref, watch } from "vue";
+import { type ComponentPublicInstance, computed, ref } from "vue";
 import { t } from "#shared/i18n";
 import { useSiteStore } from "~/stores/site";
 import Button, { buttonVariants } from "./Button.vue";
-import type { DialogFeedback, FocusReturnTarget } from "./Dialog.vue";
+import {
+  type DialogFeedback,
+  dialogStyles,
+  type FocusReturnTarget,
+  useDialogReturnFocus,
+} from "./dialog-shared";
 import FeedbackNote from "./FeedbackNote.vue";
 import { resolveControlElement, type UiClassValue } from "./field-utils";
 import Icon from "./Icon.vue";
+import { cn } from "./tv";
 
 const props = withDefaults(
   defineProps<{
@@ -73,39 +52,19 @@ const emit = defineEmits<{
 }>();
 
 const { locale } = storeToRefs(useSiteStore());
-const styles = confirmDialogStyles();
+const styles = dialogStyles({ variant: "dialog", size: "default" });
 const contentRef = ref<ComponentPublicInstance | HTMLElement | null>(null);
-const triggerEl = ref<HTMLElement | null>(null);
-let suppressNextClose = false;
 
 const canDismiss = computed(() => props.dismissible ?? !props.busy);
-
-watch(
+const { handleCloseAutoFocus } = useDialogReturnFocus(
   () => props.open,
-  (isOpen) => {
-    if (isOpen && typeof document !== "undefined") {
-      triggerEl.value =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    }
-  },
-  { immediate: true, flush: "sync" },
+  () => props.returnFocusTo,
 );
 
 function handleOpenChange(nextOpen: boolean) {
-  if (suppressNextClose) {
-    suppressNextClose = false;
-    return;
-  }
   if (!nextOpen && canDismiss.value) {
     emit("close");
   }
-}
-
-function handleConfirmCapture() {
-  suppressNextClose = true;
-  queueMicrotask(() => {
-    suppressNextClose = false;
-  });
 }
 
 function handleConfirm() {
@@ -131,20 +90,6 @@ function handleOpenAutoFocus(event: Event) {
   if (cancelBtn) {
     event.preventDefault();
     cancelBtn.focus({ preventScroll: true });
-  }
-}
-
-function handleCloseAutoFocus(event: Event) {
-  const customTarget =
-    typeof props.returnFocusTo === "function" ? props.returnFocusTo() : props.returnFocusTo;
-  const prev = triggerEl.value;
-  triggerEl.value = null;
-  if (customTarget?.isConnected) {
-    event.preventDefault();
-    customTarget.focus({ preventScroll: true });
-  } else if (prev?.isConnected) {
-    event.preventDefault();
-    prev.focus({ preventScroll: true });
   }
 }
 </script>
@@ -182,7 +127,7 @@ function handleCloseAutoFocus(event: Event) {
         </div>
 
         <div data-dialog-body="" :class="styles.body()">
-          <div :class="styles.stack()">
+          <div class="grid gap-4 content-start">
             <AlertDialogDescription as-child>
               <FeedbackNote :tone="props.destructive ? 'error' : 'info'">
                 {{ props.message }}
@@ -195,24 +140,21 @@ function handleCloseAutoFocus(event: Event) {
             >
               {{ props.feedback.message }}
             </FeedbackNote>
-            <div :class="styles.actions()">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
               <AlertDialogCancel as-child>
                 <Button data-confirm-cancel="" :disabled="props.busy">
                   {{ props.cancelLabel ?? t(locale, "cancel") }}
                 </Button>
               </AlertDialogCancel>
-              <AlertDialogAction as-child>
-                <Button
-                  data-confirm-action=""
-                  variant="primary"
-                  :tone="props.destructive ? 'error' : undefined"
-                  :disabled="props.busy"
-                  @click.capture="handleConfirmCapture"
-                  @click="handleConfirm"
-                >
-                  {{ props.confirmLabel ?? t(locale, "confirm") }}
-                </Button>
-              </AlertDialogAction>
+              <Button
+                data-confirm-action=""
+                variant="primary"
+                :tone="props.destructive ? 'error' : undefined"
+                :disabled="props.busy"
+                @click="handleConfirm"
+              >
+                {{ props.confirmLabel ?? t(locale, "confirm") }}
+              </Button>
             </div>
           </div>
         </div>

@@ -49,36 +49,42 @@ function handleOpenChange(open: boolean) {
 </script>
 
 <template>
-  <ToastProvider :duration="Number.POSITIVE_INFINITY">
-    <ToastRoot
-      v-if="toastItem"
-      :key="toastItem.id"
-      :open="!toastItem.leaving"
-      :duration="Number.POSITIVE_INFINITY"
-      :type="isError ? 'foreground' : 'background'"
-      :role="isError ? 'alert' : 'status'"
-      :aria-live="isError ? 'assertive' : 'polite'"
-      :data-tone="toastItem.tone"
-      :data-motion-leaving="toastItem.leaving ? '' : undefined"
-      data-toast-item=""
-      :class="styles.toast()"
-      @update:open="handleOpenChange"
-    >
-      <SemanticIcon v-if="toastItem.tone" :tone="toastItem.tone" class="mt-[0.2em] shrink-0" />
-      <ToastDescription as="span" class="min-w-0">
-        {{ toastItem.message }}
-      </ToastDescription>
-      <ToastClose v-if="isError" as-child>
-        <IconButton
-          :label="t(locale, 'dismiss')"
-          size="sm"
-          :tooltip="false"
-          :class="styles.close()"
+  <!-- Teleport out of #__nuxt with a persistent aria-live="off" boundary so aria-hidden's
+       hideOthers() never marks the toast layer aria-hidden="true" when a modal dialog opens first. -->
+  <Teleport to="body">
+    <div data-toast-layer="" aria-live="off">
+      <ToastProvider :duration="Number.POSITIVE_INFINITY">
+        <ToastRoot
+          v-if="toastItem"
+          :key="toastItem.id"
+          :open="!toastItem.leaving"
+          :duration="Number.POSITIVE_INFINITY"
+          :type="isError ? 'foreground' : 'background'"
+          :role="isError ? 'alert' : 'status'"
+          :aria-live="isError ? 'assertive' : 'polite'"
+          :data-tone="toastItem.tone"
+          :data-motion-leaving="toastItem.leaving ? '' : undefined"
+          data-toast-item=""
+          :class="styles.toast()"
+          @update:open="handleOpenChange"
         >
-          <Icon :icon="X" :size="15" />
-        </IconButton>
-      </ToastClose>
-    </ToastRoot>
-    <ToastViewport data-toast-viewport="" :class="styles.viewport()" />
-  </ToastProvider>
+          <SemanticIcon v-if="toastItem.tone" :tone="toastItem.tone" class="mt-[0.2em] shrink-0" />
+          <ToastDescription as="span" class="min-w-0">
+            {{ toastItem.message }}
+          </ToastDescription>
+          <ToastClose v-if="isError" as-child>
+            <IconButton
+              :label="t(locale, 'dismiss')"
+              size="sm"
+              :tooltip="false"
+              :class="styles.close()"
+            >
+              <Icon :icon="X" :size="15" />
+            </IconButton>
+          </ToastClose>
+        </ToastRoot>
+        <ToastViewport data-toast-viewport="" :class="styles.viewport()" />
+      </ToastProvider>
+    </div>
+  </Teleport>
 </template>

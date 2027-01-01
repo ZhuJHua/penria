@@ -98,6 +98,7 @@ const props = withDefaults(
 );
 
 const open = ref(false);
+const triggerRef = ref<HTMLButtonElement | null>(null);
 const styles = actionMenuStyles();
 const errorItemClass = actionMenuStyles({ tone: "error" }).item();
 const defaultItemClass = styles.item();
@@ -122,6 +123,10 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
   }
   if (entry.keepOpen) {
     event.preventDefault();
+  } else {
+    // Move focus back to the connected trigger before invoking onSelect so a dialog opened by
+    // the action captures the trigger instead of the portaled menuitem about to unmount.
+    triggerRef.value?.focus({ preventScroll: true });
   }
   entry.onSelect?.();
 }
@@ -138,6 +143,7 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
       >
         <DropdownMenuTrigger as-child :disabled="props.disabled">
           <button
+            ref="triggerRef"
             type="button"
             :class="triggerClass"
             :aria-label="props.label"
@@ -151,6 +157,7 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
       </Tooltip>
       <DropdownMenuTrigger v-else as-child :disabled="props.disabled">
         <button
+          ref="triggerRef"
           type="button"
           :class="triggerClass"
           :aria-label="props.label"
