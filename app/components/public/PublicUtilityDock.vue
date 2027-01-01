@@ -2,6 +2,8 @@
 import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "@lucide/vue";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { ThemePreference } from "#shared/lib/theme";
+import IconButton from "~/components/ui/IconButton.vue";
+import Tooltip from "~/components/ui/Tooltip.vue";
 import { useThemeCycle } from "~/composables/useThemeCycle";
 
 const props = withDefaults(
@@ -57,32 +59,31 @@ const containerClass = computed(() =>
     : "-ml-1.5 flex items-center gap-1",
 );
 
-const iconBtnClass = computed(() =>
+const dockBtnClass = computed(() =>
   isTouch.value
-    ? "inline-flex size-11 items-center justify-center rounded-lg text-metadata no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink active:bg-inset"
-    : "inline-flex size-8 items-center justify-center rounded-md text-metadata no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink",
+    ? "size-11 md:w-11 md:min-h-11 text-metadata [&>svg]:size-5"
+    : "size-8 min-w-8 min-h-8 md:w-8 md:min-h-8 text-metadata [&>svg]:size-[15px]",
+);
+
+const dockLinkClass = computed(() =>
+  isTouch.value
+    ? "inline-flex size-11 items-center justify-center rounded-control text-metadata no-underline transition-[scale,color,background-color] duration-150 ease-ink hover:bg-inset hover:text-ink hover:no-underline motion-safe:active:scale-[0.985]"
+    : "inline-flex size-8 [@media(pointer:coarse)]:min-w-(--touch-target) [@media(pointer:coarse)]:min-h-(--touch-target) items-center justify-center rounded-control text-metadata no-underline transition-[scale,color,background-color] duration-150 ease-ink hover:bg-inset hover:text-ink hover:no-underline motion-safe:active:scale-[0.985]",
 );
 </script>
 
 <template>
   <div :class="containerClass">
-    <button
+    <IconButton
       v-if="showSearch"
-      type="button"
-      :class="iconBtnClass"
-      :title="`${t(locale, 'searchArticles')} (⌘K / Ctrl K)`"
-      :aria-label="t(locale, 'searchArticles')"
+      :label="t(locale, 'searchArticles')"
+      shortcut="⌘K"
+      :class="dockBtnClass"
       @click="emit('openSearch')"
     >
       <Search :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </button>
-    <button
-      type="button"
-      :class="iconBtnClass"
-      :title="themeAriaLabel"
-      :aria-label="themeAriaLabel"
-      @click="cycleTheme"
-    >
+    </IconButton>
+    <IconButton :label="themeAriaLabel" :class="dockBtnClass" @click="cycleTheme">
       <Sun
         v-if="theme === 'light'"
         :size="iconSize"
@@ -96,37 +97,31 @@ const iconBtnClass = computed(() =>
         aria-hidden="true"
       />
       <Monitor v-else :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </button>
-    <button
-      type="button"
-      :class="iconBtnClass"
-      :title="nextLangAriaLabel"
-      :aria-label="nextLangAriaLabel"
-      @click="emit('toggleLocale')"
-    >
+    </IconButton>
+    <IconButton :label="nextLangAriaLabel" :class="dockBtnClass" @click="emit('toggleLocale')">
       <Languages :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </button>
-    <NuxtLink
-      v-if="showRss"
-      to="/rss"
-      :aria-current="normalizedPath === '/rss' ? 'page' : undefined"
-      :class="[iconBtnClass, 'aria-[current=page]:bg-inset aria-[current=page]:text-ink']"
-      :title="t(locale, 'navRss')"
-      :aria-label="t(locale, 'navRss')"
-      @click="emit('navigate')"
-    >
-      <Rss :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </NuxtLink>
-    <NuxtLink
-      v-if="showAdmin"
-      to="/admin"
-      external
-      :class="iconBtnClass"
-      :title="t(locale, 'navAdmin')"
-      :aria-label="t(locale, 'navAdmin')"
-      @click="emit('navigate')"
-    >
-      <LayoutDashboard :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </NuxtLink>
+    </IconButton>
+    <Tooltip v-if="showRss" :content="t(locale, 'navRss')" decorative>
+      <NuxtLink
+        to="/rss"
+        :aria-current="normalizedPath === '/rss' ? 'page' : undefined"
+        :class="[dockLinkClass, 'aria-[current=page]:bg-inset aria-[current=page]:text-ink']"
+        :aria-label="t(locale, 'navRss')"
+        @click="emit('navigate')"
+      >
+        <Rss :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
+      </NuxtLink>
+    </Tooltip>
+    <Tooltip v-if="showAdmin" :content="t(locale, 'navAdmin')" decorative>
+      <NuxtLink
+        to="/admin"
+        external
+        :class="dockLinkClass"
+        :aria-label="t(locale, 'navAdmin')"
+        @click="emit('navigate')"
+      >
+        <LayoutDashboard :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
+      </NuxtLink>
+    </Tooltip>
   </div>
 </template>

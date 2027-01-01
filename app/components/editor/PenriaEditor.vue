@@ -4,6 +4,7 @@ import { EditorContent, useEditor } from "@tiptap/vue-3";
 import { onBeforeUnmount, watch } from "vue";
 import { EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
 import type { TiptapDoc } from "#shared/schema";
+import { EditorToolButton, Select, TooltipProvider } from "~/components/ui";
 import {
   createPenriaEditorExtensions,
   type EditorUiStrings,
@@ -94,6 +95,7 @@ const initialContent: TiptapDoc = props.content
 const extensions = createPenriaEditorExtensions({
   getUi: () => currentUi,
   subscribeUi,
+  uiComponents: { Select, EditorToolButton, TooltipProvider },
   onPickMediaAsset: (kind, onSelect) => {
     props.onPickMediaAsset?.(kind, onSelect);
   },

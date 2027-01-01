@@ -3,6 +3,7 @@ import { ChevronRight } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t } from "#shared/i18n";
+import IconButton from "~/components/ui/IconButton.vue";
 import { useSiteStore } from "~/stores/site";
 import { animateEntrance } from "~/utils/motion";
 
@@ -80,17 +81,18 @@ async function toggleExpanded(id: string) {
             compact ? 'min-h-9 md:min-h-7' : 'min-h-11 md:min-h-[38px]',
           ]"
         >
-          <button
-            type="button"
-            :aria-expanded="isExpanded(entry.node.id)"
-            :aria-controls="`${treeId}-${entry.node.id}`"
-            :aria-label="
+          <IconButton
+            :label="
               t(locale, isExpanded(entry.node.id) ? 'adminCollapseCategory' : 'adminExpandCategory')
             "
-            :class="[
-              'inline-flex shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-secondary transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink',
-              compact ? '-ml-1.5 size-7' : '-ml-2 size-10 md:-ml-1.5 md:size-8',
-            ]"
+            :size="compact ? 'sm' : 'default'"
+            :aria-expanded="isExpanded(entry.node.id)"
+            :aria-controls="`${treeId}-${entry.node.id}`"
+            :class="
+              compact
+                ? '-ml-1.5 size-7 min-w-7 min-h-7 md:w-7 md:min-h-7 shrink-0'
+                : '-ml-2 size-10 md:-ml-1.5 md:w-8 md:min-h-8 shrink-0'
+            "
             @click="toggleExpanded(entry.node.id)"
           >
             <ChevronRight
@@ -101,7 +103,7 @@ async function toggleExpanded(id: string) {
               ]"
               aria-hidden="true"
             />
-          </button>
+          </IconButton>
           <NuxtLink
             :to="entry.href"
             :aria-current="normalizedPath === entry.href ? 'page' : undefined"

@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight, Pencil, Plus, X } from "@lucide/vue";
 import type { Editor } from "@tiptap/core";
 import {
   PenriaAudio,
@@ -13,6 +14,12 @@ import {
 } from "#shared/editor/schema";
 import { safeReference } from "#shared/schema";
 import { activeTabKey, createActiveTabPlugin } from "./active-tab";
+import {
+  mountNodeViewActionStrip,
+  mountNodeViewTooltipButton,
+  type NodeViewActionItem,
+  type NodeViewUiComponents,
+} from "./node-view-controls";
 
 export interface RichMediaAsset {
   url: string;
@@ -80,6 +87,7 @@ export interface RichNodeOptions {
   labels?: Partial<RichNodeLabels>;
   getLabels?: () => RichNodeLabels;
   subscribeUi?: (fn: () => void) => () => void;
+  uiComponents?: NodeViewUiComponents;
   onPickMediaAsset?: (
     kind: "audio" | "video" | "image",
     onSelect: (asset: RichMediaAsset) => void,
@@ -91,38 +99,6 @@ const INTERACTIVE_DESCENDANT = "input, button, select, textarea, audio, video";
 export function isInteractiveNodeViewEvent(event: Event): boolean {
   const target = event.target;
   return target instanceof Element && Boolean(target.closest(INTERACTIVE_DESCENDANT));
-}
-
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-const LUCIDE_ICON_PATHS = {
-  plus: ["M5 12h14", "M12 5v14"],
-  pencil: [
-    "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
-    "m15 5 4 4",
-  ],
-  arrowLeft: ["m12 19-7-7 7-7", "M19 12H5"],
-  arrowRight: ["M5 12h14", "m12 5 7 7-7 7"],
-  x: ["M18 6 6 18", "m6 6 12 12"],
-} as const;
-
-function createLucideSvg(icon: keyof typeof LUCIDE_ICON_PATHS): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.75");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-  for (const d of LUCIDE_ICON_PATHS[icon]) {
-    const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  return svg;
 }
 
 function exitContainerCommand(editor: Editor, containerName: string) {
@@ -690,6 +666,7 @@ function createInteractiveVideo(
 function createInteractiveDetails(
   getLabels: () => RichNodeLabels,
   subscribeUi?: (fn: () => void) => () => void,
+  uiComponents?: NodeViewUiComponents,
 ) {
   return PenriaDetails.extend({
     addCommands() {
@@ -735,15 +712,14 @@ function createInteractiveDetails(
         controls.className = "editor-details-bar";
         controls.contentEditable = "false";
 
-        const toggleBtn = document.createElement("button");
-        toggleBtn.type = "button";
-        toggleBtn.className = "editor-details-toggle";
+        const toggleHost = document.createElement("span");
+        toggleHost.className = "inline-flex";
 
         const openFlagBtn = document.createElement("button");
         openFlagBtn.type = "button";
         openFlagBtn.className = "editor-chip-btn";
 
-        controls.append(toggleBtn, openFlagBtn);
+        controls.append(toggleHost, openFlagBtn);
 
         const contentDOM = document.createElement("div");
         contentDOM.className = "editor-details-inner";
@@ -752,15 +728,31 @@ function createInteractiveDetails(
 
         let currentNode = node;
         let previewOpen = true;
+
+        const toggleControl = uiComponents
+          ? mountNodeViewTooltipButton(
+              toggleHost,
+              uiComponents,
+              {
+                label: getLabels().detailsTogglePreview,
+                ariaExpanded: previewOpen,
+                buttonClass: "editor-details-toggle min-w-7 min-h-7 p-1",
+              },
+              () => {
+                previewOpen = !previewOpen;
+                syncPreview();
+              },
+            )
+          : null;
+
         const syncPreview = () => {
           controls.setAttribute("data-preview-open", String(previewOpen));
-          toggleBtn.setAttribute("aria-expanded", String(previewOpen));
+          toggleControl?.update({ ariaExpanded: previewOpen });
         };
 
         const syncUi = () => {
           const labels = getLabels();
-          toggleBtn.setAttribute("aria-label", labels.detailsTogglePreview);
-          toggleBtn.title = labels.detailsTogglePreview;
+          toggleControl?.update({ label: labels.detailsTogglePreview });
           openFlagBtn.textContent = labels.detailsDefaultOpen;
           openFlagBtn.disabled = !editor.isEditable;
         };
@@ -772,11 +764,6 @@ function createInteractiveDetails(
           syncUi();
           return true;
         };
-
-        toggleBtn.addEventListener("click", () => {
-          previewOpen = !previewOpen;
-          syncPreview();
-        });
 
         openFlagBtn.addEventListener("click", () => {
           if (!editor.isEditable) return;
@@ -797,7 +784,10 @@ function createInteractiveDetails(
           dom,
           contentDOM,
           update: sync,
-          destroy: () => unsubscribe?.(),
+          destroy: () => {
+            unsubscribe?.();
+            toggleControl?.destroy();
+          },
           stopEvent: (event) => controls.contains(event.target as globalThis.Node | null),
           ignoreMutation: (mutation) =>
             controls.contains(mutation.target as globalThis.Node | null),
@@ -823,6 +813,7 @@ const InteractiveDetailsSummary = PenriaDetailsSummary.extend({
 function createInteractiveTabs(
   getLabels: () => RichNodeLabels,
   subscribeUi?: (fn: () => void) => () => void,
+  uiComponents?: NodeViewUiComponents,
 ) {
   return PenriaTabs.extend({
     addCommands() {
@@ -867,36 +858,9 @@ function createInteractiveTabs(
         list.className = "tabs-list";
         list.setAttribute("role", "tablist");
 
-        const actions = document.createElement("div");
-        actions.className = "editor-node-actions";
-
-        const addBtn = document.createElement("button");
-        addBtn.type = "button";
-        addBtn.className = "editor-chip-btn";
-        addBtn.append(createLucideSvg("plus"));
-
-        const renameBtn = document.createElement("button");
-        renameBtn.type = "button";
-        renameBtn.className = "editor-chip-btn";
-        renameBtn.append(createLucideSvg("pencil"));
-
-        const leftBtn = document.createElement("button");
-        leftBtn.type = "button";
-        leftBtn.className = "editor-chip-btn";
-        leftBtn.append(createLucideSvg("arrowLeft"));
-
-        const rightBtn = document.createElement("button");
-        rightBtn.type = "button";
-        rightBtn.className = "editor-chip-btn";
-        rightBtn.append(createLucideSvg("arrowRight"));
-
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "editor-chip-btn";
-        delBtn.append(createLucideSvg("x"));
-
-        actions.append(addBtn, renameBtn, leftBtn, rightBtn, delBtn);
-        bar.append(list, actions);
+        const actionsHost = document.createElement("div");
+        actionsHost.className = "inline-flex";
+        bar.append(list, actionsHost);
 
         const contentDOM = document.createElement("div");
         contentDOM.className = "editor-tabs-panels";
@@ -917,24 +881,104 @@ function createInteractiveTabs(
           return offset;
         };
 
-        const syncActionButtons = () => {
+        const addTab = () => {
+          if (!editor.isEditable) return;
+          const pos = getPos();
+          if (typeof pos !== "number") return;
+          const nextIdx = currentNode.childCount;
+          const panelType = view.state.schema.nodes.tabPanel;
+          const paraType = view.state.schema.nodes.paragraph;
+          if (!panelType || !paraType) return;
+          const newPanel = panelType.create({ label: `Tab ${nextIdx + 1}` }, paraType.create());
+          const insertPos = pos + currentNode.nodeSize - 1;
+          renamingIndex = null;
+          view.dispatch(view.state.tr.insert(insertPos, newPanel).setMeta(activeTabKey, insertPos));
+        };
+
+        const moveActive = (step: -1 | 1) => {
+          if (!editor.isEditable) return;
+          const pos = getPos();
+          if (typeof pos !== "number") return;
+          const leftIndex = Math.min(activeIndex, activeIndex + step);
+          const left = currentNode.child(leftIndex);
+          const right = currentNode.child(leftIndex + 1);
+          const from = pos + childOffset(leftIndex);
+          renamingIndex = null;
+          view.dispatch(
+            view.state.tr
+              .replaceWith(from, from + left.nodeSize + right.nodeSize, [right, left])
+              .setMeta(activeTabKey, step === 1 ? from + right.nodeSize : from),
+          );
+        };
+
+        const deleteActiveTab = () => {
+          if (!editor.isEditable || currentNode.childCount <= 1) return;
+          const pos = getPos();
+          if (typeof pos !== "number") return;
+          const from = pos + childOffset(activeIndex);
+          const to = from + currentNode.child(activeIndex).nodeSize;
+          const nextActive = pos + childOffset(Math.max(0, activeIndex - 1));
+          renamingIndex = null;
+          view.dispatch(view.state.tr.delete(from, to).setMeta(activeTabKey, nextActive));
+        };
+
+        const triggerRename = () => {
+          if (renamingIndex !== null) {
+            const input = list.querySelector<HTMLInputElement>(".editor-tab-rename-input");
+            if (input) commitRename(renamingIndex, input.value, true);
+            return;
+          }
+          startRename(activeIndex);
+        };
+
+        const buildActionItems = (): NodeViewActionItem[] => {
           const labels = getLabels();
           const locked = !editor.isEditable;
-          addBtn.title = labels.tabsAdd;
-          addBtn.setAttribute("aria-label", labels.tabsAdd);
-          addBtn.disabled = locked;
-          renameBtn.title = labels.tabsRename;
-          renameBtn.setAttribute("aria-label", labels.tabsRename);
-          renameBtn.disabled = locked;
-          leftBtn.title = labels.tabsMoveLeft;
-          leftBtn.setAttribute("aria-label", labels.tabsMoveLeft);
-          leftBtn.disabled = locked || activeIndex <= 0;
-          rightBtn.title = labels.tabsMoveRight;
-          rightBtn.setAttribute("aria-label", labels.tabsMoveRight);
-          rightBtn.disabled = locked || activeIndex >= currentNode.childCount - 1;
-          delBtn.title = labels.tabsDelete;
-          delBtn.setAttribute("aria-label", labels.tabsDelete);
-          delBtn.disabled = locked || currentNode.childCount <= 1;
+          return [
+            {
+              key: "add",
+              label: labels.tabsAdd,
+              icon: Plus,
+              disabled: locked,
+              onClick: addTab,
+            },
+            {
+              key: "rename",
+              label: labels.tabsRename,
+              icon: Pencil,
+              disabled: locked,
+              onClick: triggerRename,
+            },
+            {
+              key: "left",
+              label: labels.tabsMoveLeft,
+              icon: ArrowLeft,
+              disabled: locked || activeIndex <= 0,
+              onClick: () => moveActive(-1),
+            },
+            {
+              key: "right",
+              label: labels.tabsMoveRight,
+              icon: ArrowRight,
+              disabled: locked || activeIndex >= currentNode.childCount - 1,
+              onClick: () => moveActive(1),
+            },
+            {
+              key: "delete",
+              label: labels.tabsDelete,
+              icon: X,
+              disabled: locked || currentNode.childCount <= 1,
+              onClick: deleteActiveTab,
+            },
+          ];
+        };
+
+        const actionsControl = uiComponents
+          ? mountNodeViewActionStrip(actionsHost, uiComponents, buildActionItems())
+          : null;
+
+        const syncActionButtons = () => {
+          actionsControl?.update(buildActionItems());
         };
 
         const activate = (index: number) => {
@@ -1004,7 +1048,7 @@ function createInteractiveTabs(
             if (renamingIndex === i) {
               const input = document.createElement("input");
               input.type = "text";
-              input.className = "editor-tab-rename-input";
+              input.className = "penria-control penria-control-compact editor-tab-rename-input";
               input.value = labelText;
               input.setAttribute("aria-label", labels.tabsRename);
               let cancelled = false;
@@ -1060,59 +1104,6 @@ function createInteractiveTabs(
           focusTab(nextIdx);
         });
 
-        addBtn.addEventListener("click", () => {
-          if (!editor.isEditable) return;
-          const pos = getPos();
-          if (typeof pos !== "number") return;
-          const nextIdx = currentNode.childCount;
-          const panelType = view.state.schema.nodes.tabPanel;
-          const paraType = view.state.schema.nodes.paragraph;
-          if (!panelType || !paraType) return;
-          const newPanel = panelType.create({ label: `Tab ${nextIdx + 1}` }, paraType.create());
-          const insertPos = pos + currentNode.nodeSize - 1;
-          renamingIndex = null;
-          view.dispatch(view.state.tr.insert(insertPos, newPanel).setMeta(activeTabKey, insertPos));
-        });
-
-        renameBtn.addEventListener("click", () => {
-          if (renamingIndex !== null) {
-            const input = list.querySelector<HTMLInputElement>(".editor-tab-rename-input");
-            if (input) commitRename(renamingIndex, input.value, true);
-            return;
-          }
-          startRename(activeIndex);
-        });
-
-        const moveActive = (step: -1 | 1) => {
-          if (!editor.isEditable) return;
-          const pos = getPos();
-          if (typeof pos !== "number") return;
-          const leftIndex = Math.min(activeIndex, activeIndex + step);
-          const left = currentNode.child(leftIndex);
-          const right = currentNode.child(leftIndex + 1);
-          const from = pos + childOffset(leftIndex);
-          renamingIndex = null;
-          view.dispatch(
-            view.state.tr
-              .replaceWith(from, from + left.nodeSize + right.nodeSize, [right, left])
-              .setMeta(activeTabKey, step === 1 ? from + right.nodeSize : from),
-          );
-        };
-
-        leftBtn.addEventListener("click", () => moveActive(-1));
-        rightBtn.addEventListener("click", () => moveActive(1));
-
-        delBtn.addEventListener("click", () => {
-          if (!editor.isEditable || currentNode.childCount <= 1) return;
-          const pos = getPos();
-          if (typeof pos !== "number") return;
-          const from = pos + childOffset(activeIndex);
-          const to = from + currentNode.child(activeIndex).nodeSize;
-          const nextActive = pos + childOffset(Math.max(0, activeIndex - 1));
-          renamingIndex = null;
-          view.dispatch(view.state.tr.delete(from, to).setMeta(activeTabKey, nextActive));
-        });
-
         const syncUi = () => {
           if (!editor.isEditable && renamingIndex !== null) {
             renamingIndex = null;
@@ -1145,7 +1136,10 @@ function createInteractiveTabs(
           dom,
           contentDOM,
           update: sync,
-          destroy: () => unsubscribe?.(),
+          destroy: () => {
+            unsubscribe?.();
+            actionsControl?.destroy();
+          },
           stopEvent: (event) => bar.contains(event.target as globalThis.Node | null),
           ignoreMutation: (mutation) => bar.contains(mutation.target as globalThis.Node | null),
         };
@@ -1301,10 +1295,10 @@ export function createRichNodeExtensions(options: RichNodeOptions = {}) {
     createInteractiveImage(getLabels, options.subscribeUi, options.onPickMediaAsset),
     createInteractiveVideo(getLabels, options.subscribeUi, options.onPickMediaAsset),
     createInteractiveAudio(getLabels, options.subscribeUi, options.onPickMediaAsset),
-    createInteractiveDetails(getLabels, options.subscribeUi),
+    createInteractiveDetails(getLabels, options.subscribeUi, options.uiComponents),
     InteractiveDetailsSummary,
     PenriaDetailsContent,
-    createInteractiveTabs(getLabels, options.subscribeUi),
+    createInteractiveTabs(getLabels, options.subscribeUi, options.uiComponents),
     PenriaTabPanel,
     createInteractiveColumns(getLabels, options.subscribeUi),
     PenriaColumn,

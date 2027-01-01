@@ -5,7 +5,7 @@ import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";
 import { formatIsoDate, t } from "#shared/i18n/admin";
 import type { Moment } from "#shared/schema";
-import { Button, ConfirmDialog, FeedbackNote, Icon, PagerLabel } from "~/components/ui";
+import { Button, ConfirmDialog, FeedbackNote, Icon, PagerLabel, Tooltip } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import MomentComposer from "./MomentComposer.vue";
@@ -179,24 +179,24 @@ async function confirmDeleteMoment() {
                 class="flex flex-wrap items-center gap-2 min-w-0 mb-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
               >
                 <time :datetime="item.createdAt">{{ formatIsoDate(item.createdAt) }}</time>
-                <span
-                  v-if="item.pinned"
-                  role="img"
-                  class="inline-flex items-center"
-                  :title="t(locale, 'pinned')"
-                  :aria-label="t(locale, 'pinned')"
-                >
-                  <Icon :icon="Pin" :size="14" />
-                </span>
-                <span
-                  v-if="item.visibility === 'private'"
-                  role="img"
-                  class="inline-flex items-center"
-                  :title="t(locale, 'private')"
-                  :aria-label="t(locale, 'private')"
-                >
-                  <Icon :icon="Lock" :size="14" />
-                </span>
+                <Tooltip v-if="item.pinned" :content="t(locale, 'pinned')">
+                  <span
+                    role="img"
+                    class="inline-flex items-center"
+                    :aria-label="t(locale, 'pinned')"
+                  >
+                    <Icon :icon="Pin" :size="14" />
+                  </span>
+                </Tooltip>
+                <Tooltip v-if="item.visibility === 'private'" :content="t(locale, 'private')">
+                  <span
+                    role="img"
+                    class="inline-flex items-center"
+                    :aria-label="t(locale, 'private')"
+                  >
+                    <Icon :icon="Lock" :size="14" />
+                  </span>
+                </Tooltip>
                 <span>{{ item.tags.map((tag) => `#${tag}`).join(" ") }}</span>
               </div>
               <!-- eslint-disable-next-line vue/no-v-html -->

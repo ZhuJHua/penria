@@ -3,7 +3,16 @@ import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t } from "#shared/i18n/admin";
 import type { CommentModerationPolicy, CommentSettings, SiteSettings } from "#shared/schema";
-import { Button, Checkline, FeedbackNote, Field, getFieldDescribedBy } from "~/components/ui";
+import {
+  Button,
+  FeedbackNote,
+  Field,
+  NumberInput,
+  Select,
+  type SelectOption,
+  Switch,
+  Textarea,
+} from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -24,16 +33,22 @@ const { toast } = useToastStore();
 
 const baseline = ref<CommentSettings>(props.comments);
 const moderation = ref<CommentModerationPolicy>(props.comments.moderation);
-const maxLinks = ref(String(props.comments.maxLinks));
+const maxLinks = ref<number | null>(props.comments.maxLinks);
 const blockedText = ref(props.comments.blockedWords.join("\n"));
 const requireEmail = ref(props.comments.requireEmail);
 const gravatarEnabled = ref(props.comments.gravatarEnabled);
 const saving = ref(false);
 const error = ref("");
 
+const moderationOptions = computed<SelectOption<CommentModerationPolicy>[]>(() => [
+  { value: "none", label: t(locale.value, "commentsPolicyNone") },
+  { value: "first-time", label: t(locale.value, "commentsPolicyFirstTime") },
+  { value: "all", label: t(locale.value, "commentsPolicyAll") },
+]);
+
 function applyDraftFrom(source: CommentSettings) {
   moderation.value = source.moderation;
-  maxLinks.value = String(source.maxLinks);
+  maxLinks.value = source.maxLinks;
   blockedText.value = source.blockedWords.join("\n");
   requireEmail.value = source.requireEmail;
   gravatarEnabled.value = source.gravatarEnabled;
@@ -41,9 +56,11 @@ function applyDraftFrom(source: CommentSettings) {
 }
 
 const parsedWords = computed(() => parseBlockedWords(blockedText.value));
-const parsedMaxLinks = computed(() =>
-  Math.max(0, Math.min(50, Number.parseInt(maxLinks.value, 10) || 0)),
-);
+const parsedMaxLinks = computed(() => {
+  const raw = maxLinks.value;
+  if (raw === null || Number.isNaN(raw)) return 0;
+  return Math.max(0, Math.min(50, Math.trunc(raw)));
+});
 
 const dirty = computed(
   () =>
@@ -113,22 +130,16 @@ async function handleSubmit() {
           class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
         >
           <Field :label="t(locale, 'commentsPolicyRule')" html-for="comments-moderation">
-            <select id="comments-moderation" v-model="moderation">
-              <option value="none">{{ t(locale, "commentsPolicyNone") }}</option>
-              <option value="first-time">{{ t(locale, "commentsPolicyFirstTime") }}</option>
-              <option value="all">{{ t(locale, "commentsPolicyAll") }}</option>
-            </select>
+            <Select
+              id="comments-moderation"
+              :model-value="moderation"
+              :options="moderationOptions"
+              @update:model-value="(val) => val && (moderation = val)"
+            />
           </Field>
 
           <Field :label="t(locale, 'commentsPolicyMaxLinks')" html-for="comments-max-links">
-            <input
-              id="comments-max-links"
-              v-model="maxLinks"
-              type="number"
-              min="0"
-              max="50"
-              step="1"
-            >
+            <NumberInput id="comments-max-links" v-model="maxLinks" :min="0" :max="50" :step="1" />
           </Field>
 
           <Field
@@ -137,17 +148,20 @@ async function handleSubmit() {
             :hint="t(locale, 'commentsPolicyBlockedWordsHint')"
             span-all
           >
-            <textarea
-              id="comments-blocked-words"
-              v-model="blockedText"
-              rows="4"
-              :aria-describedby="getFieldDescribedBy('comments-blocked-words', { hint: true })"
-            />
+            <Textarea id="comments-blocked-words" v-model="blockedText" :rows="4" />
           </Field>
         </div>
 
-        <Checkline v-model="requireEmail" :label="t(locale, 'commentsPolicyRequireEmail')" />
-        <Checkline v-model="gravatarEnabled" :label="t(locale, 'commentsPolicyGravatar')" />
+        <Switch
+          id="comments-require-email"
+          v-model="requireEmail"
+          :label="t(locale, 'commentsPolicyRequireEmail')"
+        />
+        <Switch
+          id="comments-gravatar"
+          v-model="gravatarEnabled"
+          :label="t(locale, 'commentsPolicyGravatar')"
+        />
 
         <div
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"

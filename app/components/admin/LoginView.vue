@@ -6,11 +6,13 @@ import { t, tf } from "#shared/i18n/admin";
 import { isNetworkError, isPasskeyCancelledError } from "~/components/admin/format";
 import {
   Button,
+  type ControlHandle,
   FeedbackNote,
   Field,
   FieldError,
-  getFieldDescribedBy,
   Icon,
+  Input,
+  PasswordInput,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -32,9 +34,9 @@ const passwordError = ref<string | null>(null);
 const passkeyFeedback = ref<{ tone: "info" | "error"; message: string } | null>(null);
 const totpError = ref<string | null>(null);
 
-const emailInputRef = ref<HTMLInputElement | null>(null);
-const passwordInputRef = ref<HTMLInputElement | null>(null);
-const proofInputRef = ref<HTMLInputElement | null>(null);
+const emailInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
+const passwordInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
+const proofInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 const pendingFocus = ref<"password" | "proof" | null>(null);
 
 watch([twoFactorStep, useRecovery, busy], async ([isTwoFactor, , isBusy]) => {
@@ -218,7 +220,7 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
         :hint="t(locale, useRecovery ? 'authRecoveryHint' : 'authTotpHint')"
         :error="totpError"
       >
-        <input
+        <Input
           ref="proofInputRef"
           id="login-proof"
           v-model="proofCode"
@@ -229,12 +231,8 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
           :maxlength="useRecovery ? 24 : 6"
           required
           :disabled="busy"
-          :aria-invalid="totpError ? 'true' : undefined"
-          :aria-describedby="
-            getFieldDescribedBy('login-proof', { hint: true, error: Boolean(totpError) })
-          "
           @input="totpError && (totpError = null)"
-        >
+        />
       </Field>
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -281,7 +279,7 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
     @submit.prevent="handlePasswordSubmit"
   >
     <Field :label="t(locale, 'authEmail')" html-for="login-email">
-      <input
+      <Input
         ref="emailInputRef"
         id="login-email"
         v-model="email"
@@ -290,27 +288,26 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
         autocomplete="username"
         required
         :disabled="busy || passkeyBusy"
-        :aria-invalid="passwordError ? 'true' : undefined"
+        :invalid="Boolean(passwordError)"
         :aria-describedby="passwordErrorId"
         @input="passwordError && (passwordError = null)"
-      >
+      />
     </Field>
 
-    <Field :label="t(locale, 'authPassword')" html-for="login-password" password-toggle>
-      <input
+    <Field :label="t(locale, 'authPassword')" html-for="login-password">
+      <PasswordInput
         ref="passwordInputRef"
         id="login-password"
         v-model="password"
         name="password"
-        type="password"
         autocomplete="current-password"
         maxlength="128"
         required
         :disabled="busy || passkeyBusy"
-        :aria-invalid="passwordError ? 'true' : undefined"
+        :invalid="Boolean(passwordError)"
         :aria-describedby="passwordErrorId"
         @input="passwordError && (passwordError = null)"
-      >
+      />
     </Field>
 
     <FieldError :id="passwordErrorId" :message="passwordError" />

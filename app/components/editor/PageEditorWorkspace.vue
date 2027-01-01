@@ -27,15 +27,19 @@ import {
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import {
   Button,
-  Checkline,
   ConfirmDialog,
+  type ControlHandle,
   Dialog,
   FeedbackNote,
   Field,
-  getFieldDescribedBy,
+  Input,
   LinkButton,
-  SemanticStamp,
+  NumberInput,
+  Stamp,
+  Switch,
+  Textarea,
 } from "~/components/ui";
+import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { type FeedbackTone, useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -83,14 +87,13 @@ const dirty = ref(false);
 const conflict = ref(false);
 const sessionExpired = ref(false);
 
-type PageConfirmKind = "withdraw" | "reload" | "replace" | "leave";
+type PageConfirmKind = "withdraw" | "reload" | "replace";
 const activeConfirm = ref<PageConfirmKind | null>(null);
-let leaveTarget = "/admin/pages";
 let allowLeave = false;
 let editSeq = 0;
 let lastTargetStatus: PageStatus = props.initial?.status === "published" ? "published" : "draft";
 
-const titleRef = ref<HTMLTextAreaElement | null>(null);
+const titleRef = ref<ControlHandle<HTMLTextAreaElement> | null>(null);
 const menusRef = ref<EditorMenusHandle | null>(null);
 
 const {
@@ -162,7 +165,8 @@ const menusDisabled = computed(
     previewOpen.value ||
     markdownOpen.value ||
     mediaPickerOpen.value ||
-    activeConfirm.value !== null,
+    activeConfirm.value !== null ||
+    leaveConfirm.confirmOpen.value,
 );
 
 function markDirty() {
@@ -171,10 +175,12 @@ function markDirty() {
 }
 
 function resizeTitle() {
-  const el = titleRef.value;
+  const el = titleRef.value?.element;
   if (!el) return;
   el.style.height = "auto";
-  el.style.height = `${el.scrollHeight}px`;
+  if (el.scrollHeight > 0) {
+    el.style.height = `${el.scrollHeight}px`;
+  }
 }
 
 watch(title, () => {
@@ -183,11 +189,11 @@ watch(title, () => {
 
 const router = useRouter();
 const shouldBlockNavigation = () => !allowLeave && (dirty.value || busy.value || conflict.value);
-const canLeave = () =>
-  !shouldBlockNavigation() || window.confirm(t(locale.value, "editorUnsavedLeave"));
-onBeforeRouteLeave(canLeave);
-onBeforeRouteUpdate(
-  (to, from) => to.params.id === from.params.id || to.params.id === saved.value?.id || canLeave(),
+const leaveConfirm = useLeaveConfirm({ isDirty: shouldBlockNavigation });
+onBeforeRouteUpdate((to, from) =>
+  to.params.id === from.params.id || to.params.id === saved.value?.id || !shouldBlockNavigation()
+    ? true
+    : leaveConfirm.requestConfirm(),
 );
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
@@ -237,8 +243,14 @@ function onDocumentClick(event: MouseEvent) {
   }
   event.preventDefault();
   event.stopPropagation();
-  leaveTarget = link.href;
-  activeConfirm.value = "leave";
+  const href = link.href;
+  void leaveConfirm.requestConfirm().then((allowed) => {
+    if (!allowed) return;
+    allowLeave = true;
+    dirty.value = false;
+    conflict.value = false;
+    window.location.assign(href);
+  });
 }
 
 onMounted(() => {
@@ -407,14 +419,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
   }
   toast(t(locale.value, "editorImported"), "success");
 }
-
-function handleConfirmLeave() {
-  allowLeave = true;
-  dirty.value = false;
-  conflict.value = false;
-  activeConfirm.value = null;
-  window.location.assign(leaveTarget);
-}
 </script>
 
 <template>
@@ -430,9 +434,9 @@ function handleConfirmLeave() {
             <ArrowLeft :size="15" class="shrink-0" aria-hidden="true" />
             {{ t(locale, "navPages") }}
           </LinkButton>
-          <SemanticStamp :tone="statusTone" :show-icon="false">
+          <Stamp :tone="statusTone" :show-icon="false">
             {{ statusLabel }}
-          </SemanticStamp>
+          </Stamp>
         </div>
 
         <fieldset
@@ -505,17 +509,18 @@ function handleConfirmLeave() {
       <label class="sr-only" for="page-editor-title">
         {{ t(locale, "pageTitle") }}
       </label>
-      <textarea
+      <Textarea
         id="page-editor-title"
         ref="titleRef"
+        autosize
         :class="EDITOR_UI.titleInput"
-        rows="1"
+        :rows="1"
         :disabled="busy"
         maxlength="200"
         :placeholder="t(locale, 'pageTitle')"
-        :value="title"
-        @input="
-          title = ($event.target as HTMLTextAreaElement).value;
+        :model-value="title"
+        @update:model-value="
+          title = $event;
           markDirty();
         "
         @keydown.enter="
@@ -614,48 +619,56 @@ function handleConfirmLeave() {
       initial-focus-selector="#page-slug-input"
       @close="settingsOpen = false"
     >
-      <fieldset
-        class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start"
-        :disabled="busy"
-        @change="markDirty()"
-      >
+      <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="busy">
         <Field :label="t(locale, 'editorMetaSlug')" html-for="page-slug-input" :error="slugError">
-          <input
+          <Input
             id="page-slug-input"
-            class="font-mono"
+            monospace
             autocomplete="off"
             maxlength="120"
-            :value="slug"
-            :aria-invalid="slugError ? 'true' : undefined"
-            :aria-describedby="
-              getFieldDescribedBy('page-slug-input', { error: Boolean(slugError) })
-            "
-            @input="
-              slug = ($event.target as HTMLInputElement).value.trim().toLowerCase();
+            :disabled="busy"
+            :model-value="slug"
+            @update:model-value="
+              slug = $event.trim().toLowerCase();
               markDirty();
             "
-          >
+          />
         </Field>
 
-        <Checkline id="show-nav" v-model="showInNav" :label="t(locale, 'showInNav')" />
+        <Switch
+          id="show-nav"
+          :model-value="showInNav"
+          :label="t(locale, 'showInNav')"
+          :disabled="busy"
+          @update:model-value="
+            showInNav = $event;
+            markDirty();
+          "
+        />
 
         <Field v-if="showInNav" :label="t(locale, 'navOrder')" html-for="page-nav-order">
-          <input
+          <NumberInput
             id="page-nav-order"
-            type="number"
-            step="1"
-            :value="navOrder"
-            @input="
-              navOrder = Math.trunc(Number(($event.target as HTMLInputElement).value) || 0);
+            :model-value="navOrder"
+            :step="1"
+            :disabled="busy"
+            :locale="locale"
+            @update:model-value="
+              navOrder = Math.trunc($event ?? 0);
               markDirty();
             "
-          >
+          />
         </Field>
 
-        <Checkline
+        <Switch
           id="page-comments"
-          v-model="allowComments"
+          :model-value="allowComments"
           :label="t(locale, 'editorMetaAllowComments')"
+          :disabled="busy"
+          @update:model-value="
+            allowComments = $event;
+            markDirty();
+          "
         />
 
         <div>
@@ -721,12 +734,12 @@ function handleConfirmLeave() {
     />
 
     <ConfirmDialog
-      :open="activeConfirm === 'leave'"
+      :open="leaveConfirm.confirmOpen.value"
       :title="t(locale, 'editorStatusUnsaved')"
       :message="t(locale, 'editorUnsavedLeave')"
       destructive
-      @close="activeConfirm = null"
-      @confirm="handleConfirmLeave"
+      @close="leaveConfirm.cancelLeave()"
+      @confirm="leaveConfirm.confirmLeave()"
     />
   </div>
 </template>

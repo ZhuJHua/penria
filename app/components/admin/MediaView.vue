@@ -9,9 +9,11 @@ import {
   ConfirmDialog,
   Dialog,
   FeedbackNote,
+  FilePicker,
   FilterTabs,
   Icon,
-  SemanticStamp,
+  IconButton,
+  Stamp,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -40,7 +42,6 @@ const deleteTarget = ref<{
 } | null>(null);
 const deleteReturnFocus = ref<HTMLElement | null>(null);
 
-const fileInputRef = ref<HTMLInputElement | null>(null);
 let mounted = true;
 
 async function loadMedia() {
@@ -122,11 +123,8 @@ async function handleUpload(file: File | undefined) {
   }
 }
 
-function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  void handleUpload(file);
+function onFileSelect(files: File[]) {
+  void handleUpload(files[0]);
 }
 
 function onDragLeave(event: DragEvent) {
@@ -234,25 +232,19 @@ function mediaDetail(item: AdminMediaItem) {
       >
         {{ t(locale, "adminMediaTitle") }}
       </h1>
-      <template v-if="loadState !== 'unauthorized'">
-        <input
-          id="media-file-input"
-          ref="fileInputRef"
-          type="file"
-          hidden
-          :disabled="uploading"
-          @change="onFileChange"
-        >
-        <Button
-          id="media-upload-btn"
-          variant="primary"
-          :disabled="uploading"
-          @click="fileInputRef?.click()"
-        >
-          <Icon :icon="Upload" :size="15" />
-          {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
-        </Button>
-      </template>
+      <FilePicker
+        v-if="loadState !== 'unauthorized'"
+        id="media-file-input"
+        :disabled="uploading"
+        @select="onFileSelect"
+      >
+        <template #default="{ open, disabled }">
+          <Button id="media-upload-btn" variant="primary" :disabled="disabled" @click="open">
+            <Icon :icon="Upload" :size="15" />
+            {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
+          </Button>
+        </template>
+      </FilePicker>
     </div>
 
     <SessionNotice v-if="loadState === 'unauthorized'" />
@@ -324,9 +316,9 @@ function mediaDetail(item: AdminMediaItem) {
           class="flex flex-col border border-hairline rounded-[2px] bg-paper transition-colors duration-180 ease-out min-w-0"
           :data-media-row="item.id"
         >
-          <button
-            type="button"
-            class="group block w-full p-0 border-0 bg-transparent text-start min-w-0"
+          <Button
+            variant="quiet"
+            class="group block w-full min-h-0 p-0 text-start font-ui-regular tracking-normal text-ink hover:no-underline min-w-0"
             @click="previewItem = item"
           >
             <span
@@ -352,16 +344,13 @@ function mediaDetail(item: AdminMediaItem) {
               >
                 {{ item.originalName }}
               </span>
-              <SemanticStamp
-                class="shrink-0"
-                :tone="item.visibility === 'public' ? 'success' : undefined"
-              >
+              <Stamp class="shrink-0" :tone="item.visibility === 'public' ? 'success' : undefined">
                 {{
                   t(locale, item.visibility === "public" ? "adminMediaPublic" : "adminMediaPrivate")
                 }}
-              </SemanticStamp>
+              </Stamp>
             </span>
-          </button>
+          </Button>
 
           <div class="px-3 pb-3 pt-1 flex flex-col gap-2 flex-1 min-w-0">
             <span class="text-[12px]/[1.55] font-sans text-metadata tabular-nums wrap-anywhere">
@@ -375,16 +364,14 @@ function mediaDetail(item: AdminMediaItem) {
                 <Icon :icon="Copy" :size="14" />
                 {{ t(locale, "adminMediaCopyUrl") }}
               </Button>
-              <Button
-                variant="icon"
+              <IconButton
+                :label="t(locale, 'delete')"
                 tone="error"
                 :disabled="busy"
-                :aria-label="t(locale, 'delete')"
-                :title="t(locale, 'delete')"
                 @click="openDelete(item, idx)"
               >
                 <Icon :icon="Trash2" :size="15" />
-              </Button>
+              </IconButton>
             </div>
           </div>
         </li>

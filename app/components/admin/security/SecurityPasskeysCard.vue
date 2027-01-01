@@ -7,11 +7,13 @@ import { t } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
+  type ControlHandle,
   Dialog,
   type DialogFeedback,
   FeedbackNote,
   Field,
   Icon,
+  Input,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -34,7 +36,7 @@ const passkeyNotice = ref<DialogFeedback | null>(null);
 const removePasskeyTarget = ref<AdminPasskeyItem | null>(null);
 const removeFeedback = ref<DialogFeedback | null>(null);
 const removingPasskey = ref(false);
-const passkeyNameRef = ref<HTMLInputElement | null>(null);
+const passkeyNameRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 
 const overview = computed(() => props.overviewState.data);
 
@@ -208,7 +210,7 @@ async function handleRemovePasskey() {
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleAddPasskey">
       <Field :label="t(locale, 'securityPasskeyDeviceName')" html-for="passkey-name">
-        <input
+        <Input
           id="passkey-name"
           ref="passkeyNameRef"
           v-model="passkeyName"
@@ -216,7 +218,7 @@ async function handleRemovePasskey() {
           maxlength="64"
           :disabled="passkeyBusy"
           @input="passkeyNotice && (passkeyNotice = null)"
-        >
+        />
       </Field>
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <Button type="submit" variant="primary" :disabled="passkeyBusy">

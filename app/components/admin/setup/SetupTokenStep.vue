@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { Copy, Eye, EyeOff } from "@lucide/vue";
+import { Copy } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
-import { Button, Field, FieldLine, FormGroup, getFieldDescribedBy, Icon } from "~/components/ui";
+import {
+  Button,
+  type ControlHandle,
+  Field,
+  FieldLine,
+  FormGroup,
+  Icon,
+  PasswordInput,
+} from "~/components/ui";
 import { useToastStore } from "~/stores/toast";
 import { copyToClipboard } from "../format";
 
@@ -24,8 +32,7 @@ const emit = defineEmits<{
 }>();
 
 const { toast } = useToastStore();
-const showToken = ref(false);
-const tokenInputRef = ref<HTMLInputElement | null>(null);
+const tokenInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 const tokenCommand = computed(() => `cat ${props.tokenHintPath}`);
 
 async function copyTokenCommand() {
@@ -59,9 +66,8 @@ defineExpose({
         :description="t(props.locale, props.reuse ? 'setupLangHintReuse' : 'setupLangHintNew')"
       >
         <div class="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            class="grid gap-0.5 content-center text-start px-3.5 py-3 border border-hairline rounded-[2px] bg-paper text-secondary transition-colors duration-180 ease-out hover:border-secondary hover:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
+          <Button
+            class="grid gap-0.5 content-center justify-items-start text-start min-h-0 h-auto px-3.5 py-3 bg-paper text-secondary font-ui-regular tracking-normal hover:not-disabled:bg-paper hover:not-disabled:border-secondary hover:not-disabled:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
             :aria-pressed="props.locale === 'zh-CN'"
             @click="emit('selectLocale', 'zh-CN')"
           >
@@ -71,10 +77,9 @@ defineExpose({
             <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
               {{ t("en", "localeOther") }}
             </span>
-          </button>
-          <button
-            type="button"
-            class="grid gap-0.5 content-center text-start px-3.5 py-3 border border-hairline rounded-[2px] bg-paper text-secondary transition-colors duration-180 ease-out hover:border-secondary hover:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
+          </Button>
+          <Button
+            class="grid gap-0.5 content-center justify-items-start text-start min-h-0 h-auto px-3.5 py-3 bg-paper text-secondary font-ui-regular tracking-normal hover:not-disabled:bg-paper hover:not-disabled:border-secondary hover:not-disabled:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
             :aria-pressed="props.locale === 'en'"
             @click="emit('selectLocale', 'en')"
           >
@@ -84,7 +89,7 @@ defineExpose({
             <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
               {{ t("zh-CN", "localeOther") }}
             </span>
-          </button>
+          </Button>
         </div>
       </FormGroup>
 
@@ -106,33 +111,18 @@ defineExpose({
           :hint="props.verifiedToken ? t(props.locale, 'setupTokenVerifiedHint') : undefined"
           :error="props.tokenError"
         >
-          <FieldLine>
-            <input
-              ref="tokenInputRef"
-              id="setup-token"
-              v-model="tokenInput"
-              :type="showToken ? 'text' : 'password'"
-              autocomplete="off"
-              :spellcheck="false"
-              :placeholder="t(props.locale, 'setupTokenPlaceholder')"
-              :disabled="props.tokenBusy"
-              :aria-invalid="props.tokenError ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('setup-token', {
-                  hint: Boolean(props.verifiedToken),
-                  error: Boolean(props.tokenError),
-                })
-              "
-              @input="props.tokenError && emit('clearTokenError')"
-            >
-            <Button
-              variant="icon"
-              :aria-label="t(props.locale, showToken ? 'setupTokenHide' : 'setupTokenShow')"
-              @click="showToken = !showToken"
-            >
-              <Icon :icon="showToken ? EyeOff : Eye" :size="16" />
-            </Button>
-          </FieldLine>
+          <PasswordInput
+            ref="tokenInputRef"
+            id="setup-token"
+            v-model="tokenInput"
+            autocomplete="off"
+            :spellcheck="false"
+            :placeholder="t(props.locale, 'setupTokenPlaceholder')"
+            :show-label="t(props.locale, 'setupTokenShow')"
+            :hide-label="t(props.locale, 'setupTokenHide')"
+            :disabled="props.tokenBusy"
+            @input="props.tokenError && emit('clearTokenError')"
+          />
         </Field>
       </FormGroup>
     </div>

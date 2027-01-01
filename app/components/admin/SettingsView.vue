@@ -4,8 +4,9 @@ import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n/admin";
 import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
-import { Button, FeedbackNote, Icon } from "~/components/ui";
+import { Button, ConfirmDialog, FeedbackNote, Icon, Tooltip } from "~/components/ui";
 import { useInkIndicator } from "~/composables/useInkIndicator";
+import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { prefersReducedMotion } from "./format";
@@ -162,11 +163,13 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = "";
 }
 
-onBeforeRouteLeave(
-  () =>
-    !Object.values(dirtyMap.value).some(Boolean) ||
-    window.confirm(t(locale.value, "editorUnsavedLeave")),
-);
+const {
+  confirmOpen: leaveConfirmOpen,
+  confirmLeave,
+  cancelLeave,
+} = useLeaveConfirm({
+  isDirty: () => Object.values(dirtyMap.value).some(Boolean),
+});
 
 onMounted(() => {
   window.addEventListener("beforeunload", onBeforeUnload);
@@ -277,25 +280,29 @@ function jumpToSection(id: SectionId) {
           data-ink-scrollable=""
           :aria-label="t(locale, 'adminSettingsGroups')"
         >
-          <a
+          <Tooltip
             v-for="section in SETTINGS_SECTIONS"
             :key="section.id"
-            :href="`#${section.id}`"
-            class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] lg:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
-            :data-ink-item="section.id"
-            :aria-current="activeSection === section.id ? 'location' : undefined"
-            @click.prevent="jumpToSection(section.id)"
+            :content="t(locale, 'unsavedChanges')"
+            :disabled="!dirtyMap[section.id]"
           >
-            <span>{{ t(locale, section.labelKey) }}</span>
-            <template v-if="dirtyMap[section.id]">
-              <span
-                class="inline-block size-1.5 rounded-full bg-ink shrink-0"
-                aria-hidden="true"
-                :title="t(locale, 'unsavedChanges')"
-              />
-              <span class="sr-only">{{ t(locale, "unsavedChanges") }}</span>
-            </template>
-          </a>
+            <a
+              :href="`#${section.id}`"
+              class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] lg:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
+              :data-ink-item="section.id"
+              :aria-current="activeSection === section.id ? 'location' : undefined"
+              @click.prevent="jumpToSection(section.id)"
+            >
+              <span>{{ t(locale, section.labelKey) }}</span>
+              <template v-if="dirtyMap[section.id]">
+                <span
+                  class="inline-block size-1.5 rounded-full bg-ink shrink-0"
+                  aria-hidden="true"
+                />
+                <span class="sr-only">{{ t(locale, "unsavedChanges") }}</span>
+              </template>
+            </a>
+          </Tooltip>
         </nav>
 
         <div>
@@ -328,5 +335,14 @@ function jumpToSection(id: SectionId) {
         </div>
       </div>
     </template>
+
+    <ConfirmDialog
+      :open="leaveConfirmOpen"
+      :title="t(locale, 'discardChanges')"
+      :message="t(locale, 'editorUnsavedLeave')"
+      destructive
+      @close="cancelLeave"
+      @confirm="confirmLeave"
+    />
   </section>
 </template>

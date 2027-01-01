@@ -2,7 +2,7 @@
 import { storeToRefs } from "pinia";
 import { ref } from "vue";
 import { t } from "#shared/i18n/admin";
-import { Button, Checkline, Dialog, Field, getFieldDescribedBy } from "~/components/ui";
+import { Button, Checkline, Dialog, Field, PasswordInput } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -97,49 +97,34 @@ async function handleChangePassword() {
     @close="!passwordBusy && (passwordOpen = false)"
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleChangePassword">
-      <Field
-        :label="t(locale, 'securityCurrentPassword')"
-        html-for="pw-current"
-        password-toggle
-        required
-      >
-        <input
+      <Field :label="t(locale, 'securityCurrentPassword')" html-for="pw-current" required>
+        <PasswordInput
           id="pw-current"
           v-model="currentPassword"
-          type="password"
           autocomplete="current-password"
           :disabled="passwordBusy"
-        >
+        />
       </Field>
       <Field
         :label="t(locale, 'securityNewPassword')"
         html-for="pw-new"
         :hint="t(locale, 'setupPasswordHint')"
-        password-toggle
         required
       >
-        <input
+        <PasswordInput
           id="pw-new"
           v-model="newPassword"
-          type="password"
           autocomplete="new-password"
           :disabled="passwordBusy"
-          :aria-describedby="getFieldDescribedBy('pw-new', { hint: true })"
-        >
+        />
       </Field>
-      <Field
-        :label="t(locale, 'securityConfirmNewPassword')"
-        html-for="pw-confirm"
-        password-toggle
-        required
-      >
-        <input
+      <Field :label="t(locale, 'securityConfirmNewPassword')" html-for="pw-confirm" required>
+        <PasswordInput
           id="pw-confirm"
           v-model="confirmNewPassword"
-          type="password"
           autocomplete="new-password"
           :disabled="passwordBusy"
-        >
+        />
       </Field>
       <Checkline
         v-model="revokeOthersOnPassword"

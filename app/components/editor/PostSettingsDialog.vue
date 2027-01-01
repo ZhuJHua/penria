@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import { Image as ImageIcon, Plus, RefreshCw, Upload } from "@lucide/vue";
-import { computed, ref, watch } from "vue";
+import { Image as ImageIcon, Plus, RefreshCw } from "@lucide/vue";
+import { computed, nextTick, ref, watch } from "vue";
 import type { AdminMediaItem, CategoryTreeNode, MediaSummary, TagSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { PostVisibility } from "#shared/schema";
 import {
   Button,
   Checkline,
+  type ControlHandle,
   Dialog,
   type DialogFeedback,
   FeedbackNote,
   Field,
   FieldLine,
-  getFieldDescribedBy,
+  FilePicker,
+  Input,
+  PasswordInput,
+  Select,
+  type SelectOption,
+  Switch,
+  Textarea,
 } from "~/components/ui";
 import { adminApi } from "~/utils/admin-api";
 import {
@@ -70,16 +77,25 @@ const mediaItems = ref<AdminMediaItem[]>([]);
 const coverBusy = ref(false);
 const coverError = ref<string | null>(null);
 const dragOver = ref(false);
-const coverFileInputRef = ref<HTMLInputElement | null>(null);
 
 const newTagName = ref("");
 const tagBusy = ref(false);
 const tagError = ref<string | null>(null);
-const slugInputRef = ref<HTMLInputElement | null>(null);
+const slugInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 
 const isZh = computed(() => props.locale === "zh-CN");
 const categoryOptions = computed(() => flattenCategoryTree(props.categoryTree));
 const selectedTagIds = computed(() => new Set(props.values.tags.map((item) => item.id)));
+
+const visibilityOptions = computed<SelectOption<PostVisibility>[]>(() => [
+  { value: "public", label: t(props.locale, "visibilityPublic") },
+  { value: "unlisted", label: t(props.locale, "visibilityUnlisted") },
+  { value: "private", label: t(props.locale, "visibilityPrivate") },
+]);
+
+const categorySelectOptions = computed<SelectOption[]>(() =>
+  categoryOptions.value.map((cat) => ({ value: cat.id, label: cat.label })),
+);
 
 const coverOptions = computed<MediaSummary[]>(() => {
   const current = props.values.cover;
@@ -88,6 +104,10 @@ const coverOptions = computed<MediaSummary[]>(() => {
   }
   return [current, ...mediaItems.value];
 });
+
+const coverSelectOptions = computed<SelectOption[]>(() =>
+  coverOptions.value.map((item) => ({ value: item.id, label: item.originalName })),
+);
 
 const dialogFeedback = computed<DialogFeedback | null>(() => {
   if (!unappliedPasswordPrompt.value || !password.value.trim()) return null;
@@ -243,8 +263,8 @@ async function handleCreateInlineTag() {
   }
 }
 
-function onVisibilityChange(event: Event) {
-  const visibility = (event.target as HTMLSelectElement).value as PostVisibility;
+function onVisibilityChange(visibility: PostVisibility | null) {
+  if (!visibility) return;
   if (visibility === "private") {
     password.value = "";
     unappliedPasswordPrompt.value = false;
@@ -254,8 +274,7 @@ function onVisibilityChange(event: Event) {
   }
 }
 
-function onCoverSelect(event: Event) {
-  const selectedId = (event.target as HTMLSelectElement).value;
+function onCoverSelect(selectedId: string | null) {
   if (!selectedId) {
     emit("change", { cover: null });
     return;
@@ -273,13 +292,6 @@ function onCoverSelect(event: Event) {
       },
     });
   }
-}
-
-function onCoverFileInput(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  void uploadCoverFile(file);
 }
 
 function handleCoverDragLeave(event: DragEvent) {
@@ -318,29 +330,27 @@ defineExpose({ focusSlug });
           {{ t(locale, "protectionConflict") }}
         </FeedbackNote>
         <Field html-for="edit-visibility">
-          <select
+          <Select
             id="edit-visibility"
             :aria-label="t(locale, 'visibility')"
-            :value="values.visibility"
-            @change="onVisibilityChange"
-          >
-            <option value="public">{{ t(locale, "visibilityPublic") }}</option>
-            <option value="unlisted">{{ t(locale, "visibilityUnlisted") }}</option>
-            <option value="private">{{ t(locale, "visibilityPrivate") }}</option>
-          </select>
+            :options="visibilityOptions"
+            :model-value="values.visibility"
+            :disabled="disabled"
+            @update:model-value="onVisibilityChange"
+          />
         </Field>
         <fieldset
           class="border-0 m-0 p-0 min-w-0 grid gap-1.5 content-start"
           :disabled="values.visibility === 'private'"
         >
           <Field :label="t(locale, 'protectedPost')" html-for="new-access-conflict">
-            <input
+            <PasswordInput
               id="new-access-conflict"
               v-model="password"
               autocomplete="new-password"
-              type="password"
               maxlength="128"
-            >
+              :disabled="disabled || values.visibility === 'private'"
+            />
           </Field>
           <div class="flex flex-wrap items-center gap-2">
             <Button :disabled="!password.trim()" @click="applyPassword">
@@ -377,18 +387,14 @@ defineExpose({ focusSlug });
         </legend>
 
         <Field :label="t(locale, 'editorMetaCategory')" html-for="edit-category">
-          <select
+          <Select
             id="edit-category"
-            :value="values.categoryId ?? ''"
-            @change="
-              emit('change', { categoryId: ($event.target as HTMLSelectElement).value || null })
-            "
-          >
-            <option value="">{{ t(locale, "uncategorized") }}</option>
-            <option v-for="cat in categoryOptions" :key="cat.id" :value="cat.id">
-              {{ cat.label }}
-            </option>
-          </select>
+            :options="categorySelectOptions"
+            :model-value="values.categoryId"
+            :empty-label="t(locale, 'uncategorized')"
+            :disabled="disabled"
+            @update:model-value="emit('change', { categoryId: $event || null })"
+          />
         </Field>
 
         <fieldset class="px-3 py-2.5 border border-hairline m-0 min-w-0">
@@ -402,24 +408,27 @@ defineExpose({ focusSlug });
               v-for="tag in availableTags"
               :key="tag.id"
               :model-value="selectedTagIds.has(tag.id)"
+              :disabled="disabled"
               class="min-h-[30px] pe-2 [overflow-wrap:anywhere]"
               @update:model-value="toggleTag(tag)"
             >
               {{ tag.name }}
             </Checkline>
           </div>
-          <Field class="mt-2.5" :error="tagError">
+          <Field class="mt-2.5" html-for="post-settings-new-tag" :error="tagError">
             <FieldLine>
-              <input
+              <Input
                 id="post-settings-new-tag"
                 v-model="newTagName"
                 name="newTag"
                 type="text"
                 maxlength="64"
+                :disabled="disabled"
+                :aria-label="t(locale, 'adminNewTag')"
                 :placeholder="t(locale, 'adminNewTag')"
                 @input="tagError = null"
                 @keydown.enter.prevent="!$event.isComposing && void handleCreateInlineTag()"
-              >
+              />
               <Button
                 :disabled="tagBusy || !newTagName.trim()"
                 @click="void handleCreateInlineTag()"
@@ -447,22 +456,17 @@ defineExpose({ focusSlug });
           :error="slugError"
         >
           <FieldLine>
-            <input
+            <Input
               id="edit-slug"
               ref="slugInputRef"
-              class="font-mono"
+              monospace
               maxlength="120"
               spellcheck="false"
               autocomplete="off"
-              :value="values.slug"
-              :aria-invalid="slugError ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('edit-slug', { hint: true, error: Boolean(slugError) })
-              "
-              @input="
-                emit('change', { slug: ($event.target as HTMLInputElement).value.toLowerCase() })
-              "
-            >
+              :disabled="disabled"
+              :model-value="values.slug"
+              @update:model-value="emit('change', { slug: $event.toLowerCase() })"
+            />
             <Button @click="emit('change', { slug: generateShortIdSlug() })">
               <RefreshCw :size="14" class="shrink-0" aria-hidden="true" />
               {{ t(locale, "editorMetaRandomSlug") }}
@@ -471,12 +475,13 @@ defineExpose({ focusSlug });
         </Field>
 
         <Field :label="t(locale, 'editorMetaExcerpt')" html-for="edit-excerpt">
-          <textarea
+          <Textarea
             id="edit-excerpt"
-            rows="3"
+            :rows="3"
             maxlength="500"
-            :value="values.excerpt"
-            @input="emit('change', { excerpt: ($event.target as HTMLTextAreaElement).value })"
+            :disabled="disabled"
+            :model-value="values.excerpt"
+            @update:model-value="emit('change', { excerpt: $event })"
           />
         </Field>
 
@@ -493,16 +498,14 @@ defineExpose({ focusSlug });
         >
           <Field :label="t(locale, 'editorMetaCover')" html-for="edit-cover-select">
             <FieldLine>
-              <select
+              <Select
                 id="edit-cover-select"
-                :value="values.cover?.id ?? ''"
-                @change="onCoverSelect"
-              >
-                <option value="">{{ t(locale, "editorMetaCoverChoose") }}</option>
-                <option v-for="item in coverOptions" :key="item.id" :value="item.id">
-                  {{ item.originalName }}
-                </option>
-              </select>
+                :options="coverSelectOptions"
+                :model-value="values.cover?.id ?? null"
+                :empty-label="t(locale, 'editorMetaCoverChoose')"
+                :disabled="disabled"
+                @update:model-value="onCoverSelect"
+              />
               <Button @click="emit('pickCoverFromLibrary')">
                 <ImageIcon :size="14" class="shrink-0" aria-hidden="true" />
                 {{ t(locale, "navMedia") }}
@@ -511,20 +514,14 @@ defineExpose({ focusSlug });
           </Field>
 
           <div class="flex flex-wrap items-center gap-2">
-            <Button :disabled="coverBusy" @click="coverFileInputRef?.click()">
-              <Upload :size="14" class="shrink-0" aria-hidden="true" />
-              {{ coverBusy ? t(locale, "saving") : t(locale, "editorMetaCoverUpload") }}
-            </Button>
-            <input
+            <FilePicker
               id="post-settings-cover-file"
-              ref="coverFileInputRef"
               name="coverFile"
-              type="file"
-              hidden
               :accept="IMAGE_ACCEPT"
-              :disabled="coverBusy"
-              @change="onCoverFileInput"
-            >
+              :disabled="disabled || coverBusy"
+              :label="coverBusy ? t(locale, 'saving') : t(locale, 'editorMetaCoverUpload')"
+              @select="void uploadCoverFile($event[0])"
+            />
           </div>
 
           <div v-if="values.cover" class="min-w-0">
@@ -557,29 +554,27 @@ defineExpose({ focusSlug });
           {{ t(locale, "visibility") }}
         </legend>
         <Field html-for="edit-visibility">
-          <select
+          <Select
             id="edit-visibility"
             :aria-label="t(locale, 'visibility')"
-            :value="values.visibility"
-            @change="onVisibilityChange"
-          >
-            <option value="public">{{ t(locale, "visibilityPublic") }}</option>
-            <option value="unlisted">{{ t(locale, "visibilityUnlisted") }}</option>
-            <option value="private">{{ t(locale, "visibilityPrivate") }}</option>
-          </select>
+            :options="visibilityOptions"
+            :model-value="values.visibility"
+            :disabled="disabled"
+            @update:model-value="onVisibilityChange"
+          />
         </Field>
         <fieldset
           class="border-0 m-0 p-0 min-w-0 grid gap-1.5 content-start"
           :disabled="values.visibility === 'private'"
         >
           <Field :label="t(locale, 'protectedPost')" html-for="new-access">
-            <input
+            <PasswordInput
               id="new-access"
               v-model="password"
               autocomplete="new-password"
-              type="password"
               maxlength="128"
-            >
+              :disabled="disabled || values.visibility === 'private'"
+            />
           </Field>
           <div class="flex flex-wrap items-center gap-2">
             <Button :disabled="!password.trim()" @click="applyPassword">
@@ -611,16 +606,18 @@ defineExpose({ focusSlug });
         >
           {{ t(locale, "editorMetaGroupDiscussion") }}
         </legend>
-        <Checkline
+        <Switch
           id="edit-comments"
           :model-value="values.allowComments"
           :label="t(locale, 'editorMetaAllowComments')"
+          :disabled="disabled"
           @update:model-value="emit('change', { allowComments: $event })"
         />
-        <Checkline
+        <Switch
           id="edit-pin"
           :model-value="values.pinned"
           :label="t(locale, 'editorMetaPin')"
+          :disabled="disabled"
           @update:model-value="emit('change', { pinned: $event })"
         />
       </fieldset>

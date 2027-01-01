@@ -7,6 +7,7 @@ import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
 import SearchModal from "~/components/public/SearchModal.vue";
+import IconButton from "~/components/ui/IconButton.vue";
 import { useSystemThemeSync } from "~/composables/useSystemThemeSync";
 import { useSiteStore } from "~/stores/site";
 import { OPEN_SEARCH_KEY } from "~/utils/public-frame";
@@ -93,8 +94,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 
-const mobileIconBtnClass =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-metadata transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink active:bg-inset";
+const mobileIconBtnClass = "size-11 md:w-11 md:min-h-11 shrink-0 text-metadata";
 </script>
 
 <template>
@@ -154,27 +154,24 @@ const mobileIconBtnClass =
       </div>
 
       <div class="-mr-2 flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          :class="mobileIconBtnClass"
-          :title="`${t(locale, 'searchArticles')} (⌘K / Ctrl K)`"
-          :aria-label="t(locale, 'searchArticles')"
+        <IconButton
+          :label="t(locale, 'searchArticles')"
+          shortcut="⌘K"
+          :class="[mobileIconBtnClass, '[&>svg]:size-[21px]']"
           @click="openSearch"
         >
           <Search :size="21" :stroke-width="1.75" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          :class="mobileIconBtnClass"
-          :title="t(locale, 'navMenu')"
-          :aria-label="t(locale, 'navMenu')"
+        </IconButton>
+        <IconButton
+          :label="t(locale, 'navMenu')"
+          :class="[mobileIconBtnClass, '[&>svg]:size-[22px]']"
           aria-haspopup="dialog"
           :aria-expanded="drawerOpen"
           aria-controls="public-menu-drawer"
           @click="drawerOpen = true"
         >
           <Menu :size="22" :stroke-width="1.75" aria-hidden="true" />
-        </button>
+        </IconButton>
       </div>
     </div>
   </header>

@@ -32,7 +32,10 @@ import {
   FilterTabs,
   Icon,
   LinkButton,
-  SemanticStamp,
+  SearchInput,
+  Select,
+  type SelectOption,
+  Stamp,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { type FeedbackTone, useToastStore } from "~/stores/toast";
@@ -172,6 +175,9 @@ watch([statusFilter, urlQuery], () => {
 });
 
 const categoryOptions = computed(() => flattenCategoryTree(categoryTree.value));
+const categorySelectOptions = computed<SelectOption[]>(() =>
+  categoryOptions.value.map((cat) => ({ value: cat.id, label: cat.label })),
+);
 
 const filteredPosts = computed(() => {
   const list = data.value?.posts ?? [];
@@ -418,25 +424,23 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
           @update:model-value="(next) => updateSearch({ status: next })"
         />
 
-        <Field
-          v-model="searchInput"
-          type="search"
-          :label="t(locale, 'searchArticles')"
-          html-for="admin-query"
-          :placeholder="t(locale, 'adminSearchPlaceholder')"
-        />
+        <Field :label="t(locale, 'searchArticles')" html-for="admin-query">
+          <SearchInput
+            id="admin-query"
+            v-model="searchInput"
+            :placeholder="t(locale, 'adminSearchPlaceholder')"
+          />
+        </Field>
 
         <Field :label="t(locale, 'adminFilterCategory')" html-for="admin-category">
-          <select
+          <Select
             id="admin-category"
-            :value="categoryFilter"
-            @change="updateSearch({ category: ($event.target as HTMLSelectElement).value })"
-          >
-            <option value="">{{ t(locale, "adminAllCategories") }}</option>
-            <option v-for="cat in categoryOptions" :key="cat.id" :value="cat.id">
-              {{ cat.label }}
-            </option>
-          </select>
+            :model-value="categoryFilter"
+            :options="categorySelectOptions"
+            :empty-label="t(locale, 'adminAllCategories')"
+            empty-value=""
+            @update:model-value="(val) => updateSearch({ category: val ?? '' })"
+          />
         </Field>
       </div>
 
@@ -491,7 +495,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
                 class="flex flex-wrap items-center gap-2 min-w-0 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
               >
                 <span>{{ postMetaLine(post) }}</span>
-                <SemanticStamp
+                <Stamp
                   v-if="
                     post.visibility !== 'public' ||
                     post.effectiveStatus === 'scheduled' ||
@@ -503,19 +507,19 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
                       ? `${t(locale, "scheduledProtection")} `
                       : ""
                   }}{{ t(locale, visibilityLabels[post.visibility]) }}
-                </SemanticStamp>
-                <SemanticStamp v-if="post.passwordProtected">
+                </Stamp>
+                <Stamp v-if="post.passwordProtected">
                   <Icon :icon="Lock" :size="13" />
                   {{ t(locale, "protectedPost") }}
-                </SemanticStamp>
-                <SemanticStamp v-if="post.hasProtectionChanges">
+                </Stamp>
+                <Stamp v-if="post.hasProtectionChanges">
                   {{ t(locale, "draftProtection") }} ·
                   {{ t(locale, visibilityLabels[post.draftVisibility]) }}
                   <template v-if="post.draftPasswordProtected">
                     <Icon :icon="Lock" :size="13" />
                     {{ t(locale, "protectedPost") }}
                   </template>
-                </SemanticStamp>
+                </Stamp>
               </div>
               <div
                 class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
@@ -541,9 +545,9 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
               <div
                 class="inline-flex flex-wrap md:flex-nowrap items-center justify-start md:justify-end gap-1.5"
               >
-                <SemanticStamp :tone="postStatusMeta(post).tone">
+                <Stamp :tone="postStatusMeta(post).tone">
                   {{ postStatusMeta(post).label }}
-                </SemanticStamp>
+                </Stamp>
                 <a
                   v-if="post.liveSlug"
                   class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"

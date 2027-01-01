@@ -12,10 +12,11 @@ import {
   FeedbackNote,
   Field,
   FilterTabs,
-  getFieldDescribedBy,
   Icon,
-  SemanticStamp,
+  Stamp,
+  Textarea,
 } from "~/components/ui";
+import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -52,12 +53,13 @@ const headingRef = ref<HTMLHeadingElement | null>(null);
 let mounted = true;
 let reqSeq = 0;
 
-onBeforeRouteLeave(
-  () =>
-    !replyTarget.value ||
-    !replyText.value.trim() ||
-    window.confirm(t(locale.value, "editorUnsavedLeave")),
-);
+const {
+  confirmOpen: leaveConfirmOpen,
+  confirmLeave,
+  cancelLeave,
+} = useLeaveConfirm({
+  isDirty: () => Boolean(replyTarget.value && replyText.value.trim()),
+});
 
 function resolveCommentFocusTarget(focusId: string | null): HTMLElement | null {
   if (focusId) {
@@ -369,7 +371,7 @@ const tabOptions = computed(() => [
             <span v-if="comment.isAuthor" class="tracking-[0.08em] text-[11px] text-metadata">
               {{ t(locale, "letterAuthorBadge") }}
             </span>
-            <SemanticStamp
+            <Stamp
               :tone="
                 comment.status === 'pending'
                   ? 'warning'
@@ -388,11 +390,11 @@ const tabOptions = computed(() => [
                       : "adminLettersSpam",
                 )
               }}
-            </SemanticStamp>
+            </Stamp>
             <time :datetime="comment.createdAt">{{ formatIsoDate(comment.createdAt) }}</time>
-            <SemanticStamp v-if="comment.targetKind === 'page'">
+            <Stamp v-if="comment.targetKind === 'page'">
               {{ t(locale, "pageBadge") }}
-            </SemanticStamp>
+            </Stamp>
             <span v-if="comment.targetTitle">
               ·
               <a
@@ -464,20 +466,13 @@ const tabOptions = computed(() => [
               :hint="replyPrompt(locale, comment.status).notice"
               :error="replyError"
             >
-              <textarea
+              <Textarea
                 :id="`reply-${comment.id}`"
                 v-model="replyText"
-                rows="3"
+                :rows="3"
                 maxlength="10000"
                 required
                 :disabled="busy"
-                :aria-invalid="replyError ? 'true' : undefined"
-                :aria-describedby="
-                  getFieldDescribedBy(`reply-${comment.id}`, {
-                    hint: Boolean(replyPrompt(locale, comment.status).notice),
-                    error: Boolean(replyError),
-                  })
-                "
                 @input="replyError && (replyError = null)"
               />
             </Field>
@@ -503,6 +498,15 @@ const tabOptions = computed(() => [
         </article>
       </div>
     </template>
+
+    <ConfirmDialog
+      :open="leaveConfirmOpen"
+      :title="t(locale, 'discardChanges')"
+      :message="t(locale, 'editorUnsavedLeave')"
+      destructive
+      @close="cancelLeave"
+      @confirm="confirmLeave"
+    />
 
     <ConfirmDialog
       :open="pendingSwitchAction !== null"

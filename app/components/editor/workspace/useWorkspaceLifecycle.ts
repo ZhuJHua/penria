@@ -1,8 +1,7 @@
-import { onBeforeUnmount, onMounted, type Ref } from "vue";
-import { type Locale, t } from "#shared/i18n/admin";
+import { onBeforeUnmount, onMounted } from "vue";
+import { type LeaveConfirmControls, useLeaveConfirm } from "~/composables/useLeaveConfirm";
 
 export interface UseWorkspaceLifecycleOptions {
-  locale: Ref<Locale>;
   getCurrentPostId: () => string | undefined;
   shouldBlockNavigation: () => boolean;
   hasPendingSaveTimer: () => boolean;
@@ -13,15 +12,15 @@ export interface UseWorkspaceLifecycleOptions {
   onUnmount: () => void;
 }
 
-export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
-  const canLeave = () =>
-    !options.shouldBlockNavigation() ||
-    window.confirm(t(options.locale.value, "editorUnsavedLeave"));
+export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): LeaveConfirmControls {
+  const leaveConfirm = useLeaveConfirm({ isDirty: options.shouldBlockNavigation });
 
-  onBeforeRouteLeave(canLeave);
-  onBeforeRouteUpdate(
-    (to, from) =>
-      to.params.id === from.params.id || to.params.id === options.getCurrentPostId() || canLeave(),
+  onBeforeRouteUpdate((to, from) =>
+    to.params.id === from.params.id ||
+    to.params.id === options.getCurrentPostId() ||
+    !options.shouldBlockNavigation()
+      ? true
+      : leaveConfirm.requestConfirm(),
   );
 
   function onGlobalKeyDown(event: KeyboardEvent) {
@@ -89,4 +88,6 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
     document.removeEventListener("visibilitychange", onVisibilityChange);
     options.onUnmount();
   });
+
+  return leaveConfirm;
 }

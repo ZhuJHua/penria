@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Film, Image as ImageIcon, Music, Search, Upload } from "@lucide/vue";
+import { Film, Image as ImageIcon, Music, Search } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n/admin";
-import { Button, Dialog, FeedbackNote, Field } from "~/components/ui";
+import { Button, Dialog, FeedbackNote, Field, FilePicker, SearchInput } from "~/components/ui";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_AUDIO_MIME,
@@ -41,7 +41,6 @@ const loadError = ref<string | null>(null);
 const uploadError = ref<string | null>(null);
 const query = ref("");
 const dragOver = ref(false);
-const fileInputRef = ref<HTMLInputElement | null>(null);
 let activeSession = 0;
 
 const isZh = computed(() => props.locale === "zh-CN");
@@ -145,13 +144,6 @@ async function uploadFile(file: File | undefined) {
   }
 }
 
-function handleFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  void uploadFile(file);
-}
-
 function handleDragLeave(event: DragEvent) {
   const target = event.currentTarget as HTMLElement | null;
   if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
@@ -197,24 +189,19 @@ function chooseItem(item: AdminMediaItem) {
         @drop.prevent="handleDrop"
       >
         <div class="flex flex-wrap items-center gap-2">
-          <Button variant="primary" :disabled="uploading" @click="fileInputRef?.click()">
-            <Upload :size="15" class="shrink-0" aria-hidden="true" />
-            {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
-          </Button>
+          <FilePicker
+            id="media-picker-file"
+            name="mediaFile"
+            variant="primary"
+            :accept="acceptAttr"
+            :disabled="uploading"
+            :label="uploading ? t(locale, 'saving') : t(locale, 'adminMediaUploadLabel')"
+            @select="void uploadFile($event[0])"
+          />
           <span :class="EDITOR_UI.meta">
             {{ isZh ? "或将文件拖拽到此处上传" : "Or drop a file here to upload" }}
           </span>
         </div>
-        <input
-          id="media-picker-file"
-          ref="fileInputRef"
-          name="mediaFile"
-          type="file"
-          hidden
-          :accept="acceptAttr"
-          :disabled="uploading"
-          @change="handleFileChange"
-        >
       </section>
 
       <FeedbackNote v-if="uploadError" tone="error" role="alert">
@@ -226,13 +213,12 @@ function chooseItem(item: AdminMediaItem) {
           <Search :size="14" class="shrink-0" aria-hidden="true" />
           {{ t(locale, "editorMetaCoverChoose") }}
         </template>
-        <input
+        <SearchInput
           id="media-picker-search"
           v-model="query"
-          type="search"
           :disabled="uploading"
           :placeholder="isZh ? '按文件名筛选…' : 'Filter by filename…'"
-        >
+        />
       </Field>
 
       <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
@@ -252,12 +238,11 @@ function chooseItem(item: AdminMediaItem) {
         v-else-if="kind === 'image'"
         class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2.5 max-h-[320px] overflow-y-auto"
       >
-        <button
+        <Button
           v-for="item in filteredItems"
           :key="item.id"
-          type="button"
           :disabled="uploading"
-          class="grid gap-1.5 p-1.5 border border-hairline rounded-[2px] bg-paper text-start transition-colors duration-(--ink-fast) ease-ink hover:not-disabled:bg-inset disabled:opacity-50"
+          class="grid gap-1.5 h-auto min-h-0 p-1.5 justify-items-stretch text-start font-ui-regular tracking-normal disabled:opacity-50"
           @click="chooseItem(item)"
         >
           <img
@@ -267,15 +252,15 @@ function chooseItem(item: AdminMediaItem) {
             class="block w-full h-[84px] object-cover rounded-[2px]"
           >
           <span class="text-[12px] text-secondary truncate">{{ item.originalName }}</span>
-        </button>
+        </Button>
       </div>
 
       <ul v-else class="list-none m-0 p-0 max-h-[320px] overflow-y-auto border-t border-hairline">
         <li v-for="item in filteredItems" :key="item.id">
-          <button
-            type="button"
+          <Button
+            variant="quiet"
             :disabled="uploading"
-            class="flex items-center gap-2.5 w-full px-1.5 py-2.5 border-0 border-b border-hairline text-start hover:not-disabled:bg-inset disabled:opacity-50"
+            class="flex items-center justify-start gap-2.5 w-full min-h-0 px-1.5 py-2.5 border-0 border-b border-hairline rounded-none text-ink font-ui-regular tracking-normal text-start hover:not-disabled:no-underline hover:not-disabled:bg-inset disabled:opacity-50"
             @click="chooseItem(item)"
           >
             <Music v-if="kind === 'audio'" :size="16" class="shrink-0" aria-hidden="true" />
@@ -283,7 +268,7 @@ function chooseItem(item: AdminMediaItem) {
             <ImageIcon v-else :size="16" class="shrink-0" aria-hidden="true" />
             <span class="flex-1 min-w-0 truncate text-[14px]">{{ item.originalName }}</span>
             <span :class="EDITOR_UI.meta">{{ formatByteSize(item.sizeBytes) }}</span>
-          </button>
+          </Button>
         </li>
       </ul>
     </div>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { type Locale, t, tf } from "#shared/i18n";
 import type { MotifId } from "#shared/lib/motif";
+import Button from "~/components/ui/Button.vue";
+import Tooltip from "~/components/ui/Tooltip.vue";
 import { useSiteStore } from "~/stores/site";
 import { emitMotifBurst } from "./burst";
 import { MOTIF_SEAL_SVGS } from "./icons";
@@ -19,14 +21,14 @@ const props = withDefaults(
 );
 
 const siteStore = useSiteStore();
-const buttonRef = ref<HTMLButtonElement | null>(null);
 
 const sealSvg = computed(() => MOTIF_SEAL_SVGS[props.motif]);
 const motifName = computed(() => t(props.locale, `motif_${props.motif}`));
 
-function handleActivate() {
+function handleActivate(event: MouseEvent) {
   siteStore.motifGreetingDismissed = false;
-  const rect = buttonRef.value?.getBoundingClientRect();
+  const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  const rect = target?.getBoundingClientRect();
   if (rect) {
     emitMotifBurst({
       x: rect.left + rect.width / 2,
@@ -43,21 +45,20 @@ function handleActivate() {
     aria-hidden="true"
     v-html="sealSvg"
   />
-  <button
-    v-else
-    ref="buttonRef"
-    type="button"
-    class="motif-seal-trigger inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-metadata transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink"
-    :title="props.greeting || motifName"
-    :aria-label="tf(props.locale, 'motifSealAria', { name: motifName })"
-    @click="handleActivate"
-  >
-    <span
-      class="motif-seal-art inline-flex items-center justify-center"
-      aria-hidden="true"
-      v-html="sealSvg"
-    />
-  </button>
+  <Tooltip v-else :content="props.greeting || motifName">
+    <Button
+      variant="icon"
+      class="motif-seal-trigger size-7 min-w-7 min-h-7 md:w-7 md:min-h-7 shrink-0 text-metadata [&>svg]:size-auto"
+      :aria-label="tf(props.locale, 'motifSealAria', { name: motifName })"
+      @click="handleActivate"
+    >
+      <span
+        class="motif-seal-art inline-flex items-center justify-center"
+        aria-hidden="true"
+        v-html="sealSvg"
+      />
+    </Button>
+  </Tooltip>
 </template>
 
 <style scoped>

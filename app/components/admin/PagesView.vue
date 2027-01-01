@@ -11,7 +11,7 @@ import {
   FeedbackNote,
   Icon,
   LinkButton,
-  SemanticStamp,
+  Stamp,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -147,13 +147,13 @@ async function confirmRemove() {
               >
                 /{{ page.slug }}
               </a>
-              <SemanticStamp>
+              <Stamp>
                 {{ t(locale, page.status === "draft" ? "pageDraft" : "adminStatusPublished") }}
-              </SemanticStamp>
-              <SemanticStamp v-if="page.showInNav">{{ t(locale, "showInNav") }}</SemanticStamp>
-              <SemanticStamp v-if="page.allowComments">
+              </Stamp>
+              <Stamp v-if="page.showInNav">{{ t(locale, "showInNav") }}</Stamp>
+              <Stamp v-if="page.allowComments">
                 {{ t(locale, "editorMetaAllowComments") }}
-              </SemanticStamp>
+              </Stamp>
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-start md:justify-end gap-3 min-w-0">

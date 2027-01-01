@@ -9,7 +9,7 @@ import {
   type DialogFeedback,
   FeedbackNote,
   Icon,
-  SemanticStamp,
+  Stamp,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -105,9 +105,9 @@ async function handleRevokeOtherSessions() {
             {{ formatLocalDateTime(item.createdAt, locale) }}
           </div>
         </div>
-        <SemanticStamp v-if="item.current" tone="success">
+        <Stamp v-if="item.current" tone="success">
           {{ t(locale, "securityCurrentDevice") }}
-        </SemanticStamp>
+        </Stamp>
         <span v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
           {{ t(locale, "securityOtherDevice") }}
         </span>

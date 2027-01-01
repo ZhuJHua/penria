@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n/admin";
-import { Button, Field, FormGroup, getFieldDescribedBy, Icon } from "~/components/ui";
+import { Button, Field, FormGroup, Icon, Input, PasswordInput } from "~/components/ui";
 import type { SiteFormState } from "../setup-helpers";
 import type { SiteFieldErrors } from "./types";
 
@@ -49,28 +49,24 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
           required
           :error="props.errors.name"
         >
-          <input
+          <Input
             id="setup-site-name"
-            :value="props.site.name"
+            :model-value="props.site.name"
             maxlength="80"
             required
             autocomplete="off"
-            :aria-invalid="props.errors.name ? 'true' : undefined"
-            :aria-describedby="
-              getFieldDescribedBy('setup-site-name', { error: Boolean(props.errors.name) })
-            "
-            @input="onInput('name', ($event.target as HTMLInputElement).value, 'name')"
-          >
+            @update:model-value="(val) => onInput('name', val, 'name')"
+          />
         </Field>
 
         <Field :label="t(props.locale, 'setupFieldTagline')" html-for="setup-site-tagline">
-          <input
+          <Input
             id="setup-site-tagline"
-            :value="props.site.tagline"
+            :model-value="props.site.tagline"
             maxlength="100"
             autocomplete="off"
-            @input="onInput('tagline', ($event.target as HTMLInputElement).value)"
-          >
+            @update:model-value="(val) => onInput('tagline', val)"
+          />
         </Field>
       </FormGroup>
 
@@ -84,18 +80,14 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
             required
             :error="props.errors.adminName"
           >
-            <input
+            <Input
               id="setup-admin-name"
-              :value="props.site.adminName"
+              :model-value="props.site.adminName"
               maxlength="48"
               required
               autocomplete="nickname"
-              :aria-invalid="props.errors.adminName ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('setup-admin-name', { error: Boolean(props.errors.adminName) })
-              "
-              @input="onInput('adminName', ($event.target as HTMLInputElement).value, 'adminName')"
-            >
+              @update:model-value="(val) => onInput('adminName', val, 'adminName')"
+            />
           </Field>
 
           <Field
@@ -104,75 +96,48 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
             required
             :error="props.errors.email"
           >
-            <input
+            <Input
               id="setup-admin-email"
-              :value="props.site.email"
+              :model-value="props.site.email"
               type="email"
               maxlength="254"
               required
               autocomplete="email"
-              :aria-invalid="props.errors.email ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('setup-admin-email', { error: Boolean(props.errors.email) })
-              "
-              @input="onInput('email', ($event.target as HTMLInputElement).value, 'email')"
-            >
+              @update:model-value="(val) => onInput('email', val, 'email')"
+            />
           </Field>
 
           <Field
             :label="t(props.locale, 'setupFieldAdminPassword')"
             html-for="setup-admin-password"
-            password-toggle
             required
             :hint="t(props.locale, 'setupPasswordHint')"
             :error="props.errors.password"
           >
-            <input
+            <PasswordInput
               id="setup-admin-password"
-              :value="props.site.password"
-              type="password"
+              :model-value="props.site.password"
               maxlength="128"
               required
               autocomplete="new-password"
-              :aria-invalid="props.errors.password ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('setup-admin-password', {
-                  hint: true,
-                  error: Boolean(props.errors.password),
-                })
-              "
-              @input="onInput('password', ($event.target as HTMLInputElement).value, 'password')"
-            >
+              @update:model-value="(val) => onInput('password', val, 'password')"
+            />
           </Field>
 
           <Field
             :label="t(props.locale, 'setupFieldConfirmPassword')"
             html-for="setup-admin-confirm"
-            password-toggle
             required
             :error="props.errors.confirmPassword"
           >
-            <input
+            <PasswordInput
               id="setup-admin-confirm"
-              :value="props.site.confirmPassword"
-              type="password"
+              :model-value="props.site.confirmPassword"
               maxlength="128"
               required
               autocomplete="new-password"
-              :aria-invalid="props.errors.confirmPassword ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('setup-admin-confirm', {
-                  error: Boolean(props.errors.confirmPassword),
-                })
-              "
-              @input="
-                onInput(
-                  'confirmPassword',
-                  ($event.target as HTMLInputElement).value,
-                  'confirmPassword',
-                )
-              "
-            >
+              @update:model-value="(val) => onInput('confirmPassword', val, 'confirmPassword')"
+            />
           </Field>
         </div>
       </FormGroup>

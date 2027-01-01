@@ -5,7 +5,15 @@ import { docToMarkdown, markdownToPenriaDoc } from "#shared/editor/markdown";
 import { countDocWords, normalizePenriaDoc } from "#shared/editor/tiptap";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
-import { Button, Dialog, Field, SegmentedControl, type SegmentedOption } from "~/components/ui";
+import {
+  Button,
+  Dialog,
+  Field,
+  FilePicker,
+  SegmentedControl,
+  type SegmentedOption,
+  Textarea,
+} from "~/components/ui";
 import { copyToClipboard } from "~/utils/format";
 import { EDITOR_UI } from "./editor-helpers";
 
@@ -31,7 +39,6 @@ const mode = ref<"export" | "import">("export");
 const dialect = ref<"penria" | "portable">("penria");
 const importText = ref("");
 const copied = ref(false);
-const fileInputRef = ref<HTMLInputElement | null>(null);
 
 const isZh = computed(() => props.locale === "zh-CN");
 
@@ -96,10 +103,7 @@ function handleDownload() {
   URL.revokeObjectURL(url);
 }
 
-async function handleReadFile(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
+async function handleReadFile(file: File | undefined) {
   if (!file) return;
   importText.value = await file.text();
 }
@@ -150,12 +154,13 @@ function handleApplyImport() {
         </Field>
 
         <Field label="Markdown" html-for="md-export-output">
-          <textarea
+          <Textarea
             id="md-export-output"
-            class="font-mono text-[13px] leading-[1.55] [tab-size:2]"
-            rows="14"
+            monospace
             readonly
-            :value="exportedMarkdown"
+            :rows="14"
+            class="text-[13px] leading-[1.55] [tab-size:2]"
+            :model-value="exportedMarkdown"
           />
         </Field>
 
@@ -173,19 +178,20 @@ function handleApplyImport() {
 
       <template v-else>
         <div class="flex flex-wrap items-center gap-2">
-          <Button :disabled="disabled" @click="fileInputRef?.click()">
-            <FileUp :size="14" class="shrink-0" aria-hidden="true" />
-            {{ isZh ? "选择 .md 文件" : "Choose .md file" }}
-          </Button>
-          <input
+          <FilePicker
             id="markdown-drawer-file"
-            ref="fileInputRef"
             name="markdownFile"
-            type="file"
             accept=".md,.markdown,text/markdown,text/plain"
-            hidden
-            @change="void handleReadFile($event)"
+            :disabled="disabled"
+            @select="void handleReadFile($event[0])"
           >
+            <template #default="{ open: openPicker, disabled: pickerDisabled }">
+              <Button :disabled="pickerDisabled" @click="openPicker">
+                <FileUp :size="14" class="shrink-0" aria-hidden="true" />
+                {{ isZh ? "选择 .md 文件" : "Choose .md file" }}
+              </Button>
+            </template>
+          </FilePicker>
         </div>
 
         <Field
@@ -196,11 +202,12 @@ function handleApplyImport() {
           "
           html-for="md-import-input"
         >
-          <textarea
+          <Textarea
             id="md-import-input"
             v-model="importText"
-            class="font-mono text-[13px] leading-[1.55] [tab-size:2]"
-            rows="14"
+            monospace
+            :rows="14"
+            class="text-[13px] leading-[1.55] [tab-size:2]"
             :disabled="disabled"
             :placeholder="isZh ? '# 标题\n\n正文内容…' : '# Heading\n\nWrite or paste Markdown…'"
           />

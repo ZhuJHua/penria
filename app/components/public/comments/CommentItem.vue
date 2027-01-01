@@ -3,6 +3,7 @@ import { CornerDownRight, Info } from "@lucide/vue";
 import type { PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import { formatIsoDate } from "#shared/i18n/format";
+import Button from "~/components/ui/Button.vue";
 import { isSafeHttpUrl } from "./helpers";
 
 const props = defineProps<{
@@ -67,14 +68,14 @@ const emit = defineEmits<{
     />
 
     <div v-if="props.allowReply && props.comment.status === 'approved'" class="mt-1.5">
-      <button
-        type="button"
-        class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
+      <Button
+        variant="quiet"
+        class="min-h-10 md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
         :disabled="props.disabled"
         @click="emit('reply', props.comment)"
       >
         {{ props.messages.letterReply }}
-      </button>
+      </Button>
     </div>
   </article>
 </template>

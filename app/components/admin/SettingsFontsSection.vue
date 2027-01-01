@@ -16,10 +16,10 @@ import {
   Checkline,
   ConfirmDialog,
   Field,
-  getFieldDescribedBy,
   Icon,
+  Input,
   SegmentedControl,
-  SemanticStamp,
+  Stamp,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -306,12 +306,12 @@ async function handleRestoreDefault() {
         <template v-if="activeFont">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <strong class="wrap-anywhere">{{ activeFont.fontFamily }}</strong>
-            <SemanticStamp tone="info">
+            <Stamp tone="info">
               {{ t(locale, "fontsManualBadge") }}
-            </SemanticStamp>
-            <SemanticStamp v-if="sharedAcrossSlots" tone="success">
+            </Stamp>
+            <Stamp v-if="sharedAcrossSlots" tone="success">
               {{ t(locale, "fontsSharedAcrossSlots") }}
-            </SemanticStamp>
+            </Stamp>
           </div>
 
           <p class="text-[13px]/[1.65] font-sans text-metadata">
@@ -354,28 +354,22 @@ async function handleRestoreDefault() {
           :error="manualError || undefined"
           :error-id="`font-manual-${slot}-error`"
         >
-          <input
+          <Input
             :id="`font-manual-${slot}`"
             type="text"
             maxlength="200"
             autocomplete="off"
-            spellcheck="false"
+            :spellcheck="false"
             :disabled="slotBusy || (applyToBoth && anyBusy)"
-            :value="manualInput"
+            :model-value="manualInput"
             :placeholder="
               slot === 'reading'
                 ? t(locale, 'fontsManualPlaceholderReading')
                 : t(locale, 'fontsManualPlaceholderUi')
             "
-            :aria-describedby="
-              getFieldDescribedBy(`font-manual-${slot}`, {
-                hint: true,
-                error: Boolean(manualError),
-              })
-            "
-            @input="handleManualInput(($event.target as HTMLInputElement).value)"
+            @update:model-value="handleManualInput"
             @keydown.enter.prevent="canSaveManual && handleSaveManual()"
-          >
+          />
         </Field>
         <Checkline
           :id="`font-manual-apply-both-${slot}`"

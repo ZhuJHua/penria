@@ -15,9 +15,10 @@ import {
   FeedbackNote,
   Field,
   FieldLine,
+  Input,
   SegmentedControl,
   type SegmentedOption,
-  SemanticStamp,
+  Stamp,
 } from "~/components/ui";
 import { type FeedbackTone, useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -389,16 +390,17 @@ async function handleConfirmDelete() {
           class="grid gap-2 shrink-0 pb-3 border-b border-hairline"
           @submit.prevent="void handleSaveSnapshot()"
         >
-          <Field class="md:[&_input]:min-h-9 md:[&_input]:py-1.5">
+          <Field>
             <FieldLine>
-              <input
+              <Input
                 v-model="snapshotLabel"
+                size="compact"
                 type="text"
                 maxlength="120"
                 :placeholder="t(locale, 'editorHistorySnapshotPlaceholder')"
                 :aria-label="t(locale, 'editorHistorySnapshotPlaceholder')"
                 :disabled="conflict || dialogBusy"
-              >
+              />
               <Button type="submit" :disabled="conflict || dialogBusy">
                 <BookmarkPlus :size="14" class="shrink-0" aria-hidden="true" />
                 {{
@@ -435,21 +437,20 @@ async function handleConfirmDelete() {
               :aria-label="t(locale, 'editorHistoryTimelineLabel')"
             >
               <li v-for="rev in revisions" :key="rev.id">
-                <button
-                  type="button"
-                  class="w-full text-start grid gap-1 px-2.5 py-2 border rounded-[2px] transition-colors duration-150 ease-ink"
-                  :class="
+                <Button
+                  :class="[
+                    'w-full h-auto min-h-0 text-start grid justify-items-stretch gap-1 px-2.5 py-2 font-ui-regular tracking-normal',
                     rev.id === selectedId
                       ? 'bg-inset border-(--control-edge)'
-                      : 'bg-paper border-hairline hover:bg-inset'
-                  "
+                      : 'bg-paper border-hairline hover:not-disabled:bg-inset',
+                  ]"
                   :aria-current="rev.id === selectedId ? 'true' : undefined"
                   @click="selectedId = rev.id"
                 >
                   <span class="flex items-center justify-between gap-2 min-w-0">
-                    <SemanticStamp :tone="reasonTone(rev.reason)" :show-icon="false">
+                    <Stamp :tone="reasonTone(rev.reason)" :show-icon="false">
                       {{ reasonLabel(rev.reason) }}
-                    </SemanticStamp>
+                    </Stamp>
                     <time
                       :datetime="rev.createdAt"
                       :class="[EDITOR_UI.meta, 'text-[12px] shrink-0']"
@@ -463,7 +464,7 @@ async function handleConfirmDelete() {
                   <span class="text-[13px] text-secondary truncate">
                     {{ rev.title.trim() || t(locale, "untitled") }}
                   </span>
-                </button>
+                </Button>
               </li>
             </ul>
 
@@ -561,13 +562,9 @@ async function handleConfirmDelete() {
                   <span v-if="selectedDetail.category" :class="EDITOR_UI.meta">
                     {{ selectedDetail.category.name }}
                   </span>
-                  <SemanticStamp
-                    v-for="tag in selectedDetail.tags"
-                    :key="tag.id"
-                    :show-icon="false"
-                  >
+                  <Stamp v-for="tag in selectedDetail.tags" :key="tag.id" :show-icon="false">
                     {{ tag.name }}
-                  </SemanticStamp>
+                  </Stamp>
                 </div>
 
                 <h3

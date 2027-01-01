@@ -15,6 +15,9 @@ import CategoryTree from "~/components/public/CategoryTree.vue";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
+import Button from "~/components/ui/Button.vue";
+import IconButton from "~/components/ui/IconButton.vue";
+import Tooltip from "~/components/ui/Tooltip.vue";
 import { useSiteStore } from "~/stores/site";
 
 const COMPACT_TAG_LIMIT = 8;
@@ -153,7 +156,7 @@ const colophonLine = computed(() => {
 });
 
 const modeBtnClass =
-  "relative -mb-px border-b-[1.5px] pb-2 font-sans text-[12.5px] leading-none transition-colors duration-160 ease-ink";
+  "relative -mb-px min-h-0 rounded-none border-b-[1.5px] pb-2 text-[12.5px] leading-none hover:not-disabled:no-underline";
 </script>
 
 <template>
@@ -185,46 +188,45 @@ const modeBtnClass =
           class="mt-2.5 flex items-baseline justify-between gap-2 border-l-[1.5px] border-(--motif-primary,var(--hairline)) py-0.5 pl-2.5 font-serif text-[12.5px] leading-relaxed text-secondary"
         >
           <span class="min-w-0 [overflow-wrap:anywhere]">{{ motifGreeting }}</span>
-          <button
-            type="button"
-            class="shrink-0 cursor-pointer px-1 text-xs leading-none text-metadata opacity-55 transition-opacity duration-160 hover:opacity-100"
-            :aria-label="t(locale, 'motifDismissGreeting')"
-            :title="t(locale, 'motifDismissGreeting')"
+          <IconButton
+            :label="t(locale, 'motifDismissGreeting')"
+            size="sm"
+            class="min-w-5 min-h-5 md:w-5 md:min-h-5 shrink-0 text-xs leading-none text-metadata opacity-55 hover:opacity-100"
             @click="motifGreetingDismissed = true"
           >
-            ×
-          </button>
+            <span aria-hidden="true">×</span>
+          </IconButton>
         </div>
         <SiteCaption :site="site" :locale="locale" class="mt-2.5" />
       </header>
 
       <div v-if="hasToc" class="flex shrink-0 items-center gap-5 border-b border-hairline">
-        <button
-          type="button"
+        <Button
+          variant="quiet"
           :aria-pressed="showToc"
           :class="[
             modeBtnClass,
             showToc
               ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata hover:text-ink',
+              : 'border-transparent font-ui-regular text-metadata hover:not-disabled:text-ink',
           ]"
           @click="mode = 'toc'"
         >
           {{ t(locale, "tocTitle") }}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="quiet"
           :aria-pressed="!showToc"
           :class="[
             modeBtnClass,
             !showToc
               ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata hover:text-ink',
+              : 'border-transparent font-ui-regular text-metadata hover:not-disabled:text-ink',
           ]"
           @click="mode = 'nav'"
         >
           {{ t(locale, "siteNavigation") }}
-        </button>
+        </Button>
       </div>
 
       <nav
@@ -282,10 +284,10 @@ const modeBtnClass =
             >
               {{ t(locale, "popularTagsHeading") }}
             </h2>
-            <button
+            <Button
               v-if="hasMoreTags"
-              type="button"
-              class="flex-none border-0 bg-transparent p-0 font-sans font-ui-regular text-[11.5px] leading-[1.4] text-metadata transition-colors duration-160 ease-ink hover:text-ink"
+              variant="quiet"
+              class="min-h-0 flex-none font-ui-regular text-[11.5px] leading-[1.4] text-metadata hover:not-disabled:no-underline"
               @click="tagsExpanded = !tagsExpanded"
             >
               {{
@@ -293,7 +295,7 @@ const modeBtnClass =
                   ? t(locale, "collapseTags")
                   : tf(locale, "allTagsLink", { count: nonEmptyTags.length })
               }}
-            </button>
+            </Button>
           </div>
           <div class="flex flex-wrap gap-x-3 gap-y-1">
             <NuxtLink
@@ -324,17 +326,18 @@ const modeBtnClass =
                 })
               }}
             </div>
-            <div
+            <Tooltip
               v-if="colophonLine"
-              class="mt-0.5 text-[11.5px] text-metadata"
-              :title="
+              :content="
                 sidebar.stats.latestActivityAt
                   ? formatIsoDate(sidebar.stats.latestActivityAt)
                   : undefined
               "
             >
-              {{ colophonLine }}
-            </div>
+              <div class="mt-0.5 w-fit text-[11.5px] text-metadata">
+                {{ colophonLine }}
+              </div>
+            </Tooltip>
           </div>
 
           <nav

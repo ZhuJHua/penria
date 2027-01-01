@@ -15,6 +15,7 @@ import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
+import { type ControlHandle, Textarea } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { copyToClipboard } from "~/utils/format";
@@ -68,9 +69,8 @@ const markdownOpen = ref(false);
 const publishOpen = ref(false);
 const scheduleError = ref<string | null>(null);
 const activeConfirm = ref<PostConfirmKind | null>(null);
-let leaveTarget = "/admin";
 
-const titleRef = ref<HTMLTextAreaElement | null>(null);
+const titleRef = ref<ControlHandle<HTMLTextAreaElement> | null>(null);
 const settingsRef = ref<InstanceType<typeof PostSettingsDialog> | null>(null);
 const publishDialogRef = ref<InstanceType<typeof PostPublishDialog> | null>(null);
 const menusRef = ref<EditorMenusHandle | null>(null);
@@ -193,7 +193,8 @@ const menusDisabled = computed(
     markdownOpen.value ||
     mediaPickerOpen.value ||
     publishOpen.value ||
-    activeConfirm.value !== null,
+    activeConfirm.value !== null ||
+    leaveConfirm.confirmOpen.value,
 );
 
 const currentDiffSnapshot = computed<RevisionDiffSnapshot>(() => ({
@@ -216,10 +217,12 @@ function openHistoryModal() {
 }
 
 function resizeTitle() {
-  const el = titleRef.value;
+  const el = titleRef.value?.element;
   if (!el) return;
   el.style.height = "auto";
-  el.style.height = `${el.scrollHeight}px`;
+  if (el.scrollHeight > 0) {
+    el.style.height = `${el.scrollHeight}px`;
+  }
 }
 
 watch(
@@ -229,8 +232,7 @@ watch(
   },
 );
 
-useWorkspaceLifecycle({
-  locale,
+const leaveConfirm = useWorkspaceLifecycle({
   getCurrentPostId: () => postMeta.value?.id,
   shouldBlockNavigation: draft.shouldBlockNavigation,
   hasPendingSaveTimer: draft.hasPendingSaveTimer,
@@ -243,8 +245,11 @@ useWorkspaceLifecycle({
     menusRef.value?.scheduleUpdate();
   },
   onLinkIntercept: (href) => {
-    leaveTarget = href;
-    activeConfirm.value = "leave";
+    void leaveConfirm.requestConfirm().then((allowed) => {
+      if (!allowed) return;
+      draft.markAllowLeave();
+      window.location.assign(href);
+    });
   },
   onUnmount: draft.cancelPendingSave,
 });
@@ -291,9 +296,8 @@ async function handleCopyLocalDraft() {
 }
 
 function handleConfirmLeave() {
-  draft.markAllowLeave();
-  activeConfirm.value = null;
-  window.location.assign(leaveTarget);
+  draft.cancelPendingSave();
+  leaveConfirm.confirmLeave();
 }
 </script>
 
@@ -357,16 +361,17 @@ function handleConfirmLeave() {
       <label class="sr-only" for="editor-title">
         {{ t(locale, "editorTitlePlaceholder") }}
       </label>
-      <textarea
+      <Textarea
         id="editor-title"
         ref="titleRef"
+        autosize
         :class="EDITOR_UI.titleInput"
-        rows="1"
+        :rows="1"
         maxlength="200"
         :disabled="reloading"
         :placeholder="t(locale, 'editorTitlePlaceholder')"
-        :value="manuscript.title"
-        @input="patchManuscript({ title: ($event.target as HTMLTextAreaElement).value })"
+        :model-value="manuscript.title"
+        @update:model-value="patchManuscript({ title: $event })"
         @keydown.enter="
           if (!$event.isComposing) {
             $event.preventDefault();
@@ -511,12 +516,14 @@ function handleConfirmLeave() {
 
     <PostConfirmDialogs
       :active="activeConfirm"
+      :leave-open="leaveConfirm.confirmOpen.value"
       :locale="locale"
       :title="manuscript.title"
       :is-published="isPublished"
       :is-scheduled="isScheduled"
       :busy="actionBusy"
       @close="closeConfirm"
+      @close-leave="leaveConfirm.cancelLeave()"
       @confirm-replace="
         closeConfirm();
         void performSave({ force: true });

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "@lucide/v
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t, tf } from "#shared/i18n/admin";
-import { ActionMenu, Button, Icon } from "~/components/ui";
+import { ActionMenu, Button, Icon, IconButton } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 
 const props = withDefaults(
@@ -117,17 +117,15 @@ function branchCountText(node: CategoryTreeNode) {
               },
             ]"
           />
-          <Button
+          <IconButton
             v-else
-            variant="icon"
+            :label="t(locale, 'delete')"
             tone="error"
             :disabled="props.busy"
-            :aria-label="t(locale, 'delete')"
-            :title="t(locale, 'delete')"
             @click="emit('delete', { cat: node, nextFocusId: nextFocusFor(node.id) })"
           >
             <Icon :icon="Trash2" :size="15" />
-          </Button>
+          </IconButton>
         </div>
       </div>
 

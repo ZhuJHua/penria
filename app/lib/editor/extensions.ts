@@ -14,12 +14,18 @@ import {
 } from "#shared/editor/schema";
 import { CALLOUT_VARIANTS, type CalloutVariant, CODE_LANGUAGES } from "#shared/editor/tiptap";
 import {
+  mountNodeViewSelect,
+  type NodeViewSelectOption,
+  type NodeViewUiComponents,
+} from "./node-view-controls";
+import {
   createRichNodeExtensions,
   DEFAULT_RICH_NODE_LABELS,
   type RichMediaAsset,
   type RichNodeLabels,
 } from "./rich-nodes";
 
+export type { NodeViewUiComponents } from "./node-view-controls";
 export type { RichMediaAsset, RichNodeLabels } from "./rich-nodes";
 
 export interface EditorUiStrings {
@@ -38,6 +44,7 @@ export interface PenriaEditorExtensionOptions {
   richNodeLabels?: Partial<RichNodeLabels>;
   getUi?: () => EditorUiStrings;
   subscribeUi?: (fn: () => void) => () => void;
+  uiComponents?: NodeViewUiComponents;
   onPickMediaAsset?: (
     kind: "audio" | "video" | "image",
     onSelect: (asset: RichMediaAsset) => void,
@@ -108,6 +115,26 @@ const CALLOUT_LABELS: Record<CalloutVariant, string> = {
   danger: "DANGER",
 };
 
+const BASE_CODE_LANGUAGE_OPTIONS: readonly NodeViewSelectOption[] = CODE_LANGUAGES.filter(
+  (lang) => lang.value !== "",
+).map((lang) => ({ value: lang.value, label: lang.label }));
+
+const KNOWN_CODE_LANGUAGES = new Set(BASE_CODE_LANGUAGE_OPTIONS.map((lang) => lang.value));
+
+const CALLOUT_VARIANT_OPTIONS: readonly NodeViewSelectOption[] = CALLOUT_VARIANTS.map(
+  (variant) => ({
+    value: variant,
+    label: CALLOUT_LABELS[variant],
+  }),
+);
+
+function buildCodeLanguageOptions(language: string): readonly NodeViewSelectOption[] {
+  if (!language || KNOWN_CODE_LANGUAGES.has(language)) {
+    return BASE_CODE_LANGUAGE_OPTIONS;
+  }
+  return [...BASE_CODE_LANGUAGE_OPTIONS, { value: language, label: language }];
+}
+
 function normalizeCalloutVariant(raw: string | null | undefined): CalloutVariant {
   const lower = (raw ?? "").trim().toLowerCase();
   if (lower === "note") return "info";
@@ -117,6 +144,7 @@ function normalizeCalloutVariant(raw: string | null | undefined): CalloutVariant
 function createInteractiveCodeBlock(
   getUi: () => EditorUiStrings,
   subscribeUi?: (fn: () => void) => () => void,
+  uiComponents?: NodeViewUiComponents,
 ) {
   return PenriaCodeBlock.extend({
     addCommands() {
@@ -188,19 +216,6 @@ function createInteractiveCodeBlock(
 
         const selectWrap = document.createElement("span");
         selectWrap.className = "select-wrap";
-
-        const select = document.createElement("select");
-        select.className = "code-language mono";
-        let plainOption: HTMLOptionElement | null = null;
-        for (const lang of CODE_LANGUAGES) {
-          const opt = new Option(
-            lang.value === "" ? getUi().plainTextLabel : lang.label,
-            lang.value,
-          );
-          if (lang.value === "") plainOption = opt;
-          select.add(opt);
-        }
-        selectWrap.append(select);
         header.append(label, selectWrap);
 
         const pre = document.createElement("pre");
@@ -210,11 +225,46 @@ function createInteractiveCodeBlock(
 
         let currentNode = node;
 
+        const selectControl = uiComponents
+          ? mountNodeViewSelect(
+              selectWrap,
+              uiComponents,
+              {
+                modelValue: String(node.attrs.language ?? "") || null,
+                options: buildCodeLanguageOptions(String(node.attrs.language ?? "")),
+                emptyLabel: getUi().plainTextLabel,
+                emptyValue: "",
+                ariaLabel: getUi().codeLanguageLabel,
+                disabled: !editor.isEditable,
+                triggerClass:
+                  "code-language mono w-auto min-w-[128px] min-h-[28px] py-0.5 text-[12px]",
+              },
+              (nextValue) => {
+                if (!editor.isEditable) return;
+                const pos = getPos();
+                if (typeof pos !== "number") return;
+                const language = nextValue || null;
+                if (language === (currentNode.attrs.language ?? null)) return;
+                view.dispatch(
+                  view.state.tr.setNodeMarkup(pos, undefined, {
+                    ...currentNode.attrs,
+                    language,
+                  }),
+                );
+              },
+            )
+          : null;
+
         const syncUi = () => {
           const ui = getUi();
-          select.setAttribute("aria-label", ui.codeLanguageLabel);
-          select.disabled = !editor.isEditable;
-          if (plainOption) plainOption.textContent = ui.plainTextLabel;
+          const language = String(currentNode.attrs.language ?? "");
+          selectControl?.update({
+            modelValue: language || null,
+            options: buildCodeLanguageOptions(language),
+            emptyLabel: ui.plainTextLabel,
+            ariaLabel: ui.codeLanguageLabel,
+            disabled: !editor.isEditable,
+          });
           label.textContent = currentNode.attrs.filename
             ? String(currentNode.attrs.filename)
             : ui.codeBlockLabel;
@@ -224,26 +274,10 @@ function createInteractiveCodeBlock(
           if (nextNode.type !== currentNode.type) return false;
           currentNode = nextNode;
           const language = String(nextNode.attrs.language ?? "");
-          if (language && ![...select.options].some((opt) => opt.value === language)) {
-            select.add(new Option(language, language));
-          }
-          select.value = language;
           code.className = language ? `language-${language}` : "";
           syncUi();
           return true;
         };
-
-        select.addEventListener("change", () => {
-          if (!editor.isEditable) return;
-          const pos = getPos();
-          if (typeof pos !== "number") return;
-          view.dispatch(
-            view.state.tr.setNodeMarkup(pos, undefined, {
-              ...currentNode.attrs,
-              language: select.value || null,
-            }),
-          );
-        });
 
         const unsubscribe = subscribeUi?.(syncUi);
         sync(node);
@@ -251,7 +285,10 @@ function createInteractiveCodeBlock(
           dom,
           contentDOM: code,
           update: sync,
-          destroy: () => unsubscribe?.(),
+          destroy: () => {
+            unsubscribe?.();
+            selectControl?.destroy();
+          },
           stopEvent: (event) => header.contains(event.target as globalThis.Node | null),
           ignoreMutation: (mutation) => header.contains(mutation.target as globalThis.Node | null),
         };
@@ -294,6 +331,7 @@ const InteractiveHorizontalRule = PenriaHorizontalRule.extend({
 function createInteractiveCallout(
   getUi: () => EditorUiStrings,
   subscribeUi?: (fn: () => void) => () => void,
+  uiComponents?: NodeViewUiComponents,
 ) {
   return PenriaCallout.extend({
     parseHTML() {
@@ -368,13 +406,6 @@ function createInteractiveCallout(
 
         const selectWrap = document.createElement("span");
         selectWrap.className = "select-wrap";
-
-        const select = document.createElement("select");
-        select.className = "editor-callout-select";
-        for (const variant of CALLOUT_VARIANTS) {
-          select.add(new Option(CALLOUT_LABELS[variant], variant));
-        }
-        selectWrap.append(select);
         bar.append(selectWrap);
 
         const contentDOM = document.createElement("div");
@@ -384,9 +415,39 @@ function createInteractiveCallout(
 
         let currentNode = node;
 
+        const selectControl = uiComponents
+          ? mountNodeViewSelect(
+              selectWrap,
+              uiComponents,
+              {
+                modelValue: normalizeCalloutVariant(node.attrs.variant),
+                options: CALLOUT_VARIANT_OPTIONS,
+                ariaLabel: getUi().richNodeLabels.calloutVariantLabel,
+                disabled: !editor.isEditable,
+                triggerClass: "editor-callout-select w-auto min-w-[104px] min-h-[28px] py-0.5",
+              },
+              (nextValue) => {
+                if (!editor.isEditable || !nextValue) return;
+                const pos = getPos();
+                if (typeof pos !== "number") return;
+                const variant = normalizeCalloutVariant(nextValue);
+                if (variant === normalizeCalloutVariant(currentNode.attrs.variant)) return;
+                view.dispatch(
+                  view.state.tr.setNodeMarkup(pos, undefined, {
+                    ...currentNode.attrs,
+                    variant,
+                  }),
+                );
+              },
+            )
+          : null;
+
         const syncUi = () => {
-          select.setAttribute("aria-label", getUi().richNodeLabels.calloutVariantLabel);
-          select.disabled = !editor.isEditable;
+          selectControl?.update({
+            modelValue: normalizeCalloutVariant(currentNode.attrs.variant),
+            ariaLabel: getUi().richNodeLabels.calloutVariantLabel,
+            disabled: !editor.isEditable,
+          });
         };
 
         const sync = (nextNode: typeof node) => {
@@ -394,22 +455,9 @@ function createInteractiveCallout(
           currentNode = nextNode;
           const variant = normalizeCalloutVariant(nextNode.attrs.variant);
           dom.setAttribute("data-callout", variant);
-          select.value = variant;
           syncUi();
           return true;
         };
-
-        select.addEventListener("change", () => {
-          if (!editor.isEditable) return;
-          const pos = getPos();
-          if (typeof pos !== "number") return;
-          view.dispatch(
-            view.state.tr.setNodeMarkup(pos, undefined, {
-              ...currentNode.attrs,
-              variant: normalizeCalloutVariant(select.value),
-            }),
-          );
-        });
 
         const unsubscribe = subscribeUi?.(syncUi);
         sync(node);
@@ -417,7 +465,10 @@ function createInteractiveCallout(
           dom,
           contentDOM,
           update: sync,
-          destroy: () => unsubscribe?.(),
+          destroy: () => {
+            unsubscribe?.();
+            selectControl?.destroy();
+          },
           stopEvent: (event) => bar.contains(event.target as globalThis.Node | null),
           ignoreMutation: (mutation) => bar.contains(mutation.target as globalThis.Node | null),
         };
@@ -482,15 +533,16 @@ export function createPenriaEditorExtensions(options: PenriaEditorExtensionOptio
     TaskList,
     TaskItem.configure({ nested: true }),
     PenriaDocument,
-    createInteractiveCodeBlock(getUi, options.subscribeUi),
+    createInteractiveCodeBlock(getUi, options.subscribeUi, options.uiComponents),
     InteractiveHorizontalRule,
     ...createRichNodeExtensions({
       getLabels: () => getUi().richNodeLabels,
       subscribeUi: options.subscribeUi,
+      uiComponents: options.uiComponents,
       onPickMediaAsset: options.onPickMediaAsset,
     }),
     PenriaAttachment,
-    createInteractiveCallout(getUi, options.subscribeUi),
+    createInteractiveCallout(getUi, options.subscribeUi, options.uiComponents),
     createPlaceholderExtension(() => getUi().placeholder),
   ];
 }

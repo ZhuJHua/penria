@@ -3,7 +3,15 @@ import { ArrowLeft, ChevronRight } from "@lucide/vue";
 import { ref } from "vue";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { OpenSetupState } from "#shared/schema";
-import { Button, FeedbackNote, Field, getFieldDescribedBy, Icon } from "~/components/ui";
+import {
+  Button,
+  type ControlHandle,
+  FeedbackNote,
+  Field,
+  Icon,
+  Input,
+  PasswordInput,
+} from "~/components/ui";
 import {
   formatMaskedServiceEndpoint,
   getEffectiveDriverLabel,
@@ -37,7 +45,7 @@ const emit = defineEmits<{
   submit: [];
 }>();
 
-const authSecretInputRef = ref<HTMLInputElement | null>(null);
+const authSecretInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 
 function onSecretToggle(event: Event) {
   const target = event.currentTarget as HTMLDetailsElement;
@@ -78,26 +86,21 @@ defineExpose({
         "
         :error="props.baseUrlError"
       >
-        <input
+        <Input
           id="setup-review-base"
-          :value="props.site.baseUrl"
+          :model-value="props.site.baseUrl"
           type="url"
           placeholder="https://blog.example.com"
           autocomplete="off"
           :required="!props.initialState.lockedByEnv.baseUrl"
           :disabled="props.initialState.lockedByEnv.baseUrl"
-          :aria-invalid="props.baseUrlError ? 'true' : undefined"
-          :aria-describedby="
-            getFieldDescribedBy('setup-review-base', {
-              hint: true,
-              error: Boolean(props.baseUrlError),
-            })
+          @update:model-value="
+            (val) => {
+              emit('updateBaseUrl', val);
+              if (props.baseUrlError) emit('clearBaseUrlError');
+            }
           "
-          @input="
-            emit('updateBaseUrl', ($event.target as HTMLInputElement).value);
-            if (props.baseUrlError) emit('clearBaseUrlError');
-          "
-        >
+        />
       </Field>
 
       <div class="grid gap-4 content-start">
@@ -118,28 +121,19 @@ defineExpose({
           <Field
             label="AUTH_SECRET"
             html-for="setup-auth-secret"
-            password-toggle
             required
             :hint="t(props.locale, 'setupSecretSourceManualRequired')"
             :error="props.authSecretError"
           >
-            <input
+            <PasswordInput
               ref="authSecretInputRef"
               id="setup-auth-secret"
               v-model="authSecret"
-              type="password"
               autocomplete="off"
               :spellcheck="false"
               required
-              :aria-invalid="props.authSecretError ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('setup-auth-secret', {
-                  hint: true,
-                  error: Boolean(props.authSecretError),
-                })
-              "
               @input="props.authSecretError && emit('clearAuthSecretError')"
-            >
+            />
           </Field>
         </div>
 
@@ -170,26 +164,17 @@ defineExpose({
               <Field
                 label="AUTH_SECRET"
                 html-for="setup-auth-secret"
-                password-toggle
                 :hint="t(props.locale, 'setupReviewAuthSecretHint')"
                 :error="props.authSecretError"
               >
-                <input
+                <PasswordInput
                   ref="authSecretInputRef"
                   id="setup-auth-secret"
                   v-model="authSecret"
-                  type="password"
                   autocomplete="off"
                   :spellcheck="false"
-                  :aria-invalid="props.authSecretError ? 'true' : undefined"
-                  :aria-describedby="
-                    getFieldDescribedBy('setup-auth-secret', {
-                      hint: true,
-                      error: Boolean(props.authSecretError),
-                    })
-                  "
                   @input="props.authSecretError && emit('clearAuthSecretError')"
-                >
+                />
               </Field>
             </div>
           </details>

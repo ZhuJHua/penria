@@ -5,7 +5,7 @@ import { docToMarkdown } from "#shared/editor/markdown";
 import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
-import { FeedbackNote } from "~/components/ui";
+import { Button, FeedbackNote } from "~/components/ui";
 import { EDITOR_UI, joinList } from "./editor-helpers";
 
 export interface RevisionDiffSnapshot {
@@ -305,14 +305,14 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
           v-for="item in displayItems"
           :key="item.type === 'line' ? item.id : `c-${item.id}`"
         >
-          <button
+          <Button
             v-if="item.type === 'collapsed'"
-            type="button"
-            class="block w-full py-1.5 px-3 text-center bg-inset text-metadata hover:text-ink border-y border-hairline font-sans text-[12px] leading-[1.5] transition-colors duration-150 ease-ink"
+            variant="quiet"
+            class="block w-full min-h-0 py-1.5 px-3 text-center bg-inset text-metadata hover:not-disabled:text-ink hover:not-disabled:no-underline border-y border-hairline rounded-none font-sans font-ui-regular tracking-normal text-[12px] leading-[1.5]"
             @click="expandedRuns.add(item.id)"
           >
             ⋯ {{ tf(locale, "editorHistoryDiffCollapsed", { count: item.count }) }} ⋯
-          </button>
+          </Button>
 
           <div
             v-else

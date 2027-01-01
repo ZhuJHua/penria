@@ -4,9 +4,9 @@ import { computed, ref, watch } from "vue";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import {
   Button,
+  DateTimePicker,
   Dialog,
   Field,
-  getFieldDescribedBy,
   SegmentedControl,
   type SegmentedOption,
 } from "~/components/ui";
@@ -34,7 +34,6 @@ const emit = defineEmits<{
 
 const publishTiming = ref<"now" | "schedule">("now");
 const scheduleDraft = ref("");
-const scheduleInputRef = ref<HTMLInputElement | null>(null);
 
 const localTimeZone = computed(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Local");
 
@@ -59,7 +58,11 @@ function onTimingChange(value: "now" | "schedule") {
 }
 
 function focusScheduleInput() {
-  requestAnimationFrame(() => scheduleInputRef.value?.focus());
+  requestAnimationFrame(() => {
+    const root = document.getElementById("publish-schedule-input");
+    const segment = root?.querySelector<HTMLElement>("[role='spinbutton'], [tabindex]");
+    (segment ?? root)?.focus();
+  });
 }
 
 defineExpose({ focusScheduleInput });
@@ -99,21 +102,13 @@ defineExpose({ focusScheduleInput });
         :hint="tf(locale, 'editorLocalTimezoneHint', { tz: localTimeZone })"
         :error="scheduleError"
       >
-        <input
+        <DateTimePicker
           id="publish-schedule-input"
-          ref="scheduleInputRef"
           v-model="scheduleDraft"
-          type="datetime-local"
+          :locale="locale"
           :disabled="busy"
-          :aria-invalid="scheduleError ? 'true' : undefined"
-          :aria-describedby="
-            getFieldDescribedBy('publish-schedule-input', {
-              hint: true,
-              error: Boolean(scheduleError),
-            })
-          "
-          @input="emit('clearScheduleError')"
-        >
+          @update:model-value="emit('clearScheduleError')"
+        />
       </Field>
 
       <div

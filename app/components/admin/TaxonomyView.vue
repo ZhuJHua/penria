@@ -13,6 +13,7 @@ import { t, tf } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
+  type ControlHandle,
   Dialog,
   type DialogFeedback,
   FeedbackNote,
@@ -20,8 +21,12 @@ import {
   FieldError,
   FieldLine,
   FilterTabs,
-  getFieldDescribedBy,
   Icon,
+  IconButton,
+  Input,
+  Select,
+  type SelectOption,
+  Textarea,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -69,7 +74,7 @@ const deleteTagTarget = ref<{
 } | null>(null);
 const deleteTagFeedback = ref<DialogFeedback | null>(null);
 
-const newTagInputRef = ref<HTMLInputElement | null>(null);
+const newTagInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 let mounted = true;
 
 function focusPostDelete(kind: "category" | "tag", nextFocusId: string | null) {
@@ -86,7 +91,7 @@ function focusPostDelete(kind: "category" | "tag", nextFocusId: string | null) {
   const target =
     (nextFocusId
       ? document.querySelector<HTMLElement>(`[data-tag-row="${nextFocusId}"] button:not(:disabled)`)
-      : null) ?? newTagInputRef.value;
+      : null) ?? newTagInputRef.value?.element;
   target?.focus({ preventScroll: true });
 }
 
@@ -128,6 +133,10 @@ const validParentChoices = computed(() => {
   const subtreeHeight = getCategorySubtreeHeight(categories.value, editingCat.value.id);
   return all.filter((opt) => !excluded.has(opt.id) && opt.depth + 1 + subtreeHeight <= 2);
 });
+
+const parentSelectOptions = computed<SelectOption[]>(() =>
+  validParentChoices.value.map((choice) => ({ value: choice.id, label: choice.pathLabel })),
+);
 
 const flatCategoryIds = computed(() =>
   flattenCategoryTree(categoryTree.value).map((item) => item.id),
@@ -462,18 +471,14 @@ async function handleConfirmDeleteTag() {
         <form class="py-3.5 max-w-[560px]" novalidate @submit.prevent="handleCreateTag">
           <Field :label="t(locale, 'adminNewTag')" html-for="new-tag-name" :error="newTagError">
             <FieldLine>
-              <input
+              <Input
                 id="new-tag-name"
                 ref="newTagInputRef"
                 v-model="newTagName"
                 maxlength="64"
                 required
-                :aria-invalid="newTagError ? 'true' : undefined"
-                :aria-describedby="
-                  getFieldDescribedBy('new-tag-name', { error: Boolean(newTagError) })
-                "
                 @input="newTagError && (newTagError = null)"
-              >
+              />
               <Button class="min-h-[42px]" type="submit" :disabled="busy || !newTagName.trim()">
                 <Icon :icon="Plus" :size="15" />
                 {{ t(locale, "add") }}
@@ -505,16 +510,14 @@ async function handleConfirmDeleteTag() {
                 <Icon :icon="Pencil" :size="14" />
                 {{ t(locale, "edit") }}
               </Button>
-              <Button
-                variant="icon"
+              <IconButton
+                :label="t(locale, 'delete')"
                 tone="error"
                 :disabled="busy"
-                :aria-label="t(locale, 'delete')"
-                :title="t(locale, 'delete')"
                 @click="openDeleteTag(tag, idx)"
               >
                 <Icon :icon="Trash2" :size="15" />
-              </Button>
+              </IconButton>
             </div>
           </li>
         </ul>
@@ -533,29 +536,31 @@ async function handleConfirmDeleteTag() {
           class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
         >
           <Field :label="t(locale, 'adminCategoryName')" html-for="cat-name" required>
-            <input
+            <Input
               id="cat-name"
               v-model="catName"
               maxlength="64"
               required
               :disabled="busy"
               @input="catError && (catError = null)"
-            >
+            />
           </Field>
 
           <Field :label="t(locale, 'adminCategorySlug')" html-for="cat-slug">
-            <input
+            <Input
               id="cat-slug"
-              class="font-mono"
+              monospace
               maxlength="120"
               :spellcheck="false"
               :disabled="busy"
-              :value="catSlug"
-              @input="
-                catSlug = ($event.target as HTMLInputElement).value.toLowerCase();
-                catError && (catError = null);
+              :model-value="catSlug"
+              @update:model-value="
+                (val) => {
+                  catSlug = val.toLowerCase();
+                  catError && (catError = null);
+                }
               "
-            >
+            />
           </Field>
 
           <Field
@@ -564,22 +569,24 @@ async function handleConfirmDeleteTag() {
             :hint="t(locale, 'adminCategoryMaxDepthHint')"
             span-all
           >
-            <select
+            <Select
               id="cat-parent"
-              v-model="catParentId"
+              :model-value="catParentId"
+              :options="parentSelectOptions"
+              :empty-label="t(locale, 'adminCategoryTopLevel')"
+              empty-value=""
               :disabled="busy"
-              :aria-describedby="getFieldDescribedBy('cat-parent', { hint: true })"
-              @change="catError && (catError = null)"
-            >
-              <option value="">{{ t(locale, "adminCategoryTopLevel") }}</option>
-              <option v-for="choice in validParentChoices" :key="choice.id" :value="choice.id">
-                {{ choice.pathLabel }}
-              </option>
-            </select>
+              @update:model-value="
+                (val) => {
+                  catParentId = val ?? '';
+                  catError && (catError = null);
+                }
+              "
+            />
           </Field>
 
           <Field :label="t(locale, 'adminCategoryDescription')" html-for="cat-desc" span-all>
-            <textarea id="cat-desc" v-model="catDesc" rows="3" maxlength="300" :disabled="busy" />
+            <Textarea id="cat-desc" v-model="catDesc" :rows="3" maxlength="300" :disabled="busy" />
           </Field>
         </div>
 
@@ -608,28 +615,30 @@ async function handleConfirmDeleteTag() {
           class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
         >
           <Field :label="t(locale, 'adminCategoryName')" html-for="tag-edit-name" required>
-            <input
+            <Input
               id="tag-edit-name"
               v-model="tagEditName"
               maxlength="64"
               required
               :disabled="busy"
               @input="tagEditError && (tagEditError = null)"
-            >
+            />
           </Field>
           <Field :label="t(locale, 'adminCategorySlug')" html-for="tag-edit-slug">
-            <input
+            <Input
               id="tag-edit-slug"
-              class="font-mono"
+              monospace
               maxlength="120"
               :spellcheck="false"
               :disabled="busy"
-              :value="tagEditSlug"
-              @input="
-                tagEditSlug = ($event.target as HTMLInputElement).value.toLowerCase();
-                tagEditError && (tagEditError = null);
+              :model-value="tagEditSlug"
+              @update:model-value="
+                (val) => {
+                  tagEditSlug = val.toLowerCase();
+                  tagEditError && (tagEditError = null);
+                }
               "
-            >
+            />
           </Field>
         </div>
         <FieldError :message="tagEditError" />

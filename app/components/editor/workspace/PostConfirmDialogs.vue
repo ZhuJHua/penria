@@ -2,19 +2,26 @@
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import { ConfirmDialog } from "~/components/ui";
 
-export type PostConfirmKind = "replace" | "reload" | "discard" | "withdraw" | "delete" | "leave";
+export type PostConfirmKind = "replace" | "reload" | "discard" | "withdraw" | "delete";
 
-defineProps<{
-  active: PostConfirmKind | null;
-  locale: Locale;
-  title: string;
-  isPublished: boolean;
-  isScheduled: boolean;
-  busy: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    active: PostConfirmKind | null;
+    leaveOpen?: boolean;
+    locale: Locale;
+    title: string;
+    isPublished: boolean;
+    isScheduled: boolean;
+    busy: boolean;
+  }>(),
+  {
+    leaveOpen: false,
+  },
+);
 
 const emit = defineEmits<{
   close: [];
+  closeLeave: [];
   confirmReplace: [];
   confirmReload: [];
   confirmDiscard: [];
@@ -89,11 +96,11 @@ const emit = defineEmits<{
   />
 
   <ConfirmDialog
-    :open="active === 'leave'"
+    :open="leaveOpen"
     :title="t(locale, 'editorStatusUnsaved')"
     :message="t(locale, 'editorUnsavedLeave')"
     destructive
-    @close="emit('close')"
+    @close="emit('closeLeave')"
     @confirm="emit('confirmLeave')"
   />
 </template>

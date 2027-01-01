@@ -104,7 +104,7 @@ export function useEditorMedia(options: UseEditorMediaOptions) {
     const cb = mediaPickerCallback;
     const kind = mediaPickerKind.value;
     const position = mediaPickerPosition;
-    // Close modal before focusing the editor so <dialog> inertness is lifted first.
+    // Close modal before focusing the editor so modal inertness is lifted first.
     closeMediaPicker();
 
     if (forCover) {

@@ -9,7 +9,11 @@ import {
   Field,
   FieldError,
   Icon,
+  Input,
+  PasswordInput,
   SegmentedControl,
+  Select,
+  type SelectOption,
   ServiceStamp,
 } from "~/components/ui";
 import {
@@ -64,6 +68,11 @@ const dbMethodOptions = computed(() => [
   { value: "url" as const, label: t(props.locale, "setupDbMethodUrl") },
   { value: "fields" as const, label: t(props.locale, "setupDbMethodFields") },
 ]);
+
+const sslModeOptions: readonly SelectOption<SslMode>[] = SSL_MODES.map((m) => ({
+  value: m,
+  label: m,
+}));
 
 function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesFormState[K]>) {
   emit("updateService", { key, patch } as ServiceUpdatePayload);
@@ -189,17 +198,15 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               html-for="setup-db-url"
               required
             >
-              <input
+              <Input
                 id="setup-db-url"
                 type="url"
                 autocomplete="off"
                 :spellcheck="false"
                 placeholder="postgresql://user:pass@host:5432/penria"
-                :value="props.services.database.url"
-                @input="
-                  updateService('database', { url: ($event.target as HTMLInputElement).value })
-                "
-              >
+                :model-value="props.services.database.url"
+                @update:model-value="(val) => updateService('database', { url: val })"
+              />
             </Field>
 
             <div
@@ -207,83 +214,62 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
             >
               <Field :label="t(props.locale, 'setupFieldHost')" html-for="setup-db-host" required>
-                <input
+                <Input
                   id="setup-db-host"
                   autocomplete="off"
                   placeholder="127.0.0.1"
-                  :value="props.services.database.host"
-                  @input="
-                    updateService('database', { host: ($event.target as HTMLInputElement).value })
-                  "
-                >
+                  :model-value="props.services.database.host"
+                  @update:model-value="(val) => updateService('database', { host: val })"
+                />
               </Field>
               <Field :label="t(props.locale, 'setupFieldPort')" html-for="setup-db-port">
-                <input
+                <Input
                   id="setup-db-port"
                   inputmode="numeric"
                   :placeholder="DEFAULT_POSTGRES_PORT"
-                  :value="props.services.database.port"
-                  @input="
-                    updateService('database', { port: ($event.target as HTMLInputElement).value })
-                  "
-                >
+                  :model-value="props.services.database.port"
+                  @update:model-value="(val) => updateService('database', { port: val })"
+                />
               </Field>
               <Field
                 :label="t(props.locale, 'setupFieldDatabase')"
                 html-for="setup-db-name"
                 required
               >
-                <input
+                <Input
                   id="setup-db-name"
                   autocomplete="off"
-                  :value="props.services.database.database"
-                  @input="
-                    updateService('database', {
-                      database: ($event.target as HTMLInputElement).value,
-                    })
-                  "
-                >
+                  :model-value="props.services.database.database"
+                  @update:model-value="(val) => updateService('database', { database: val })"
+                />
               </Field>
               <Field :label="t(props.locale, 'setupFieldUser')" html-for="setup-db-user" required>
-                <input
+                <Input
                   id="setup-db-user"
                   autocomplete="off"
-                  :value="props.services.database.user"
-                  @input="
-                    updateService('database', { user: ($event.target as HTMLInputElement).value })
-                  "
-                >
+                  :model-value="props.services.database.user"
+                  @update:model-value="(val) => updateService('database', { user: val })"
+                />
               </Field>
               <Field
                 :label="t(props.locale, 'setupFieldPassword')"
                 html-for="setup-db-password"
-                password-toggle
                 required
               >
-                <input
+                <PasswordInput
                   id="setup-db-password"
-                  type="password"
                   autocomplete="off"
-                  :value="props.services.database.password"
-                  @input="
-                    updateService('database', {
-                      password: ($event.target as HTMLInputElement).value,
-                    })
-                  "
-                >
+                  :model-value="props.services.database.password"
+                  @update:model-value="(val) => updateService('database', { password: val })"
+                />
               </Field>
               <Field :label="t(props.locale, 'setupFieldSslMode')" html-for="setup-db-ssl">
-                <select
+                <Select
                   id="setup-db-ssl"
-                  :value="props.services.database.ssl"
-                  @change="
-                    updateService('database', {
-                      ssl: ($event.target as HTMLSelectElement).value as SslMode,
-                    })
-                  "
-                >
-                  <option v-for="m in SSL_MODES" :key="m" :value="m">{{ m }}</option>
-                </select>
+                  :model-value="props.services.database.ssl"
+                  :options="sslModeOptions"
+                  @update:model-value="(val) => val && updateService('database', { ssl: val })"
+                />
               </Field>
             </div>
           </div>
@@ -300,41 +286,32 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               required
               span-all
             >
-              <input
+              <Input
                 id="setup-search-url"
                 type="url"
                 autocomplete="off"
                 :spellcheck="false"
                 placeholder="http://127.0.0.1:7700"
-                :value="props.services.search.url"
-                @input="updateService('search', { url: ($event.target as HTMLInputElement).value })"
-              >
+                :model-value="props.services.search.url"
+                @update:model-value="(val) => updateService('search', { url: val })"
+              />
             </Field>
-            <Field
-              :label="t(props.locale, 'setupFieldMeiliKey')"
-              html-for="setup-search-key"
-              password-toggle
-            >
-              <input
+            <Field :label="t(props.locale, 'setupFieldMeiliKey')" html-for="setup-search-key">
+              <PasswordInput
                 id="setup-search-key"
-                type="password"
                 autocomplete="off"
-                :value="props.services.search.apiKey"
-                @input="
-                  updateService('search', { apiKey: ($event.target as HTMLInputElement).value })
-                "
-              >
+                :model-value="props.services.search.apiKey"
+                @update:model-value="(val) => updateService('search', { apiKey: val })"
+              />
             </Field>
             <Field :label="t(props.locale, 'setupFieldMeiliIndex')" html-for="setup-search-index">
-              <input
+              <Input
                 id="setup-search-index"
                 autocomplete="off"
                 :placeholder="DEFAULT_MEILISEARCH_INDEX"
-                :value="props.services.search.indexName"
-                @input="
-                  updateService('search', { indexName: ($event.target as HTMLInputElement).value })
-                "
-              >
+                :model-value="props.services.search.indexName"
+                @update:model-value="(val) => updateService('search', { indexName: val })"
+              />
             </Field>
           </div>
 

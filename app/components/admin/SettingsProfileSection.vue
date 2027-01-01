@@ -3,7 +3,17 @@ import { storeToRefs } from "pinia";
 import { computed, ref, watch } from "vue";
 import { t } from "#shared/i18n/admin";
 import type { SiteSettings, UpdateSiteSettingsInput } from "#shared/schema";
-import { Button, Checkline, FeedbackNote, Field, getFieldDescribedBy } from "~/components/ui";
+import {
+  Button,
+  DatePicker,
+  FeedbackNote,
+  Field,
+  Input,
+  Select,
+  type SelectOption,
+  Switch,
+  Textarea,
+} from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -46,12 +56,38 @@ const saving = ref(false);
 const error = ref("");
 const faviconError = ref("");
 const analyticsUrlError = ref("");
+const dateResetKey = ref(0);
+
+const localeOptions = computed<SelectOption<SiteSettings["defaultLocale"]>[]>(() => [
+  { value: "zh-CN", label: t(locale.value, "localeZh") },
+  { value: "en", label: t(locale.value, "localeEn") },
+]);
+
+const themeOptions = computed<SelectOption<SiteSettings["defaultTheme"]>[]>(() => [
+  { value: "system", label: t(locale.value, "themeSystem") },
+  { value: "light", label: t(locale.value, "themeLight") },
+  { value: "dark", label: t(locale.value, "themeDark") },
+]);
+
+const codeThemeOptions = computed<SelectOption<SiteSettings["codeTheme"]>[]>(() => [
+  { value: "vitesse", label: t(locale.value, "codeThemeVitesse") },
+  { value: "github", label: t(locale.value, "codeThemeGithub") },
+  { value: "catppuccin", label: t(locale.value, "codeThemeCatppuccin") },
+  { value: "one", label: t(locale.value, "codeThemeOne") },
+  { value: "monochrome", label: t(locale.value, "codeThemeMonochrome") },
+]);
+
+const slugStrategyOptions = computed<SelectOption<SiteSettings["slugStrategy"]>[]>(() => [
+  { value: "short-id", label: t(locale.value, "settingsSlugShortId") },
+  { value: "sequence", label: t(locale.value, "settingsSlugSequence") },
+]);
 
 function applyDraftFrom(source: SiteSettings) {
   title.value = source.title;
   description.value = source.description;
   author.value = source.author;
   startedAt.value = source.startedAt;
+  dateResetKey.value += 1;
   defaultLocale.value = source.defaultLocale;
   defaultTheme.value = source.defaultTheme;
   codeTheme.value = source.codeTheme;
@@ -231,14 +267,13 @@ const lockedHint = computed(() =>
             :required="!props.locked"
             span-all
           >
-            <input
+            <Input
               id="settings-title"
               v-model="title"
               type="text"
               maxlength="80"
               :disabled="props.locked"
-              :aria-describedby="getFieldDescribedBy('settings-title', { hint: props.locked })"
-            >
+            />
           </Field>
 
           <Field
@@ -247,20 +282,17 @@ const lockedHint = computed(() =>
             :hint="lockedHint"
             span-all
           >
-            <input
+            <Input
               id="settings-description"
               v-model="description"
               type="text"
               maxlength="300"
               :disabled="props.locked"
-              :aria-describedby="
-                getFieldDescribedBy('settings-description', { hint: props.locked })
-              "
-            >
+            />
           </Field>
 
           <Field :label="t(locale, 'settingsAuthor')" html-for="settings-author">
-            <input id="settings-author" v-model="author" type="text" maxlength="100">
+            <Input id="settings-author" v-model="author" type="text" maxlength="100" />
           </Field>
 
           <Field
@@ -268,12 +300,7 @@ const lockedHint = computed(() =>
             html-for="settings-started-at"
             :hint="t(locale, 'settingsStartedAtHint')"
           >
-            <input
-              id="settings-started-at"
-              v-model="startedAt"
-              type="date"
-              :aria-describedby="getFieldDescribedBy('settings-started-at', { hint: true })"
-            >
+            <DatePicker :key="dateResetKey" id="settings-started-at" v-model="startedAt" />
           </Field>
 
           <Field
@@ -281,44 +308,44 @@ const lockedHint = computed(() =>
             html-for="settings-locale"
             :hint="lockedHint"
           >
-            <select
+            <Select
               id="settings-locale"
-              v-model="defaultLocale"
+              :model-value="defaultLocale"
+              :options="localeOptions"
               :disabled="props.locked"
-              :aria-describedby="getFieldDescribedBy('settings-locale', { hint: props.locked })"
-            >
-              <option value="zh-CN">{{ t(locale, "localeZh") }}</option>
-              <option value="en">{{ t(locale, "localeEn") }}</option>
-            </select>
+              @update:model-value="(val) => val && (defaultLocale = val)"
+            />
           </Field>
 
           <Field :label="t(locale, 'settingsDefaultTheme')" html-for="settings-theme">
-            <select id="settings-theme" v-model="defaultTheme">
-              <option value="system">{{ t(locale, "themeSystem") }}</option>
-              <option value="light">{{ t(locale, "themeLight") }}</option>
-              <option value="dark">{{ t(locale, "themeDark") }}</option>
-            </select>
+            <Select
+              id="settings-theme"
+              :model-value="defaultTheme"
+              :options="themeOptions"
+              @update:model-value="(val) => val && (defaultTheme = val)"
+            />
           </Field>
 
           <Field :label="t(locale, 'settingsCodeTheme')" html-for="settings-code-theme">
-            <select id="settings-code-theme" v-model="codeTheme">
-              <option value="vitesse">{{ t(locale, "codeThemeVitesse") }}</option>
-              <option value="github">{{ t(locale, "codeThemeGithub") }}</option>
-              <option value="catppuccin">{{ t(locale, "codeThemeCatppuccin") }}</option>
-              <option value="one">{{ t(locale, "codeThemeOne") }}</option>
-              <option value="monochrome">{{ t(locale, "codeThemeMonochrome") }}</option>
-            </select>
+            <Select
+              id="settings-code-theme"
+              :model-value="codeTheme"
+              :options="codeThemeOptions"
+              @update:model-value="(val) => val && (codeTheme = val)"
+            />
           </Field>
 
           <Field :label="t(locale, 'settingsSlugStrategy')" html-for="settings-slug-strategy">
-            <select id="settings-slug-strategy" v-model="slugStrategy">
-              <option value="short-id">{{ t(locale, "settingsSlugShortId") }}</option>
-              <option value="sequence">{{ t(locale, "settingsSlugSequence") }}</option>
-            </select>
+            <Select
+              id="settings-slug-strategy"
+              :model-value="slugStrategy"
+              :options="slugStrategyOptions"
+              @update:model-value="(val) => val && (slugStrategy = val)"
+            />
           </Field>
 
           <Field :label="t(locale, 'settingsCaption')" html-for="settings-caption" span-all>
-            <input id="settings-caption" v-model="caption" type="text" maxlength="300">
+            <Input id="settings-caption" v-model="caption" type="text" maxlength="300" />
           </Field>
 
           <Field
@@ -328,21 +355,14 @@ const lockedHint = computed(() =>
             :error="faviconError || undefined"
             span-all
           >
-            <input
+            <Input
               id="settings-favicon"
               v-model="favicon"
               type="text"
               :disabled="props.locked"
               placeholder="/favicon.ico"
-              :aria-invalid="faviconError ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('settings-favicon', {
-                  hint: props.locked,
-                  error: Boolean(faviconError),
-                })
-              "
               @input="faviconError && (faviconError = '')"
-            >
+            />
           </Field>
 
           <Field
@@ -352,21 +372,14 @@ const lockedHint = computed(() =>
             :error="analyticsUrlError || undefined"
             span-all
           >
-            <input
+            <Input
               id="settings-analytics-url"
               v-model="analyticsScriptUrl"
               type="url"
               :disabled="props.locked"
               placeholder="https://stats.example.com/script.js"
-              :aria-invalid="analyticsUrlError ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('settings-analytics-url', {
-                  hint: true,
-                  error: Boolean(analyticsUrlError),
-                })
-              "
               @input="analyticsUrlError && (analyticsUrlError = '')"
-            >
+            />
           </Field>
 
           <Field
@@ -375,13 +388,13 @@ const lockedHint = computed(() =>
             html-for="settings-analytics-id"
             :hint="lockedHint"
           >
-            <input
+            <Input
               id="settings-analytics-id"
               v-model="analyticsWebsiteId"
               type="text"
               maxlength="200"
               :disabled="props.locked"
-            >
+            />
           </Field>
 
           <Field
@@ -390,14 +403,14 @@ const lockedHint = computed(() =>
             html-for="settings-analytics-domains"
             :hint="lockedHint"
           >
-            <input
+            <Input
               id="settings-analytics-domains"
               v-model="analyticsDomains"
               type="text"
               maxlength="500"
               :disabled="props.locked"
               placeholder="example.com"
-            >
+            />
           </Field>
 
           <Field
@@ -406,18 +419,21 @@ const lockedHint = computed(() =>
             :hint="t(locale, 'settingsFooterHtmlHint')"
             span-all
           >
-            <textarea
+            <Textarea
               id="settings-footer-html"
               v-model="footerHtml"
-              rows="3"
+              :rows="3"
               maxlength="4000"
               placeholder='<a href="https://beian.miit.gov.cn/" target="_blank">粤ICP备XXXXXXXX号</a>'
-              :aria-describedby="getFieldDescribedBy('settings-footer-html', { hint: true })"
             />
           </Field>
         </div>
 
-        <Checkline v-model="rssFullText" :label="t(locale, 'settingsRssFull')" />
+        <Switch
+          id="settings-rss-full"
+          v-model="rssFullText"
+          :label="t(locale, 'settingsRssFull')"
+        />
 
         <div
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
+import type { ComponentPublicInstance } from "vue";
 import { t } from "#shared/i18n";
+import Button from "~/components/ui/Button.vue";
 import { useSiteStore } from "~/stores/site";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 
@@ -8,7 +10,7 @@ definePageMeta({ layout: "public", publicRail: "sidebar" });
 
 const { locale, baseUrl } = storeToRefs(useSiteStore());
 
-const copyButtonRefs = ref<HTMLButtonElement[]>([]);
+const copyButtonRefs = ref<ComponentPublicInstance[]>([]);
 
 const title = computed(() => t(locale.value, "feedDialogTitle"));
 const feeds = computed(() =>
@@ -24,9 +26,12 @@ usePublicHead(() => ({ title: title.value }));
 watch(locale, (nextLocale) => {
   if (!import.meta.client) return;
   const label = t(nextLocale, "feedCopyUrl");
-  for (const button of copyButtonRefs.value) {
-    cancelCopyFeedback(button);
-    button.textContent = label;
+  for (const instance of copyButtonRefs.value) {
+    const button = instance.$el;
+    if (button instanceof HTMLElement) {
+      cancelCopyFeedback(button);
+      button.textContent = label;
+    }
   }
 });
 
@@ -71,14 +76,9 @@ function handleCopy(event: MouseEvent, url: string) {
         {{ feed.url }}
       </code>
       <div class="flex flex-wrap items-center gap-2">
-        <button
-          ref="copyButtonRefs"
-          type="button"
-          class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9"
-          @click="handleCopy($event, feed.url)"
-        >
+        <Button ref="copyButtonRefs" @click="handleCopy($event, feed.url)">
           {{ t(locale, "feedCopyUrl") }}
-        </button>
+        </Button>
         <a
           class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px]"
           :href="feed.url"

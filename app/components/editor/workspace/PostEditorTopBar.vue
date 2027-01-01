@@ -15,13 +15,7 @@ import {
 } from "@lucide/vue";
 import { computed } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
-import {
-  ActionMenu,
-  type ActionMenuEntry,
-  Button,
-  LinkButton,
-  SemanticStamp,
-} from "~/components/ui";
+import { ActionMenu, type ActionMenuEntry, Button, LinkButton, Stamp } from "~/components/ui";
 import type { FeedbackTone } from "~/stores/toast";
 import { EDITOR_UI } from "../editor-helpers";
 import type { SavePhase } from "./usePostDraft";
@@ -118,9 +112,9 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         <ArrowLeft :size="15" class="shrink-0" aria-hidden="true" />
         {{ t(locale, "navArticles") }}
       </LinkButton>
-      <SemanticStamp :tone="statusTone" :show-icon="false">
+      <Stamp :tone="statusTone" :show-icon="false">
         {{ statusText }}
-      </SemanticStamp>
+      </Stamp>
       <span
         v-if="saveLabel"
         :class="[EDITOR_UI.meta, 'inline-flex items-center gap-1.5 data-[tone]:text-feedback-text']"

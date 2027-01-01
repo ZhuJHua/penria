@@ -12,7 +12,7 @@ export const EDITOR_UI = {
   meta: "text-metadata font-sans font-ui-regular text-[13px] leading-[1.65] tabular-nums tracking-normal",
   surfaceInset: "bg-inset border border-hairline rounded-[2px] px-4 py-3.5",
   titleInput:
-    "block w-full border-0 p-0 bg-transparent resize-none overflow-y-hidden text-ink font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal mb-3 [overflow-wrap:anywhere]",
+    "block w-full min-h-0 border-0 rounded-none p-0 bg-transparent disabled:bg-transparent focus:border-0 resize-none overflow-y-hidden text-ink font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal mb-3 [overflow-wrap:anywhere]",
   pageTitle:
     "font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [overflow-wrap:anywhere]",
 } as const;

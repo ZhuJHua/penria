@@ -18,9 +18,12 @@ import type {
 } from "#shared/schema";
 import {
   Button,
+  DatePicker,
   FeedbackNote,
   Field,
-  getFieldDescribedBy,
+  Input,
+  RadioGroup,
+  type RadioOption,
   SegmentedControl,
 } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
@@ -46,8 +49,8 @@ const selectedMotif = ref<MotifId>(props.motif.motif);
 const density = ref<MotifDensity>(props.motif.density);
 const greeting = ref(props.motif.greeting);
 const expiresAt = ref(props.motif.expiresAt);
-const expiresAtRef = ref<HTMLInputElement | null>(null);
-const expiresAtBadInput = ref(false);
+const expiresAtIncomplete = ref(false);
+const expiresAtResetKey = ref(0);
 const expiresAtError = ref("");
 const saving = ref(false);
 const error = ref("");
@@ -93,16 +96,15 @@ function applyDraftFrom(source: SiteMotifSettings) {
   density.value = source.density;
   greeting.value = source.greeting;
   expiresAt.value = source.expiresAt;
-  if (expiresAtRef.value) expiresAtRef.value.value = source.expiresAt;
-  expiresAtBadInput.value = false;
+  expiresAtIncomplete.value = false;
   expiresAtError.value = "";
+  expiresAtResetKey.value += 1;
   error.value = "";
 }
 
-function handleExpiresAtInput(event: Event) {
-  const input = event.target as HTMLInputElement;
-  expiresAtBadInput.value = input.validity.badInput;
-  if (!input.validity.badInput && expiresAtError.value) {
+function handleExpiresAtIncomplete(incomplete: boolean) {
+  expiresAtIncomplete.value = incomplete;
+  if (!incomplete && expiresAtError.value) {
     expiresAtError.value = "";
   }
 }
@@ -117,25 +119,30 @@ const greetingPlaceholder = computed(() => {
   return targetId ? t(locale.value, MOTIF_CATALOG[targetId].defaultGreetingKey) : "";
 });
 
-const modeOptions = computed(
-  () =>
-    [
-      {
-        value: "auto" as const,
-        label: t(locale.value, "settingsMotifModeAuto"),
-        hint: t(locale.value, "settingsMotifModeAutoHint"),
-      },
-      {
-        value: "manual" as const,
-        label: t(locale.value, "settingsMotifModeManual"),
-        hint: t(locale.value, "settingsMotifModeManualHint"),
-      },
-      {
-        value: "off" as const,
-        label: t(locale.value, "settingsMotifModeOff"),
-        hint: t(locale.value, "settingsMotifModeOffHint"),
-      },
-    ] as const,
+const modeOptions = computed<RadioOption<MotifMode>[]>(() => [
+  {
+    value: "auto",
+    label: t(locale.value, "settingsMotifModeAuto"),
+    description: t(locale.value, "settingsMotifModeAutoHint"),
+  },
+  {
+    value: "manual",
+    label: t(locale.value, "settingsMotifModeManual"),
+    description: t(locale.value, "settingsMotifModeManualHint"),
+  },
+  {
+    value: "off",
+    label: t(locale.value, "settingsMotifModeOff"),
+    description: t(locale.value, "settingsMotifModeOffHint"),
+  },
+]);
+
+const motifOptions = computed<RadioOption<MotifId>[]>(() =>
+  MOTIF_LIST.map((item) => ({
+    value: item.id,
+    label: t(locale.value, item.labelKey),
+    description: t(locale.value, item.windowHintKey),
+  })),
 );
 
 const densityOptions = computed(() => [
@@ -153,14 +160,15 @@ const dirty = computed(
     (mode.value === "manual" &&
       (selectedMotif.value !== baseline.value.motif ||
         expiresAt.value !== baseline.value.expiresAt ||
-        expiresAtBadInput.value)),
+        expiresAtIncomplete.value)),
 );
 
 watch(mode, (next, prev) => {
   if (prev === "manual" && next !== "manual") {
-    if (expiresAtBadInput.value) expiresAt.value = baseline.value.expiresAt;
-    expiresAtBadInput.value = false;
+    if (expiresAtIncomplete.value) expiresAt.value = baseline.value.expiresAt;
+    expiresAtIncomplete.value = false;
     expiresAtError.value = "";
+    expiresAtResetKey.value += 1;
   }
 });
 
@@ -176,10 +184,7 @@ async function handleSubmit() {
   error.value = "";
   expiresAtError.value = "";
 
-  if (
-    mode.value === "manual" &&
-    (expiresAtRef.value?.validity.badInput || expiresAtBadInput.value)
-  ) {
+  if (mode.value === "manual" && expiresAtIncomplete.value) {
     expiresAtError.value = t(locale.value, "settingsMotifExpiresAtInvalid");
     return;
   }
@@ -252,76 +257,47 @@ async function handleSubmit() {
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="saving">
         <Field :label="t(locale, 'settingsMotifMode')">
-          <div
-            role="radiogroup"
+          <RadioGroup
+            v-model="mode"
+            name="motif-mode"
+            variant="card"
+            orientation="horizontal"
+            class="sm:grid-cols-3"
             :aria-label="t(locale, 'settingsMotifMode')"
-            class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
-          >
-            <label
-              v-for="opt in modeOptions"
-              :key="opt.value"
-              :class="[
-                'grid gap-1 content-start text-start px-3.5 py-2.5 border rounded-[2px] cursor-pointer transition-colors duration-150 ease-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-65 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
-                mode === opt.value
-                  ? 'border-(--control-edge) bg-inset text-ink'
-                  : 'border-hairline bg-paper text-secondary hover:bg-inset hover:text-ink',
-              ]"
-            >
-              <input
-                v-model="mode"
-                type="radio"
-                name="motif-mode"
-                :value="opt.value"
-                class="sr-only"
-              >
-              <span class="font-sans text-[14px]/[1.4] font-ui-semibold text-ink">
-                {{ opt.label }}
-              </span>
-              <span class="font-sans text-[12.5px]/[1.55] font-ui-regular text-metadata">
-                {{ opt.hint }}
-              </span>
-            </label>
-          </div>
+            :options="modeOptions"
+            :disabled="saving"
+          />
         </Field>
 
         <Field v-if="mode === 'manual'" :label="t(locale, 'settingsMotifSelect')">
-          <div
-            role="radiogroup"
+          <RadioGroup
+            v-model="selectedMotif"
+            name="motif-select"
+            variant="card"
+            orientation="horizontal"
             :aria-label="t(locale, 'settingsMotifSelect')"
-            class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+            :options="motifOptions"
+            :disabled="saving"
           >
-            <label
-              v-for="item in MOTIF_LIST"
-              :key="item.id"
-              :class="[
-                'grid gap-1 content-start text-start px-3.5 py-2.5 border rounded-[2px] cursor-pointer transition-colors duration-150 ease-ink has-[:disabled]:cursor-default has-[:disabled]:opacity-65 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
-                selectedMotif === item.id
-                  ? 'border-(--control-edge) bg-inset text-ink'
-                  : 'border-hairline bg-paper text-secondary hover:bg-inset hover:text-ink',
-              ]"
-            >
-              <input
-                v-model="selectedMotif"
-                type="radio"
-                name="motif-select"
-                :value="item.id"
-                class="sr-only"
-              >
+            <template #option="{ option }">
               <span
                 class="inline-flex items-center gap-2 font-sans text-[14px]/[1.4] font-ui-semibold text-ink min-w-0"
               >
                 <span
                   class="inline-block size-2 rounded-full shrink-0"
-                  :style="{ backgroundColor: item.color }"
+                  :style="{ backgroundColor: MOTIF_CATALOG[option.value].color }"
                   aria-hidden="true"
                 />
-                <span class="min-w-0 truncate">{{ t(locale, item.labelKey) }}</span>
+                <span class="min-w-0 truncate">{{ option.label }}</span>
               </span>
-              <span class="font-sans text-[12.5px]/[1.55] font-ui-regular text-metadata">
-                {{ t(locale, item.windowHintKey) }}
-              </span>
-            </label>
-          </div>
+              <p
+                v-if="option.description"
+                class="mt-0.5 font-sans text-[12.5px]/[1.55] font-ui-regular text-metadata"
+              >
+                {{ option.description }}
+              </p>
+            </template>
+          </RadioGroup>
         </Field>
 
         <Field v-if="mode !== 'off'" :label="t(locale, 'settingsMotifDensity')">
@@ -344,14 +320,13 @@ async function handleSubmit() {
             :hint="t(locale, 'settingsMotifGreetingHint')"
             :span-all="mode !== 'manual'"
           >
-            <input
+            <Input
               id="motif-greeting"
               v-model="greeting"
               type="text"
               maxlength="80"
               :placeholder="greetingPlaceholder"
-              :aria-describedby="getFieldDescribedBy('motif-greeting', { hint: true })"
-            >
+            />
           </Field>
 
           <Field
@@ -361,20 +336,13 @@ async function handleSubmit() {
             :hint="t(locale, 'settingsMotifExpiresAtHint')"
             :error="expiresAtError || undefined"
           >
-            <input
+            <DatePicker
+              :key="expiresAtResetKey"
               id="motif-expires-at"
-              ref="expiresAtRef"
               v-model="expiresAt"
-              type="date"
-              :aria-invalid="expiresAtError ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('motif-expires-at', {
-                  hint: true,
-                  error: Boolean(expiresAtError),
-                })
-              "
-              @input="handleExpiresAtInput"
-            >
+              clearable
+              @incomplete-change="handleExpiresAtIncomplete"
+            />
           </Field>
         </div>
 

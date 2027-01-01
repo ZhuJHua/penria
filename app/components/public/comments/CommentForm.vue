@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "@lucide/vue";
+import { X } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import { type EngagementMessages, t } from "#shared/i18n";
 import { interpolate } from "#shared/i18n/format";
+import Button from "~/components/ui/Button.vue";
+import FeedbackNote from "~/components/ui/FeedbackNote.vue";
+import Field from "~/components/ui/Field.vue";
+import type { ControlHandle } from "~/components/ui/field-utils";
+import Input from "~/components/ui/Input.vue";
+import Textarea from "~/components/ui/Textarea.vue";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
 import { useSiteStore } from "~/stores/site";
 import { prefersReducedMotion } from "~/utils/format";
@@ -17,13 +23,6 @@ import {
   validateCommentForm,
 } from "./helpers";
 import { useCommentTurnstile } from "./useCommentTurnstile";
-
-const TONE_ICONS = {
-  info: Info,
-  success: CheckCircle2,
-  warning: AlertTriangle,
-  error: AlertCircle,
-} as const;
 
 const props = defineProps<{
   messages: EngagementMessages;
@@ -62,10 +61,10 @@ const emailHint = computed(() =>
 );
 const turnstileExpiredMessage = computed(() => t(locale.value, "turnstileExpired"));
 
-const nameRef = ref<HTMLInputElement | null>(null);
-const emailRef = ref<HTMLInputElement | null>(null);
-const websiteRef = ref<HTMLInputElement | null>(null);
-const bodyRef = ref<HTMLTextAreaElement | null>(null);
+const nameRef = ref<ControlHandle<HTMLInputElement> | null>(null);
+const emailRef = ref<ControlHandle<HTMLInputElement> | null>(null);
+const websiteRef = ref<ControlHandle<HTMLInputElement> | null>(null);
+const bodyRef = ref<ControlHandle<HTMLTextAreaElement> | null>(null);
 
 let submissionId: string | null = null;
 let cooldownTimer: number | null = null;
@@ -128,7 +127,7 @@ function focusForReply() {
   invalidateDraftSubmissionId();
   requestAnimationFrame(() => {
     bodyRef.value?.focus();
-    bodyRef.value?.scrollIntoView({
+    bodyRef.value?.element?.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "center",
     });
@@ -166,7 +165,7 @@ async function handleSubmit() {
           : bodyRef.value;
     if (firstInvalid) {
       firstInvalid.focus({ preventScroll: true });
-      firstInvalid.scrollIntoView({
+      firstInvalid.element?.scrollIntoView({
         block: "center",
         behavior: prefersReducedMotion() ? "auto" : "smooth",
       });
@@ -341,121 +340,72 @@ defineExpose({
           name="websiteTrap"
           type="text"
           tabindex="-1"
+          aria-hidden="true"
+          data-honeypot=""
           autocomplete="off"
         >
       </div>
 
       <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-        <div class="grid min-w-0 content-start gap-2">
-          <label
-            for="letter-name"
-            class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
-          >
-            {{ props.messages.letterName }}
-          </label>
-          <input
-            id="letter-name"
+        <Field
+          html-for="letter-name"
+          :label="props.messages.letterName"
+          required
+          :error="fieldErrors.authorName"
+        >
+          <Input
             ref="nameRef"
             v-model="authorName"
-            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
             name="authorName"
             type="text"
             maxlength="100"
             autocomplete="name"
-            required
-            :aria-invalid="fieldErrors.authorName ? 'true' : undefined"
-            :aria-describedby="fieldErrors.authorName ? 'letter-name-error' : undefined"
             @input="
               invalidateDraftSubmissionId();
               if (fieldErrors.authorName) fieldErrors.authorName = undefined;
             "
-          >
-          <p
-            v-if="fieldErrors.authorName"
-            id="letter-name-error"
-            data-tone="error"
-            class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
-            role="alert"
-          >
-            <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
-            <span>{{ fieldErrors.authorName }}</span>
-          </p>
-        </div>
+          />
+        </Field>
 
-        <div class="grid min-w-0 content-start gap-2">
-          <label
-            for="letter-email"
-            class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
-          >
-            {{ emailLabel }}
-          </label>
-          <input
-            id="letter-email"
+        <Field
+          html-for="letter-email"
+          :label="emailLabel"
+          :hint="emailHint"
+          :required="props.policy.requireEmail"
+          :error="fieldErrors.authorEmail"
+        >
+          <Input
             ref="emailRef"
             v-model="authorEmail"
-            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
             name="authorEmail"
             type="email"
             autocomplete="email"
-            :required="props.policy.requireEmail"
-            :aria-invalid="fieldErrors.authorEmail ? 'true' : undefined"
-            :aria-describedby="
-              fieldErrors.authorEmail ? 'letter-email-hint letter-email-error' : 'letter-email-hint'
-            "
             @input="
               invalidateDraftSubmissionId();
               if (fieldErrors.authorEmail) fieldErrors.authorEmail = undefined;
             "
-          >
-          <p id="letter-email-hint" class="text-[12px] leading-[1.5] text-metadata">
-            {{ emailHint }}
-          </p>
-          <p
-            v-if="fieldErrors.authorEmail"
-            id="letter-email-error"
-            data-tone="error"
-            class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
-            role="alert"
-          >
-            <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
-            <span>{{ fieldErrors.authorEmail }}</span>
-          </p>
-        </div>
+          />
+        </Field>
 
-        <div class="grid min-w-0 content-start gap-2 sm:col-span-full">
-          <label
-            for="letter-website"
-            class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
-          >
-            {{ props.messages.letterWebsite }}
-          </label>
-          <input
-            id="letter-website"
+        <Field
+          html-for="letter-website"
+          :label="props.messages.letterWebsite"
+          :error="fieldErrors.authorUrl"
+          class="sm:col-span-full"
+        >
+          <Input
             ref="websiteRef"
             v-model="authorUrl"
-            class="min-h-[42px] w-full min-w-0 max-w-full rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
             name="authorUrl"
             type="url"
             placeholder="https://"
             autocomplete="url"
-            :aria-invalid="fieldErrors.authorUrl ? 'true' : undefined"
-            :aria-describedby="fieldErrors.authorUrl ? 'letter-website-error' : undefined"
             @input="
               invalidateDraftSubmissionId();
               if (fieldErrors.authorUrl) fieldErrors.authorUrl = undefined;
             "
-          >
-          <p
-            v-if="fieldErrors.authorUrl"
-            id="letter-website-error"
-            data-tone="error"
-            class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
-            role="alert"
-          >
-            <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
-            <span>{{ fieldErrors.authorUrl }}</span>
-          </p>
-        </div>
+          />
+        </Field>
       </div>
 
       <div class="grid min-w-0 content-start gap-2">
@@ -468,120 +418,83 @@ defineExpose({
               interpolate(props.messages.letterReplyingTo, { name: props.replyTarget.authorName })
             }}
           </span>
-          <button
-            type="button"
-            class="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
+          <Button
+            variant="quiet"
+            class="min-h-10 shrink-0 md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
             :disabled="submitting"
             @click="handleCancelReply"
           >
             <X :size="14" class="size-3.5 shrink-0" aria-hidden="true" />
             {{ props.messages.letterCancelReply }}
-          </button>
+          </Button>
         </div>
-        <label
-          for="letter-body"
-          class="inline-flex items-center font-ui-medium text-[14px] text-secondary"
-        >
-          {{ props.messages.letterBody }}
-        </label>
-        <textarea
-          id="letter-body"
-          ref="bodyRef"
-          v-model="contentMd"
-          class="min-h-[88px] w-full min-w-0 max-w-full resize-y rounded-[2px] border border-(--control-edge) bg-paper px-2.5 py-2 text-ink transition-[background-color,border-color,color] duration-180 ease-out focus:border-secondary aria-[invalid=true]:border-danger-accent"
-          name="contentMd"
-          rows="4"
-          maxlength="10000"
+        <Field
+          html-for="letter-body"
+          :label="props.messages.letterBody"
           required
-          :aria-invalid="fieldErrors.contentMd ? 'true' : undefined"
-          :aria-describedby="fieldErrors.contentMd ? 'letter-body-error' : undefined"
-          @input="
-            invalidateDraftSubmissionId();
-            if (fieldErrors.contentMd) fieldErrors.contentMd = undefined;
-          "
-        />
-        <p
-          v-if="fieldErrors.contentMd"
-          id="letter-body-error"
-          data-tone="error"
-          class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
-          role="alert"
+          :error="fieldErrors.contentMd"
         >
-          <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
-          <span>{{ fieldErrors.contentMd }}</span>
-        </p>
+          <Textarea
+            ref="bodyRef"
+            v-model="contentMd"
+            name="contentMd"
+            :rows="4"
+            maxlength="10000"
+            @input="
+              invalidateDraftSubmissionId();
+              if (fieldErrors.contentMd) fieldErrors.contentMd = undefined;
+            "
+          />
+        </Field>
       </div>
 
       <div v-if="props.visitor.turnstileSiteKey.value" class="grid content-start gap-4">
         <div class="flex max-w-full flex-wrap items-center gap-2 overflow-x-auto">
           <div ref="turnstileContainerRef" />
-          <button
+          <Button
             v-if="turnstileError || turnstileExpired"
-            type="button"
-            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:bg-inset active:scale-[0.985] md:min-h-9 [@media(pointer:coarse)]:min-h-11"
+            class="[@media(pointer:coarse)]:min-h-11"
             @click="retryTurnstile"
           >
             {{ props.messages.retry }}
-          </button>
+          </Button>
         </div>
-        <p
-          v-if="turnstileError"
-          data-tone="error"
-          class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
-          role="alert"
-        >
-          <AlertCircle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
-          <span>{{ props.messages.letterTurnstileError }}</span>
-        </p>
-        <p
-          v-else-if="turnstileExpired"
-          data-tone="warning"
-          class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
-          role="status"
-        >
-          <AlertTriangle :size="15" class="mt-[0.2em] size-[15px] shrink-0" aria-hidden="true" />
-          <span>{{ turnstileExpiredMessage }}</span>
-        </p>
+        <FeedbackNote v-if="turnstileError" tone="error" role="alert">
+          {{ props.messages.letterTurnstileError }}
+        </FeedbackNote>
+        <FeedbackNote v-else-if="turnstileExpired" tone="warning" role="status">
+          {{ turnstileExpiredMessage }}
+        </FeedbackNote>
       </div>
 
       <div v-if="submitFeedback" class="grid content-start gap-4">
-        <p
-          class="flex items-start gap-1.5 border border-feedback-line bg-feedback-bg px-3 py-2 text-[14px] text-feedback-text [overflow-wrap:anywhere]"
-          :data-tone="submitFeedback.tone"
+        <FeedbackNote
+          :tone="submitFeedback.tone"
           :role="
             submitFeedback.tone === 'error' || submitFeedback.tone === 'warning'
               ? 'alert'
               : 'status'
           "
         >
-          <component
-            :is="TONE_ICONS[submitFeedback.tone]"
-            :size="15"
-            class="mt-[0.2em] size-[15px] shrink-0"
-            aria-hidden="true"
-          />
-          <span>{{ submitFeedback.message }}</span>
-        </p>
+          {{ submitFeedback.message }}
+        </FeedbackNote>
         <div v-if="submitFeedback.canRetryToken">
-          <button
-            type="button"
-            class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata md:min-h-9"
-            :disabled="retryingToken || submitting"
-            @click="handleRetryVisitorToken"
-          >
+          <Button :disabled="retryingToken || submitting" @click="handleRetryVisitorToken">
             {{ retryingToken ? props.messages.loading : props.messages.visitorReloadStatus }}
-          </button>
+          </Button>
         </div>
       </div>
 
       <div>
-        <button
+        <Button
           type="submit"
-          class="inline-flex min-h-11 w-full items-center justify-center gap-[7px] rounded-[2px] border border-ink bg-ink px-[18px] py-1.5 font-sans font-ui-semibold text-[14px] leading-[1.55] tracking-[0.02em] text-paper transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:enabled:border-secondary hover:enabled:bg-secondary active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata sm:min-h-10 sm:w-auto"
+          variant="primary"
+          :busy="submitting"
           :disabled="submitDisabled"
+          class="w-full px-[18px] sm:min-h-10 sm:w-auto"
         >
           {{ submitting ? props.messages.letterSending : props.messages.letterSend }}
-        </button>
+        </Button>
       </div>
     </fieldset>
   </form>
