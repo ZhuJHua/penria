@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Heading, UiProvider } from "@penria/ui";
+import { Button, Heading, UiProvider } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { NuxtError } from "#app";
 import { parseLocale, t } from "#shared/i18n";
@@ -53,13 +53,9 @@ function handleBackHome() {
           {{ title }}
         </Heading>
         <div>
-          <a
-            class="inline-flex min-h-touch items-center justify-center gap-1.5 font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:underline md:min-h-quiet"
-            href="/"
-            @click.prevent="handleBackHome"
-          >
+          <Button as="a" variant="quiet" href="/" @click.prevent="handleBackHome">
             {{ t(locale, "notFoundBack") }}
-          </a>
+          </Button>
         </div>
       </div>
     </PublicFrame>

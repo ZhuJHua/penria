@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
-import { Button, FeedbackNote, Icon } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { watch } from "vue";
 import { t } from "#shared/i18n/admin";
 import type { SetupStateResponse } from "#shared/schema";
+import LoadError from "~/components/admin/LoadError.vue";
 import SetupWizard from "~/components/admin/SetupWizard.vue";
 import { useSiteStore } from "~/stores/site";
 
@@ -40,15 +39,7 @@ watch(setupState, (next) => {
 
 <template>
   <SetupWizard v-if="setupState?.setupRequired" :initial-state="setupState" />
-  <div v-else-if="error" class="grid gap-4 content-start">
-    <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-    <div class="flex flex-wrap items-center gap-2 min-w-0">
-      <Button :disabled="status === 'pending'" @click="refresh()">
-        <Icon :icon="RefreshCw" :size="14" />
-        <span>{{ t(locale, "retry") }}</span>
-      </Button>
-    </div>
-  </div>
+  <LoadError v-else-if="error" :disabled="status === 'pending'" @retry="refresh()" />
   <p v-else class="type-meta">
     {{ t(locale, "loading") }}
   </p>

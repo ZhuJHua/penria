@@ -24,7 +24,7 @@ const ariaLabel = computed(() =>
       v-bind="$attrs"
       variant="quiet"
       :class="[
-        'min-h-10 md:min-h-quiet hover:not-disabled:no-underline motion-safe:active:not-disabled:scale-[0.985]',
+        'hover:not-disabled:no-underline motion-safe:active:not-disabled:scale-[0.985]',
         $attrs.class,
       ]"
       :aria-label="ariaLabel"

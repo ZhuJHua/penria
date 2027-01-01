@@ -13,12 +13,14 @@ const dateTimePickerStyles = tv({
 
 <script setup lang="ts">
 import {
-  CalendarDateTime,
+  type CalendarDateTime,
   type DateValue,
   getLocalTimeZone,
   parseDate,
   Time,
+  toCalendarDateTime,
   today,
+  toTime,
 } from "@internationalized/date";
 import { TimeFieldInput, TimeFieldRoot, type TimeValue } from "reka-ui";
 import { computed, ref, useId } from "vue";
@@ -78,17 +80,8 @@ function handleFieldUpdate(value: DateValue | undefined) {
 }
 
 function handleCalendarSelect(dateStr: string) {
-  const parsed = parseDate(dateStr);
   const current = parsedModel.value;
-  const next = clampDateTime(
-    new CalendarDateTime(
-      parsed.year,
-      parsed.month,
-      parsed.day,
-      current?.hour ?? 0,
-      current?.minute ?? 0,
-    ),
-  );
+  const next = clampDateTime(toCalendarDateTime(parseDate(dateStr), current && toTime(current)));
   shellRef.value?.setIncomplete(false);
   emit("update:modelValue", formatLocalDateTimeString(next));
 }
@@ -96,7 +89,7 @@ function handleCalendarSelect(dateStr: string) {
 function handleTimeUpdate(time: TimeValue | undefined) {
   if (!time) return;
   const base = parsedModel.value ?? today(getLocalTimeZone());
-  const next = new CalendarDateTime(base.year, base.month, base.day, time.hour, time.minute);
+  const next = toCalendarDateTime(base, new Time(time.hour, time.minute));
   shellRef.value?.setIncomplete(false);
   emit("update:modelValue", formatLocalDateTimeString(next));
 }

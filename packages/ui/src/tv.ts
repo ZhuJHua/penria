@@ -51,13 +51,10 @@ export const controlStyles = tv({
       "border border-control-edge rounded-control bg-paper text-ink",
       "font-sans text-interface max-md:text-[max(16px,1em)] leading-[1.5]",
       "transition-[border-color,background-color,color] duration-fast ease-out",
-      "hover:not-disabled:not-aria-[disabled=true]:not-data-[disabled]:border-secondary",
+      "hover:not-disabled:border-secondary",
       "focus:border-ink focus-visible:border-ink",
       "disabled:bg-inset disabled:border-hairline disabled:text-metadata disabled:cursor-default",
-      "aria-[disabled=true]:bg-inset aria-[disabled=true]:border-hairline aria-[disabled=true]:text-metadata aria-[disabled=true]:cursor-default",
-      "data-[disabled]:bg-inset data-[disabled]:border-hairline data-[disabled]:text-metadata data-[disabled]:cursor-default",
       "aria-[invalid=true]:border-danger-accent aria-[invalid=true]:focus:border-danger-accent",
-      "data-[invalid]:border-danger-accent data-[invalid]:focus:border-danger-accent",
     ],
     shell: [
       "flex items-center gap-1.5 w-full min-w-0 max-w-full min-h-control pointer-coarse:min-h-touch px-2.5",
@@ -67,10 +64,8 @@ export const controlStyles = tv({
       "hover:not-data-[disabled]:border-secondary",
       "focus-within:border-ink",
       "data-[disabled]:bg-inset data-[disabled]:border-hairline data-[disabled]:text-metadata data-[disabled]:cursor-default",
-      "aria-[invalid=true]:border-danger-accent aria-[invalid=true]:focus-within:border-danger-accent",
       "data-[invalid]:border-danger-accent data-[invalid]:focus-within:border-danger-accent",
-      "has-[:focus-visible:not([data-control-action])]:outline-2 has-[:focus-visible:not([data-control-action])]:outline-secondary has-[:focus-visible:not([data-control-action])]:outline-offset-2",
-      "[:root[data-pointer-focus]_&]:has-[:focus-visible:not([data-control-action])]:outline-none",
+      "has-[:focus-visible:not([data-control-action])]:outline-(length:--focus-ring-width) has-[:focus-visible:not([data-control-action])]:outline-solid has-[:focus-visible:not([data-control-action])]:outline-secondary has-[:focus-visible:not([data-control-action])]:outline-offset-2",
     ],
     innerInput: [
       "flex-1 min-w-0 min-h-10 py-[7px] border-0 bg-transparent text-inherit [font:inherit] outline-none",
@@ -120,14 +115,19 @@ export const controlStyles = tv({
   },
 });
 
+/** Popper content moves in from the side its trigger is on. */
+export const OVERLAY_SHIFT = [
+  "data-[side=top]:[--overlay-shift-y:4px] data-[side=top]:[--overlay-shift-x:0px]",
+  "data-[side=bottom]:[--overlay-shift-y:-4px] data-[side=bottom]:[--overlay-shift-x:0px]",
+  "data-[side=left]:[--overlay-shift-x:4px] data-[side=left]:[--overlay-shift-y:0px]",
+  "data-[side=right]:[--overlay-shift-x:-4px] data-[side=right]:[--overlay-shift-y:0px]",
+];
+
 export const overlayPanelVariants = tv({
   base: [
     "z-(--z-popover) border border-hairline rounded-panel bg-paper text-ink shadow-popover outline-none",
     "origin-(--reka-popper-transform-origin)",
-    "data-[side=top]:[--overlay-shift-y:4px] data-[side=top]:[--overlay-shift-x:0px]",
-    "data-[side=bottom]:[--overlay-shift-y:-4px] data-[side=bottom]:[--overlay-shift-x:0px]",
-    "data-[side=left]:[--overlay-shift-x:4px] data-[side=left]:[--overlay-shift-y:0px]",
-    "data-[side=right]:[--overlay-shift-x:-4px] data-[side=right]:[--overlay-shift-y:0px]",
+    OVERLAY_SHIFT,
     "data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out",
   ],
 });

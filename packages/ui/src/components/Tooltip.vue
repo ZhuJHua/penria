@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Slot } from "reka-ui";
 import { defineComponent, h } from "vue";
-import { cn, tv } from "../tv";
+import { cn, OVERLAY_SHIFT, tv } from "../tv";
 
 const tooltipVariants = tv({
   base: [
@@ -9,10 +9,7 @@ const tooltipVariants = tv({
     "border border-control-edge rounded-panel bg-paper text-ink shadow-popover",
     "font-sans text-meta leading-[1.4] pointer-events-none",
     "origin-(--reka-tooltip-content-transform-origin)",
-    "data-[side=top]:[--overlay-shift-y:4px] data-[side=top]:[--overlay-shift-x:0px]",
-    "data-[side=bottom]:[--overlay-shift-y:-4px] data-[side=bottom]:[--overlay-shift-x:0px]",
-    "data-[side=left]:[--overlay-shift-x:4px] data-[side=left]:[--overlay-shift-y:0px]",
-    "data-[side=right]:[--overlay-shift-x:-4px] data-[side=right]:[--overlay-shift-y:0px]",
+    OVERLAY_SHIFT,
     "data-[state=delayed-open]:animate-overlay-in data-[state=instant-open]:animate-overlay-in",
     "data-[state=closed]:animate-overlay-out",
   ],

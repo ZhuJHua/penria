@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { X } from "@lucide/vue";
-import { Button, type ControlHandle, FeedbackNote, Field, Input, Textarea } from "@penria/ui";
+import {
+  Button,
+  type ControlHandle,
+  FeedbackNote,
+  Field,
+  Input,
+  prefersReducedMotion,
+  Textarea,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
@@ -8,7 +16,6 @@ import { type EngagementMessages, t } from "#shared/i18n";
 import { interpolate } from "#shared/i18n/format";
 import type { VisitorBootstrapState } from "~/composables/useVisitorBootstrap";
 import { useSiteStore } from "~/stores/site";
-import { prefersReducedMotion } from "~/utils/format";
 import {
   type FormFieldErrors,
   generateClientSubmissionId,
@@ -415,7 +422,7 @@ defineExpose({
           </span>
           <Button
             variant="quiet"
-            class="min-h-10 shrink-0 md:min-h-quiet pointer-coarse:min-h-touch"
+            class="shrink-0"
             :disabled="submitting"
             @click="handleCancelReply"
           >

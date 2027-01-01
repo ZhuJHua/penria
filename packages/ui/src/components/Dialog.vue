@@ -30,7 +30,6 @@ const props = withDefaults(
     variant?: "dialog" | "drawer" | "menu" | "search";
     size?: "default" | "wide";
     feedback?: DialogFeedback | null;
-    initialFocusSelector?: string;
     dismissible?: boolean;
     class?: UiClassValue;
   }>(),
@@ -88,10 +87,7 @@ function handleOutsideInteract(event: Event) {
 function handleOpenAutoFocus(event: Event) {
   emit("openAutoFocus", event);
   if (event.defaultPrevented) return;
-  const candidates =
-    bodyRef.value?.querySelectorAll<HTMLElement>(
-      props.initialFocusSelector ?? FOCUSABLE_SELECTOR,
-    ) ?? [];
+  const candidates = bodyRef.value?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [];
   for (const candidate of candidates) {
     candidate.focus({ preventScroll: true });
     // Hidden candidates do not take focus.
@@ -130,6 +126,7 @@ function handleOpenAutoFocus(event: Event) {
             <IconButton
               :label="closeLabel"
               :tooltip="false"
+              :size="isMenu ? 'touch' : 'default'"
               :disabled="!props.dismissible"
               data-dialog-close=""
               :class="styles.close()"

@@ -10,16 +10,10 @@
   --color-control-edge: var(--control-edge);
   --color-scrim: var(--scrim);
 
-  --color-sand-3: var(--sand3);
-  --color-sand-6: var(--sand6);
   --color-sand-9: var(--sand9);
-  --color-sand-10: var(--sand10);
-  --color-sand-11: var(--sand11);
-  --color-sand-12: var(--sand12);
 
   --color-feedback-bg: var(--feedback-bg);
   --color-feedback-line: var(--feedback-line);
-  --color-feedback-edge: var(--feedback-edge);
   --color-feedback-text: var(--feedback-text);
   --color-feedback-accent: var(--feedback-accent);
 

@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Button, FeedbackNote, Field, PasswordInput, Select, type SelectOption } from "@penria/ui";
+import {
+  Button,
+  FeedbackNote,
+  Field,
+  FormGroup,
+  PasswordInput,
+  Select,
+  type SelectOption,
+} from "@penria/ui";
 import { computed } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { PostVisibility } from "#shared/schema";
@@ -30,12 +38,7 @@ const options = computed<SelectOption<PostVisibility>[]>(() => [
 </script>
 
 <template>
-  <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
-    <legend
-      class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
-    >
-      {{ t(locale, "visibility") }}
-    </legend>
+  <FormGroup :legend="t(locale, 'visibility')">
     <FeedbackNote v-if="confirm" tone="error" role="alert">
       {{ t(locale, "protectionConflict") }}
     </FeedbackNote>
@@ -78,5 +81,5 @@ const options = computed<SelectOption<PostVisibility>[]>(() => [
     <Button v-if="confirm" variant="primary" :disabled="Boolean(password)" @click="emit('confirm')">
       {{ t(locale, "confirmProtection") }}
     </Button>
-  </fieldset>
+  </FormGroup>
 </template>

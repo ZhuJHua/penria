@@ -116,11 +116,7 @@ function handleApprovedComment() {
       <span class="type-meta">
         {{ messages.visitorStatusLoadFailed }}
       </span>
-      <Button
-        variant="quiet"
-        class="min-h-10 md:min-h-quiet pointer-coarse:min-h-touch"
-        @click="visitor.refresh()"
-      >
+      <Button variant="quiet" @click="visitor.refresh()">
         {{ messages.visitorReloadStatus }}
       </Button>
     </div>

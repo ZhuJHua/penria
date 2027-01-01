@@ -13,6 +13,7 @@ const iconButtonVariants = tv({
       default: "",
       sm: "min-w-8 min-h-8 md:w-7 md:min-h-7 [&>svg]:size-3.5",
       xs: "min-w-6.5 min-h-6.5 p-1 [&>svg]:size-3.5",
+      touch: "min-w-touch min-h-touch md:min-w-touch md:min-h-touch",
     },
   },
   defaultVariants: {
@@ -36,6 +37,7 @@ export const toolbarButtonVariants = tv({
       default: "min-w-10 min-h-10 md:min-w-quiet md:min-h-button py-1.5",
       sm: "min-w-quiet min-h-quiet py-1",
       xs: "min-w-6.5 min-h-6.5 px-1.5 py-0.5 [&>svg]:size-3.5",
+      touch: "min-w-touch min-h-touch",
     },
     tone: {
       default: "",
@@ -63,11 +65,12 @@ const props = withDefaults(
     label: string;
     /** "toolbar" keeps focus and selection where they are, for buttons that act on an editor. */
     variant?: "icon" | "toolbar";
-    size?: "default" | "sm" | "xs";
+    /** "touch" keeps the coarse-pointer size everywhere. */
+    size?: "default" | "sm" | "xs" | "touch";
     tone?: "error";
     pressed?: boolean;
     disabled?: boolean;
-    tooltip?: boolean | string;
+    tooltip?: boolean;
     shortcut?: string;
     class?: UiClassValue;
   }>(),
@@ -81,10 +84,6 @@ const props = withDefaults(
 
 const buttonRef = ref<unknown>(null);
 const tag = injectToolbarContext(null) ? ToolbarButton : "button";
-
-const tooltipText = computed(() => (props.tooltip === true ? props.label : props.tooltip || ""));
-const repeatsLabel = computed(() => tooltipText.value.trim() === props.label.trim());
-const isDecorative = computed(() => repeatsLabel.value && !props.shortcut);
 
 const buttonClass = computed(() => {
   const variants = props.variant === "toolbar" ? toolbarButtonVariants : iconButtonVariants;
@@ -100,11 +99,11 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(button
 
 <template>
   <Tooltip
-    :content="tooltipText"
+    :content="props.label"
     :shortcut="props.shortcut"
-    :aria-label="repeatsLabel ? props.shortcut : undefined"
-    :decorative="isDecorative"
-    :disabled="props.disabled || props.tooltip === false"
+    :aria-label="props.shortcut"
+    :decorative="!props.shortcut"
+    :disabled="props.disabled || !props.tooltip"
   >
     <component
       :is="tag"

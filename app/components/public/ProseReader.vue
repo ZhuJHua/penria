@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Icon, prefersReducedMotion } from "@penria/ui";
 import "~/assets/css/prose.css";
 import { ChevronDown } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
@@ -7,7 +8,6 @@ import PublicColumns from "~/components/public/PublicColumns.vue";
 import TocContents from "~/components/public/TocContents.vue";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
-import { prefersReducedMotion } from "~/utils/format";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 import { flashJumpMark } from "~/utils/motion";
 import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
@@ -366,10 +366,10 @@ onBeforeUnmount(() => {
             >
               · {{ activeHeadingText }}
             </span>
-            <ChevronDown
+            <Icon
+              :icon="ChevronDown"
               :size="16"
-              class="ml-auto size-4 shrink-0 transition-transform duration-fast ease-ink group-open:rotate-180"
-              aria-hidden="true"
+              class="ml-auto transition-transform duration-fast ease-ink group-open:rotate-180"
             />
           </summary>
           <TocContents :items="toc" :locale="locale" :active-id="activeHeadingId" inline />

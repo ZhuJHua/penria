@@ -4,30 +4,19 @@ import "~/assets/css/editor.css";
 import { type ControlHandle, Textarea } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
-import {
-  computed,
-  defineAsyncComponent,
-  nextTick,
-  onBeforeUnmount,
-  ref,
-  shallowRef,
-  toRaw,
-  watch,
-} from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, toRaw } from "vue";
 import type {
   AdminPostDetail,
   CategorySummary,
   CategoryTreeNode,
   TagSummary,
 } from "#shared/contracts";
-import { docToMarkdown } from "#shared/editor/markdown";
 import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
-import { copyToClipboard } from "~/utils/format";
 import { isValidSlug } from "~/utils/validation";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
@@ -37,8 +26,8 @@ import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
 import type { RevisionDiffSnapshot } from "./PostRevisionDiff.vue";
 import PostSettingsDialog from "./PostSettingsDialog.vue";
+import ConflictBanner from "./workspace/ConflictBanner.vue";
 import PostConfirmDialogs, { type PostConfirmKind } from "./workspace/PostConfirmDialogs.vue";
-import PostConflictBanner from "./workspace/PostConflictBanner.vue";
 import PostEditorTopBar from "./workspace/PostEditorTopBar.vue";
 import PostPublishDialog from "./workspace/PostPublishDialog.vue";
 import { useEditorMedia } from "./workspace/useEditorMedia";
@@ -68,7 +57,6 @@ const { locale } = storeToRefs(useSiteStore());
 const { toast } = useToastStore();
 
 const editor = shallowRef<Editor | null>(null);
-const selectionTick = ref(0);
 
 const settingsOpen = ref(false);
 const previewOpen = ref(props.initialPreview);
@@ -263,17 +251,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
   toast(t(locale.value, "editorImported"), "success");
 }
 
-async function handleCopyLocalDraft() {
-  const bodyMd = docToMarkdown(manuscript.value.contentJson, { dialect: "penria" });
-  const heading = manuscript.value.title.trim();
-  const combined = heading ? `# ${heading}\n\n${bodyMd}`.trim() : bodyMd.trim();
-  const ok = await copyToClipboard(combined);
-  toast(
-    ok ? t(locale.value, "editorConflictCopied") : t(locale.value, "copyFailed"),
-    ok ? "success" : "warning",
-  );
-}
-
 function handleConfirmLeave() {
   draft.cancelPendingSave();
   leaveConfirm.confirmLeave();
@@ -317,7 +294,6 @@ function handleConfirmLeave() {
       :editor="editor"
       :locale="locale"
       :disabled="reloading"
-      :selection-tick="selectionTick"
       @open-link="menusRef?.openLinkDialog()"
       @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
@@ -327,13 +303,14 @@ function handleConfirmLeave() {
         <SessionNotice new-tab />
       </div>
 
-      <PostConflictBanner
+      <ConflictBanner
         v-if="conflict"
         :locale="locale"
+        :title="manuscript.title"
+        :content-json="manuscript.contentJson"
         :review-protection="reviewProtection"
         :action-busy="actionBusy"
         @reload-latest="activeConfirm = 'reload'"
-        @copy-local="void handleCopyLocalDraft()"
         @resolve="reviewProtection ? (settingsOpen = true) : (activeConfirm = 'replace')"
       />
 
@@ -379,10 +356,7 @@ function handleConfirmLeave() {
             :on-pick-media-asset="(kind, onSelect) => openMediaPicker(kind, { onSelect })"
             @ready="(ed) => (editor = ed)"
             @change="(doc) => patchManuscript({ contentJson: doc })"
-            @selection-change="
-              selectionTick += 1;
-              menusRef?.scheduleUpdate();
-            "
+            @selection-change="menusRef?.scheduleUpdate()"
             @focus-change="menusRef?.scheduleUpdate()"
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
@@ -398,7 +372,6 @@ function handleConfirmLeave() {
       :editor="editor"
       :locale="locale"
       :disabled="menusDisabled"
-      :selection-tick="selectionTick"
       @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
 

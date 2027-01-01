@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
 import { Lock, X } from "@lucide/vue";
-import { Heading } from "@penria/ui";
+import { Heading, Icon } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicMomentsResponse } from "#shared/contracts";
 import { formatIsoDate, t } from "#shared/i18n";
@@ -138,7 +138,7 @@ usePublicHead(() => ({
           v-if="note.visibility === 'private'"
           class="inline-flex flex-wrap items-center gap-1.5"
         >
-          <Lock :size="14" class="size-3.5 shrink-0" aria-hidden="true" />
+          <Icon :icon="Lock" :size="14" />
           {{ t(locale, "visibilityPrivate") }}
         </span>
       </header>

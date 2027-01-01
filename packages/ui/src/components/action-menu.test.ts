@@ -21,9 +21,8 @@ afterEach(() => {
 });
 
 describe("ActionMenu.vue", () => {
-  it("opens DropdownMenu portal, renders links, supports keepOpen items, and closes on selection", async () => {
+  it("opens DropdownMenu portal, renders links, and closes on selection", async () => {
     const onDelete = vi.fn();
-    const onPin = vi.fn();
 
     const mounted = mountComponent({
       render: () =>
@@ -31,7 +30,7 @@ describe("ActionMenu.vue", () => {
           h(ActionMenu, {
             label: "More actions",
             items: [
-              { id: "pin", label: "Pin", keepOpen: true, onSelect: onPin },
+              { id: "pin", label: "Pin" },
               { id: "sep-1", type: "separator" },
               { id: "preview", label: "Preview", href: "/posts/hello", target: "_blank" },
               { id: "delete", label: "Delete", tone: "error", onSelect: onDelete },
@@ -55,11 +54,6 @@ describe("ActionMenu.vue", () => {
     expect(linkItem.tagName).toBe("A");
     expect(linkItem.getAttribute("href")).toBe("/posts/hello");
     expect(linkItem.getAttribute("rel")).toBe("noopener noreferrer");
-
-    selectDropdownItem(items[0]!);
-    await nextTick();
-    expect(onPin).toHaveBeenCalledTimes(1);
-    expect(document.body.querySelector('[role="menu"]')).not.toBeNull();
 
     selectDropdownItem(items[2]!);
     await nextTick();

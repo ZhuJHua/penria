@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "@lucide/vue";
+import { Check, Inbox, Send, ShieldAlert, Trash2 } from "@lucide/vue";
 import {
   ActionMenu,
   type ActionMenuEntry,
@@ -7,7 +7,6 @@ import {
   ConfirmDialog,
   type ControlHandle,
   Disclosure,
-  FeedbackNote,
   Field,
   Heading,
   Icon,
@@ -19,6 +18,7 @@ import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -330,15 +330,7 @@ const tabOptions = computed(() => [
         <SessionNotice new-tab />
       </div>
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadComments">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadComments" />
 
       <div v-else class="grid gap-0" aria-live="polite">
         <p v-if="loadState === 'loading' && !data" class="text-metadata py-5">

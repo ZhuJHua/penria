@@ -23,7 +23,7 @@ const NuxtLinkComponent = resolveComponent("NuxtLink");
 
 const useNativeAnchor = computed(() => {
   if (props.external || props.target) return true;
-  return resolveDocumentZone(props.href) !== "admin" || resolveDocumentZone(route.path) !== "admin";
+  return resolveDocumentZone(props.href) !== resolveDocumentZone(route.path);
 });
 </script>
 

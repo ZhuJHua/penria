@@ -10,7 +10,10 @@ import {
   Field,
   FieldLine,
   FilePicker,
+  FormGroup,
+  Icon,
   Input,
+  prefersReducedMotion,
   Select,
   type SelectOption,
   Switch,
@@ -20,13 +23,13 @@ import { computed, nextTick, ref, watch } from "vue";
 import type { AdminMediaItem, CategoryTreeNode, MediaSummary, TagSummary } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { PostVisibility } from "#shared/schema";
+import { useFileDrop } from "~/composables/useFileDrop";
 import { adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_IMAGE_MIME,
   flattenCategoryTree,
   generateShortIdSlug,
   IMAGE_ACCEPT,
-  prefersReducedMotion,
 } from "~/utils/format";
 import PostVisibilityFields from "./PostVisibilityFields.vue";
 
@@ -77,7 +80,6 @@ const coverBusy = ref(false);
 /** Locked while uploading, since the uploaded cover replaces the current choice. */
 const coverLocked = computed(() => props.disabled || coverBusy.value);
 const coverError = ref<string | null>(null);
-const dragOver = ref(false);
 
 const newTagName = ref("");
 const tagBusy = ref(false);
@@ -121,7 +123,6 @@ watch(
     if (!isOpen) {
       password.value = "";
       unappliedPasswordPrompt.value = false;
-      dragOver.value = false;
       return;
     }
     const capturedGen = props.reloadGen;
@@ -201,16 +202,7 @@ async function uploadCoverFile(file: File | undefined) {
     const uploaded = await adminApi.uploadMedia(file);
     if (props.reloadGen !== capturedGen) return;
     mediaItems.value = [uploaded, ...mediaItems.value.filter((m) => m.id !== uploaded.id)];
-    emit("change", {
-      cover: {
-        id: uploaded.id,
-        url: uploaded.url,
-        originalName: uploaded.originalName,
-        mimeType: uploaded.mimeType,
-        width: uploaded.width,
-        height: uploaded.height,
-      },
-    });
+    emit("change", { cover: uploaded });
   } catch {
     if (props.reloadGen !== capturedGen) return;
     coverError.value = t(props.locale, "errorGeneric");
@@ -276,27 +268,10 @@ function onCoverSelect(selectedId: string | null) {
     return;
   }
   const found = coverOptions.value.find((item) => item.id === selectedId);
-  if (found) {
-    emit("change", {
-      cover: {
-        id: found.id,
-        url: found.url,
-        originalName: found.originalName,
-        mimeType: found.mimeType,
-        width: found.width,
-        height: found.height,
-      },
-    });
-  }
+  if (found) emit("change", { cover: found });
 }
 
-function handleCoverDragLeave(event: DragEvent) {
-  const target = event.currentTarget as HTMLElement | null;
-  if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
-    return;
-  }
-  dragOver.value = false;
-}
+const { dragging, dropListeners } = useFileDrop((file) => void uploadCoverFile(file));
 
 function focusSlug() {
   slugInputRef.value?.focus();
@@ -311,7 +286,6 @@ defineExpose({ focusSlug });
     :title="t(locale, 'editorMetaTitle')"
     variant="drawer"
     :feedback="dialogFeedback"
-    :initial-focus-selector="confirmProtection ? '#edit-visibility' : '#edit-category'"
     @close="requestClose"
   >
     <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-8 content-start" :disabled="disabled">
@@ -330,13 +304,7 @@ defineExpose({ focusSlug });
         @confirm="emit('confirmProtection')"
       />
 
-      <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
-        <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
-        >
-          {{ t(locale, "editorMetaGroupTaxonomy") }}
-        </legend>
-
+      <FormGroup :legend="t(locale, 'editorMetaGroupTaxonomy')">
         <Field :label="t(locale, 'editorMetaCategory')" html-for="edit-category">
           <Select
             id="edit-category"
@@ -384,21 +352,15 @@ defineExpose({ focusSlug });
                 :disabled="tagBusy || !newTagName.trim()"
                 @click="void handleCreateInlineTag()"
               >
-                <Plus :size="14" class="shrink-0" aria-hidden="true" />
+                <Icon :icon="Plus" :size="14" />
                 {{ t(locale, "add") }}
               </Button>
             </FieldLine>
           </Field>
         </fieldset>
-      </fieldset>
+      </FormGroup>
 
-      <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
-        <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
-        >
-          {{ t(locale, "editorMetaGroupAppearance") }}
-        </legend>
-
+      <FormGroup :legend="t(locale, 'editorMetaGroupAppearance')">
         <Field
           class="min-w-0 [overflow-wrap:anywhere]"
           :label="t(locale, 'editorMetaSlug')"
@@ -419,7 +381,7 @@ defineExpose({ focusSlug });
               @update:model-value="emit('change', { slug: $event.toLowerCase() })"
             />
             <Button @click="emit('change', { slug: generateShortIdSlug() })">
-              <RefreshCw :size="14" class="shrink-0" aria-hidden="true" />
+              <Icon :icon="RefreshCw" :size="14" />
               {{ t(locale, "editorMetaRandomSlug") }}
             </Button>
           </FieldLine>
@@ -439,13 +401,8 @@ defineExpose({ focusSlug });
         <section
           :aria-label="t(locale, 'editorMetaCover')"
           class="min-w-0 grid gap-4 content-start px-3 py-2.5 border border-dashed border-secondary data-[over]:bg-inset"
-          :data-over="dragOver ? '' : undefined"
-          @dragover.prevent="dragOver = true"
-          @dragleave="handleCoverDragLeave"
-          @drop.prevent="
-            dragOver = false;
-            void uploadCoverFile($event.dataTransfer?.files?.[0]);
-          "
+          :data-over="dragging ? '' : undefined"
+          v-on="dropListeners"
         >
           <Field :label="t(locale, 'editorMetaCover')" html-for="edit-cover-select">
             <FieldLine>
@@ -458,7 +415,7 @@ defineExpose({ focusSlug });
                 @update:model-value="onCoverSelect"
               />
               <Button :disabled="coverLocked" @click="emit('pickCoverFromLibrary')">
-                <ImageIcon :size="14" class="shrink-0" aria-hidden="true" />
+                <Icon :icon="ImageIcon" :size="14" />
                 {{ t(locale, "navMedia") }}
               </Button>
             </FieldLine>
@@ -498,7 +455,7 @@ defineExpose({ focusSlug });
             {{ coverError }}
           </FeedbackNote>
         </section>
-      </fieldset>
+      </FormGroup>
 
       <PostVisibilityFields
         v-if="!confirmProtection"
@@ -512,12 +469,7 @@ defineExpose({ focusSlug });
         @remove-password="removePassword"
       />
 
-      <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start">
-        <legend
-          class="p-0 mb-1 font-serif font-reading-semibold text-heading-sm leading-[1.4] text-ink"
-        >
-          {{ t(locale, "editorMetaGroupDiscussion") }}
-        </legend>
+      <FormGroup :legend="t(locale, 'editorMetaGroupDiscussion')">
         <Switch
           id="edit-comments"
           :model-value="values.allowComments"
@@ -532,7 +484,7 @@ defineExpose({ focusSlug });
           :disabled="disabled"
           @update:model-value="emit('change', { pinned: $event })"
         />
-      </fieldset>
+      </FormGroup>
 
       <div
         class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 mt-2 border-t border-hairline"

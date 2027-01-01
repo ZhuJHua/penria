@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowUpRight, Menu, Search } from "@lucide/vue";
-import { IconButton } from "@penria/ui";
+import { Icon, IconButton } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
-import { msUntilNextMotifDay } from "#shared/lib/motif";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicColumns from "~/components/public/PublicColumns.vue";
 import PublicMenuDrawer from "~/components/public/PublicMenuDrawer.vue";
 import SearchModal from "~/components/public/SearchModal.vue";
+import { useMotifDayRollover } from "~/composables/useMotifDayRollover";
 import { useSystemThemeSync } from "~/composables/useSystemThemeSync";
 import { useSiteStore } from "~/stores/site";
 import { OPEN_SEARCH_KEY } from "~/utils/public-frame";
@@ -55,46 +55,18 @@ function handleKeydown(event: KeyboardEvent) {
   }
 }
 
-let motifDayTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearMotifDayTimer() {
-  if (motifDayTimer !== null) {
-    clearTimeout(motifDayTimer);
-    motifDayTimer = null;
-  }
-}
-
-function scheduleMotifDayRollover() {
-  clearMotifDayTimer();
-  motifDayTimer = setTimeout(() => {
-    refreshReferenceTime();
-    scheduleMotifDayRollover();
-  }, msUntilNextMotifDay());
-}
-
-function handleVisibilityChange() {
-  if (document.visibilityState === "visible") {
-    refreshReferenceTime();
-    scheduleMotifDayRollover();
-  }
+if (!props.isError) {
+  onMounted(refreshReferenceTime);
+  useMotifDayRollover(refreshReferenceTime);
 }
 
 onMounted(() => {
   window.addEventListener("keydown", handleKeydown);
-  if (!props.isError) {
-    refreshReferenceTime();
-    scheduleMotifDayRollover();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-  }
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleKeydown);
-  clearMotifDayTimer();
-  document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
-
-const mobileIconBtnClass = "size-touch md:w-touch md:min-h-touch shrink-0 text-metadata";
 </script>
 
 <template>
@@ -128,12 +100,7 @@ const mobileIconBtnClass = "size-touch md:w-touch md:min-h-touch shrink-0 text-m
         class="inline-flex min-h-touch min-w-0 items-center gap-2 font-serif font-reading-semibold text-heading-sm leading-none text-ink no-underline hover:no-underline"
         @click.prevent="clearError({ redirect: '/' })"
       >
-        <ArrowLeft
-          :size="19"
-          :stroke-width="1.75"
-          class="shrink-0 text-metadata"
-          aria-hidden="true"
-        />
+        <Icon :icon="ArrowLeft" :size="19" :stroke-width="1.75" class="text-metadata" />
         <span class="min-w-0 truncate">{{ site.title }}</span>
       </a>
       <div v-else class="flex min-w-0 items-center gap-1.5">
@@ -141,12 +108,12 @@ const mobileIconBtnClass = "size-touch md:w-touch md:min-h-touch shrink-0 text-m
           to="/"
           class="inline-flex min-h-touch min-w-0 items-center gap-2 font-serif font-reading-semibold text-heading-sm leading-none text-ink no-underline transition-opacity duration-fast ease-ink hover:opacity-80 hover:no-underline"
         >
-          <ArrowLeft
+          <Icon
             v-if="!isListingPage"
+            :icon="ArrowLeft"
             :size="19"
             :stroke-width="1.75"
-            class="shrink-0 text-metadata"
-            aria-hidden="true"
+            class="text-metadata"
           />
           <span class="min-w-0 truncate">{{ site.title }}</span>
         </NuxtLink>
@@ -157,20 +124,22 @@ const mobileIconBtnClass = "size-touch md:w-touch md:min-h-touch shrink-0 text-m
         <IconButton
           :label="t(locale, 'searchArticles')"
           shortcut="⌘K"
-          :class="[mobileIconBtnClass, '[&>svg]:size-[21px]']"
+          size="touch"
+          class="shrink-0 text-metadata"
           @click="openSearch"
         >
-          <Search :size="21" :stroke-width="1.75" aria-hidden="true" />
+          <Icon :icon="Search" :size="21" :stroke-width="1.75" />
         </IconButton>
         <IconButton
           :label="t(locale, 'navMenu')"
-          :class="[mobileIconBtnClass, '[&>svg]:size-[22px]']"
+          size="touch"
+          class="shrink-0 text-metadata"
           aria-haspopup="dialog"
           :aria-expanded="drawerOpen"
           aria-controls="public-menu-drawer"
           @click="drawerOpen = true"
         >
-          <Menu :size="22" :stroke-width="1.75" aria-hidden="true" />
+          <Icon :icon="Menu" :size="22" :stroke-width="1.75" />
         </IconButton>
       </div>
     </div>
@@ -211,7 +180,7 @@ const mobileIconBtnClass = "size-touch md:w-touch md:min-h-touch shrink-0 text-m
         >
           <span>Powered by</span>
           <span class="font-ui-semibold text-ink">Penria</span>
-          <ArrowUpRight :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="ArrowUpRight" :size="12" :stroke-width="1.75" />
         </a>
         <div
           v-if="site.footerHtml"

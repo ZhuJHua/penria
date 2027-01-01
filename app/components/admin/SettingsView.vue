@@ -1,22 +1,13 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
-import {
-  Button,
-  ConfirmDialog,
-  FeedbackNote,
-  Heading,
-  Icon,
-  Tooltip,
-  useInkIndicator,
-} from "@penria/ui";
+import { ConfirmDialog, Heading, prefersReducedMotion, Tooltip, useInkIndicator } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n/admin";
 import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { prefersReducedMotion } from "~/utils/format";
 import SessionNotice from "./SessionNotice.vue";
 import SettingsCommentsSection from "./SettingsCommentsSection.vue";
 import SettingsFontsSection from "./SettingsFontsSection.vue";
@@ -252,15 +243,11 @@ function jumpToSection(id: SectionId) {
       {{ t(locale, "loading") }}
     </p>
 
-    <div v-else-if="loadState === 'error' && !settings" class="grid gap-4 content-start">
-      <FeedbackNote tone="error">{{ error || t(locale, "loadFailed") }}</FeedbackNote>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="loadSettings">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-    </div>
+    <LoadError
+      v-else-if="loadState === 'error' && !settings"
+      :message="error"
+      @retry="loadSettings"
+    />
 
     <template v-else-if="settings">
       <div v-if="sessionExpired" class="mb-5">

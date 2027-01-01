@@ -13,7 +13,14 @@ import {
   Trash2,
   Undo2,
 } from "@lucide/vue";
-import { ActionMenu, type ActionMenuEntry, Button, type FeedbackTone, Stamp } from "@penria/ui";
+import {
+  ActionMenu,
+  type ActionMenuEntry,
+  Button,
+  type FeedbackTone,
+  Icon,
+  Stamp,
+} from "@penria/ui";
 import { computed } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
 import LinkButton from "~/components/app/LinkButton.vue";
@@ -58,7 +65,6 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
       icon: ExternalLink,
       href: `/posts/${encodeURIComponent(props.liveSlug)}`,
       target: "_blank",
-      rel: "noopener noreferrer",
     });
   }
   if (props.isScheduled) {
@@ -108,7 +114,7 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
     <div class="flex flex-wrap items-center gap-2">
       <LinkButton variant="quiet" href="/admin">
-        <ArrowLeft :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="ArrowLeft" :size="15" />
         {{ t(locale, "navArticles") }}
       </LinkButton>
       <Stamp :tone="statusTone" :show-icon="false">
@@ -131,12 +137,12 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         "
         @click="emit('save')"
       >
-        <Save :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="Save" :size="15" />
         {{ t(locale, "saveDraft") }}
       </Button>
 
       <Button @click="emit('openSettings')">
-        <SlidersHorizontal :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="SlidersHorizontal" :size="15" />
         {{ t(locale, "editorActionSettings") }}
       </Button>
 
@@ -144,22 +150,22 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
         :aria-label="locale === 'zh-CN' ? 'Markdown 导入 / 导出' : 'Markdown'"
         @click="emit('openMarkdown')"
       >
-        <FileCode2 :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="FileCode2" :size="15" />
         Markdown
       </Button>
 
       <Button @click="emit('openPreview')">
-        <Eye :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="Eye" :size="15" />
         {{ t(locale, "editorActionPreview") }}
       </Button>
 
       <Button v-if="hasPost" @click="emit('openHistory')">
-        <History :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="History" :size="15" />
         {{ t(locale, "editorActionHistory") }}
       </Button>
 
       <Button variant="primary" :disabled="conflict || actionBusy" @click="emit('openPublish')">
-        <Send :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="Send" :size="15" />
         {{ publishLabel }}
       </Button>
 

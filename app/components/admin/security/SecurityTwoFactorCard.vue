@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Copy, RefreshCw, ShieldCheck } from "@lucide/vue";
+import { Copy, ShieldCheck } from "@lucide/vue";
 import {
   Button,
   type ControlHandle,
   Dialog,
   type DialogFeedback,
   Disclosure,
-  FeedbackNote,
   Field,
   Heading,
   Icon,
@@ -17,6 +16,7 @@ import {
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { authClient } from "~/utils/auth-client";
@@ -225,28 +225,18 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
     <p v-if="props.overviewState.status === 'loading' && !overview" class="type-meta">
       {{ t(locale, "loading") }}
     </p>
-    <div
+    <LoadError
       v-else-if="props.overviewState.status === 'error' && !overview"
-      class="grid gap-4 content-start"
-    >
-      <FeedbackNote tone="error">{{ props.overviewState.message }}</FeedbackNote>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="props.reloadOverview()">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-    </div>
+      :message="props.overviewState.message"
+      @retry="props.reloadOverview()"
+    />
     <template v-else>
-      <div v-if="props.overviewState.status === 'error'" class="mb-2 grid gap-3 content-start">
-        <FeedbackNote tone="error">{{ props.overviewState.message }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="props.reloadOverview()">
-            <Icon :icon="RefreshCw" :size="14" />
-            <span>{{ t(locale, "retry") }}</span>
-          </Button>
-        </div>
-      </div>
+      <LoadError
+        v-if="props.overviewState.status === 'error'"
+        class="mb-2"
+        :message="props.overviewState.message"
+        @retry="props.reloadOverview()"
+      />
       <div
         v-if="overview?.twoFactorEnabled"
         class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2"

@@ -6,6 +6,7 @@ import {
   DateTimePicker,
   Dialog,
   Field,
+  Icon,
   SegmentedControl,
   type SegmentedOption,
   Surface,
@@ -120,7 +121,7 @@ defineExpose({ focusScheduleInput });
           :disabled="busy"
           @click="emit('submit', publishTiming, scheduleDraft)"
         >
-          <Send :size="14" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="Send" :size="14" />
           {{
             publishTiming === "schedule"
               ? t(locale, "editorPublishScheduled")

@@ -1,18 +1,10 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
-import {
-  Button,
-  ConfirmDialog,
-  type DialogFeedback,
-  FeedbackNote,
-  Heading,
-  Icon,
-  Stamp,
-} from "@penria/ui";
+import { Button, ConfirmDialog, type DialogFeedback, Heading, Stamp } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { onMounted, ref } from "vue";
 import { t } from "#shared/i18n/admin";
 import type { PageDto } from "#shared/schema";
+import LoadError from "~/components/admin/LoadError.vue";
 import LinkButton from "~/components/app/LinkButton.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -112,15 +104,7 @@ async function confirmRemove() {
     <SessionNotice v-if="unauthorized" />
 
     <template v-else>
-      <div v-if="loadError" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadPages">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadError" class="py-5" @retry="loadPages" />
       <p v-else-if="loading" class="text-metadata py-5">
         {{ t(locale, "loading") }}
       </p>
@@ -166,12 +150,9 @@ async function confirmRemove() {
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-start md:justify-end gap-3 min-w-0">
-            <NuxtLink
-              class="inline-flex items-center justify-center gap-1.5 min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-fast ease-ink"
-              :to="`/admin/pages/${encodeURIComponent(page.id)}`"
-            >
+            <LinkButton variant="quiet" :href="`/admin/pages/${encodeURIComponent(page.id)}`">
               {{ t(locale, "edit") }}
-            </NuxtLink>
+            </LinkButton>
             <Button variant="quiet" :disabled="busy" @click="openDelete(page)">
               {{ t(locale, "delete") }}
             </Button>

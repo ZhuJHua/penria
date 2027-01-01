@@ -9,6 +9,7 @@ import {
   Field,
   FieldLine,
   Heading,
+  Icon,
   Input,
   SegmentedControl,
   type SegmentedOption,
@@ -22,6 +23,7 @@ import type {
 } from "#shared/contracts";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { PostRevisionReason } from "#shared/schema";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { toDatetimeLocal } from "~/utils/format";
@@ -403,7 +405,7 @@ async function handleConfirmDelete() {
                 :disabled="conflict || dialogBusy"
               />
               <Button type="submit" :disabled="conflict || dialogBusy">
-                <BookmarkPlus :size="14" class="shrink-0" aria-hidden="true" />
+                <Icon :icon="BookmarkPlus" :size="14" />
                 {{
                   snapshotBusy
                     ? t(locale, "editorHistorySavingSnapshot")
@@ -421,12 +423,7 @@ async function handleConfirmDelete() {
             {{ t(locale, "loading") }}
           </p>
 
-          <div v-else-if="listError" class="grid gap-2 content-start">
-            <FeedbackNote tone="error" role="alert">{{ listError }}</FeedbackNote>
-            <Button class="w-fit" @click="void loadRevisions()">
-              {{ t(locale, "retry") }}
-            </Button>
-          </div>
+          <LoadError v-else-if="listError" :message="listError" @retry="void loadRevisions()" />
 
           <p v-else-if="revisions.length === 0" class="type-meta">
             {{ t(locale, "editorHistoryEmpty") }}
@@ -504,7 +501,7 @@ async function handleConfirmDelete() {
                 :disabled="conflict || dialogBusy || !selectedDetail"
                 @click="confirmKind = 'restore'"
               >
-                <RotateCcw :size="14" class="shrink-0" aria-hidden="true" />
+                <Icon :icon="RotateCcw" :size="14" />
                 {{
                   actionBusy
                     ? t(locale, "editorHistoryRestoring")
@@ -517,7 +514,7 @@ async function handleConfirmDelete() {
                 :aria-label="t(locale, 'editorHistoryDelete')"
                 @click="confirmKind = 'delete'"
               >
-                <Trash2 :size="14" class="shrink-0" aria-hidden="true" />
+                <Icon :icon="Trash2" :size="14" />
                 {{ t(locale, "delete") }}
               </Button>
             </div>
@@ -528,12 +525,11 @@ async function handleConfirmDelete() {
               {{ t(locale, "loading") }}
             </p>
 
-            <div v-else-if="detailError" class="grid gap-2 content-start">
-              <FeedbackNote tone="error" role="alert">{{ detailError }}</FeedbackNote>
-              <Button class="w-fit" @click="void loadSelectedDetails()">
-                {{ t(locale, "retry") }}
-              </Button>
-            </div>
+            <LoadError
+              v-else-if="detailError"
+              :message="detailError"
+              @retry="void loadSelectedDetails()"
+            />
 
             <template v-else-if="selectedDetail">
               <template v-if="viewMode === 'diff'">
@@ -582,12 +578,11 @@ async function handleConfirmDelete() {
                 </figure>
 
                 <p v-if="previewLoading" class="type-meta">{{ t(locale, "loading") }}</p>
-                <div v-else-if="previewError" class="grid gap-2 content-start">
-                  <FeedbackNote tone="error" role="alert">{{ previewError }}</FeedbackNote>
-                  <Button class="w-fit" @click="void loadPreview(selectedDetail)">
-                    {{ t(locale, "retry") }}
-                  </Button>
-                </div>
+                <LoadError
+                  v-else-if="previewError"
+                  :message="previewError"
+                  @retry="void loadPreview(selectedDetail)"
+                />
                 <template v-else-if="activePreview">
                   <!-- eslint-disable-next-line vue/no-v-html -->
                   <!-- Enhancers need fresh DOM; Vue would reuse it when two revisions render the same HTML. -->

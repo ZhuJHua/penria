@@ -46,5 +46,11 @@ export { default as UiProvider } from "./components/UiProvider.vue";
 export type { FeedbackTone, ToastItem, UiLabels } from "./config";
 export type { DialogFeedback } from "./dialog";
 export type { ControlHandle, DateControlHandle, UiClassValue } from "./field";
-export { placeAt, springTo, useInkIndicator } from "./ink-indicator";
+export {
+  placeAt,
+  prefersReducedMotion,
+  snappyTiming,
+  springTo,
+  useInkIndicator,
+} from "./ink-indicator";
 export { cn, tv } from "./tv";

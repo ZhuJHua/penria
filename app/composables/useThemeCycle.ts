@@ -1,7 +1,7 @@
+import { prefersReducedMotion } from "@penria/ui";
 import { nextTick } from "vue";
 import { nextTheme, resolveTheme } from "#shared/lib/theme";
 import { useSiteStore } from "~/stores/site";
-import { prefersReducedMotion } from "~/utils/format";
 
 const REVEAL_MS = 480;
 const REVEAL_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";

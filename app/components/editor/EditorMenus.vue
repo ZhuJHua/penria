@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Link2 } from "@lucide/vue";
-import { Button, Dialog, Field, Icon, IconButton, Input, Toolbar } from "@penria/ui";
+import { Button, Dialog, Field, Icon, Input, Toolbar } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { EditorMediaKind } from "~/lib/editor/context";
 import { computeFloatingPosition } from "~/utils/floating";
 import { isSafeLinkUrl } from "~/utils/validation";
+import EditorToolbarButton from "./EditorToolbarButton.vue";
 import {
   createInsertCommands,
   createMarkCommands,
@@ -26,11 +27,9 @@ const props = withDefaults(
     editor: Editor | null;
     locale: Locale;
     disabled?: boolean;
-    selectionTick?: number;
   }>(),
   {
     disabled: false,
-    selectionTick: 0,
   },
 );
 
@@ -73,7 +72,6 @@ const filteredSlashItems = computed(() => {
 });
 
 function isMarkActive(name: string): boolean {
-  void props.selectionTick;
   return Boolean(props.editor?.isActive(name));
 }
 
@@ -280,26 +278,22 @@ defineExpose<EditorMenusHandle>({
         :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
         :label="t(locale, 'editorBubbleToolbar')"
       >
-        <IconButton
+        <EditorToolbarButton
           v-for="command in markCommands"
           :key="command.id"
-          variant="toolbar"
           size="sm"
           :label="command.label"
+          :icon="command.icon"
           :pressed="isMarkActive(command.active![0])"
           @click="command.run(editor)"
-        >
-          <Icon :icon="command.icon" />
-        </IconButton>
-        <IconButton
-          variant="toolbar"
+        />
+        <EditorToolbarButton
           size="sm"
           :label="t(locale, 'editorToolLink')"
+          :icon="Link2"
           :pressed="isMarkActive('link')"
           @click="openLinkDialog"
-        >
-          <Icon :icon="Link2" />
-        </IconButton>
+        />
       </Toolbar>
 
       <div
@@ -327,11 +321,7 @@ defineExpose<EditorMenusHandle>({
       </div>
     </Teleport>
 
-    <Dialog
-      v-model:open="linkOpen"
-      :title="t(locale, 'editorToolLink')"
-      initial-focus-selector="#editor-link-url"
-    >
+    <Dialog v-model:open="linkOpen" :title="t(locale, 'editorToolLink')">
       <form class="grid gap-4 content-start" novalidate @submit.prevent="void handleSaveLink()">
         <Field :label="t(locale, 'editorToolLink')" html-for="editor-link-url" :error="linkError">
           <Input

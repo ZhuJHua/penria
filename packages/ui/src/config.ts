@@ -5,6 +5,8 @@ import {
   inject,
   type MaybeRefOrGetter,
   provide,
+  type Ref,
+  shallowRef,
   toValue,
 } from "vue";
 
@@ -62,9 +64,14 @@ export const DEFAULT_UI_LABELS: Readonly<UiLabels> = {
 };
 
 export interface UiConfig {
-  labels?: MaybeRefOrGetter<Partial<UiLabels>>;
-  scheduleMeasure?: (task: () => void) => void;
+  labels: Readonly<Ref<UiLabels>>;
+  scheduleMeasure: (task: () => void) => void;
 }
+
+const DEFAULT_UI_CONFIG: UiConfig = {
+  labels: shallowRef(DEFAULT_UI_LABELS),
+  scheduleMeasure: (task) => task(),
+};
 
 const UI_CONFIG_KEY: InjectionKey<UiConfig> = Symbol("PenriaUiConfig");
 
@@ -73,15 +80,13 @@ export function provideUiConfig(config: UiConfig): void {
 }
 
 export function useUiConfig(): UiConfig {
-  return inject(UI_CONFIG_KEY, {});
+  return inject(UI_CONFIG_KEY, DEFAULT_UI_CONFIG);
 }
 
 export function useUiLabel(
   key: keyof UiLabels,
   override?: MaybeRefOrGetter<string | undefined>,
 ): ComputedRef<string> {
-  const config = useUiConfig();
-  return computed(
-    () => toValue(override) ?? toValue(config.labels)?.[key] ?? DEFAULT_UI_LABELS[key],
-  );
+  const { labels } = useUiConfig();
+  return computed(() => toValue(override) ?? labels.value[key]);
 }

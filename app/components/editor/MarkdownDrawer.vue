@@ -5,6 +5,7 @@ import {
   Dialog,
   Field,
   FilePicker,
+  Icon,
   SegmentedControl,
   type SegmentedOption,
   Textarea,
@@ -145,11 +146,11 @@ function handleApplyImport() {
 
         <div class="flex flex-wrap items-center gap-2">
           <Button variant="primary" @click="void handleCopy()">
-            <Copy :size="14" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="Copy" :size="14" />
             {{ copied ? t(locale, "copied") : t(locale, "copy") }}
           </Button>
           <Button @click="handleDownload">
-            <Download :size="14" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="Download" :size="14" />
             {{ t(locale, "markdownDownload") }}
           </Button>
         </div>

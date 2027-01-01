@@ -9,18 +9,14 @@ export interface ActionMenuItem {
   icon?: Component;
   tone?: "error";
   disabled?: boolean;
-  hidden?: boolean;
-  keepOpen?: boolean;
   href?: string;
   target?: string;
-  rel?: string;
   onSelect?: () => void;
 }
 
 export interface ActionMenuSeparator {
   id: string;
   type: "separator";
-  hidden?: boolean;
 }
 
 export type ActionMenuEntry = ActionMenuItem | ActionMenuSeparator;
@@ -89,8 +85,6 @@ const props = withDefaults(
     triggerVariant?: "button" | "quiet" | "icon" | "toolbar";
     triggerClass?: UiClassValue;
     triggerPressed?: boolean;
-    restoreFocusOnSelect?: boolean;
-    loop?: boolean;
     align?: "end" | "start";
     disabled?: boolean;
     items: readonly ActionMenuEntry[];
@@ -99,7 +93,6 @@ const props = withDefaults(
   {
     triggerVariant: "icon",
     triggerPressed: undefined,
-    restoreFocusOnSelect: true,
     align: "end",
     disabled: false,
   },
@@ -112,8 +105,7 @@ const styles = actionMenuStyles();
 const errorItemClass = actionMenuStyles({ tone: "error" }).item();
 const defaultItemClass = styles.item();
 
-const visibleEntries = computed(() => props.items.filter((entry) => !entry.hidden));
-const hasVisibleItems = computed(() => !visibleEntries.value.every(isSeparator));
+const hasItems = computed(() => !props.items.every(isSeparator));
 
 const triggerClass = computed(() =>
   cn(
@@ -126,43 +118,32 @@ const triggerClass = computed(() =>
   ),
 );
 
-function itemElement({ href, target, rel, disabled }: ActionMenuItem) {
+function itemElement({ href, target, disabled }: ActionMenuItem) {
   if (!href || disabled) return {};
   return {
     as: "a" as const,
     href,
     target,
-    rel: rel ?? (target === "_blank" ? "noopener noreferrer" : undefined),
+    rel: target === "_blank" ? "noopener noreferrer" : undefined,
   };
 }
 
-let skipFocusReturn = false;
-
-function handleCloseAutoFocus(event: Event) {
-  if (skipFocusReturn) event.preventDefault();
-  skipFocusReturn = false;
+function handleTriggerMousedown(event: MouseEvent) {
+  if (props.triggerVariant === "toolbar") event.preventDefault();
 }
 
-function handleSelect(event: Event, entry: ActionMenuItem) {
-  if (entry.disabled) {
-    event.preventDefault();
-    return;
-  }
-  if (entry.keepOpen) {
-    event.preventDefault();
-  } else if (!props.restoreFocusOnSelect) {
-    skipFocusReturn = true;
-  } else {
-    // Move focus back to the connected trigger before invoking onSelect so a dialog opened by
-    // the action captures the trigger instead of the portaled menuitem about to unmount.
-    resolveControlElement(triggerRef.value)?.focus({ preventScroll: true });
-  }
+/**
+ * Focus returns to the connected trigger first, so a dialog opened by the action captures the
+ * trigger instead of the menu item about to unmount. An action may move focus further.
+ */
+function handleSelect(entry: ActionMenuItem) {
+  resolveControlElement(triggerRef.value)?.focus({ preventScroll: true });
   entry.onSelect?.();
 }
 </script>
 
 <template>
-  <div v-if="hasVisibleItems" :class="cn(styles.root(), props.class)">
+  <div v-if="hasItems" :class="cn(styles.root(), props.class)">
     <DropdownMenuRoot v-model:open="open" :modal="false">
       <Tooltip
         :content="props.label"
@@ -178,6 +159,7 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
             :aria-label="props.label"
             :aria-pressed="props.triggerPressed"
             :disabled="props.disabled"
+            @mousedown="handleTriggerMousedown"
           >
             <slot name="trigger">
               <Icon :icon="MoreHorizontal" :size="16" />
@@ -189,15 +171,14 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
       <DropdownMenuPortal>
         <DropdownMenuContent
           :align="props.align"
-          :loop="props.loop"
+          loop
           :side-offset="4"
           :collision-padding="8"
           :aria-label="props.label"
           data-menu-content=""
           :class="styles.content()"
-          @close-auto-focus="handleCloseAutoFocus"
         >
-          <template v-for="entry in visibleEntries" :key="entry.id">
+          <template v-for="entry in props.items" :key="entry.id">
             <DropdownMenuSeparator v-if="isSeparator(entry)" :class="styles.separator()" />
             <DropdownMenuItem
               v-else
@@ -206,7 +187,7 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
               :text-value="entry.label"
               :data-tone="entry.tone"
               :class="entry.tone === 'error' ? errorItemClass : defaultItemClass"
-              @select="(e) => handleSelect(e, entry)"
+              @select="handleSelect(entry)"
             >
               <Icon v-if="entry.icon" :icon="entry.icon" :size="15" />
               <span :class="styles.itemLabel()">{{ entry.label }}</span>

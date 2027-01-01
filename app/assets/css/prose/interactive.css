@@ -182,13 +182,8 @@
     border: 0;
   }
 
-  :root:not([data-pointer-focus]) .penria-prose .audio-range:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-
-  :root[data-pointer-focus] .penria-prose .audio-range:focus-visible {
-    outline: none;
+  .penria-prose .audio-range:focus-visible {
+    outline-color: var(--ink);
   }
 
   .penria-prose .audio-range::-webkit-slider-runnable-track {
@@ -250,16 +245,16 @@
     transition: box-shadow var(--transition-duration-fast) var(--ease-ink);
   }
 
-  :root:not([data-pointer-focus]) .penria-prose .audio-range:focus-visible::-webkit-slider-thumb {
+  .penria-prose .audio-range:focus-visible::-webkit-slider-thumb {
     box-shadow:
-      0 0 0 2px var(--paper),
-      0 0 0 4px var(--ink);
+      0 0 0 var(--focus-ring-width) var(--paper),
+      0 0 0 calc(2 * var(--focus-ring-width)) var(--ink);
   }
 
-  :root:not([data-pointer-focus]) .penria-prose .audio-range:focus-visible::-moz-range-thumb {
+  .penria-prose .audio-range:focus-visible::-moz-range-thumb {
     box-shadow:
-      0 0 0 2px var(--paper),
-      0 0 0 4px var(--ink);
+      0 0 0 var(--focus-ring-width) var(--paper),
+      0 0 0 calc(2 * var(--focus-ring-width)) var(--ink);
   }
 
   /* Native <details> consecutive foldout (0 JS) */

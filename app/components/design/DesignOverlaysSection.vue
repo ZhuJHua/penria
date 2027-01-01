@@ -264,11 +264,7 @@ function openNestedSheet(variant: "dialog" | "drawer") {
             </Button>
           </Tooltip>
 
-          <IconButton
-            :label="isZh ? '版面参数预设' : 'Typography Presets'"
-            :tooltip="isZh ? '图标按钮 Reka Tooltip' : 'IconButton Reka Tooltip'"
-            shortcut="⌘,"
-          >
+          <IconButton :label="isZh ? '版面参数预设' : 'Typography Presets'" shortcut="⌘,">
             <Icon :icon="SlidersHorizontal" :size="15" />
           </IconButton>
 

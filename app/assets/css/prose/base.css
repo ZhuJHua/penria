@@ -157,8 +157,7 @@
     }
 
     .penria-prose
-      ul[data-type="taskList"]
-      > li[data-type="taskItem"]
+      :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
       > input[type="checkbox"]:not(:disabled, :checked):hover {
       border-color: var(--secondary);
     }
@@ -202,13 +201,15 @@
     padding-inline-start: 0;
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] {
+  .penria-prose ul[data-type="taskList"] > li {
     display: flex;
     align-items: flex-start;
     gap: 10px;
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > input[type="checkbox"] {
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"] {
     -webkit-appearance: none;
     appearance: none;
     position: relative;
@@ -228,8 +229,7 @@
   }
 
   .penria-prose
-    ul[data-type="taskList"]
-    > li[data-type="taskItem"]
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
     > input[type="checkbox"]::after {
     content: "";
     inline-size: 0.32em;
@@ -242,56 +242,40 @@
   }
 
   .penria-prose
-    ul[data-type="taskList"]
-    > li[data-type="taskItem"]
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"]:focus-visible {
+    outline-color: var(--ink);
+  }
+
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
     > input[type="checkbox"]:checked {
     background-color: var(--ink);
     border-color: var(--ink);
   }
 
   .penria-prose
-    ul[data-type="taskList"]
-    > li[data-type="taskItem"]
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
     > input[type="checkbox"]:checked::after {
     opacity: 1;
   }
 
   .penria-prose
-    ul[data-type="taskList"]
-    > li[data-type="taskItem"]
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
     > input[type="checkbox"]:disabled {
     cursor: default;
     opacity: 0.72;
   }
 
   .penria-prose
-    ul[data-type="taskList"]
-    > li[data-type="taskItem"]
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
     > input[type="checkbox"]:disabled:not(:checked) {
     background-color: var(--inset);
   }
 
-  :root:not([data-pointer-focus])
-    .penria-prose
-    ul[data-type="taskList"]
-    > li[data-type="taskItem"]
-    > input[type="checkbox"]:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-
-  :root[data-pointer-focus]
-    .penria-prose
-    ul[data-type="taskList"]
-    > li[data-type="taskItem"]
-    > input[type="checkbox"]:focus-visible {
-    outline: none;
-  }
-
   @media (pointer: coarse) {
     .penria-prose
-      ul[data-type="taskList"]
-      > li[data-type="taskItem"]
+      :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
       > input[type="checkbox"]:not(:disabled)::before {
       content: "";
       position: absolute;
@@ -299,12 +283,12 @@
     }
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > div {
+  .penria-prose ul[data-type="taskList"] > li > div {
     flex: 1 1 0;
     min-inline-size: 0;
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > div > p {
+  .penria-prose ul[data-type="taskList"] > li > div > p {
     margin: 0;
   }
 

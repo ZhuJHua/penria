@@ -11,7 +11,6 @@ const formGroupStyles = tv({
 </script>
 
 <script setup lang="ts">
-import { useSlots } from "vue";
 import type { UiClassValue } from "../field";
 
 const props = defineProps<{
@@ -20,18 +19,13 @@ const props = defineProps<{
   class?: UiClassValue;
 }>();
 
-const slots = useSlots();
 const styles = formGroupStyles();
 </script>
 
 <template>
   <fieldset :class="cn(styles.fieldset(), props.class)">
-    <legend v-if="props.legend || slots.legend" :class="styles.legend()">
-      <slot name="legend">{{ props.legend }}</slot>
-    </legend>
-    <p v-if="props.description || slots.description" :class="styles.description()">
-      <slot name="description">{{ props.description }}</slot>
-    </p>
+    <legend v-if="props.legend" :class="styles.legend()">{{ props.legend }}</legend>
+    <p v-if="props.description" :class="styles.description()">{{ props.description }}</p>
     <slot />
   </fieldset>
 </template>

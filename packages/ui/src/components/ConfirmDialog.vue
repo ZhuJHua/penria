@@ -10,7 +10,7 @@ import {
   AlertDialogTitle,
 } from "reka-ui";
 import { useUiLabel } from "../config";
-import { type DialogFeedback, dialogStyles, type FocusReturnTarget } from "../dialog";
+import { type DialogFeedback, dialogStyles } from "../dialog";
 import type { UiClassValue } from "../field";
 import { cn } from "../tv";
 import Button from "./Button.vue";
@@ -28,7 +28,7 @@ const props = defineProps<{
   confirmLabel?: string;
   busy?: boolean;
   /** Where focus goes on close when the element that had it is removed by the action. */
-  returnFocusTo?: FocusReturnTarget;
+  returnFocusTo?: HTMLElement | null;
   class?: UiClassValue;
 }>();
 
@@ -56,11 +56,9 @@ function handleEscapeKeyDown(event: KeyboardEvent) {
 }
 
 function handleCloseAutoFocus(event: Event) {
-  const target =
-    typeof props.returnFocusTo === "function" ? props.returnFocusTo() : props.returnFocusTo;
-  if (!target?.isConnected) return;
+  if (!props.returnFocusTo?.isConnected) return;
   event.preventDefault();
-  target.focus({ preventScroll: true });
+  props.returnFocusTo.focus({ preventScroll: true });
 }
 </script>
 

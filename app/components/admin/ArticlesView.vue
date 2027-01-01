@@ -8,7 +8,6 @@ import {
   MessageSquare,
   Pin,
   Plus,
-  RefreshCw,
   Trash2,
   Undo2,
 } from "@lucide/vue";
@@ -18,7 +17,6 @@ import {
   Button,
   ConfirmDialog,
   type DialogFeedback,
-  FeedbackNote,
   type FeedbackTone,
   Field,
   Heading,
@@ -38,6 +36,7 @@ import type {
   CategoryTreeNode,
 } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import LinkButton from "~/components/app/LinkButton.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
@@ -441,15 +440,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
         </Field>
       </div>
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadPosts">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadPosts" />
 
       <ul v-else class="list-none m-0 p-0" aria-live="polite">
         <li v-if="loadState === 'loading' && !data" class="text-metadata py-4">
@@ -541,16 +532,15 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
                 <Stamp :tone="postStatusMeta(post).tone">
                   {{ postStatusMeta(post).label }}
                 </Stamp>
-                <a
+                <LinkButton
                   v-if="post.liveSlug"
-                  class="inline-flex items-center justify-center gap-1.5 min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-fast ease-ink"
+                  variant="quiet"
                   :href="`/posts/${encodeURIComponent(post.liveSlug)}`"
                   target="_blank"
-                  rel="noopener noreferrer"
                 >
                   <Icon :icon="ExternalLink" :size="13" />
                   {{ t(locale, "adminArticleViewLive") }}
-                </a>
+                </LinkButton>
                 <ActionMenu
                   :label="t(locale, 'moreActions')"
                   :disabled="busy"

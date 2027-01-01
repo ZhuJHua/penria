@@ -3,8 +3,8 @@ import { ImagePlus } from "@lucide/vue";
 import {
   Button,
   type ControlHandle,
+  FeedbackNote,
   FilePicker,
-  Icon,
   Input,
   Select,
   type SelectOption,
@@ -119,16 +119,16 @@ function onSubmit() {
       :aria-label="t(locale, 'editorMetaTags')"
       :placeholder="t(locale, 'momentTags')"
     />
-    <p v-if="invalid" role="alert" data-tone="error" class="text-control text-feedback-text">
+    <FeedbackNote v-if="invalid" tone="error" role="alert">
       {{ t(locale, "momentTagLimit") }}
-    </p>
-    <p v-if="failed" role="alert" data-tone="error" class="text-control text-feedback-text">
+    </FeedbackNote>
+    <FeedbackNote v-if="failed" tone="error" role="alert">
       {{ t(locale, "errorGeneric") }}
-    </p>
+    </FeedbackNote>
     <div class="flex flex-wrap items-center gap-3 min-w-0">
       <FilePicker
         :id="`${fieldId}-image`"
-        accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+        :accept="IMAGE_ACCEPT"
         :disabled="props.busy || upload"
         @select="onFileSelect"
         :icon="ImagePlus"

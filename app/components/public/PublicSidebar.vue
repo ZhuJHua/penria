@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowUpRight } from "@lucide/vue";
-import { Button, Heading, IconButton, Tooltip } from "@penria/ui";
+import { Button, Heading, Icon, IconButton, Tooltip } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import {
   formatIsoDate,
@@ -330,7 +330,7 @@ const modeBtnClass =
           >
             <span>Powered by</span>
             <span class="font-ui-semibold text-ink">Penria</span>
-            <ArrowUpRight :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="ArrowUpRight" :size="12" :stroke-width="1.75" />
           </a>
           <div
             v-if="site.footerHtml"

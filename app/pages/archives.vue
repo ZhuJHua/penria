@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Lock } from "@lucide/vue";
-import { Heading } from "@penria/ui";
+import { Heading, Icon } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicArchivesResponse } from "#shared/contracts";
 import { formatArchiveMonth, formatMonthDay, t } from "#shared/i18n";
@@ -83,7 +83,7 @@ usePublicHead(() => ({ title: title.value }));
                   :aria-label="t(locale, 'protectedPost')"
                   role="img"
                 >
-                  <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
+                  <Icon :icon="Lock" :size="16" />
                 </span>
                 <span class="ink-link">{{ post.title || t(locale, "untitled") }}</span>
               </NuxtLink>

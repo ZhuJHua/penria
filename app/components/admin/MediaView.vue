@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Copy, RefreshCw, Trash2, Upload } from "@lucide/vue";
+import { Copy, Trash2, Upload } from "@lucide/vue";
 import {
   Button,
   ConfirmDialog,
@@ -17,6 +17,8 @@ import { storeToRefs } from "pinia";
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import type { AdminMediaItem } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
+import { useFileDrop } from "~/composables/useFileDrop";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -32,7 +34,6 @@ const filter = ref<MediaFilter>("all");
 const items = ref<AdminMediaItem[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const uploading = ref(false);
-const dragging = ref(false);
 const uploadError = ref<string | null>(null);
 const outsideFilterUpload = ref<AdminMediaItem | null>(null);
 const inUseNotice = ref<string | null>(null);
@@ -129,18 +130,9 @@ function onFileSelect(files: File[]) {
   void handleUpload(files[0]);
 }
 
-function onDragLeave(event: DragEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
-    dragging.value = false;
-  }
-}
-
-function onDrop(event: DragEvent) {
-  dragging.value = false;
-  if (uploading.value || loadState.value === "unauthorized") return;
-  const file = event.dataTransfer?.files?.[0];
-  if (file) void handleUpload(file);
-}
+const { dragging, dropListeners } = useFileDrop((file) => {
+  if (!uploading.value && loadState.value !== "unauthorized") void handleUpload(file);
+});
 
 async function handleCopyUrl(url: string) {
   const ok = await copyToClipboard(url);
@@ -225,9 +217,7 @@ function mediaDetail(item: AdminMediaItem) {
     aria-labelledby="admin-media-heading"
     :data-dragging="dragging ? '' : undefined"
     class="rounded-control transition-colors duration-theme ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
-    @dragover.prevent="dragging = true"
-    @dragleave="onDragLeave"
-    @drop.prevent="onDrop"
+    v-on="dropListeners"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
       <Heading :level="1" id="admin-media-heading">
@@ -285,15 +275,7 @@ function mediaDetail(item: AdminMediaItem) {
         <FeedbackNote tone="warning">{{ inUseNotice }}</FeedbackNote>
       </div>
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadMedia">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadMedia" />
 
       <p v-else-if="loadState === 'loading'" class="text-metadata py-5">
         {{ t(locale, "loading") }}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { PagerLabel } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
+import LinkButton from "~/components/app/LinkButton.vue";
 
 defineProps<{
   locale: Locale;
@@ -9,9 +10,6 @@ defineProps<{
   prev?: string;
   next?: string;
 }>();
-
-const linkClass =
-  "inline-flex min-h-touch items-center justify-center font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline md:min-h-quiet";
 </script>
 
 <template>
@@ -20,15 +18,27 @@ const linkClass =
     :aria-label="label"
   >
     <span>
-      <NuxtLink v-if="prev" :class="linkClass" rel="prev" :to="prev">
+      <LinkButton
+        v-if="prev"
+        variant="quiet"
+        class="hover:not-disabled:no-underline"
+        rel="prev"
+        :href="prev"
+      >
         <PagerLabel direction="prev">{{ t(locale, "paginationPrev") }}</PagerLabel>
-      </NuxtLink>
+      </LinkButton>
     </span>
     <span class="type-meta">{{ status }}</span>
     <span>
-      <NuxtLink v-if="next" :class="linkClass" rel="next" :to="next">
+      <LinkButton
+        v-if="next"
+        variant="quiet"
+        class="hover:not-disabled:no-underline"
+        rel="next"
+        :href="next"
+      >
         <PagerLabel direction="next">{{ t(locale, "paginationNext") }}</PagerLabel>
-      </NuxtLink>
+      </LinkButton>
     </span>
   </nav>
 </template>

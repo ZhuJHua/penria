@@ -94,6 +94,9 @@ const emit = defineEmits<{
 const field = useFieldControl(props);
 const triggerRef = ref<ComponentPublicInstance | null>(null);
 
+/** Reka renders the options even while closed, so they wait for focus (typing picks one), opening, or a form that needs them. */
+const optionsMounted = ref(Boolean(props.name));
+
 // Compute selected label synchronously so SSR renders the active choice without waiting for SelectItem mount.
 const selectedLabel = computed(() =>
   props.modelValue === null
@@ -120,6 +123,7 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(trigge
     :disabled="field.disabled"
     :required="field.required"
     @update:model-value="handleUpdate"
+    @update:open="optionsMounted = true"
   >
     <SelectTrigger
       ref="triggerRef"
@@ -128,8 +132,8 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(trigge
       data-control=""
       :aria-invalid="field.invalid ? 'true' : undefined"
       :aria-describedby="field.describedBy"
-      :data-invalid="field.invalid ? '' : undefined"
       :class="cn(baseControl.base(), styles.trigger(), props.class)"
+      @focus="optionsMounted = true"
     >
       <span :class="styles.value()">
         {{ selectedLabel }}
@@ -140,7 +144,7 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(trigge
     </SelectTrigger>
 
     <!-- Keep bodyLock disabled so opening a Select never triggers body scroll lock. -->
-    <SelectPortal>
+    <SelectPortal v-if="optionsMounted">
       <SelectContent
         position="popper"
         :side-offset="4"

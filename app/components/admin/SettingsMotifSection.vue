@@ -13,15 +13,9 @@ import {
   Surface,
 } from "@penria/ui";
 import { storeToRefs } from "pinia";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n/admin";
-import {
-  MOTIF_CATALOG,
-  MOTIF_LIST,
-  type MotifId,
-  msUntilNextMotifDay,
-  resolveActiveMotif,
-} from "#shared/lib/motif";
+import { MOTIF_CATALOG, MOTIF_LIST, type MotifId, resolveActiveMotif } from "#shared/lib/motif";
 import type {
   MotifDensity,
   MotifMode,
@@ -29,6 +23,7 @@ import type {
   SiteSettings,
   UpdateSiteMotifSettingsInput,
 } from "#shared/schema";
+import { useMotifDayRollover } from "~/composables/useMotifDayRollover";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -59,38 +54,8 @@ const saving = ref(false);
 const error = ref("");
 const statusClock = ref(new Date());
 
-let dayRolloverTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearDayRolloverTimer() {
-  if (dayRolloverTimer !== null) {
-    clearTimeout(dayRolloverTimer);
-    dayRolloverTimer = null;
-  }
-}
-
-function scheduleDayRollover() {
-  clearDayRolloverTimer();
-  dayRolloverTimer = setTimeout(() => {
-    statusClock.value = new Date();
-    scheduleDayRollover();
-  }, msUntilNextMotifDay());
-}
-
-function handleVisibilityChange() {
-  if (document.visibilityState === "visible") {
-    statusClock.value = new Date();
-    scheduleDayRollover();
-  }
-}
-
-onMounted(() => {
-  scheduleDayRollover();
-  document.addEventListener("visibilitychange", handleVisibilityChange);
-});
-
-onBeforeUnmount(() => {
-  clearDayRolloverTimer();
-  document.removeEventListener("visibilitychange", handleVisibilityChange);
+useMotifDayRollover(() => {
+  statusClock.value = new Date();
 });
 
 function applyDraftFrom(source: SiteMotifSettings) {
@@ -307,10 +272,7 @@ async function handleSubmit() {
           <SegmentedControl v-model="density" :options="densityOptions" />
         </Field>
 
-        <div
-          v-if="mode !== 'off'"
-          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-        >
+        <div v-if="mode !== 'off'" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field
             :label="t(locale, 'settingsMotifGreeting')"
             html-for="motif-greeting"

@@ -1,23 +1,19 @@
 <script setup lang="ts">
 import { ConfirmDialog } from "@penria/ui";
 import { type Locale, t, tf } from "#shared/i18n/admin";
+import ConflictConfirmDialogs from "./ConflictConfirmDialogs.vue";
 
 export type PostConfirmKind = "replace" | "reload" | "discard" | "withdraw" | "delete";
 
-withDefaults(
-  defineProps<{
-    active: PostConfirmKind | null;
-    leaveOpen?: boolean;
-    locale: Locale;
-    title: string;
-    isPublished: boolean;
-    isScheduled: boolean;
-    busy: boolean;
-  }>(),
-  {
-    leaveOpen: false,
-  },
-);
+defineProps<{
+  active: PostConfirmKind | null;
+  leaveOpen: boolean;
+  locale: Locale;
+  title: string;
+  isPublished: boolean;
+  isScheduled: boolean;
+  busy: boolean;
+}>();
 
 const emit = defineEmits<{
   close: [];
@@ -32,26 +28,16 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <ConfirmDialog
-    :open="active === 'replace'"
-    :title="t(locale, 'editorConflictReplaceTitle')"
-    :message="t(locale, 'editorConflictReplaceConfirm')"
-    :confirm-label="t(locale, 'editorConflictReplaceServer')"
-    destructive
+  <ConflictConfirmDialogs
+    :active="active"
+    :leave-open="leaveOpen"
+    :locale="locale"
     :busy="busy"
     @close="emit('close')"
-    @confirm="emit('confirmReplace')"
-  />
-
-  <ConfirmDialog
-    :open="active === 'reload'"
-    :title="t(locale, 'editorConflictLoadServer')"
-    :message="t(locale, 'editorConfirmReload')"
-    :confirm-label="t(locale, 'editorConflictLoadServer')"
-    destructive
-    :busy="busy"
-    @close="emit('close')"
-    @confirm="emit('confirmReload')"
+    @close-leave="emit('closeLeave')"
+    @confirm-replace="emit('confirmReplace')"
+    @confirm-reload="emit('confirmReload')"
+    @confirm-leave="emit('confirmLeave')"
   />
 
   <ConfirmDialog
@@ -93,14 +79,5 @@ const emit = defineEmits<{
     :busy="busy"
     @close="emit('close')"
     @confirm="emit('confirmDelete')"
-  />
-
-  <ConfirmDialog
-    :open="leaveOpen"
-    :title="t(locale, 'editorStatusUnsaved')"
-    :message="t(locale, 'editorUnsavedLeave')"
-    destructive
-    @close="emit('closeLeave')"
-    @confirm="emit('confirmLeave')"
   />
 </template>

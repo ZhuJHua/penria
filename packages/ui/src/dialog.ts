@@ -6,8 +6,6 @@ export interface DialogFeedback {
   message: string;
 }
 
-export type FocusReturnTarget = HTMLElement | null | (() => HTMLElement | null);
-
 export const dialogStyles = tv({
   slots: {
     overlay: [
@@ -71,7 +69,7 @@ export const dialogStyles = tv({
           "data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out",
         ],
         header: "mb-4 gap-4",
-        close: "-me-2 size-touch md:w-touch md:min-h-touch text-metadata [&>svg]:size-[22px]",
+        close: "-me-2 text-metadata",
         // Room for the negative margins that let menu rows bleed past the text edge.
         body: "-mx-3.5 px-3.5 pt-1 pb-4",
         footer: "pt-3",

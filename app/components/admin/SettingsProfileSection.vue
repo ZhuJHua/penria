@@ -271,9 +271,7 @@ const lockedHint = computed(() =>
       <FeedbackNote v-if="error" tone="error">{{ error }}</FeedbackNote>
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="saving">
-        <div
-          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-        >
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field
             :label="t(locale, 'settingsSiteName')"
             html-for="settings-title"

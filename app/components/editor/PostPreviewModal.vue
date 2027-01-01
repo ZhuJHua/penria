@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ExternalLink } from "@lucide/vue";
-import { Dialog, FeedbackNote, Heading } from "@penria/ui";
+import { Dialog, FeedbackNote, Heading, Icon } from "@penria/ui";
 import { ref, watch } from "vue";
 import type { MediaSummary, PreviewResponse } from "#shared/contracts";
 import { type Locale, t } from "#shared/i18n/admin";
@@ -118,7 +118,7 @@ watch(
           target="_blank"
           rel="noopener noreferrer"
         >
-          <ExternalLink :size="14" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="ExternalLink" :size="14" />
           {{ t(locale, "editorViewPublished") }}
         </LinkButton>
       </div>

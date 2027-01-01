@@ -155,17 +155,13 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
           <div class="inline-flex items-center gap-1 p-1 border border-hairline rounded-control">
             <IconButton
               :label="isZh ? '书签收藏' : 'Bookmark'"
-              :tooltip="isZh ? '书签收藏 (⌘D)' : 'Toggle Bookmark (⌘D)'"
+              shortcut="⌘D"
               :pressed="bookmarked"
               @click="bookmarked = !bookmarked"
             >
               <Icon :icon="Bookmark" :size="15" />
             </IconButton>
-            <IconButton
-              :label="isZh ? '新窗口预览' : 'Open Preview'"
-              :tooltip="isZh ? '紧凑图标按钮 (sm)' : 'Small IconButton (sm)'"
-              size="sm"
-            >
+            <IconButton :label="isZh ? '新窗口预览' : 'Open Preview'" size="sm">
               <Icon :icon="ExternalLink" :size="14" />
             </IconButton>
             <IconButton :label="isZh ? '移除条目' : 'Remove Item'" tone="error">

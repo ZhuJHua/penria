@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ChevronDown, Link2, Plus } from "@lucide/vue";
-import { ActionMenu, Button, Icon, IconButton, Input, Toolbar } from "@penria/ui";
+import { Link2, Plus } from "@lucide/vue";
+import { ActionMenu, Button, Icon, Input, Toolbar } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { computed } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { EditorMediaKind } from "~/lib/editor/context";
+import EditorToolbarButton from "./EditorToolbarButton.vue";
 import {
   createInsertCommands,
   createMarkCommands,
@@ -19,11 +20,9 @@ const props = withDefaults(
     editor: Editor | null;
     locale: Locale;
     disabled?: boolean;
-    selectionTick?: number;
   }>(),
   {
     disabled: false,
-    selectionTick: 0,
   },
 );
 
@@ -38,6 +37,13 @@ const pickMedia = (kind: EditorMediaKind, position: number) => emit("pickMedia",
 const markCommands = computed(() => createMarkCommands(props.locale));
 const blockCommands = computed(() => createTextBlockCommands(props.locale, pickMedia));
 const insertCommands = computed(() => createInsertCommands(props.locale, pickMedia));
+const insertButtons = computed(() =>
+  insertCommands.value.map((command) =>
+    "items" in command
+      ? { command, menuItems: toMenuItems(command.items) }
+      : { command, onClick: () => run(command) },
+  ),
+);
 const mobileInsertItems = computed(() => toMenuItems(flattenCommands(insertCommands.value)));
 
 function toMenuItems(commands: readonly EditorCommand[]) {
@@ -54,15 +60,12 @@ function run(command: EditorCommand) {
 }
 
 function isPressed(active: EditorCommand["active"]): boolean | undefined {
-  // Access selectionTick so Vue re-evaluates active states on editor selection changes.
-  void props.selectionTick;
   return active && Boolean(props.editor?.isActive(...active));
 }
 
-const codeFilename = computed(() => {
-  void props.selectionTick;
-  return String(props.editor?.getAttributes("codeBlock").filename ?? "");
-});
+const codeFilename = computed(() =>
+  String(props.editor?.getAttributes("codeBlock").filename ?? ""),
+);
 
 function updateCodeFilename(raw: string) {
   const filename = raw.trim() ? raw : null;
@@ -109,39 +112,33 @@ const CONTEXT_ROW =
         class="flex flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar scroll-px-2 py-0.5 pr-4 md:flex-wrap md:overflow-visible md:py-0 md:pr-0"
         :label="t(locale, 'editorPageTitle')"
       >
-        <IconButton
+        <EditorToolbarButton
           v-for="command in markCommands"
           :key="command.id"
-          variant="toolbar"
           :label="command.label"
+          :icon="command.icon"
           :pressed="isPressed(command.active)"
           :disabled="locked"
           @click="run(command)"
-        >
-          <Icon :icon="command.icon" />
-        </IconButton>
+        />
 
-        <IconButton
-          variant="toolbar"
+        <EditorToolbarButton
           :label="t(locale, 'editorToolLink')"
+          :icon="Link2"
           :pressed="isPressed(['link'])"
           :disabled="locked"
           @click="emit('openLink')"
-        >
-          <Icon :icon="Link2" />
-        </IconButton>
+        />
 
-        <IconButton
+        <EditorToolbarButton
           v-for="command in blockCommands"
           :key="command.id"
-          variant="toolbar"
           :label="command.label"
+          :icon="command.icon"
           :pressed="isPressed(command.active)"
           :disabled="locked"
           @click="run(command)"
-        >
-          <Icon :icon="command.icon" />
-        </IconButton>
+        />
 
         <!-- Phones collect the block commands in one menu. -->
         <ActionMenu
@@ -151,10 +148,7 @@ const CONTEXT_ROW =
           :label="t(locale, 'editorInsertBlock')"
           :items="mobileInsertItems"
           :disabled="locked"
-          :restore-focus-on-select="false"
           align="start"
-          loop
-          @mousedown.prevent
         >
           <template #trigger>
             <Icon :icon="Plus" />
@@ -162,37 +156,17 @@ const CONTEXT_ROW =
           </template>
         </ActionMenu>
 
-        <template v-for="command in insertCommands" :key="command.id">
-          <ActionMenu
-            v-if="'items' in command"
-            class="hidden flex-none md:inline-flex"
-            trigger-variant="toolbar"
-            :trigger-pressed="isPressed(command.active)"
-            :label="command.label"
-            :items="toMenuItems(command.items)"
-            :disabled="locked"
-            :restore-focus-on-select="false"
-            align="start"
-            loop
-            @mousedown.prevent
-          >
-            <template #trigger>
-              <Icon :icon="command.icon" />
-              <Icon :icon="ChevronDown" class="size-3!" />
-            </template>
-          </ActionMenu>
-          <IconButton
-            v-else
-            variant="toolbar"
-            class="hidden md:inline-flex"
-            :label="command.label"
-            :pressed="isPressed(command.active)"
-            :disabled="locked"
-            @click="run(command)"
-          >
-            <Icon :icon="command.icon" />
-          </IconButton>
-        </template>
+        <EditorToolbarButton
+          v-for="{ command, menuItems, onClick } in insertButtons"
+          :key="command.id"
+          class="hidden flex-none md:inline-flex"
+          :label="command.label"
+          :icon="command.icon"
+          :pressed="isPressed(command.active)"
+          :menu-items="menuItems"
+          :disabled="locked"
+          @click="onClick"
+        />
       </Toolbar>
 
       <fieldset

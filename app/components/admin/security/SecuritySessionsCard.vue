@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
 import {
   Button,
   ConfirmDialog,
   type DialogFeedback,
   FeedbackNote,
   Heading,
-  Icon,
   Stamp,
 } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, ref } from "vue";
 import { t } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -86,15 +85,11 @@ async function handleRevokeOtherSessions() {
     <FeedbackNote v-else-if="props.state.status === 'fresh_required'" tone="info">
       {{ t(locale, "securityFreshSessionRequired") }}
     </FeedbackNote>
-    <div v-else-if="props.state.status === 'error'" class="grid gap-4 content-start">
-      <FeedbackNote tone="error">{{ props.state.message }}</FeedbackNote>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="props.reloadSessions()">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-    </div>
+    <LoadError
+      v-else-if="props.state.status === 'error'"
+      :message="props.state.message"
+      @retry="props.reloadSessions()"
+    />
     <div v-else class="divide-y divide-hairline">
       <div
         v-for="item in props.state.sessions"

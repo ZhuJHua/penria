@@ -67,9 +67,7 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
       </FormGroup>
 
       <FormGroup :legend="t(props.locale, 'setupAdminSubheading')">
-        <div
-          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-        >
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field
             :label="t(props.locale, 'setupFieldAdminName')"
             html-for="setup-admin-name"

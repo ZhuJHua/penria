@@ -3,7 +3,7 @@ import * as internationalizedDate from "@internationalized/date";
 import { ConfigProvider, TooltipProvider } from "reka-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
-import { provideUiConfig, type ToastItem } from "../config";
+import { DEFAULT_UI_LABELS, provideUiConfig, type ToastItem } from "../config";
 import {
   formatLocalDateString,
   formatLocalDateTimeString,
@@ -291,7 +291,10 @@ describe("UI Primitives", () => {
     const open = ref(false);
     const toastMount = mountComponent({
       setup() {
-        provideUiConfig({ labels: { dismiss: "Dismiss notice" } });
+        provideUiConfig({
+          labels: ref({ ...DEFAULT_UI_LABELS, dismiss: "Dismiss notice" }),
+          scheduleMeasure: (task) => task(),
+        });
         return () =>
           h(ToastViewport, {
             item: item.value,

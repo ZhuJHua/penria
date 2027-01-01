@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { KeyRound, RefreshCw, Trash2 } from "@lucide/vue";
+import { KeyRound, Trash2 } from "@lucide/vue";
 import {
   Button,
   ConfirmDialog,
   type ControlHandle,
   Dialog,
   type DialogFeedback,
-  FeedbackNote,
   Field,
   Heading,
   Icon,
@@ -16,6 +15,7 @@ import { storeToRefs } from "pinia";
 import { computed, nextTick, ref } from "vue";
 import type { AdminPasskeyItem } from "#shared/contracts";
 import { t } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { authClient } from "~/utils/auth-client";
@@ -139,30 +139,18 @@ async function handleRemovePasskey() {
     <p v-if="props.overviewState.status === 'loading' && !overview" class="type-meta">
       {{ t(locale, "loading") }}
     </p>
-    <div
+    <LoadError
       v-else-if="props.overviewState.status === 'error' && !overview"
-      class="grid gap-4 content-start"
-    >
-      <FeedbackNote tone="error">{{ t(locale, "securityPasskeyLoadFailed") }}</FeedbackNote>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="props.reloadOverview()">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-    </div>
+      :message="t(locale, 'securityPasskeyLoadFailed')"
+      @retry="props.reloadOverview()"
+    />
     <template v-else>
-      <div v-if="props.overviewState.status === 'error'" class="mb-2 grid gap-3 content-start">
-        <FeedbackNote tone="error">
-          {{ props.overviewState.message || t(locale, "securityPasskeyLoadFailed") }}
-        </FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="props.reloadOverview()">
-            <Icon :icon="RefreshCw" :size="14" />
-            <span>{{ t(locale, "retry") }}</span>
-          </Button>
-        </div>
-      </div>
+      <LoadError
+        v-if="props.overviewState.status === 'error'"
+        class="mb-2"
+        :message="props.overviewState.message || t(locale, 'securityPasskeyLoadFailed')"
+        @retry="props.reloadOverview()"
+      />
       <div class="divide-y divide-hairline">
         <template v-if="overview && overview.passkeys.length > 0">
           <div
@@ -202,7 +190,6 @@ async function handleRemovePasskey() {
     id="dialog-add-passkey"
     :open="addPasskeyOpen"
     :dismissible="!passkeyBusy"
-    initial-focus-selector="#passkey-name"
     :title="t(locale, 'securityAddPasskey')"
     :feedback="passkeyNotice"
     @close="!passkeyBusy && (addPasskeyOpen = false)"

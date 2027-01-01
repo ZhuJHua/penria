@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FileText } from "@lucide/vue";
-import { Dialog, Heading } from "@penria/ui";
+import { Dialog, Heading, Icon } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
 import type { ThemePreference } from "#shared/lib/theme";
@@ -110,7 +110,7 @@ defineExpose({ closeAndRun: requestClose });
             ]"
             @click="requestClose()"
           >
-            <FileText :size="16" class="shrink-0 opacity-65" aria-hidden="true" />
+            <Icon :icon="FileText" :size="16" class="opacity-65" />
             <span class="truncate">{{ pg.title }}</span>
           </NuxtLink>
         </div>

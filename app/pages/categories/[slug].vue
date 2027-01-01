@@ -3,6 +3,7 @@ import { Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicCategoryDetailResponse } from "#shared/contracts";
 import { t } from "#shared/i18n";
+import LinkButton from "~/components/app/LinkButton.vue";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import PostStream from "~/components/public/PostStream.vue";
 import { useSiteStore } from "~/stores/site";
@@ -72,14 +73,15 @@ usePublicHead(() => ({
         class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
         :aria-label="t(locale, 'subcategories')"
       >
-        <NuxtLink
+        <LinkButton
           v-for="child in data.children"
           :key="child.id"
-          class="inline-flex min-h-touch items-center justify-center gap-1.5 font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline md:min-h-quiet"
-          :to="`/categories/${encodeURIComponent(child.slug)}`"
+          variant="quiet"
+          class="hover:not-disabled:no-underline"
+          :href="`/categories/${encodeURIComponent(child.slug)}`"
         >
           {{ child.name }}
-        </NuxtLink>
+        </LinkButton>
       </nav>
     </header>
     <PostStream :posts="data.posts" :locale="locale" />

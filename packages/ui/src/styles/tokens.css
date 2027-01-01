@@ -79,6 +79,9 @@
   --interface-weight-semibold: var(--weight-semibold);
   --interface-weight-bold: var(--weight-bold);
 
+  /* The host sets data-pointer-focus on the root while the pointer moves focus; the next key clears it. */
+  --focus-ring-width: 2px;
+
   /* Stacking layers (Reka portals mount into body; z-index orders dialogs, poppers, and toasts). */
   --z-ambient: 10;
   --z-sticky: 20;
@@ -87,6 +90,10 @@
   --z-popover: 40;
   --z-toast: 45;
   --z-skip: 50;
+}
+
+:root[data-pointer-focus] {
+  --focus-ring-width: 0px;
 }
 
 :root[data-theme="dark"],
@@ -128,12 +135,6 @@
   --red11: #ff9592;
 
   --paper: #161614;
-  --control-edge: var(--sand9);
   --popover-shadow: 0 10px 28px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 6%);
-  --inset: var(--sand3);
-  --ink: var(--sand12);
-  --secondary: var(--sand11);
-  --metadata: var(--sand11);
-  --hairline: var(--sand6);
   --feedback-radix-11-mix: 100%;
 }

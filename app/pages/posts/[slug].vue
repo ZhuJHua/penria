@@ -3,6 +3,7 @@ import { Heading, PagerLabel } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicPostResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t, tf } from "#shared/i18n";
+import LinkButton from "~/components/app/LinkButton.vue";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import Breadcrumbs from "~/components/public/Breadcrumbs.vue";
 import MotifFleuron from "~/components/public/motif/MotifFleuron.vue";
@@ -161,13 +162,9 @@ async function handleUnlocked() {
       <KatexStyles v-if="readable.hasMath" />
       <div v-if="readable.preview" class="mb-3 flex flex-wrap items-center gap-2 type-meta">
         {{ t(locale, readable.preview === "draft" ? "draftPreview" : "adminStatusPublished") }}
-        <NuxtLink
-          external
-          class="inline-flex min-h-quiet items-center justify-center gap-1.5 font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:underline"
-          :to="`/admin/posts/${encodeURIComponent(readable.post.id)}`"
-        >
+        <LinkButton variant="quiet" :href="`/admin/posts/${encodeURIComponent(readable.post.id)}`">
           {{ t(locale, "backToEditor") }}
-        </NuxtLink>
+        </LinkButton>
       </div>
       <header class="mb-6 md:mb-8">
         <Breadcrumbs v-if="readable.trail.length > 0" :locale="locale" :items="readable.trail" />

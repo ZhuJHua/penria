@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Film, Image as ImageIcon, Music, Search } from "@lucide/vue";
-import { Button, Dialog, FeedbackNote, Field, FilePicker, SearchInput } from "@penria/ui";
+import { Button, Dialog, FeedbackNote, Field, FilePicker, Icon, SearchInput } from "@penria/ui";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
 import { type Locale, t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
+import { useFileDrop } from "~/composables/useFileDrop";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_AUDIO_MIME,
@@ -36,10 +38,9 @@ const emit = defineEmits<{
 const items = ref<AdminMediaItem[]>([]);
 const loading = ref(false);
 const uploading = ref(false);
-const loadError = ref<string | null>(null);
+const loadError = ref(false);
 const uploadError = ref<string | null>(null);
 const query = ref("");
-const dragOver = ref(false);
 let activeSession = 0;
 
 const acceptAttr = computed(() => {
@@ -72,7 +73,7 @@ function isAllowedMime(mime: string): boolean {
 
 async function loadMedia(sid: number) {
   loading.value = true;
-  loadError.value = null;
+  loadError.value = false;
   try {
     const res = await adminApi.listMedia();
     if (sid !== activeSession) return;
@@ -85,7 +86,7 @@ async function loadMedia(sid: number) {
       return;
     }
     items.value = [];
-    loadError.value = t(props.locale, "loadFailed");
+    loadError.value = true;
   } finally {
     if (sid === activeSession) loading.value = false;
   }
@@ -95,10 +96,9 @@ watch(
   () => [props.open, props.session] as const,
   ([isOpen]) => {
     activeSession += 1;
-    dragOver.value = false;
     if (isOpen) {
       query.value = "";
-      loadError.value = null;
+      loadError.value = false;
       uploadError.value = null;
       void loadMedia(activeSession);
     }
@@ -118,14 +118,7 @@ async function uploadFile(file: File | undefined) {
     const uploaded = await adminApi.uploadMedia(file);
     if (sid !== activeSession) return;
     items.value = [uploaded, ...items.value.filter((m) => m.id !== uploaded.id)];
-    emit("select", {
-      id: uploaded.id,
-      url: uploaded.url,
-      originalName: uploaded.originalName,
-      mimeType: uploaded.mimeType,
-      width: uploaded.width,
-      height: uploaded.height,
-    });
+    emit("select", uploaded);
   } catch (err) {
     if (sid !== activeSession) return;
     if (err instanceof AdminApiError && err.status === 401) {
@@ -139,31 +132,11 @@ async function uploadFile(file: File | undefined) {
   }
 }
 
-function handleDragLeave(event: DragEvent) {
-  const target = event.currentTarget as HTMLElement | null;
-  if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
-    return;
-  }
-  dragOver.value = false;
-}
-
-function handleDrop(event: DragEvent) {
-  dragOver.value = false;
-  if (uploading.value) return;
-  const file = event.dataTransfer?.files?.[0];
-  void uploadFile(file);
-}
+const { dragging, dropListeners } = useFileDrop((file) => void uploadFile(file));
 
 function chooseItem(item: AdminMediaItem) {
   if (uploading.value) return;
-  emit("select", {
-    id: item.id,
-    url: item.url,
-    originalName: item.originalName,
-    mimeType: item.mimeType,
-    width: item.width,
-    height: item.height,
-  });
+  emit("select", item);
 }
 </script>
 
@@ -178,10 +151,8 @@ function chooseItem(item: AdminMediaItem) {
       <section
         :aria-label="t(locale, 'adminMediaUploadLabel')"
         class="px-3 py-2.5 border border-dashed border-secondary rounded-control data-[over]:bg-inset"
-        :data-over="dragOver ? '' : undefined"
-        @dragover.prevent="dragOver = true"
-        @dragleave="handleDragLeave"
-        @drop.prevent="handleDrop"
+        :data-over="dragging ? '' : undefined"
+        v-on="dropListeners"
       >
         <div class="flex flex-wrap items-center gap-2">
           <FilePicker
@@ -204,7 +175,7 @@ function chooseItem(item: AdminMediaItem) {
 
       <Field html-for="media-picker-search">
         <template #label>
-          <Search :size="14" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="Search" :size="14" />
           {{ t(locale, "editorMetaCoverChoose") }}
         </template>
         <SearchInput
@@ -216,14 +187,11 @@ function chooseItem(item: AdminMediaItem) {
       </Field>
 
       <p v-if="loading" class="type-meta">{{ t(locale, "loading") }}</p>
-      <div v-else-if="loadError" class="grid gap-2 justify-items-start">
-        <FeedbackNote tone="error" role="alert">
-          {{ loadError }}
-        </FeedbackNote>
-        <Button :disabled="uploading" @click="void loadMedia(activeSession)">
-          {{ t(locale, "retry") }}
-        </Button>
-      </div>
+      <LoadError
+        v-else-if="loadError"
+        :disabled="uploading"
+        @retry="void loadMedia(activeSession)"
+      />
       <p v-else-if="filteredItems.length === 0" class="text-metadata py-5">
         {{ t(locale, "adminMediaEmpty") }}
       </p>
@@ -257,9 +225,9 @@ function chooseItem(item: AdminMediaItem) {
             class="flex items-center justify-start gap-2.5 w-full min-h-0 px-1.5 py-2.5 border-0 border-b border-hairline rounded-none text-ink font-ui-regular tracking-normal text-start hover:not-disabled:no-underline hover:not-disabled:bg-inset disabled:opacity-50"
             @click="chooseItem(item)"
           >
-            <Music v-if="kind === 'audio'" :size="16" class="shrink-0" aria-hidden="true" />
-            <Film v-else-if="kind === 'video'" :size="16" class="shrink-0" aria-hidden="true" />
-            <ImageIcon v-else :size="16" class="shrink-0" aria-hidden="true" />
+            <Icon v-if="kind === 'audio'" :icon="Music" :size="16" />
+            <Icon v-else-if="kind === 'video'" :icon="Film" :size="16" />
+            <Icon v-else :icon="ImageIcon" :size="16" />
             <span class="flex-1 min-w-0 truncate text-control">{{ item.originalName }}</span>
             <span class="type-meta">{{ formatByteSize(item.sizeBytes) }}</span>
           </Button>

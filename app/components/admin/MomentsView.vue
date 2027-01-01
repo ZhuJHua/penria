@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
-import { Lock, Pin, RefreshCw } from "@lucide/vue";
+import { Lock, Pin } from "@lucide/vue";
 import {
   Button,
   ConfirmDialog,
@@ -15,6 +15,7 @@ import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";
 import { formatIsoDate, t } from "#shared/i18n/admin";
 import type { Moment } from "#shared/schema";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import MomentComposer from "./MomentComposer.vue";
@@ -143,25 +144,9 @@ async function confirmDeleteMoment() {
         <MomentComposer :key="composerKey" :busy="busy" :commit="commit" />
       </div>
 
-      <div v-if="loadFailed && !items.length" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="fetchMoments">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadFailed && !items.length" class="py-5" @retry="fetchMoments" />
       <template v-else>
-        <div v-if="loadFailed" class="mb-4 grid gap-3 content-start">
-          <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-          <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <Button @click="fetchMoments">
-              <Icon :icon="RefreshCw" :size="14" />
-              {{ t(locale, "retry") }}
-            </Button>
-          </div>
-        </div>
+        <LoadError v-if="loadFailed" class="mb-4" @retry="fetchMoments" />
         <p v-if="loading && !items.length" class="text-metadata py-5">{{ t(locale, "loading") }}</p>
         <p v-else-if="!items.length" class="text-metadata py-5">{{ t(locale, "momentsEmpty") }}</p>
 

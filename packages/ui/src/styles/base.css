@@ -8,16 +8,10 @@
   html {
     background: var(--paper);
     color: var(--ink);
-    overflow-x: clip;
     scrollbar-gutter: stable;
     transition:
       background-color var(--transition-duration-theme) ease-out,
       color var(--transition-duration-theme) ease-out;
-  }
-
-  /* Lock scroll on the root element so body never becomes a scroll container and breaks position: sticky. */
-  html:has([data-dialog-backdrop][data-state="open"], body[style*="overflow: hidden"]) {
-    overflow: hidden;
   }
 
   body {
@@ -27,11 +21,8 @@
     flex-direction: column;
     background: transparent;
     font: var(--interface-weight-regular) 15px / 1.6 var(--sans);
-    /* Root html locks scroll so Reka's body overflow toggle never breaks position: sticky on #site-header. */
-    /* biome-ignore lint/complexity/noImportantStyles: Overrides Reka useBodyScrollLock inline overflow: hidden on body. */
-    overflow-x: clip !important;
-    /* biome-ignore lint/complexity/noImportantStyles: Overrides Reka useBodyScrollLock inline overflow: hidden on body. */
-    overflow-y: visible !important;
+    /* Only body sets overflow: it then reaches the viewport, so Reka's scroll lock keeps sticky content in place. */
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -161,18 +152,12 @@
     vertical-align: middle;
   }
 
-  /* A non-modifier key clears data-pointer-focus before the next control receives focus. */
   :focus-visible {
-    outline: 2px solid var(--secondary);
+    outline: var(--focus-ring-width) solid var(--secondary);
     outline-offset: 2px;
   }
 
   :where(input, select, textarea):focus:not(:focus-visible) {
-    outline: none;
-  }
-
-  :root[data-pointer-focus] :focus-visible,
-  :root[data-pointer-focus] :is(input, select, textarea):focus {
     outline: none;
   }
 

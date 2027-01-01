@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Lock } from "@lucide/vue";
-import { Button, type ControlHandle, FeedbackNote, Heading, PasswordInput } from "@penria/ui";
+import { Button, type ControlHandle, FeedbackNote, Heading, Icon, PasswordInput } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
 import { unlockMessage } from "#shared/lib/unlock-message";
 
@@ -60,7 +60,7 @@ async function handleSubmit() {
     class="mx-auto my-[clamp(2rem,9vh,6rem)] grid w-[min(100%,24rem)] content-start gap-4 rounded-card border border-hairline p-[clamp(20px,4vw,32px)] [overflow-wrap:anywhere]"
   >
     <p class="flex flex-wrap items-center gap-2 type-meta">
-      <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
+      <Icon :icon="Lock" :size="16" />
       {{ t(locale, "protectedPost") }}
     </p>
     <Heading :level="1" class="w-fit">

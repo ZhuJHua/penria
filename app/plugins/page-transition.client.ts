@@ -1,5 +1,5 @@
+import { prefersReducedMotion } from "@penria/ui";
 import { playContentEntrance } from "~/utils/content-entrance";
-import { prefersReducedMotion } from "~/utils/format";
 import type { MotionHandle } from "~/utils/motion";
 import { beginPageTransition, endPageTransition } from "~/utils/page-transition";
 

@@ -2,6 +2,7 @@
 import { Button, Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { t } from "#shared/i18n";
+import LinkButton from "~/components/app/LinkButton.vue";
 import { useSiteStore } from "~/stores/site";
 import { copyToClipboard } from "~/utils/format";
 
@@ -61,14 +62,9 @@ async function copyFeedUrl(format: string, url: string) {
         <Button aria-live="polite" @click="copyFeedUrl(feed.format, feed.url)">
           {{ t(locale, copyResult?.format === feed.format ? copyResult.label : "feedCopyUrl") }}
         </Button>
-        <a
-          class="inline-flex min-h-touch items-center justify-center gap-1.5 font-sans font-ui-medium text-control leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:underline md:min-h-quiet"
-          :href="feed.url"
-          target="_blank"
-          rel="noopener"
-        >
+        <LinkButton variant="quiet" :href="feed.url" target="_blank" rel="noopener">
           {{ t(locale, "feedOpenXml") }}
-        </a>
+        </LinkButton>
       </div>
     </section>
   </div>

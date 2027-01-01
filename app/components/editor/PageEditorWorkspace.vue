@@ -10,6 +10,7 @@ import {
   FeedbackNote,
   type FeedbackTone,
   Field,
+  Icon,
   Input,
   NumberInput,
   Stamp,
@@ -18,8 +19,7 @@ import {
 } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
-import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from "vue";
-import { docToMarkdown } from "#shared/editor/markdown";
+import { computed, defineAsyncComponent, ref, shallowRef } from "vue";
 import { EMPTY_PENRIA_DOC, normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t } from "#shared/i18n/admin";
 import {
@@ -34,14 +34,14 @@ import LinkButton from "~/components/app/LinkButton.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { copyToClipboard } from "~/utils/format";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
 import { EDITOR_UI } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
-import PostConflictBanner from "./workspace/PostConflictBanner.vue";
+import ConflictBanner from "./workspace/ConflictBanner.vue";
+import ConflictConfirmDialogs from "./workspace/ConflictConfirmDialogs.vue";
 import { useEditorMedia } from "./workspace/useEditorMedia";
 import { useWorkspaceLifecycle } from "./workspace/useWorkspaceLifecycle";
 
@@ -70,7 +70,6 @@ const contentJson = ref<TiptapDoc>(
 
 const editorKey = ref(0);
 const editor = shallowRef<Editor | null>(null);
-const selectionTick = ref(0);
 const settingsOpen = ref(false);
 const previewOpen = ref(false);
 const markdownOpen = ref(false);
@@ -293,17 +292,6 @@ async function handleOverwriteServer() {
   await save(latestStatus, { forceVersion: latestVersion });
 }
 
-async function handleCopyLocalDraft() {
-  const bodyMd = docToMarkdown(contentJson.value, { dialect: "penria" });
-  const heading = title.value.trim();
-  const combined = heading ? `# ${heading}\n\n${bodyMd}`.trim() : bodyMd.trim();
-  const ok = await copyToClipboard(combined);
-  toast(
-    ok ? t(locale.value, "editorConflictCopied") : t(locale.value, "copyFailed"),
-    ok ? "success" : "warning",
-  );
-}
-
 function handleDraftOrWithdrawClick() {
   if (published.value) {
     activeConfirm.value = "withdraw";
@@ -335,7 +323,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
         <div class="flex flex-wrap items-center gap-2">
           <LinkButton variant="quiet" href="/admin/pages">
-            <ArrowLeft :size="15" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="ArrowLeft" :size="15" />
             {{ t(locale, "navPages") }}
           </LinkButton>
           <Stamp :tone="statusTone" :show-icon="false">
@@ -348,17 +336,17 @@ function handleMarkdownImport(doc: TiptapDoc) {
           :disabled="busy"
         >
           <Button @click="settingsOpen = true">
-            <SlidersHorizontal :size="15" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="SlidersHorizontal" :size="15" />
             {{ t(locale, "pageSettings") }}
           </Button>
 
           <Button @click="markdownOpen = true">
-            <FileCode2 :size="15" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="FileCode2" :size="15" />
             Markdown
           </Button>
 
           <Button @click="previewOpen = true">
-            <Eye :size="15" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="Eye" :size="15" />
             {{ t(locale, "editorActionPreview") }}
           </Button>
 
@@ -381,7 +369,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
       :editor="editor"
       :locale="locale"
       :disabled="busy"
-      :selection-tick="selectionTick"
       @open-link="menusRef?.openLinkDialog()"
       @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
@@ -391,13 +378,13 @@ function handleMarkdownImport(doc: TiptapDoc) {
         <SessionNotice new-tab />
       </div>
 
-      <PostConflictBanner
+      <ConflictBanner
         v-if="conflict"
         :locale="locale"
-        :review-protection="false"
+        :title="title"
+        :content-json="contentJson"
         :action-busy="busy"
         @reload-latest="activeConfirm = 'reload'"
-        @copy-local="void handleCopyLocalDraft()"
         @resolve="activeConfirm = 'replace'"
       />
 
@@ -440,7 +427,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
           <span class="min-w-0 truncate">/{{ slug || t(locale, "editorMetaSlug") }}</span>
         </Button>
         <Button variant="quiet" :disabled="busy" @click="openMediaPicker('image')">
-          <ImagePlus :size="15" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="ImagePlus" :size="15" />
           {{ t(locale, "editorToolImage") }}
         </Button>
       </div>
@@ -462,10 +449,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
                 markDirty();
               }
             "
-            @selection-change="
-              selectionTick += 1;
-              menusRef?.scheduleUpdate();
-            "
+            @selection-change="menusRef?.scheduleUpdate()"
             @focus-change="menusRef?.scheduleUpdate()"
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
@@ -481,7 +465,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
       :editor="editor"
       :locale="locale"
       :disabled="menusDisabled"
-      :selection-tick="selectionTick"
       @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
 
@@ -505,12 +488,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
       @import="handleMarkdownImport"
     />
 
-    <Dialog
-      variant="drawer"
-      :title="t(locale, 'pageSettings')"
-      v-model:open="settingsOpen"
-      initial-focus-selector="#page-slug-input"
-    >
+    <Dialog variant="drawer" :title="t(locale, 'pageSettings')" v-model:open="settingsOpen">
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="busy">
         <Field :label="t(locale, 'editorMetaSlug')" html-for="page-slug-input" :error="slugError">
           <Input
@@ -596,41 +574,22 @@ function handleMarkdownImport(doc: TiptapDoc) {
       "
     />
 
-    <ConfirmDialog
-      :open="activeConfirm === 'reload'"
-      :title="t(locale, 'editorConflictLoadServer')"
-      :message="t(locale, 'editorConfirmReload')"
-      :confirm-label="t(locale, 'editorConflictLoadServer')"
-      destructive
+    <ConflictConfirmDialogs
+      :active="activeConfirm"
+      :leave-open="leaveConfirm.confirmOpen.value"
+      :locale="locale"
       :busy="busy"
       @close="activeConfirm = null"
-      @confirm="
+      @close-leave="leaveConfirm.cancelLeave()"
+      @confirm-reload="
         activeConfirm = null;
         void handleReloadLatest();
       "
-    />
-
-    <ConfirmDialog
-      :open="activeConfirm === 'replace'"
-      :title="t(locale, 'editorConflictReplaceTitle')"
-      :message="t(locale, 'editorConflictReplaceConfirm')"
-      :confirm-label="t(locale, 'editorConflictReplaceServer')"
-      destructive
-      :busy="busy"
-      @close="activeConfirm = null"
-      @confirm="
+      @confirm-replace="
         activeConfirm = null;
         void handleOverwriteServer();
       "
-    />
-
-    <ConfirmDialog
-      :open="leaveConfirm.confirmOpen.value"
-      :title="t(locale, 'editorStatusUnsaved')"
-      :message="t(locale, 'editorUnsavedLeave')"
-      destructive
-      @close="leaveConfirm.cancelLeave()"
-      @confirm="leaveConfirm.confirmLeave()"
+      @confirm-leave="leaveConfirm.confirmLeave()"
     />
   </div>
 </template>

@@ -2,8 +2,10 @@
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 import { t } from "#shared/i18n/admin";
+import LinkButton from "~/components/app/LinkButton.vue";
 import LocaleToggle from "~/components/app/LocaleToggle.vue";
 import ThemeToggle from "~/components/app/ThemeToggle.vue";
+import ToastHost from "~/components/app/ToastHost.vue";
 import { useStickyHeaderMetrics } from "~/composables/useStickyHeaderMetrics";
 import { useSiteStore } from "~/stores/site";
 
@@ -83,13 +85,14 @@ const year = new Date().getFullYear();
         <div class="flex flex-wrap items-center gap-x-1 md:gap-x-4 gap-y-1 flex-none">
           <ThemeToggle />
           <LocaleToggle v-if="!isSetup" />
-          <a
+          <LinkButton
             v-if="!isSetup"
-            class="inline-flex items-center justify-center gap-1.5 min-h-10 md:min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink"
+            variant="quiet"
+            class="whitespace-nowrap hover:not-disabled:no-underline"
             href="/"
           >
             {{ t(locale, "viewSite") }}
-          </a>
+          </LinkButton>
         </div>
       </div>
     </div>
@@ -127,4 +130,5 @@ const year = new Date().getFullYear();
       </a>
     </div>
   </footer>
+  <ToastHost />
 </template>

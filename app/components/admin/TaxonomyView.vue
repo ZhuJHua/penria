@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Pencil, Plus, RefreshCw, Trash2 } from "@lucide/vue";
+import { Pencil, Plus, Trash2 } from "@lucide/vue";
 import {
   Button,
   ConfirmDialog,
   type ControlHandle,
   Dialog,
   type DialogFeedback,
-  FeedbackNote,
   Field,
   FieldError,
   FieldLine,
@@ -29,6 +28,7 @@ import type {
   TagWithCount,
 } from "#shared/contracts";
 import { t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -377,15 +377,7 @@ async function handleSaveTag() {
         :options="tabOptions"
       />
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadTaxonomy">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadTaxonomy" />
 
       <p v-else-if="loadState === 'loading'" class="text-metadata py-5">
         {{ t(locale, "loading") }}
@@ -468,13 +460,10 @@ async function handleSaveTag() {
       :open="catDialogOpen"
       :dismissible="!busy"
       :title="t(locale, editingCat ? 'adminEditCategory' : 'adminNewCategory')"
-      initial-focus-selector="#cat-name"
       @close="!busy && (catDialogOpen = false)"
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveCategory">
-        <div
-          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-        >
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field :label="t(locale, 'adminCategoryName')" html-for="cat-name" required>
             <Input
               id="cat-name"
@@ -544,13 +533,10 @@ async function handleSaveTag() {
       :open="editingTag !== null"
       :dismissible="!busy"
       :title="t(locale, 'adminEditTag')"
-      initial-focus-selector="#tag-edit-name"
       @close="!busy && (editingTag = null)"
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveTag">
-        <div
-          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-        >
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field :label="t(locale, 'adminCategoryName')" html-for="tag-edit-name" required>
             <Input
               id="tag-edit-name"

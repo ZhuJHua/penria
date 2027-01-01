@@ -206,10 +206,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               />
             </Field>
 
-            <div
-              v-else
-              class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-            >
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
               <Field :label="t(props.locale, 'setupFieldHost')" html-for="setup-db-host" required>
                 <Input
                   id="setup-db-host"
@@ -275,7 +272,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
             v-if="
               key === 'search' && isServiceExternal(props.initialState, props.services, 'search')
             "
-            class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
+            class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"
           >
             <Field
               :label="t(props.locale, 'setupFieldMeiliUrl')"

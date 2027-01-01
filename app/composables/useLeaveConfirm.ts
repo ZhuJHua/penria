@@ -1,4 +1,4 @@
-import { customRef, getCurrentScope, onScopeDispose, type Ref } from "vue";
+import { onScopeDispose, type Ref, ref } from "vue";
 
 export interface UseLeaveConfirmOptions {
   isDirty?: () => boolean;
@@ -12,42 +12,19 @@ export interface LeaveConfirmControls {
 }
 
 export function useLeaveConfirm(options?: UseLeaveConfirmOptions): LeaveConfirmControls {
-  let open = false;
-  let pending: {
-    promise: Promise<boolean>;
-    resolve: (allowed: boolean) => void;
-  } | null = null;
-
-  const confirmOpen = customRef<boolean>((track, trigger) => ({
-    get() {
-      track();
-      return open;
-    },
-    set(next) {
-      if (open === next) return;
-      open = next;
-      trigger();
-      if (!next && pending) {
-        const { resolve } = pending;
-        pending = null;
-        resolve(false);
-      }
-    },
-  }));
+  const confirmOpen = ref(false);
+  let pending: PromiseWithResolvers<boolean> | null = null;
 
   function settle(allowed: boolean): void {
-    const current = pending;
+    pending?.resolve(allowed);
     pending = null;
     confirmOpen.value = false;
-    current?.resolve(allowed);
   }
 
   function requestConfirm(): Promise<boolean> {
-    if (pending) return pending.promise;
-    const { promise, resolve } = Promise.withResolvers<boolean>();
-    pending = { promise, resolve };
+    pending ??= Promise.withResolvers<boolean>();
     confirmOpen.value = true;
-    return promise;
+    return pending.promise;
   }
 
   function confirmLeave(): void {
@@ -58,14 +35,12 @@ export function useLeaveConfirm(options?: UseLeaveConfirmOptions): LeaveConfirmC
     settle(false);
   }
 
-  if (options?.isDirty && typeof onBeforeRouteLeave === "function") {
+  if (options?.isDirty) {
     const { isDirty } = options;
     onBeforeRouteLeave(() => (isDirty() ? requestConfirm() : true));
   }
 
-  if (getCurrentScope()) {
-    onScopeDispose(cancelLeave);
-  }
+  onScopeDispose(cancelLeave);
 
   return {
     confirmOpen,

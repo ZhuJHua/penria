@@ -3,6 +3,7 @@ import { Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicPageResponse } from "#shared/contracts";
 import { detectTextLang, engagementMessages, t } from "#shared/i18n";
+import LinkButton from "~/components/app/LinkButton.vue";
 import ArticleEngagement from "~/components/public/ArticleEngagement.vue";
 import MotifFleuron from "~/components/public/motif/MotifFleuron.vue";
 import ProseReader from "~/components/public/ProseReader.vue";
@@ -83,14 +84,14 @@ usePublicHead(() => {
   >
     <template #before-toc>
       <KatexStyles v-if="data.hasMath" />
-      <NuxtLink
+      <LinkButton
         v-if="data.preview"
-        external
-        class="mb-3 inline-flex min-h-quiet items-center justify-center gap-1.5 font-sans font-ui-medium text-meta leading-[1.65] tracking-[0.02em] text-secondary no-underline transition-colors duration-fast ease-ink hover:text-ink hover:underline"
-        :to="`/admin/pages/${encodeURIComponent(data.page.id)}`"
+        variant="quiet"
+        class="mb-3 text-meta leading-[1.65]"
+        :href="`/admin/pages/${encodeURIComponent(data.page.id)}`"
       >
         {{ t(locale, "backToEditor") }}
-      </NuxtLink>
+      </LinkButton>
       <header class="mb-6 md:mb-8">
         <Heading :level="1" :lang="detectTextLang(data.page.title, locale)" class="mb-3">
           {{ data.page.title }}

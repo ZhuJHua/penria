@@ -5,7 +5,6 @@ interface UseNavDrawerOptions {
   close: () => void;
   routePath: () => string;
   closeOnDesktop?: () => boolean;
-  desktopMediaQuery?: string;
 }
 
 export function useNavDrawer(options: UseNavDrawerOptions) {
@@ -40,7 +39,7 @@ export function useNavDrawer(options: UseNavDrawerOptions) {
   });
 
   onMounted(() => {
-    desktopQuery = window.matchMedia(options.desktopMediaQuery ?? "(min-width: 1024px)");
+    desktopQuery = window.matchMedia("(min-width: 1024px)");
     desktopQuery.addEventListener("change", onDesktopBreakpoint);
   });
 

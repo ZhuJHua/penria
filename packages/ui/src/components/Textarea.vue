@@ -74,7 +74,6 @@ defineExpose(controlHandle(() => textareaRef.value));
     v-bind="control"
     data-control=""
     :rows="props.rows"
-    :data-invalid="control['aria-invalid'] ? '' : undefined"
     :class="
       cn(
         textareaVariants({

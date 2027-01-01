@@ -15,8 +15,10 @@ import { Button, Dialog, Icon, IconButton, useInkIndicator } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, ref } from "vue";
 import { t } from "#shared/i18n/admin";
+import LinkButton from "~/components/app/LinkButton.vue";
 import LocaleToggle from "~/components/app/LocaleToggle.vue";
 import ThemeToggle from "~/components/app/ThemeToggle.vue";
+import ToastHost from "~/components/app/ToastHost.vue";
 import { useNavDrawer } from "~/composables/useNavDrawer";
 import { useStickyHeaderMetrics } from "~/composables/useStickyHeaderMetrics";
 import { useSiteStore } from "~/stores/site";
@@ -106,10 +108,11 @@ const year = new Date().getFullYear();
         aria-haspopup="dialog"
         :aria-expanded="drawerOpen"
         aria-controls="admin-menu-drawer"
-        class="lg:hidden -mr-2 size-touch md:w-touch md:min-h-touch shrink-0 rounded-card active:bg-inset [&>svg]:size-[22px]"
+        size="touch"
+        class="lg:hidden -mr-2 shrink-0 rounded-card active:bg-inset"
         @click="drawerOpen = true"
       >
-        <Menu :size="22" :stroke-width="1.75" aria-hidden="true" />
+        <Icon :icon="Menu" :size="22" :stroke-width="1.75" />
       </IconButton>
 
       <nav
@@ -132,12 +135,13 @@ const year = new Date().getFullYear();
       <div class="hidden lg:flex flex-none ml-auto items-center gap-x-2.5 xl:gap-x-3">
         <ThemeToggle />
         <LocaleToggle />
-        <a
-          class="inline-flex items-center justify-center gap-1.5 min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink"
+        <LinkButton
+          variant="quiet"
+          class="whitespace-nowrap hover:not-disabled:no-underline"
           href="/"
         >
           {{ t(locale, "viewSite") }}
-        </a>
+        </LinkButton>
 
         <Button
           variant="quiet"
@@ -250,4 +254,5 @@ const year = new Date().getFullYear();
       </a>
     </div>
   </footer>
+  <ToastHost />
 </template>
