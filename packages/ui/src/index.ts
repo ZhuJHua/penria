@@ -40,6 +40,7 @@ export { default as Surface } from "./components/Surface.vue";
 export { default as Switch } from "./components/Switch.vue";
 export { default as Textarea } from "./components/Textarea.vue";
 export { default as ToastViewport } from "./components/ToastViewport.vue";
+export { default as Toolbar } from "./components/Toolbar.vue";
 export { default as Tooltip } from "./components/Tooltip.vue";
 export { default as UiProvider } from "./components/UiProvider.vue";
 export type { FeedbackTone, ToastItem, UiLabels } from "./config";

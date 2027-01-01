@@ -265,7 +265,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
                   id="setup-db-ssl"
                   :model-value="props.services.database.ssl"
                   :options="sslModeOptions"
-                  @update:model-value="(val) => val && updateService('database', { ssl: val })"
+                  @update:model-value="updateService('database', { ssl: $event })"
                 />
               </Field>
             </div>

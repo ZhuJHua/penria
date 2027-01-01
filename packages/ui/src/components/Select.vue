@@ -1,8 +1,6 @@
 <script lang="ts">
 import { cn, controlStyles, overlayPanelVariants, tv } from "../tv";
 
-const SELECT_EMPTY_SENTINEL = "__penria_empty_option__";
-
 export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
@@ -36,11 +34,16 @@ const selectStyles = tv({
         value: "text-metadata",
       },
     },
+    monospace: {
+      true: {
+        trigger: "font-mono",
+      },
+    },
   },
 });
 </script>
 
-<script setup lang="ts" generic="T extends string = string">
+<script setup lang="ts" generic="T extends string, M extends T | null">
 import { Check, ChevronDown } from "@lucide/vue";
 import {
   type AcceptableValue,
@@ -64,57 +67,47 @@ import {
 } from "../field";
 import Icon from "./Icon.vue";
 
+defineOptions({ inheritAttrs: false });
+
 const props = withDefaults(
   defineProps<
     FieldControlProps & {
       options: readonly SelectOption<T>[];
-      modelValue: T | null;
-      /** Adds a first option that stands for "no value" and emits `emptyValue`. */
-      emptyLabel?: string;
-      emptyValue?: null | "";
-      ariaLabel?: string;
+      modelValue: M;
+      /** Adds a first option that stands for "no value" and emits `null`. */
+      emptyLabel?: null extends M ? string : never;
+      monospace?: boolean;
       size?: "default" | "compact";
       class?: UiClassValue;
     }
   >(),
   {
-    emptyValue: null,
     invalid: undefined,
     size: "default",
   },
 );
 
 const emit = defineEmits<{
-  "update:modelValue": [value: T | null];
+  "update:modelValue": [value: M];
 }>();
 
 const field = useFieldControl(props);
 const triggerRef = ref<ComponentPublicInstance | null>(null);
 
-const internalValue = computed<string | undefined>(() => {
-  if (props.modelValue === null || props.modelValue === "") {
-    return props.emptyLabel !== undefined ? SELECT_EMPTY_SENTINEL : undefined;
-  }
-  return props.modelValue;
-});
-
 // Compute selected label synchronously so SSR renders the active choice without waiting for SelectItem mount.
-const selectedLabel = computed<string | null>(() => {
-  if (props.modelValue === null || props.modelValue === "") {
-    return props.emptyLabel ?? null;
-  }
-  return props.options.find((option) => option.value === props.modelValue)?.label ?? null;
-});
+const selectedLabel = computed(() =>
+  props.modelValue === null
+    ? props.emptyLabel
+    : props.options.find((option) => option.value === props.modelValue)?.label,
+);
 
 const baseControl = computed(() => controlStyles({ size: props.size }));
-const styles = computed(() => selectStyles({ placeholder: !selectedLabel.value }));
+const styles = computed(() =>
+  selectStyles({ placeholder: !selectedLabel.value, monospace: props.monospace }),
+);
 
 function handleUpdate(value: AcceptableValue) {
-  if (value === undefined || value === null || value === SELECT_EMPTY_SENTINEL) {
-    emit("update:modelValue", props.emptyValue as T | null);
-    return;
-  }
-  emit("update:modelValue", String(value) as T);
+  emit("update:modelValue", value as M);
 }
 
 defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(triggerRef.value)));
@@ -122,7 +115,7 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(trigge
 
 <template>
   <SelectRoot
-    :model-value="internalValue"
+    :model-value="props.modelValue"
     :name="props.name"
     :disabled="field.disabled"
     :required="field.required"
@@ -130,9 +123,9 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(trigge
   >
     <SelectTrigger
       ref="triggerRef"
+      v-bind="$attrs"
       :id="field.id"
       data-control=""
-      :aria-label="props.ariaLabel"
       :aria-invalid="field.invalid ? 'true' : undefined"
       :aria-describedby="field.describedBy"
       :data-invalid="field.invalid ? '' : undefined"
@@ -157,11 +150,7 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(trigge
         :class="styles.content()"
       >
         <SelectViewport :class="styles.viewport()">
-          <SelectItem
-            v-if="props.emptyLabel !== undefined"
-            :value="SELECT_EMPTY_SENTINEL"
-            :class="styles.item()"
-          >
+          <SelectItem v-if="props.emptyLabel !== undefined" :value="null" :class="styles.item()">
             <SelectItemText :class="styles.itemText()">{{ props.emptyLabel }}</SelectItemText>
             <SelectItemIndicator :class="styles.itemIndicator()">
               <Icon :icon="Check" :size="14" />

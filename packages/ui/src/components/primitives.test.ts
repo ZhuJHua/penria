@@ -110,7 +110,7 @@ describe("UI Primitives", () => {
     mounted.unmount();
   });
 
-  it("renders Select in SSR without leaking sentinel and maps empty option to null", async () => {
+  it("renders the empty Select label in SSR and emits null for it", async () => {
     const html = await renderSsr(
       defineComponent({
         render: () =>
@@ -123,7 +123,6 @@ describe("UI Primitives", () => {
       }),
     );
     expect(html).toContain("Uncategorized");
-    expect(html).not.toContain("__penria_empty_option__");
 
     const emitted: unknown[] = [];
     const mounted = mountComponent({

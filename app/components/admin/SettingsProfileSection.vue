@@ -331,37 +331,25 @@ const lockedHint = computed(() =>
           >
             <Select
               id="settings-locale"
-              :model-value="defaultLocale"
+              v-model="defaultLocale"
               :options="localeOptions"
               :disabled="props.locked"
-              @update:model-value="(val) => val && (defaultLocale = val)"
             />
           </Field>
 
           <Field :label="t(locale, 'settingsDefaultTheme')" html-for="settings-theme">
-            <Select
-              id="settings-theme"
-              :model-value="defaultTheme"
-              :options="themeOptions"
-              @update:model-value="(val) => val && (defaultTheme = val)"
-            />
+            <Select id="settings-theme" v-model="defaultTheme" :options="themeOptions" />
           </Field>
 
           <Field :label="t(locale, 'settingsCodeTheme')" html-for="settings-code-theme">
-            <Select
-              id="settings-code-theme"
-              :model-value="codeTheme"
-              :options="codeThemeOptions"
-              @update:model-value="(val) => val && (codeTheme = val)"
-            />
+            <Select id="settings-code-theme" v-model="codeTheme" :options="codeThemeOptions" />
           </Field>
 
           <Field :label="t(locale, 'settingsSlugStrategy')" html-for="settings-slug-strategy">
             <Select
               id="settings-slug-strategy"
-              :model-value="slugStrategy"
+              v-model="slugStrategy"
               :options="slugStrategyOptions"
-              @update:model-value="(val) => val && (slugStrategy = val)"
             />
           </Field>
 

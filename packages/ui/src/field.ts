@@ -47,7 +47,7 @@ export interface InputProps extends TextControlProps {
   size?: "default" | "compact";
 }
 
-export interface DatePickerProps extends InputProps {
+export interface DatePickerProps extends Omit<InputProps, "monospace"> {
   modelValue: string;
   min?: string;
   max?: string;

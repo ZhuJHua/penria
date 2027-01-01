@@ -264,8 +264,7 @@ async function handleCreateInlineTag() {
   }
 }
 
-function onVisibilityChange(visibility: PostVisibility | null) {
-  if (!visibility) return;
+function onVisibilityChange(visibility: PostVisibility) {
   if (visibility === "private") {
     password.value = "";
     unappliedPasswordPrompt.value = false;
@@ -394,7 +393,7 @@ defineExpose({ focusSlug });
             :model-value="values.categoryId"
             :empty-label="t(locale, 'uncategorized')"
             :disabled="disabled"
-            @update:model-value="emit('change', { categoryId: $event || null })"
+            @update:model-value="emit('change', { categoryId: $event })"
           />
         </Field>
 
@@ -517,7 +516,6 @@ defineExpose({ focusSlug });
           <div class="flex flex-wrap items-center gap-2">
             <FilePicker
               id="post-settings-cover-file"
-              name="coverFile"
               :accept="IMAGE_ACCEPT"
               :disabled="coverLocked"
               :label="coverBusy ? t(locale, 'saving') : t(locale, 'editorMetaCoverUpload')"

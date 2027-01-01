@@ -433,10 +433,9 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
         <Field :label="t(locale, 'adminFilterCategory')" html-for="admin-category">
           <Select
             id="admin-category"
-            :model-value="categoryFilter"
+            :model-value="categoryFilter || null"
             :options="categorySelectOptions"
             :empty-label="t(locale, 'adminAllCategories')"
-            empty-value=""
             @update:model-value="(val) => updateSearch({ category: val ?? '' })"
           />
         </Field>

@@ -34,6 +34,12 @@ const segmentedControlStyles = tv({
         item: "px-2.5 border-transparent data-[state=on]:border-hairline group-data-[ink-ready]/ink:data-[state=on]:border-transparent",
       },
     },
+    size: {
+      default: {},
+      compact: {
+        item: "min-h-7 md:min-h-7 px-2 md:px-2 py-0.5 text-meta",
+      },
+    },
     divided: {
       true: {
         group: "pb-4 border-b border-hairline transition-[border-color] duration-theme ease-out",
@@ -68,6 +74,7 @@ const props = withDefaults(
       modelValue: T;
       /** "pill" sets a value; "underline" switches or filters the view below it. */
       variant?: "pill" | "underline";
+      size?: "default" | "compact";
       /** Draws a rule between the control and the view below it. */
       divided?: boolean;
       class?: UiClassValue;
@@ -75,6 +82,7 @@ const props = withDefaults(
   >(),
   {
     variant: "pill",
+    size: "default",
     invalid: undefined,
   },
 );
@@ -88,6 +96,7 @@ const rootRef = ref<ComponentPublicInstance | null>(null);
 const styles = computed(() =>
   segmentedControlStyles({
     variant: props.variant,
+    size: props.size,
     divided: props.divided,
     invalid: field.invalid,
   }),

@@ -169,7 +169,6 @@ function handleApplyImport() {
         <div class="flex flex-wrap items-center gap-2">
           <FilePicker
             id="markdown-drawer-file"
-            name="markdownFile"
             accept=".md,.markdown,text/markdown,text/plain"
             :disabled="disabled"
             @select="void handleReadFile($event[0])"

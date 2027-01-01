@@ -128,7 +128,6 @@ function onSubmit() {
     <div class="flex flex-wrap items-center gap-3 min-w-0">
       <FilePicker
         :id="`${fieldId}-image`"
-        name="image"
         accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
         :disabled="props.busy || upload"
         @select="onFileSelect"

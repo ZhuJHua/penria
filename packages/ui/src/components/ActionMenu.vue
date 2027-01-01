@@ -73,12 +73,14 @@ import {
   DropdownMenuRoot,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  ToolbarButton,
 } from "reka-ui";
 import { computed, ref } from "vue";
-import type { UiClassValue } from "../field";
+import { resolveControlElement, type UiClassValue } from "../field";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
 import { toolbarButtonVariants } from "./IconButton.vue";
+import { injectToolbarContext } from "./Toolbar.vue";
 import Tooltip from "./Tooltip.vue";
 
 const props = withDefaults(
@@ -104,7 +106,8 @@ const props = withDefaults(
 );
 
 const open = ref(false);
-const triggerRef = ref<HTMLButtonElement | null>(null);
+const triggerRef = ref<unknown>(null);
+const triggerTag = injectToolbarContext(null) ? ToolbarButton : "button";
 const styles = actionMenuStyles();
 const errorItemClass = actionMenuStyles({ tone: "error" }).item();
 const defaultItemClass = styles.item();
@@ -152,7 +155,7 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
   } else {
     // Move focus back to the connected trigger before invoking onSelect so a dialog opened by
     // the action captures the trigger instead of the portaled menuitem about to unmount.
-    triggerRef.value?.focus({ preventScroll: true });
+    resolveControlElement(triggerRef.value)?.focus({ preventScroll: true });
   }
   entry.onSelect?.();
 }
@@ -167,7 +170,8 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
         :disabled="props.triggerVariant === 'button' || props.disabled || open"
       >
         <DropdownMenuTrigger as-child :disabled="props.disabled">
-          <button
+          <component
+            :is="triggerTag"
             ref="triggerRef"
             type="button"
             :class="triggerClass"
@@ -178,7 +182,7 @@ function handleSelect(event: Event, entry: ActionMenuItem) {
             <slot name="trigger">
               <Icon :icon="MoreHorizontal" :size="16" />
             </slot>
-          </button>
+          </component>
         </DropdownMenuTrigger>
       </Tooltip>
 

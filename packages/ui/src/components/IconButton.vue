@@ -50,8 +50,10 @@ export const toolbarButtonVariants = tv({
 </script>
 
 <script setup lang="ts">
+import { ToolbarButton } from "reka-ui";
 import { computed, ref } from "vue";
-import { controlHandle, type UiClassValue } from "../field";
+import { controlHandle, resolveControlElement, type UiClassValue } from "../field";
+import { injectToolbarContext } from "./Toolbar.vue";
 import Tooltip from "./Tooltip.vue";
 
 defineOptions({ inheritAttrs: false });
@@ -77,7 +79,8 @@ const props = withDefaults(
   },
 );
 
-const buttonRef = ref<HTMLButtonElement | null>(null);
+const buttonRef = ref<unknown>(null);
+const tag = injectToolbarContext(null) ? ToolbarButton : "button";
 
 const tooltipText = computed(() => (props.tooltip === true ? props.label : props.tooltip || ""));
 const repeatsLabel = computed(() => tooltipText.value.trim() === props.label.trim());
@@ -92,7 +95,7 @@ function handleMousedown(event: MouseEvent) {
   if (props.variant === "toolbar") event.preventDefault();
 }
 
-defineExpose(controlHandle(() => buttonRef.value));
+defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(buttonRef.value)));
 </script>
 
 <template>
@@ -103,7 +106,8 @@ defineExpose(controlHandle(() => buttonRef.value));
     :decorative="isDecorative"
     :disabled="props.disabled || props.tooltip === false"
   >
-    <button
+    <component
+      :is="tag"
       ref="buttonRef"
       type="button"
       v-bind="$attrs"
@@ -115,6 +119,6 @@ defineExpose(controlHandle(() => buttonRef.value));
       @mousedown="handleMousedown"
     >
       <slot />
-    </button>
+    </component>
   </Tooltip>
 </template>

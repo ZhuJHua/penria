@@ -20,7 +20,7 @@ const textareaVariants = tv({
 </script>
 
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { controlHandle, type TextControlProps, useTextControl } from "../field";
 
 defineOptions({ inheritAttrs: false });
@@ -50,20 +50,19 @@ function syncHeight() {
   }
 }
 
-onMounted(syncHeight);
+watch(model, syncHeight, { flush: "post" });
 
-watch(
-  [model, () => props.autosize],
-  async () => {
-    if (!props.autosize) {
-      if (textareaRef.value) textareaRef.value.style.height = "";
-      return;
-    }
-    await nextTick();
-    syncHeight();
-  },
-  { flush: "post" },
-);
+// Lines also rewrap when the width changes or a web font arrives.
+let resizeObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  if (!props.autosize || !textareaRef.value) return;
+  resizeObserver = new ResizeObserver(syncHeight);
+  resizeObserver.observe(textareaRef.value);
+  void document.fonts?.ready.then(syncHeight);
+});
+
+onBeforeUnmount(() => resizeObserver?.disconnect());
 
 defineExpose(controlHandle(() => textareaRef.value));
 </script>
@@ -85,6 +84,5 @@ defineExpose(controlHandle(() => textareaRef.value));
         props.class,
       )
     "
-    @input="syncHeight"
   />
 </template>

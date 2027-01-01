@@ -128,12 +128,7 @@ async function handleSubmit() {
           class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
         >
           <Field :label="t(locale, 'commentsPolicyRule')" html-for="comments-moderation">
-            <Select
-              id="comments-moderation"
-              :model-value="moderation"
-              :options="moderationOptions"
-              @update:model-value="(val) => val && (moderation = val)"
-            />
+            <Select id="comments-moderation" v-model="moderation" :options="moderationOptions" />
           </Field>
 
           <Field :label="t(locale, 'commentsPolicyMaxLinks')" html-for="comments-max-links">

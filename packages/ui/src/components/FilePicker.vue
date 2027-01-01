@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Upload } from "@lucide/vue";
-import { type Component, ref, useId } from "vue";
+import { type Component, computed, ref, useId } from "vue";
 import {
   controlHandle,
   type FieldControlProps,
@@ -14,7 +14,7 @@ import Icon from "./Icon.vue";
 
 const props = withDefaults(
   defineProps<
-    FieldControlProps & {
+    Omit<FieldControlProps, "name" | "required"> & {
       label: string;
       icon?: Component;
       accept?: string;
@@ -35,7 +35,8 @@ const emit = defineEmits<{
 }>();
 
 const field = useFieldControl(props);
-const buttonId = useId();
+const fallbackId = useId();
+const buttonId = computed(() => field.id ?? fallbackId);
 const buttonRef = ref<InstanceType<typeof Button> | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
 
@@ -54,16 +55,11 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(button
   <span :class="props.class">
     <input
       ref="inputRef"
-      :id="field.id"
-      :name="props.name"
       type="file"
-      class="sr-only"
-      tabindex="-1"
-      aria-hidden="true"
+      hidden
       :accept="props.accept"
       :multiple="props.multiple"
       :disabled="field.disabled"
-      :required="field.required"
       @change="handleChange"
     >
     <Button

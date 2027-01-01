@@ -54,7 +54,7 @@ const catDialogOpen = ref(false);
 const editingCat = ref<CategorySummary | null>(null);
 const catName = ref("");
 const catSlug = ref("");
-const catParentId = ref("");
+const catParentId = ref<string | null>(null);
 const catDesc = ref("");
 const catError = ref<string | null>(null);
 const deleteCatTarget = ref<{
@@ -160,11 +160,14 @@ const tabOptions = computed(() => [
   },
 ]);
 
-function openCategoryDialog(category: CategorySummary | null, presetParentId = "") {
+function openCategoryDialog(
+  category: CategorySummary | null,
+  presetParentId: string | null = null,
+) {
   editingCat.value = category;
   catName.value = category?.name ?? "";
   catSlug.value = category?.slug ?? "";
-  catParentId.value = category ? (category.parentId ?? "") : presetParentId;
+  catParentId.value = category ? category.parentId : presetParentId;
   catDesc.value = category?.description ?? "";
   catError.value = null;
   catDialogOpen.value = true;
@@ -205,14 +208,14 @@ async function handleSaveCategory() {
       await adminApi.updateCategory(editingCat.value.id, {
         name: cleanName,
         ...(cleanSlug && cleanSlug !== editingCat.value.slug ? { slug: cleanSlug } : {}),
-        parentId: catParentId.value || null,
+        parentId: catParentId.value,
         description: catDesc.value.trim(),
       });
     } else {
       await adminApi.createCategory({
         name: cleanName,
         ...(cleanSlug ? { slug: cleanSlug } : {}),
-        parentId: catParentId.value || null,
+        parentId: catParentId.value,
         description: catDesc.value.trim(),
       });
     }
@@ -573,13 +576,10 @@ async function handleConfirmDeleteTag() {
               :model-value="catParentId"
               :options="parentSelectOptions"
               :empty-label="t(locale, 'adminCategoryTopLevel')"
-              empty-value=""
               :disabled="busy"
               @update:model-value="
-                (val) => {
-                  catParentId = val ?? '';
-                  catError && (catError = null);
-                }
+                catParentId = $event;
+                catError = null;
               "
             />
           </Field>

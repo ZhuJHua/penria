@@ -190,7 +190,6 @@ function chooseItem(item: AdminMediaItem) {
         <div class="flex flex-wrap items-center gap-2">
           <FilePicker
             id="media-picker-file"
-            name="mediaFile"
             variant="primary"
             :accept="acceptAttr"
             :disabled="uploading"
