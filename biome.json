@@ -48,7 +48,18 @@
     "rules": {
       "style": {
         "noNonNullAssertion": "off",
-        "useImportType": "error"
+        "useImportType": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "reka-ui": {
+                "importNames": ["AlertDialogAction"],
+                "message": "AlertDialogAction auto-closes before @confirm; use <Button> instead."
+              }
+            }
+          }
+        }
       },
       "correctness": {
         "noUnusedImports": "error",
