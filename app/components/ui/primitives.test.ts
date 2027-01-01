@@ -2,13 +2,43 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as internationalizedDate from "@internationalized/date";
-import * as rekaUi from "reka-ui";
+import { TooltipProvider } from "reka-ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
+import { parse as parseSfc } from "vue/compiler-sfc";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
+import Button from "./Button.vue";
+import Checkbox from "./Checkbox.vue";
+import DatePicker, {
+  formatLocalDateString,
+  isDateSegmentsIncomplete,
+  parseLocalDateString,
+} from "./DatePicker.vue";
+import DateTimePicker, {
+  formatLocalDateTimeString,
+  parseLocalDateTimeString,
+} from "./DateTimePicker.vue";
+import EditorToolButton from "./EditorToolButton.vue";
+import Field from "./Field.vue";
+import FilePicker from "./FilePicker.vue";
+import FilterTabs from "./FilterTabs.vue";
 import type { ControlHandle } from "./field-utils";
-import { loadSfc, loadSfcModule, mountComponent, renderSsr } from "./test-sfc-harness";
+import IconButton from "./IconButton.vue";
+import Input from "./Input.vue";
+import LocaleToggle from "./LocaleToggle.vue";
+import NumberInput from "./NumberInput.vue";
+import PasswordInput from "./PasswordInput.vue";
+import RadioGroup from "./RadioGroup.vue";
+import SearchInput from "./SearchInput.vue";
+import SegmentedControl from "./SegmentedControl.vue";
+import Select, { SELECT_EMPTY_SENTINEL } from "./Select.vue";
+import Switch from "./Switch.vue";
+import Textarea from "./Textarea.vue";
+import ThemeToggle from "./ThemeToggle.vue";
+import ToastViewport from "./ToastViewport.vue";
+import Tooltip from "./Tooltip.vue";
+import { mountComponent, renderSsr } from "./test-sfc-harness";
 import { cn, tv } from "./tv";
 
 function findComponentByName(
@@ -51,10 +81,10 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("tailwind-variants (tv) foundation & Button Primitive", () => {
+describe("tailwind-variants/lite (tv + createCN) foundation & Button Primitive", () => {
   it("merges Penria custom theme tokens cleanly without clobbering font-size or border colors", () => {
     const sample = tv({
-      base: "font-sans text-control text-ink font-ui-medium rounded-control border border-control-edge",
+      base: "font-sans text-control text-ink font-ui-medium rounded-control border border-control-edge shadow-popover",
       variants: {
         tone: {
           default: "",
@@ -63,21 +93,43 @@ describe("tailwind-variants (tv) foundation & Button Primitive", () => {
       },
     });
 
-    const out = sample({ tone: "error", class: "rounded-none" });
+    const out = sample({ tone: "error", class: "rounded-none shadow-none" });
     expect(out).toContain("text-control");
     expect(out).toContain("text-danger");
     expect(out).not.toContain("text-ink");
     expect(out).toContain("font-ui-medium");
     expect(out).toContain("rounded-none");
     expect(out).not.toContain("rounded-control");
+    expect(out).toContain("shadow-none");
+    expect(out).not.toContain("shadow-popover");
     expect(out).toContain("border-danger-accent");
     expect(out).not.toContain("border-control-edge");
 
     expect(cn("px-2 text-meta", "px-4 text-secondary")).toBe("text-meta px-4 text-secondary");
   });
 
+  it("supports strings, nested arrays, object dictionaries, numbers, falsy values, and custom classGroup conflict merging in cn()", () => {
+    expect(
+      cn("px-2", false, null, undefined, "", 0, ["py-1", ["gap-1", [false, "gap-2"]]], {
+        "bg-paper": true,
+        "bg-inset": false,
+        "px-4": true,
+      }),
+    ).toBe("0 py-1 gap-2 bg-paper px-4");
+
+    // Penria custom classGroups: font-size, rounded, font-weight, shadow
+    expect(cn("text-meta text-ink", "text-control")).toBe("text-ink text-control");
+    expect(cn("text-control", ["text-interface", { "text-secondary": true }])).toBe(
+      "text-interface text-secondary",
+    );
+    expect(cn("rounded-control", { "rounded-panel": true })).toBe("rounded-panel");
+    expect(cn(["rounded-panel", ["rounded-card"]])).toBe("rounded-card");
+    expect(cn("font-ui-regular", ["font-ui-semibold"])).toBe("font-ui-semibold");
+    expect(cn("font-ui-medium", { "font-reading-bold": true })).toBe("font-reading-bold");
+    expect(cn("shadow-popover", "shadow-none")).toBe("shadow-none");
+  });
+
   it("renders Button via Reka Primitive supporting default button, custom tag, asChild, and busy state", async () => {
-    const Button = loadSfc("Button.vue");
     const mounted = mountComponent({
       render: () =>
         h("div", [
@@ -111,16 +163,6 @@ describe("tailwind-variants (tv) foundation & Button Primitive", () => {
 
 describe("Field.vue & Reka FieldRoot automatic context wiring", () => {
   it("automatically wires id, required, aria-invalid, aria-describedby, and data-invalid across all form controls", async () => {
-    const Field = loadSfc("Field.vue");
-    const Input = loadSfc("Input.vue");
-    const Select = loadSfc("Select.vue");
-    const NumberInput = loadSfc("NumberInput.vue");
-    const DatePicker = loadSfc("DatePicker.vue");
-    const DateTimePicker = loadSfc("DateTimePicker.vue");
-    const Checkbox = loadSfc("Checkbox.vue");
-    const Switch = loadSfc("Switch.vue");
-    const RadioGroup = loadSfc("RadioGroup.vue");
-
     const mounted = mountComponent({
       render: () =>
         h("div", [
@@ -275,10 +317,6 @@ describe("Field.vue & Reka FieldRoot automatic context wiring", () => {
   });
 
   it("matches generated FieldLabel for attribute with child control id in SSR when htmlFor is omitted", async () => {
-    const Field = loadSfc("Field.vue");
-    const Input = loadSfc("Input.vue");
-    const Select = loadSfc("Select.vue");
-
     const ssrHtml = await renderSsr(
       defineComponent({
         render: () =>
@@ -314,9 +352,6 @@ describe("Field.vue & Reka FieldRoot automatic context wiring", () => {
 
 describe("FilterTabs.vue & SegmentedControl.vue (Reka ToggleGroup)", () => {
   it("prevents deselecting the active item and supports ToggleGroup roving keyboard navigation", async () => {
-    const FilterTabs = loadSfc("FilterTabs.vue");
-    const SegmentedControl = loadSfc("SegmentedControl.vue");
-
     const activeTab = ref("all");
     const activeSeg = ref("light");
     const tabUpdates: string[] = [];
@@ -411,8 +446,6 @@ describe("Select.vue", () => {
   ] as const;
 
   it("renders selected label and emptyLabel synchronously during SSR with id on trigger", async () => {
-    const Select = loadSfc("Select.vue");
-
     const htmlSelected = await renderSsr(
       defineComponent({
         render: () => h(Select, { id: "edit-visibility", modelValue: "private", options }),
@@ -438,10 +471,7 @@ describe("Select.vue", () => {
   });
 
   it("maps empty sentinel back to null or '' without leaking sentinel and keeps bodyLock disabled", async () => {
-    const mod = loadSfcModule("Select.vue");
-    const Select = mod.default as ReturnType<typeof loadSfc>;
-    const sentinel = mod.SELECT_EMPTY_SENTINEL as string;
-    expect(sentinel).toBeTruthy();
+    expect(SELECT_EMPTY_SENTINEL).toBeTruthy();
 
     const emittedNull: unknown[] = [];
     const emittedEmpty: unknown[] = [];
@@ -464,7 +494,7 @@ describe("Select.vue", () => {
 
     const root1 = m1.app._instance!.subTree.component!.subTree.component!;
     expect(root1.props.modelValue).toBe("public");
-    root1.emit("update:modelValue", sentinel);
+    root1.emit("update:modelValue", SELECT_EMPTY_SENTINEL);
     root1.emit("update:modelValue", "private");
     expect(emittedNull).toEqual([null, "private"]);
 
@@ -485,8 +515,8 @@ describe("Select.vue", () => {
         }),
     });
     const root2 = m2.app._instance!.subTree.component!.subTree.component!;
-    expect(root2.props.modelValue).toBe(sentinel);
-    root2.emit("update:modelValue", sentinel);
+    expect(root2.props.modelValue).toBe(SELECT_EMPTY_SENTINEL);
+    root2.emit("update:modelValue", SELECT_EMPTY_SENTINEL);
     expect(emittedEmpty).toEqual([""]);
     m2.unmount();
   });
@@ -494,7 +524,6 @@ describe("Select.vue", () => {
 
 describe("NumberInput.vue", () => {
   it("clamps bounds, supports negative integers, disables wheel change, and provides localized stepper aria-labels", async () => {
-    const NumberInput = loadSfc("NumberInput.vue");
     const emitted: Array<number | null> = [];
 
     const mounted = mountComponent({
@@ -539,55 +568,34 @@ describe("NumberInput.vue", () => {
 
 describe("Calendar.vue, DatePicker.vue, and DateTimePicker.vue", () => {
   it("parses and formats local YYYY-MM-DD and YYYY-MM-DDTHH:mm values strictly without UTC shift", () => {
-    const dpMod = loadSfcModule("DatePicker.vue");
-    const parseLocal = dpMod.parseLocalDateString as (
-      raw: string | null | undefined,
-    ) => internationalizedDate.CalendarDate | undefined;
-    const formatLocal = dpMod.formatLocalDateString as (
-      date: internationalizedDate.DateValue | null | undefined,
-    ) => string;
-    const isIncomplete = dpMod.isDateSegmentsIncomplete as (
-      segments: readonly { part: string; value: string }[],
-    ) => boolean;
-
-    expect(formatLocal(parseLocal("2026-05-15"))).toBe("2026-05-15");
-    expect(formatLocal(parseLocal("2024-02-29"))).toBe("2024-02-29");
-    expect(parseLocal("2026-02-29")).toBeUndefined();
-    expect(parseLocal("2026-05-15T12:00")).toBeUndefined();
+    expect(formatLocalDateString(parseLocalDateString("2026-05-15"))).toBe("2026-05-15");
+    expect(formatLocalDateString(parseLocalDateString("2024-02-29"))).toBe("2024-02-29");
+    expect(parseLocalDateString("2026-02-29")).toBeUndefined();
+    expect(parseLocalDateString("2026-05-15T12:00")).toBeUndefined();
 
     expect(
-      isIncomplete([
+      isDateSegmentsIncomplete([
         { part: "year", value: "2026" },
         { part: "literal", value: "-" },
         { part: "month", value: "mm" },
       ]),
     ).toBe(true);
     expect(
-      isIncomplete([
+      isDateSegmentsIncomplete([
         { part: "year", value: "2026" },
         { part: "literal", value: "-" },
         { part: "month", value: "05" },
       ]),
     ).toBe(false);
 
-    const dtpMod = loadSfcModule("DateTimePicker.vue");
-    const parseLocalDT = dtpMod.parseLocalDateTimeString as (
-      raw: string | null | undefined,
-    ) => internationalizedDate.CalendarDateTime | undefined;
-    const formatLocalDT = dtpMod.formatLocalDateTimeString as (
-      date: internationalizedDate.DateValue | null | undefined,
-    ) => string;
-
-    const lateNight = parseLocalDT("2026-12-31T23:59");
+    const lateNight = parseLocalDateTimeString("2026-12-31T23:59");
     expect(lateNight).toBeInstanceOf(internationalizedDate.CalendarDateTime);
-    expect(formatLocalDT(lateNight)).toBe("2026-12-31T23:59");
-    expect(parseLocalDT("2026-05-15T24:00")).toBeUndefined();
-    expect(parseLocalDT("2026-05-15")).toBeUndefined();
+    expect(formatLocalDateTimeString(lateNight)).toBe("2026-12-31T23:59");
+    expect(parseLocalDateTimeString("2026-05-15T24:00")).toBeUndefined();
+    expect(parseLocalDateTimeString("2026-05-15")).toBeUndefined();
   });
 
   it("localizes calendar & clear button aria-labels, clears & restores focus, and keeps narrow-width DateTimePicker non-overlapping", async () => {
-    const DatePicker = loadSfc("DatePicker.vue");
-    const DateTimePicker = loadSfc("DateTimePicker.vue");
     const dpValue = ref("2026-05-15");
     const dtpValue = ref("2026-12-31T14:30");
 
@@ -644,19 +652,6 @@ describe("Calendar.vue, DatePicker.vue, and DateTimePicker.vue", () => {
   });
 
   it("commits DateTimePicker popover 24h inputs eagerly on @input, clamps min/max, and resyncs DOM on blur", async () => {
-    const InlinePassThrough = defineComponent({
-      setup(_, { slots }) {
-        return () => h("div", slots.default?.());
-      },
-    });
-    const DateTimePicker = loadSfc("DateTimePicker.vue", {
-      "reka-ui": {
-        ...rekaUi,
-        PopoverPortal: InlinePassThrough,
-        PopoverContent: InlinePassThrough,
-      },
-    });
-
     const model = ref("2026-05-15T18:30");
     const mounted = mountComponent({
       setup() {
@@ -666,6 +661,7 @@ describe("Calendar.vue, DatePicker.vue, and DateTimePicker.vue", () => {
             min: "2026-05-15T01:15",
             max: "2026-05-15T23:45",
             locale: "en-US",
+            openCalendarLabel: "Open calendar",
             "onUpdate:modelValue": (v: string) => {
               model.value = v;
             },
@@ -674,8 +670,16 @@ describe("Calendar.vue, DatePicker.vue, and DateTimePicker.vue", () => {
     });
     await nextTick();
 
-    const hourInput = mounted.container.querySelector<HTMLInputElement>('[aria-label="Hour"]')!;
-    const minuteInput = mounted.container.querySelector<HTMLInputElement>('[aria-label="Minute"]')!;
+    const trigger = mounted.container.querySelector<HTMLButtonElement>(
+      '[aria-label="Open calendar"]',
+    )!;
+    trigger.click();
+    await vi.waitFor(() => {
+      expect(document.body.querySelector("[data-popover-content]")).not.toBeNull();
+    });
+
+    const hourInput = document.body.querySelector<HTMLInputElement>('[aria-label="Hour"]')!;
+    const minuteInput = document.body.querySelector<HTMLInputElement>('[aria-label="Minute"]')!;
     expect(hourInput.value).toBe("18");
     expect(minuteInput.value).toBe("30");
 
@@ -711,14 +715,9 @@ describe("Calendar.vue, DatePicker.vue, and DateTimePicker.vue", () => {
 
 describe("Reka Tooltips, IconButton, EditorToolButton, Toggles, and Controls", () => {
   it("uses canonical Reka Tooltip on IconButton, ThemeToggle, LocaleToggle, and EditorToolButton without CSS tooltips", async () => {
-    const IconButton = loadSfc("IconButton.vue");
-    const ThemeToggle = loadSfc("ThemeToggle.vue");
-    const LocaleToggle = loadSfc("LocaleToggle.vue");
-    const EditorToolButton = loadSfc("EditorToolButton.vue");
-
     const mounted = mountComponent({
       render: () =>
-        h(rekaUi.TooltipProvider, { delayDuration: 0, skipDelayDuration: 300 }, () =>
+        h(TooltipProvider, { delayDuration: 0, skipDelayDuration: 300 }, () =>
           h("div", [
             h(IconButton, { id: "ib-default", label: "Search", shortcut: "⌘K" }, () => "S"),
             h(IconButton, { id: "ib-off", label: "Muted", tooltip: false }, () => "M"),
@@ -746,6 +745,14 @@ describe("Reka Tooltips, IconButton, EditorToolButton, Toggles, and Controls", (
       expect(btn.getAttribute("data-tooltip")).toBeNull();
       expect(btn.className).not.toContain("penria-css-tooltip");
     }
+
+    // With root TooltipProvider present, TooltipProviderBoundary skips mounting nested TooltipProviders.
+    const boundary = findComponentByName(
+      mounted.app._instance!.subTree as never,
+      "PenriaTooltipProviderBoundary",
+    );
+    expect(boundary).not.toBeNull();
+    expect(findComponentByName(boundary as never, "TooltipProvider")).toBeNull();
 
     // Focusing IconButton opens Reka Tooltip in document.body with z-(--z-popover) and shortcut Kbd.
     defaultBtn.dispatchEvent(new FocusEvent("focus"));
@@ -787,15 +794,27 @@ describe("Reka Tooltips, IconButton, EditorToolButton, Toggles, and Controls", (
     mounted.unmount();
   });
 
-  it("exposes ControlHandle on Input, Textarea, PasswordInput, SearchInput, FilePicker, IconButton, EditorToolButton", async () => {
-    const Input = loadSfc("Input.vue");
-    const Textarea = loadSfc("Textarea.vue");
-    const PasswordInput = loadSfc("PasswordInput.vue");
-    const SearchInput = loadSfc("SearchInput.vue");
-    const FilePicker = loadSfc("FilePicker.vue");
-    const IconButton = loadSfc("IconButton.vue");
-    const EditorToolButton = loadSfc("EditorToolButton.vue");
+  it("mounts fallback TooltipProvider cleanly when Tooltip is rendered standalone without app.vue root provider", async () => {
+    const mounted = mountComponent({
+      render: () =>
+        h(Tooltip, { content: "Standalone tip", delay: 0 }, () =>
+          h("button", { id: "standalone-tip-btn", type: "button" }, "Hover me"),
+        ),
+    });
+    await nextTick();
 
+    const btn = mounted.container.querySelector<HTMLButtonElement>("#standalone-tip-btn")!;
+    btn.dispatchEvent(new FocusEvent("focus"));
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain(
+        "Standalone tip",
+      );
+    });
+
+    mounted.unmount();
+  });
+
+  it("exposes ControlHandle on Input, Textarea, PasswordInput, SearchInput, FilePicker, IconButton, EditorToolButton", async () => {
     const inputHandle = ref<ControlHandle<HTMLInputElement> | null>(null);
     const textareaHandle = ref<ControlHandle<HTMLTextAreaElement> | null>(null);
     const passwordHandle = ref<ControlHandle<HTMLInputElement> | null>(null);
@@ -866,7 +885,6 @@ describe("Reka Tooltips, IconButton, EditorToolButton, Toggles, and Controls", (
 
   it("renders Reka ToastViewport reactive to useToastStore with semantic --z-toast elevation", async () => {
     vi.useFakeTimers();
-    const ToastViewport = loadSfc("ToastViewport.vue");
 
     const mounted = mountComponent({ render: () => h(ToastViewport) });
     const store = useToastStore();
@@ -902,14 +920,14 @@ describe("Reka Tooltips, IconButton, EditorToolButton, Toggles, and Controls", (
     mounted.unmount();
   });
 
-  it("enforces canonical Reka UI + tv architecture with zero legacy glue or deleted composables", () => {
+  it("enforces canonical Reka UI + tv architecture with zero legacy glue, unused Popover.vue, or inline defineComponent in setup", () => {
     const uiDir = import.meta.dirname;
     const appDir = resolve(uiDir, "../..");
     const files = readdirSync(uiDir).filter((f) => f.endsWith(".vue") || f.endsWith(".ts"));
 
-    // Canonical files exist; legacy glue files stay deleted.
+    // Canonical files exist; unused Popover.vue and legacy glue files stay deleted.
     expect(existsSync(resolve(uiDir, "tv.ts"))).toBe(true);
-    expect(existsSync(resolve(uiDir, "Popover.vue"))).toBe(true);
+    expect(existsSync(resolve(uiDir, "Popover.vue"))).toBe(false);
     expect(existsSync(resolve(appDir, "assets/css/controls.css"))).toBe(false);
     expect(existsSync(resolve(appDir, "assets/css/overlays.css"))).toBe(false);
     expect(existsSync(resolve(appDir, "composables/useOverlayTarget.ts"))).toBe(false);
@@ -931,6 +949,10 @@ describe("Reka Tooltips, IconButton, EditorToolButton, Toggles, and Controls", (
       expect(
         content.includes("PENRIA_FIELD_KEY"),
         `${file} must not reference PENRIA_FIELD_KEY`,
+      ).toBe(false);
+      expect(
+        content.includes("fieldContext.fieldId.value ="),
+        `${file} must not mutate Reka fieldContext.fieldId`,
       ).toBe(false);
       expect(
         content.includes("useOverlayTarget"),
@@ -957,6 +979,14 @@ describe("Reka Tooltips, IconButton, EditorToolButton, Toggles, and Controls", (
       ).toBe(false);
       expect(content.includes("fakeProps"), `${file} must not contain fakeProps`).toBe(false);
       expect(content.includes("<dialog"), `${file} must not render raw <dialog>`).toBe(false);
+
+      if (file.endsWith(".vue")) {
+        const scriptSetup = parseSfc(content).descriptor.scriptSetup?.content ?? "";
+        expect(
+          /\bdefineComponent\s*\(/.test(scriptSetup),
+          `${file} must not call defineComponent inside <script setup>`,
+        ).toBe(false);
+      }
 
       if (content.includes("@internationalized/date")) {
         expect(

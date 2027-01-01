@@ -9,7 +9,12 @@ const inputAffixStyles = tv({
 <script setup lang="ts">
 import { injectFieldRootContext } from "reka-ui";
 import { computed, ref, type StyleValue, useAttrs, useSlots } from "vue";
-import { type ControlHandle, mergeAriaIds, type UiClassValue } from "./field-utils";
+import {
+  type ControlHandle,
+  type UiClassValue,
+  useFieldControlId,
+  useFieldDescribedBy,
+} from "./field-utils";
 
 defineOptions({ inheritAttrs: false });
 
@@ -41,7 +46,7 @@ const styles = computed(() =>
 const affixClass = inputAffixStyles();
 
 const hasAffix = computed(() => Boolean(slots.prefix || slots.suffix));
-const resolvedId = computed(() => (attrs.id as string | undefined) ?? field?.fieldId.value);
+const resolvedId = useFieldControlId(() => attrs.id as string | undefined);
 const resolvedName = computed(() => (attrs.name as string | undefined) ?? field?.name.value);
 const isDisabled = computed(() => Boolean(props.disabled || field?.disabled.value));
 const isRequired = computed(() =>
@@ -56,8 +61,8 @@ const isInvalid = computed(
     field?.invalid.value ??
     false,
 );
-const resolvedDescribedBy = computed(() =>
-  mergeAriaIds(attrs["aria-describedby"] as string | undefined, field?.describedBy.value),
+const resolvedDescribedBy = useFieldDescribedBy(
+  () => attrs["aria-describedby"] as string | undefined,
 );
 
 const forwardedAttrs = computed(() => {

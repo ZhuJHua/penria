@@ -297,7 +297,7 @@ async function handleRestoreDefault() {
       </div>
 
       <div
-        class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
+        class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-4 content-start"
       >
         <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
           {{ t(locale, "fontsCurrentActive") }} · {{ activeSlotLabel }}

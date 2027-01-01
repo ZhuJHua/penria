@@ -583,7 +583,7 @@ async function handleConfirmDelete() {
                     :alt="selectedDetail.cover.originalName"
                     :width="selectedDetail.cover.width ?? undefined"
                     :height="selectedDetail.cover.height ?? undefined"
-                    class="block w-full h-auto max-h-[min(40dvh,280px)] object-cover rounded-[2px]"
+                    class="block w-full h-auto max-h-[min(40dvh,280px)] object-cover rounded-control"
                   >
                 </figure>
 

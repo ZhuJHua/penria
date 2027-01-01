@@ -201,7 +201,7 @@ async function handleUnlocked() {
       </header>
       <figure v-if="readable.post.cover" class="article-cover m-0 mb-[22px] md:mb-7">
         <img
-          class="block h-auto max-h-[min(44dvh,320px)] w-full rounded-[2px] object-cover md:max-h-[min(62dvh,520px)]"
+          class="block h-auto max-h-[min(44dvh,320px)] w-full rounded-control object-cover md:max-h-[min(62dvh,520px)]"
           :src="readable.post.cover.url"
           :alt="articleTitle"
           :width="readable.post.cover.width ?? undefined"

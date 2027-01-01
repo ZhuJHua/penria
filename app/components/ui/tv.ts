@@ -1,5 +1,5 @@
 import { extendTailwindMerge } from "tailwind-merge";
-import { type ClassValue, clsx, createTV, type VariantProps } from "tailwind-variants";
+import { type ClassValue, createCN, createTV, type VariantProps } from "tailwind-variants/lite";
 import type { UiClassValue } from "./field-utils";
 
 const twMerge = extendTailwindMerge({
@@ -20,9 +20,7 @@ const twMerge = extendTailwindMerge({
 
 export const tv = createTV({ twMerge });
 
-export function cn(...inputs: UiClassValue[]): string {
-  return twMerge(clsx(...(inputs as Parameters<typeof clsx>)));
-}
+export const cn: (...inputs: Array<UiClassValue | ClassValue>) => string = createCN({ twMerge });
 
 export type { ClassValue, VariantProps };
 

@@ -119,7 +119,7 @@ async function confirmDeleteMoment() {
 
       <div
         v-if="conflict"
-        class="mb-4 bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-3 content-start"
+        class="mb-4 bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-3 content-start"
       >
         <FeedbackNote tone="warning">{{ t(locale, "momentConflict") }}</FeedbackNote>
         <div class="flex flex-wrap items-center gap-2 min-w-0">

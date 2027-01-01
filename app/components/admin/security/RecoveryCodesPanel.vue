@@ -23,7 +23,7 @@ const { locale } = storeToRefs(useSiteStore());
   <div class="grid gap-4 content-start">
     <FeedbackNote tone="warning">{{ t(locale, "securityRecoveryDesc") }}</FeedbackNote>
     <div
-      class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start"
+      class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start"
     >
       <code
         v-for="code in props.codes"

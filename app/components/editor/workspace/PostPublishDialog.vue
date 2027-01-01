@@ -77,7 +77,7 @@ defineExpose({ focusScheduleInput });
     @close="!busy && emit('close')"
   >
     <div class="grid gap-4">
-      <div class="min-w-0 grid gap-1.5 px-3.5 py-3 bg-inset border border-hairline rounded-[2px]">
+      <div class="min-w-0 grid gap-1.5 px-3.5 py-3 bg-inset border border-hairline rounded-control">
         <strong class="min-w-0 [overflow-wrap:anywhere]">
           {{ title.trim() || t(locale, "untitled") }}
         </strong>

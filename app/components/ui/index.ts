@@ -23,12 +23,16 @@ export { default as Checkline } from "./Checkline.vue";
 export { default as ConfirmDialog } from "./ConfirmDialog.vue";
 export { default as DatePicker } from "./DatePicker.vue";
 export { default as DateTimePicker } from "./DateTimePicker.vue";
+export { default as Dialog } from "./Dialog.vue";
 export {
   type DialogFeedback,
-  default as Dialog,
   dialogStyles,
   type FocusReturnTarget,
-} from "./Dialog.vue";
+  hasHigherDismissableLayer,
+  type UseNavDrawerOptions,
+  useDialogReturnFocus,
+  useNavDrawer,
+} from "./dialog-shared";
 export { default as EditorToolButton } from "./EditorToolButton.vue";
 export { default as FeedbackNote } from "./FeedbackNote.vue";
 export {
@@ -55,7 +59,6 @@ export { default as LocaleToggle } from "./LocaleToggle.vue";
 export { default as NumberInput } from "./NumberInput.vue";
 export { default as PagerLabel } from "./PagerLabel.vue";
 export { default as PasswordInput } from "./PasswordInput.vue";
-export { default as Popover } from "./Popover.vue";
 export { default as RadioGroup, type RadioOption } from "./RadioGroup.vue";
 export { default as SearchInput } from "./SearchInput.vue";
 export { default as SegmentedControl, type SegmentedOption } from "./SegmentedControl.vue";

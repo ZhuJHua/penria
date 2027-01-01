@@ -348,7 +348,7 @@ async function handleSubmit() {
 
         <div
           v-if="mode === 'auto'"
-          class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-2.5 content-start"
+          class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-2.5 content-start"
         >
           <span class="text-[13px]/[1.65] font-sans font-ui-medium text-secondary">
             {{ t(locale, "settingsMotifScheduleHeading") }}

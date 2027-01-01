@@ -100,7 +100,7 @@ watch(
           :alt="cover.originalName"
           :width="cover.width ?? undefined"
           :height="cover.height ?? undefined"
-          class="block w-full h-auto max-h-[min(44dvh,320px)] md:max-h-[min(62dvh,520px)] object-cover rounded-[2px]"
+          class="block w-full h-auto max-h-[min(44dvh,320px)] md:max-h-[min(62dvh,520px)] object-cover rounded-control"
         >
       </figure>
 

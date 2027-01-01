@@ -29,7 +29,12 @@ const checkboxStyles = tv({
 import { Check, Minus } from "@lucide/vue";
 import { CheckboxIndicator, CheckboxRoot, injectFieldRootContext } from "reka-ui";
 import { type ComponentPublicInstance, computed, ref } from "vue";
-import { type ControlHandle, resolveControlElement, type UiClassValue } from "./field-utils";
+import {
+  type ControlHandle,
+  resolveControlElement,
+  type UiClassValue,
+  useFieldControlId,
+} from "./field-utils";
 import Icon from "./Icon.vue";
 
 const props = withDefaults(
@@ -60,6 +65,7 @@ const emit = defineEmits<{
 const fieldContext = injectFieldRootContext(null);
 const rootRef = ref<ComponentPublicInstance | HTMLElement | null>(null);
 
+const resolvedId = useFieldControlId(() => props.id);
 const isInvalid = computed(() => props.invalid ?? fieldContext?.invalid.value ?? false);
 const styles = computed(() => checkboxStyles({ invalid: isInvalid.value }));
 
@@ -87,7 +93,7 @@ defineExpose<ControlHandle<HTMLButtonElement>>({
 <template>
   <CheckboxRoot
     ref="rootRef"
-    :id="props.id"
+    :id="resolvedId"
     :name="props.name"
     :value="props.value"
     :model-value="checkedState"

@@ -408,7 +408,7 @@ onBeforeUnmount(() => {
 
 const desktopOnlyBtn = `${EDITOR_UI.toolButton} hidden md:inline-flex`;
 const menuItemClass =
-  "justify-start gap-2 w-full min-h-[42px] md:min-h-[36px] px-2.5 py-1.5 border-0 rounded-[2px] bg-transparent text-ink font-sans font-ui-medium text-[14px] leading-[1.45] text-start no-underline hover:not-disabled:no-underline hover:not-disabled:bg-inset focus-visible:bg-inset disabled:text-metadata disabled:opacity-65";
+  "justify-start gap-2 w-full min-h-[42px] md:min-h-[36px] px-2.5 py-1.5 border-0 rounded-control bg-transparent text-ink font-sans font-ui-medium text-[14px] leading-[1.45] text-start no-underline hover:not-disabled:no-underline hover:not-disabled:bg-inset focus-visible:bg-inset disabled:text-metadata disabled:opacity-65";
 </script>
 
 <template>

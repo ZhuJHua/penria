@@ -1,18 +1,26 @@
 // @vitest-environment happy-dom
-import * as rekaUi from "reka-ui";
+import {
+  PopoverContent,
+  PopoverPortal,
+  PopoverRoot,
+  PopoverTrigger,
+  TooltipProvider,
+} from "reka-ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
 import { useToastStore } from "~/stores/toast";
+import ActionMenu from "./ActionMenu.vue";
+import ConfirmDialog from "./ConfirmDialog.vue";
+import Dialog, {
+  hasHigherDismissableLayer as dialogVueHasHigherDismissableLayer,
+  dialogStyles as dialogVueStyles,
+  useDialogReturnFocus as dialogVueUseDialogReturnFocus,
+  useNavDrawer as dialogVueUseNavDrawer,
+} from "./Dialog.vue";
 import * as dialogShared from "./dialog-shared";
-import { loadSfc, loadSfcModule, mountComponent } from "./test-sfc-harness";
-
-const DIALOG_OVERRIDES = {
-  "./dialog-shared": dialogShared,
-};
-
-function loadDialogSfc(filename: "Dialog.vue" | "ConfirmDialog.vue") {
-  return loadSfc(filename, DIALOG_OVERRIDES);
-}
+import * as uiIndex from "./index";
+import ToastViewport from "./ToastViewport.vue";
+import { mountComponent } from "./test-sfc-harness";
 
 function dispatchEscape(target: EventTarget = document) {
   target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -57,8 +65,6 @@ afterEach(() => {
 
 describe("Dialog.vue (Reka Dialog)", () => {
   it("mounts DialogOverlay and DialogContent into body with semantic --z-dialog elevation, focuses body action, and restores focus on close", async () => {
-    const Dialog = loadDialogSfc("Dialog.vue");
-
     const trigger = document.createElement("button");
     trigger.type = "button";
     document.body.appendChild(trigger);
@@ -125,7 +131,6 @@ describe("Dialog.vue (Reka Dialog)", () => {
   });
 
   it("renders drawer variant edge-flush with 88vw mobile max width and drawer animation classes", async () => {
-    const Dialog = loadDialogSfc("Dialog.vue");
     const mounted = mountComponent({
       render: () => h(Dialog, { open: true, title: "Settings drawer", variant: "drawer" }),
     });
@@ -144,10 +149,6 @@ describe("Dialog.vue (Reka Dialog)", () => {
   });
 
   it("keeps Dialog open when clicking a Toast (via Reka DismissableLayerBranch) or dismissing a child Popover, then closes on 2nd Escape", async () => {
-    const Dialog = loadDialogSfc("Dialog.vue");
-    const Popover = loadSfc("Popover.vue");
-    const ToastViewport = loadSfc("ToastViewport.vue");
-
     const dialogOpen = ref(true);
     const popoverOpen = ref(false);
     const onClose = vi.fn(() => {
@@ -164,18 +165,23 @@ describe("Dialog.vue (Reka Dialog)", () => {
               {
                 default: () =>
                   h(
-                    Popover,
+                    PopoverRoot,
                     {
                       open: popoverOpen.value,
                       "onUpdate:open": (v: boolean) => {
                         popoverOpen.value = v;
                       },
                     },
-                    {
-                      trigger: () =>
+                    () => [
+                      h(PopoverTrigger, { asChild: true }, () =>
                         h("button", { type: "button", "data-pop-trigger": "" }, "Open popover"),
-                      default: () => h("div", { "data-pop-body": "" }, "Popover body"),
-                    },
+                      ),
+                      h(PopoverPortal, null, () =>
+                        h(PopoverContent, null, () =>
+                          h("div", { "data-pop-body": "" }, "Popover body"),
+                        ),
+                      ),
+                    ],
                   ),
               },
             ),
@@ -242,7 +248,6 @@ describe("Dialog.vue (Reka Dialog)", () => {
   });
 
   it("blocks close button, Escape, and outside click when dismissible is false", async () => {
-    const Dialog = loadDialogSfc("Dialog.vue");
     const onClose = vi.fn();
 
     const mounted = mountComponent({
@@ -267,8 +272,6 @@ describe("Dialog.vue (Reka Dialog)", () => {
 
 describe("ConfirmDialog.vue (Reka AlertDialog)", () => {
   it("renders alertdialog, focuses cancel button, emits confirm without close, and honors busy/dismissible guards", async () => {
-    const ConfirmDialog = loadDialogSfc("ConfirmDialog.vue");
-
     const busy = ref(false);
     const dismissible = ref<boolean | undefined>(undefined);
     const onClose = vi.fn();
@@ -276,22 +279,18 @@ describe("ConfirmDialog.vue (Reka AlertDialog)", () => {
 
     const mounted = mountComponent({
       setup() {
-        return () => {
-          const props: Record<string, unknown> = {
+        return () =>
+          h(ConfirmDialog, {
             open: true,
             title: "Delete post",
             message: "Are you sure?",
             feedback: { tone: "error", message: "Delete failed" },
             destructive: true,
             busy: busy.value,
+            ...(dismissible.value !== undefined ? { dismissible: dismissible.value } : {}),
             onClose,
             onConfirm,
-          };
-          if (dismissible.value !== undefined) {
-            props.dismissible = dismissible.value;
-          }
-          return h(ConfirmDialog, props);
-        };
+          });
       },
     });
     await nextTick();
@@ -375,7 +374,6 @@ describe("ConfirmDialog.vue (Reka AlertDialog)", () => {
   });
 
   it("never emits close when Confirm is activated across microtask flushes between pointerdown/capture and click/keydown", async () => {
-    const ConfirmDialog = loadDialogSfc("ConfirmDialog.vue");
     const open = ref(true);
     const events: string[] = [];
 
@@ -431,9 +429,6 @@ describe("ConfirmDialog.vue (Reka AlertDialog)", () => {
 
 describe("ToastViewport aria-hidden isolation with modal dialogs", () => {
   it("keeps ToastViewport accessible (zero aria-hidden ancestors) when a modal Dialog opens BEFORE a toast triggers", async () => {
-    const Dialog = loadDialogSfc("Dialog.vue");
-    const ToastViewport = loadSfc("ToastViewport.vue");
-
     const dialogOpen = ref(true);
     const onClose = vi.fn(() => {
       dialogOpen.value = false;
@@ -488,9 +483,6 @@ describe("ToastViewport aria-hidden isolation with modal dialogs", () => {
   });
 
   it("keeps ToastViewport accessible (zero aria-hidden ancestors) when a toast triggers BEFORE ConfirmDialog opens", async () => {
-    const ConfirmDialog = loadDialogSfc("ConfirmDialog.vue");
-    const ToastViewport = loadSfc("ToastViewport.vue");
-
     const open = ref(false);
     const onClose = vi.fn(() => {
       open.value = false;
@@ -550,14 +542,11 @@ describe("ActionMenu -> Dialog / ConfirmDialog focus restoration", () => {
   it.each(["icon", "button"] as const)(
     "restores focus to ActionMenu trigger (%s variant) after opening ConfirmDialog and pressing Escape",
     async (triggerVariant) => {
-      const ActionMenu = loadSfc("ActionMenu.vue");
-      const ConfirmDialog = loadDialogSfc("ConfirmDialog.vue");
-
       const confirmOpen = ref(false);
       const mounted = mountComponent({
         setup() {
           return () =>
-            h(rekaUi.TooltipProvider, { delayDuration: 0 }, () => [
+            h(TooltipProvider, { delayDuration: 0 }, () => [
               h(
                 ActionMenu,
                 {
@@ -574,7 +563,7 @@ describe("ActionMenu -> Dialog / ConfirmDialog focus restoration", () => {
                     },
                   ],
                 },
-                triggerVariant === "button" ? { trigger: () => "Actions" } : undefined,
+                triggerVariant === "button" ? { trigger: () => "Actions" } : {},
               ),
               h(ConfirmDialog, {
                 open: confirmOpen.value,
@@ -625,14 +614,11 @@ describe("ActionMenu -> Dialog / ConfirmDialog focus restoration", () => {
   );
 
   it("restores focus to ActionMenu icon trigger after opening Dialog and pressing Escape", async () => {
-    const ActionMenu = loadSfc("ActionMenu.vue");
-    const Dialog = loadDialogSfc("Dialog.vue");
-
     const dialogOpen = ref(false);
     const mounted = mountComponent({
       setup() {
         return () =>
-          h(rekaUi.TooltipProvider, { delayDuration: 0 }, () => [
+          h(TooltipProvider, { delayDuration: 0 }, () => [
             h(ActionMenu, {
               label: "Post actions",
               triggerVariant: "icon",
@@ -691,12 +677,16 @@ describe("ActionMenu -> Dialog / ConfirmDialog focus restoration", () => {
 });
 
 describe("dialog-shared helpers & re-exports", () => {
-  it("re-exports dialogStyles and helpers from Dialog.vue and covers all dialog variants", () => {
-    const dialogMod = loadSfcModule("Dialog.vue", DIALOG_OVERRIDES);
-    expect(dialogMod.dialogStyles).toBe(dialogShared.dialogStyles);
-    expect(dialogMod.useDialogReturnFocus).toBe(dialogShared.useDialogReturnFocus);
-    expect(dialogMod.useNavDrawer).toBe(dialogShared.useNavDrawer);
-    expect(dialogMod.hasHigherDismissableLayer).toBe(dialogShared.hasHigherDismissableLayer);
+  it("re-exports dialogStyles and helpers from Dialog.vue and ui/index.ts and covers all dialog variants", () => {
+    expect(dialogVueStyles).toBe(dialogShared.dialogStyles);
+    expect(dialogVueUseDialogReturnFocus).toBe(dialogShared.useDialogReturnFocus);
+    expect(dialogVueUseNavDrawer).toBe(dialogShared.useNavDrawer);
+    expect(dialogVueHasHigherDismissableLayer).toBe(dialogShared.hasHigherDismissableLayer);
+
+    expect(uiIndex.dialogStyles).toBe(dialogShared.dialogStyles);
+    expect(uiIndex.useDialogReturnFocus).toBe(dialogShared.useDialogReturnFocus);
+    expect(uiIndex.useNavDrawer).toBe(dialogShared.useNavDrawer);
+    expect(uiIndex.hasHigherDismissableLayer).toBe(dialogShared.hasHigherDismissableLayer);
 
     const search = dialogShared.dialogStyles({ variant: "search" });
     expect(search.overlay()).toContain("z-(--z-dialog)");

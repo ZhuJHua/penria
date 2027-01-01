@@ -22,7 +22,7 @@ const href = computed(() => buildLoginRedirectHref());
 
 <template>
   <div
-    class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
+    class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-4 content-start"
     role="alert"
   >
     <FeedbackNote tone="warning">

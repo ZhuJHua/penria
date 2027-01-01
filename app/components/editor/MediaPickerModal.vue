@@ -182,7 +182,7 @@ function chooseItem(item: AdminMediaItem) {
     <div class="grid gap-4 content-start">
       <section
         :aria-label="t(locale, 'adminMediaUploadLabel')"
-        class="px-3 py-2.5 border border-dashed border-secondary rounded-[2px] data-[over]:bg-inset"
+        class="px-3 py-2.5 border border-dashed border-secondary rounded-control data-[over]:bg-inset"
         :data-over="dragOver ? '' : undefined"
         @dragover.prevent="dragOver = true"
         @dragleave="handleDragLeave"
@@ -249,7 +249,7 @@ function chooseItem(item: AdminMediaItem) {
             :src="item.url"
             :alt="item.originalName"
             loading="lazy"
-            class="block w-full h-[84px] object-cover rounded-[2px]"
+            class="block w-full h-[84px] object-cover rounded-control"
           >
           <span class="text-[12px] text-secondary truncate">{{ item.originalName }}</span>
         </Button>

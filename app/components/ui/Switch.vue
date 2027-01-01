@@ -48,6 +48,8 @@ import {
   mergeAriaIds,
   resolveControlElement,
   type UiClassValue,
+  useFieldControlId,
+  useFieldDescribedBy,
 } from "./field-utils";
 
 const fallbackId = useId();
@@ -84,17 +86,16 @@ const isDisabled = computed(() => Boolean(props.disabled || fieldContext?.disabl
 const isRequired = computed(() => Boolean(props.required || fieldContext?.required.value));
 const isInvalid = computed(() => props.invalid ?? fieldContext?.invalid.value ?? false);
 const resolvedName = computed(() => props.name ?? fieldContext?.name.value);
-const fieldDescribedBy = computed(() => fieldContext?.describedBy.value);
+const fieldDescribedBy = useFieldDescribedBy(() => props.describedBy);
 
-const resolvedId = computed(() => props.id ?? fieldContext?.fieldId.value ?? fallbackId);
-const standaloneId = computed(() => props.id ?? fieldContext?.fieldId.value);
+const fieldControlId = useFieldControlId(() => props.id);
+const standaloneId = fieldControlId;
+const resolvedId = computed(() => fieldControlId.value ?? fallbackId);
 const descriptionId = computed(() => (props.description ? `${resolvedId.value}-desc` : undefined));
 const resolvedDescribedBy = computed(() =>
-  mergeAriaIds(props.describedBy, fieldDescribedBy.value, descriptionId.value),
+  mergeAriaIds(fieldDescribedBy.value, descriptionId.value),
 );
-const standaloneDescribedBy = computed(() =>
-  mergeAriaIds(props.describedBy, fieldDescribedBy.value),
-);
+const standaloneDescribedBy = fieldDescribedBy;
 const hasText = computed(() => Boolean(props.label || props.description || slots.default));
 
 const styles = computed(() =>

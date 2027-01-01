@@ -537,6 +537,8 @@ const FORBIDDEN_PUBLIC_BUNDLE_MARKERS: readonly { name: string; pattern: RegExp 
     pattern:
       /@internationalized\/date|\bCalendarDate\b|Invalid ISO 8601|\bDateFieldRoot\b|\bCalendarRoot\b/,
   },
+  { name: "Reka Select", pattern: /\bSelectViewport\b|\bSelectRoot\b/ },
+  { name: "Reka NumberField", pattern: /\bNumberFieldRoot\b|\bNumberFieldInput\b/ },
 ];
 
 function walkBuiltFiles(dir: string, extensions: ReadonlySet<string>): string[] {

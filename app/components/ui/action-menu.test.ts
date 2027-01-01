@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import * as rekaUi from "reka-ui";
+import { TooltipProvider } from "reka-ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { h, nextTick, ref } from "vue";
-import { loadSfc, mountComponent } from "./test-sfc-harness";
+import { h, nextTick } from "vue";
+import ActionMenu from "./ActionMenu.vue";
+import { mountComponent } from "./test-sfc-harness";
 
 function openDropdownTrigger(trigger: HTMLButtonElement) {
   trigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
@@ -25,13 +26,12 @@ afterEach(() => {
 
 describe("ActionMenu.vue (Reka DropdownMenu)", () => {
   it("teleports to body with non-modal DropdownMenu, Reka Tooltip on icon trigger, coarse touch targets, and item selection", async () => {
-    const ActionMenu = loadSfc("ActionMenu.vue");
     const onDelete = vi.fn();
     const onPin = vi.fn();
 
     const mounted = mountComponent({
       render: () =>
-        h(rekaUi.TooltipProvider, { delayDuration: 0 }, () =>
+        h(TooltipProvider, { delayDuration: 0 }, () =>
           h(ActionMenu, {
             label: "More actions",
             items: [
@@ -94,7 +94,6 @@ describe("ActionMenu.vue (Reka DropdownMenu)", () => {
   });
 
   it("supports button triggerVariant without icon tooltip", async () => {
-    const ActionMenu = loadSfc("ActionMenu.vue");
     const mounted = mountComponent({
       render: () =>
         h(
@@ -118,57 +117,6 @@ describe("ActionMenu.vue (Reka DropdownMenu)", () => {
     expect(menu).not.toBeNull();
     expect(menu!.getAttribute("data-state")).toBe("open");
     expect(menu!.className).toContain("z-(--z-popover)");
-
-    mounted.unmount();
-  });
-});
-
-describe("Popover.vue (Reka Popover)", () => {
-  it("teleports non-modal PopoverContent into body with z-(--z-popover) and closes via slot helper", async () => {
-    const Popover = loadSfc("Popover.vue");
-    const open = ref(false);
-
-    const mounted = mountComponent({
-      setup() {
-        return () =>
-          h(
-            Popover,
-            {
-              open: open.value,
-              "onUpdate:open": (v: boolean) => {
-                open.value = v;
-              },
-            },
-            {
-              trigger: () => h("button", { type: "button", id: "pop-btn" }, "Open"),
-              default: ({ close }: { close: () => void }) =>
-                h("div", [
-                  h("p", "Popover content"),
-                  h("button", { type: "button", id: "pop-close", onClick: close }, "Done"),
-                ]),
-            },
-          );
-      },
-    });
-    await nextTick();
-
-    const trigger = mounted.container.querySelector<HTMLButtonElement>("#pop-btn")!;
-    trigger.click();
-    await vi.waitFor(() => {
-      expect(document.body.querySelector<HTMLElement>("[data-popover-content]")).not.toBeNull();
-    });
-
-    expect(open.value).toBe(true);
-    const content = document.body.querySelector<HTMLElement>("[data-popover-content]")!;
-    expect(content.className).toContain("z-(--z-popover)");
-    expect(content.textContent).toContain("Popover content");
-
-    const closeBtn = content.querySelector<HTMLButtonElement>("#pop-close")!;
-    closeBtn.click();
-    await vi.waitFor(() => {
-      expect(document.body.querySelector("[data-popover-content]")).toBeNull();
-    });
-    expect(open.value).toBe(false);
 
     mounted.unmount();
   });

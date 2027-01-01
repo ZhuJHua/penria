@@ -24,11 +24,9 @@ import {
   Field,
   Icon,
   IconButton,
-  Popover,
   Select,
   type SelectOption,
   Stamp,
-  Switch,
   Tooltip,
 } from "~/components/ui";
 import { useToastStore } from "~/stores/toast";
@@ -39,8 +37,6 @@ const props = defineProps<{
 
 const isZh = computed(() => props.locale === "zh-CN");
 const toastStore = useToastStore();
-
-const popoverBaselineGrid = ref(true);
 
 function triggerToast(kind: "neutral" | "info" | "success" | "warning" | "error") {
   if (kind === "neutral") {
@@ -176,8 +172,8 @@ function openNestedSheet(variant: "dialog" | "drawer") {
       <p class="text-[14px] leading-[1.65] text-secondary">
         {{
           isZh
-            ? "Dialog、ConfirmDialog (AlertDialog)、Popover、ActionMenu (DropdownMenu)、Tooltip 与 ToastViewport 统一构建于 Reka UI Portal 与 tailwind-variants (tv) 之上，通过 --z-dialog (35) < --z-popover (40) < --z-toast (45) 实现零跃迁叠放与逐级 Escape 收起。"
-            : "Dialog, ConfirmDialog (AlertDialog), Popover, ActionMenu (DropdownMenu), Tooltip, and ToastViewport share Reka UI Portals and tailwind-variants (tv), stacking cleanly via --z-dialog (35) < --z-popover (40) < --z-toast (45) with layered Escape dismissal."
+            ? "Dialog、ConfirmDialog (AlertDialog)、ActionMenu (DropdownMenu)、DatePicker (Popover)、Tooltip 与 ToastViewport 统一构建于 Reka UI Portal 与 tailwind-variants (tv) 之上，通过 --z-dialog (35) < --z-popover (40) < --z-toast (45) 实现零跃迁叠放与逐级 Escape 收起。"
+            : "Dialog, ConfirmDialog (AlertDialog), ActionMenu (DropdownMenu), DatePicker (Popover), Tooltip, and ToastViewport share Reka UI Portals and tailwind-variants (tv), stacking cleanly via --z-dialog (35) < --z-popover (40) < --z-toast (45) with layered Escape dismissal."
         }}
       </p>
     </header>
@@ -247,11 +243,11 @@ function openNestedSheet(variant: "dialog" | "drawer") {
       </div>
     </div>
 
-    <!-- Tooltip, Popover, ActionMenu, ConfirmDialog & ToastViewport -->
+    <!-- Tooltip, ActionMenu, ConfirmDialog & ToastViewport -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="grid gap-4 content-start p-4 border border-hairline rounded-card">
         <h3 class="font-serif text-[18px] font-reading-semibold text-ink">
-          Tooltip · Popover · ActionMenu (DropdownMenu)
+          Tooltip · ActionMenu (DropdownMenu)
         </h3>
 
         <div class="flex flex-wrap items-center gap-2.5">
@@ -283,43 +279,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           >
             <Icon :icon="SlidersHorizontal" :size="15" />
           </IconButton>
-
-          <Popover align="start">
-            <template #trigger>
-              <Button variant="default" data-testid="gallery-popover-trigger">
-                <Icon :icon="SlidersHorizontal" :size="14" />
-                <span>{{ isZh ? "版面批注浮层 (Popover)" : "Inspector Popover" }}</span>
-              </Button>
-            </template>
-            <template #default="{ close }">
-              <div class="grid w-[min(280px,calc(100vw-32px))] gap-3 p-3">
-                <div class="grid gap-1">
-                  <span class="font-serif text-[15px] font-reading-semibold text-ink">
-                    {{ isZh ? "阅读排印检查器" : "Reading Grid Inspector" }}
-                  </span>
-                  <p class="text-[12.5px] leading-[1.55] text-secondary">
-                    {{
-                      isZh
-                        ? "非模态 Reka Popover (--z-popover: 40)，支持碰撞避让、键盘环游与 Escape 收起。"
-                        : "Non-modal Reka Popover (--z-popover: 40) with collision avoidance and Escape dismissal."
-                    }}
-                  </p>
-                </div>
-                <Switch
-                  v-model="popoverBaselineGrid"
-                  :label="isZh ? '显示基线标尺' : 'Show Baseline Grid'"
-                />
-                <div class="flex items-center justify-between gap-2 border-t border-hairline pt-2">
-                  <span class="font-mono text-[11px] text-metadata tabular-nums">
-                    grid={{ popoverBaselineGrid ? "on" : "off" }}
-                  </span>
-                  <Button variant="quiet" @click="close">
-                    <span>{{ isZh ? "收起" : "Close" }}</span>
-                  </Button>
-                </div>
-              </div>
-            </template>
-          </Popover>
 
           <ActionMenu
             :label="isZh ? '稿件更多操作' : 'Manuscript Actions'"

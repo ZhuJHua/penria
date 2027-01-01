@@ -5,7 +5,12 @@ import { injectFieldRootContext } from "reka-ui";
 import { computed, ref, type StyleValue, useAttrs } from "vue";
 import { t } from "#shared/i18n";
 import { useSiteStore } from "~/stores/site";
-import { type ControlHandle, mergeAriaIds, type UiClassValue } from "./field-utils";
+import {
+  type ControlHandle,
+  type UiClassValue,
+  useFieldControlId,
+  useFieldDescribedBy,
+} from "./field-utils";
 import Icon from "./Icon.vue";
 import { cn, controlStyles } from "./tv";
 
@@ -37,7 +42,7 @@ const inputRef = ref<HTMLInputElement | null>(null);
 
 const styles = computed(() => controlStyles({ size: props.size }));
 
-const resolvedId = computed(() => (attrs.id as string | undefined) ?? field?.fieldId.value);
+const resolvedId = useFieldControlId(() => attrs.id as string | undefined);
 const resolvedName = computed(() => (attrs.name as string | undefined) ?? field?.name.value);
 const isDisabled = computed(() => Boolean(props.disabled || field?.disabled.value));
 const isRequired = computed(() =>
@@ -52,8 +57,8 @@ const isInvalid = computed(
     field?.invalid.value ??
     false,
 );
-const resolvedDescribedBy = computed(() =>
-  mergeAriaIds(attrs["aria-describedby"] as string | undefined, field?.describedBy.value),
+const resolvedDescribedBy = useFieldDescribedBy(
+  () => attrs["aria-describedby"] as string | undefined,
 );
 
 const forwardedAttrs = computed(() => {

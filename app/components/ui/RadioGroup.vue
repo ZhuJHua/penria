@@ -90,7 +90,7 @@ import {
   RadioGroupRoot,
 } from "reka-ui";
 import { computed, useId } from "vue";
-import { mergeAriaIds, type UiClassValue } from "./field-utils";
+import { mergeAriaIds, type UiClassValue, useFieldDescribedBy } from "./field-utils";
 
 const baseId = useId();
 
@@ -131,9 +131,7 @@ const isDisabled = computed(() => Boolean(props.disabled || fieldContext?.disabl
 const isRequired = computed(() => Boolean(props.required || fieldContext?.required.value));
 const isInvalid = computed(() => props.invalid ?? fieldContext?.invalid.value ?? false);
 const resolvedName = computed(() => props.name ?? fieldContext?.name.value);
-const resolvedDescribedBy = computed(() =>
-  mergeAriaIds(props.describedBy, fieldContext?.describedBy.value),
-);
+const resolvedDescribedBy = useFieldDescribedBy(() => props.describedBy);
 const resolvedLabelledBy = computed(() =>
   mergeAriaIds(props.ariaLabelledby, fieldContext?.labelId.value),
 );

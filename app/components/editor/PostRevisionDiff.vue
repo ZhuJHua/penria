@@ -238,11 +238,13 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
         class="inline-flex items-center gap-1.5 font-mono text-[12px] font-ui-semibold tabular-nums shrink-0"
       >
         <span
-          class="px-1.5 py-0.5 rounded-[2px] border border-(--jade6) bg-(--jade3) text-(--jade11)"
+          class="px-1.5 py-0.5 rounded-control border border-(--jade6) bg-(--jade3) text-(--jade11)"
         >
           +{{ bodyDiff.added }}
         </span>
-        <span class="px-1.5 py-0.5 rounded-[2px] border border-(--red6) bg-(--red3) text-(--red11)">
+        <span
+          class="px-1.5 py-0.5 rounded-control border border-(--red6) bg-(--red3) text-(--red11)"
+        >
           -{{ bodyDiff.removed }}
         </span>
       </div>
@@ -255,7 +257,7 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
     <template v-else>
       <section
         v-if="metaDiffs.length > 0"
-        class="grid gap-2.5 bg-inset border border-hairline rounded-[2px] p-3.5 min-w-0"
+        class="grid gap-2.5 bg-inset border border-hairline rounded-control p-3.5 min-w-0"
       >
         <h3 class="font-sans font-ui-semibold text-[13px] text-secondary tracking-[0.02em]">
           {{ t(locale, "editorHistoryDiffMetaHeading") }}
@@ -269,12 +271,12 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
             <dt class="text-metadata font-ui-medium">{{ row.label }}</dt>
             <dd class="m-0 grid gap-1 min-w-0 [overflow-wrap:anywhere]">
               <span
-                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-[2px] border border-(--red6) bg-(--red3) text-(--red11) line-through decoration-(--red11)/60"
+                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-control border border-(--red6) bg-(--red3) text-(--red11) line-through decoration-(--red11)/60"
               >
                 {{ row.before }}
               </span>
               <span
-                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-[2px] border border-(--jade6) bg-(--jade3) text-(--jade11)"
+                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-control border border-(--jade6) bg-(--jade3) text-(--jade11)"
               >
                 {{ row.after }}
               </span>
@@ -298,7 +300,7 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
 
       <section
         v-else
-        class="border border-hairline rounded-[2px] overflow-hidden bg-paper font-mono text-[12.5px] leading-[1.65] min-w-0"
+        class="border border-hairline rounded-control overflow-hidden bg-paper font-mono text-[12.5px] leading-[1.65] min-w-0"
         :aria-label="t(locale, 'editorHistoryModeDiff')"
       >
         <template

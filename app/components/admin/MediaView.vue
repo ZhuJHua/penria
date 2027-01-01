@@ -220,7 +220,7 @@ function mediaDetail(item: AdminMediaItem) {
   <section
     aria-labelledby="admin-media-heading"
     :data-dragging="dragging ? '' : undefined"
-    class="rounded-[2px] transition-colors duration-180 ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
+    class="rounded-control transition-colors duration-180 ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
@@ -269,7 +269,7 @@ function mediaDetail(item: AdminMediaItem) {
 
       <div
         v-if="outsideFilterUpload"
-        class="mt-3 bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
+        class="mt-3 bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-4 content-start"
       >
         <FeedbackNote tone="info">
           {{
@@ -313,7 +313,7 @@ function mediaDetail(item: AdminMediaItem) {
         <li
           v-for="(item, idx) in filtered"
           :key="item.id"
-          class="flex flex-col border border-hairline rounded-[2px] bg-paper transition-colors duration-180 ease-out min-w-0"
+          class="flex flex-col border border-hairline rounded-control bg-paper transition-colors duration-180 ease-out min-w-0"
           :data-media-row="item.id"
         >
           <Button
@@ -391,7 +391,7 @@ function mediaDetail(item: AdminMediaItem) {
           v-if="previewItem.mimeType.startsWith('image/')"
           :src="previewItem.url"
           :alt="previewItem.originalName"
-          class="max-w-full max-h-[65dvh] w-auto h-auto mx-auto object-contain rounded-[2px]"
+          class="max-w-full max-h-[65dvh] w-auto h-auto mx-auto object-contain rounded-control"
         >
         <p v-else class="text-[13px]/[1.65] font-sans text-metadata">
           {{ t(locale, "adminMediaNoPreview") }}

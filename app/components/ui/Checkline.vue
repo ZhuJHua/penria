@@ -18,9 +18,10 @@ const checklineStyles = tv({
 </script>
 
 <script setup lang="ts">
+import { injectFieldRootContext } from "reka-ui";
 import { computed, useId } from "vue";
 import Checkbox from "./Checkbox.vue";
-import type { UiClassValue } from "./field-utils";
+import { type UiClassValue, useFieldControlId } from "./field-utils";
 
 const fallbackId = useId();
 
@@ -37,8 +38,11 @@ const emit = defineEmits<{
   "update:modelValue": [value: boolean];
 }>();
 
-const resolvedId = computed(() => props.id ?? fallbackId);
-const styles = computed(() => checklineStyles({ disabled: Boolean(props.disabled) }));
+const field = injectFieldRootContext(null);
+const fieldControlId = useFieldControlId(() => props.id);
+const resolvedId = computed(() => fieldControlId.value ?? fallbackId);
+const isDisabled = computed(() => Boolean(props.disabled || field?.disabled.value));
+const styles = computed(() => checklineStyles({ disabled: isDisabled.value }));
 </script>
 
 <template>
@@ -47,7 +51,7 @@ const styles = computed(() => checklineStyles({ disabled: Boolean(props.disabled
       :id="resolvedId"
       :name="props.name"
       :model-value="props.modelValue"
-      :disabled="props.disabled"
+      :disabled="isDisabled"
       :class="styles.checkbox()"
       @update:model-value="emit('update:modelValue', $event)"
     />

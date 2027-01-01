@@ -26,7 +26,9 @@ const props = defineProps<{
         {{ t(props.locale, "setupReadyHeading") }}
       </h1>
     </div>
-    <div class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start">
+    <div
+      class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-4 content-start"
+    >
       <FeedbackNote tone="info">{{ t(props.locale, "setupClosedError") }}</FeedbackNote>
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <LinkButton href="/admin/login" variant="primary" :external="true">
@@ -70,7 +72,7 @@ const props = defineProps<{
       {{ t(props.locale, props.reuse ? "setupStepReconnect" : "setupStepLaunch") }}
     </h1>
     <div
-      class="grid gap-2.5 p-5 bg-inset border border-hairline rounded-[2px]"
+      class="grid gap-2.5 p-5 bg-inset border border-hairline rounded-control"
       role="status"
       aria-live="polite"
     >

@@ -98,7 +98,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
       <div
         v-for="key in SERVICE_KEYS"
         :key="key"
-        class="border border-hairline rounded-[2px] px-3 py-3.5 md:px-4 min-w-0 grid gap-3 transition-colors duration-180 ease-out"
+        class="border border-hairline rounded-control px-3 py-3.5 md:px-4 min-w-0 grid gap-3 transition-colors duration-180 ease-out"
       >
         <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div class="flex-1 min-w-0 grid gap-0.5 content-start [&>*]:wrap-anywhere">

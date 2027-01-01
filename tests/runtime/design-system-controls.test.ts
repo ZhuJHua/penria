@@ -543,6 +543,12 @@ if (window.confirm("Leave without saving?")) {
     const violations = designFiles.flatMap((file) => scanFileForControlLeaks(file));
     expect(formatViolations(violations)).toEqual([]);
   });
+
+  it("keeps unused Popover.vue removed while DateFieldShell uses Reka Popover primitives directly", () => {
+    expect(existsSync(join(ROOT, "app/components/ui/Popover.vue"))).toBe(false);
+    const uiIndex = readFileSync(join(ROOT, "app/components/ui/index.ts"), "utf8");
+    expect(uiIndex).not.toContain("Popover.vue");
+  });
 });
 
 describe("product zero-system-control-leak enforcement", () => {

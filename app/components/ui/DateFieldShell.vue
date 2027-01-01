@@ -36,7 +36,7 @@ import { computed, nextTick, ref } from "vue";
 import { t } from "#shared/i18n";
 import { useSiteStore } from "~/stores/site";
 import { SegmentWatcher } from "./date-field-shared";
-import type { UiClassValue } from "./field-utils";
+import { type UiClassValue, useFieldControlId } from "./field-utils";
 import Icon from "./Icon.vue";
 import { controlStyles } from "./tv";
 
@@ -79,6 +79,7 @@ const emit = defineEmits<{
 
 const { locale: siteLocale } = storeToRefs(useSiteStore());
 const fieldContext = injectFieldRootContext(null);
+const resolvedId = useFieldControlId(() => props.id);
 
 const resetKey = ref(0);
 const incomplete = ref(false);
@@ -131,7 +132,7 @@ defineExpose({ setIncomplete });
       <DateFieldRoot
         :key="resetKey"
         v-slot="{ segments }"
-        :id="props.id"
+        :id="resolvedId"
         :name="props.name"
         :model-value="props.modelValue"
         :min-value="props.minValue"

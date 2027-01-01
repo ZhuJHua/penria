@@ -113,7 +113,7 @@ defineExpose({
 
         <div
           v-else-if="props.requiresManualSecret"
-          class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
+          class="bg-inset border border-hairline rounded-control px-4 py-3.5 grid gap-4 content-start"
         >
           <FeedbackNote tone="warning">
             {{ t(props.locale, "setupReviewTwoFactorNotice") }}
@@ -181,7 +181,7 @@ defineExpose({
         </template>
       </div>
 
-      <div class="grid gap-3 p-3.5 sm:px-5 sm:py-4 bg-inset border border-hairline rounded-[2px]">
+      <div class="grid gap-3 p-3.5 sm:px-5 sm:py-4 bg-inset border border-hairline rounded-control">
         <dl class="m-0 p-0 divide-y divide-hairline">
           <div
             class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"

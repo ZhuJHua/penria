@@ -96,7 +96,7 @@ defineExpose({
       <FormGroup :legend="t(props.locale, 'setupTokenField')">
         <FieldLine>
           <pre
-            class="flex-[1_1_220px] min-w-0 max-w-full min-h-[42px] px-2.5 py-[9px] m-0 border border-hairline rounded-[2px] bg-inset text-ink whitespace-pre-wrap wrap-anywhere"
+            class="flex-[1_1_220px] min-w-0 max-w-full min-h-[42px] px-2.5 py-[9px] m-0 border border-hairline rounded-control bg-inset text-ink whitespace-pre-wrap wrap-anywhere"
           ><code class="text-[13px]">{{ tokenCommand }}</code></pre>
           <Button @click="copyTokenCommand">
             <Icon :icon="Copy" :size="14" />

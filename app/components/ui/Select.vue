@@ -56,7 +56,12 @@ import {
   SelectViewport,
 } from "reka-ui";
 import { type ComponentPublicInstance, computed, ref } from "vue";
-import { type ControlHandle, resolveControlElement, type UiClassValue } from "./field-utils";
+import {
+  type ControlHandle,
+  resolveControlElement,
+  type UiClassValue,
+  useFieldControlId,
+} from "./field-utils";
 import Icon from "./Icon.vue";
 
 const props = withDefaults(
@@ -90,6 +95,7 @@ const emit = defineEmits<{
 const fieldContext = injectFieldRootContext(null);
 const triggerRef = ref<ComponentPublicInstance | HTMLElement | null>(null);
 
+const resolvedId = useFieldControlId(() => props.id);
 const isDisabled = computed(() => Boolean(props.disabled || fieldContext?.disabled.value));
 const isRequired = computed(() => Boolean(props.required || fieldContext?.required.value));
 const isInvalid = computed(() => props.invalid ?? fieldContext?.invalid.value ?? false);
@@ -144,7 +150,7 @@ defineExpose<ControlHandle<HTMLButtonElement>>({
   >
     <SelectTrigger
       ref="triggerRef"
-      :id="props.id"
+      :id="resolvedId"
       data-control=""
       :aria-label="props.ariaLabel"
       :aria-invalid="isInvalid ? 'true' : undefined"

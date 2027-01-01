@@ -576,7 +576,7 @@ defineExpose<EditorMenusHandle>({
           :key="item.id"
           variant="quiet"
           role="option"
-          class="justify-start gap-2 w-full min-h-0 px-2.5 py-1.5 border-0 rounded-[2px] text-start text-ink font-sans font-ui-regular tracking-normal text-[14px] leading-[1.45] hover:not-disabled:no-underline hover:not-disabled:bg-inset aria-selected:bg-inset"
+          class="justify-start gap-2 w-full min-h-0 px-2.5 py-1.5 border-0 rounded-control text-start text-ink font-sans font-ui-regular tracking-normal text-[14px] leading-[1.45] hover:not-disabled:no-underline hover:not-disabled:bg-inset aria-selected:bg-inset"
           :aria-selected="idx === slashIndex % filteredSlashItems.length"
           @mousedown.prevent
           @mouseenter="slashIndex = idx"

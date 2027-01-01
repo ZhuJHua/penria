@@ -24,7 +24,12 @@ import {
 import { type ComponentPublicInstance, computed, ref } from "vue";
 import { t } from "#shared/i18n";
 import { useSiteStore } from "~/stores/site";
-import { type ControlHandle, resolveControlElement, type UiClassValue } from "./field-utils";
+import {
+  type ControlHandle,
+  resolveControlElement,
+  type UiClassValue,
+  useFieldControlId,
+} from "./field-utils";
 import Icon from "./Icon.vue";
 import { controlStyles } from "./tv";
 
@@ -66,6 +71,7 @@ const { locale: siteLocale } = storeToRefs(useSiteStore());
 const fieldContext = injectFieldRootContext(null);
 const inputRef = ref<ComponentPublicInstance | HTMLElement | null>(null);
 
+const resolvedId = useFieldControlId(() => props.id);
 const baseControl = computed(() => controlStyles({ size: props.size }));
 const styles = numberInputStyles();
 const isInvalid = computed(() => props.invalid ?? fieldContext?.invalid.value ?? false);
@@ -99,7 +105,7 @@ defineExpose<ControlHandle<HTMLInputElement>>({
 
 <template>
   <NumberFieldRoot
-    :id="props.id"
+    :id="resolvedId"
     :name="props.name"
     :model-value="props.modelValue"
     :min="props.min"

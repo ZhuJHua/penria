@@ -14,7 +14,12 @@ import { Upload } from "@lucide/vue";
 import { injectFieldRootContext } from "reka-ui";
 import { computed, ref } from "vue";
 import Button, { type ButtonVariant } from "./Button.vue";
-import { type ControlHandle, mergeAriaIds, type UiClassValue } from "./field-utils";
+import {
+  type ControlHandle,
+  type UiClassValue,
+  useFieldControlId,
+  useFieldDescribedBy,
+} from "./field-utils";
 import Icon from "./Icon.vue";
 
 const props = withDefaults(
@@ -48,14 +53,12 @@ const field = injectFieldRootContext(null);
 const wrapperRef = ref<HTMLElement | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
 
-const resolvedId = computed(() => props.id ?? field?.fieldId.value);
+const resolvedId = useFieldControlId(() => props.id);
 const resolvedName = computed(() => props.name ?? field?.name.value);
 const isDisabled = computed(() => Boolean(props.disabled || field?.disabled.value));
 const isRequired = computed(() => Boolean(props.required || field?.required.value));
 const isInvalid = computed(() => props.invalid ?? field?.invalid.value ?? false);
-const resolvedDescribedBy = computed(() =>
-  mergeAriaIds(props.describedBy, field?.describedBy.value),
-);
+const resolvedDescribedBy = useFieldDescribedBy(() => props.describedBy);
 
 function getFocusTarget(): HTMLElement | null {
   return (
