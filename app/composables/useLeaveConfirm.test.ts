@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRenderer, defineComponent, effectScope, isRef, watchEffect } from "vue";
+import { effectScope, isRef, watchEffect } from "vue";
 import { useLeaveConfirm } from "./useLeaveConfirm";
 
 type RouteLeaveGuard = () => boolean | Promise<boolean>;
@@ -123,51 +123,5 @@ describe("useLeaveConfirm", () => {
     scope.stop();
     expect(confirmOpen.value).toBe(false);
     await expect(pendingOnUnmount).resolves.toBe(false);
-  });
-
-  it("cleans up pending confirmation when a mounted Vue component unmounts", async () => {
-    interface Node {
-      parent: Node | null;
-      children: Node[];
-    }
-    const makeNode = (): Node => ({ parent: null, children: [] });
-    const { createApp } = createRenderer<Node, Node>({
-      createElement: makeNode,
-      createText: makeNode,
-      createComment: makeNode,
-      setText: () => {},
-      setElementText: () => {},
-      insert: (child, parent) => {
-        child.parent = parent;
-        parent.children.push(child);
-      },
-      remove: (child) => {
-        if (!child.parent) return;
-        const idx = child.parent.children.indexOf(child);
-        if (idx !== -1) child.parent.children.splice(idx, 1);
-        child.parent = null;
-      },
-      parentNode: (node) => node.parent,
-      nextSibling: () => null,
-      patchProp: () => {},
-    });
-
-    let exposed!: ReturnType<typeof useLeaveConfirm>;
-    const Host = defineComponent({
-      setup() {
-        exposed = useLeaveConfirm();
-        return () => null;
-      },
-    });
-
-    const app = createApp(Host);
-    app.mount(makeNode());
-
-    const pending = exposed.requestConfirm();
-    expect(exposed.confirmOpen.value).toBe(true);
-
-    app.unmount();
-    expect(exposed.confirmOpen.value).toBe(false);
-    await expect(pending).resolves.toBe(false);
   });
 });

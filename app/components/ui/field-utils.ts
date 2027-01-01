@@ -23,6 +23,7 @@ export interface ControlHandle<T extends HTMLElement = HTMLElement> {
 
 export interface FieldBridgeContext {
   readonly id: Readonly<Ref<string>>;
+  readonly labelId: Readonly<Ref<string | undefined>>;
   readonly describedBy: Readonly<Ref<string | undefined>>;
 }
 
@@ -49,6 +50,16 @@ export function useFieldControlId(
   const bridge = inject(FIELD_BRIDGE_KEY, null);
   const rekaField = injectFieldRootContext(null);
   return computed(() => toValue(explicitId) || bridge?.id.value || rekaField?.fieldId.value);
+}
+
+export function useFieldLabelledBy(
+  explicitLabelledBy?: MaybeRefOrGetter<string | undefined>,
+): ComputedRef<string | undefined> {
+  const bridge = inject(FIELD_BRIDGE_KEY, null);
+  const rekaField = injectFieldRootContext(null);
+  return computed(() =>
+    mergeAriaIds(toValue(explicitLabelledBy), bridge?.labelId.value, rekaField?.labelId.value),
+  );
 }
 
 export function useFieldDescribedBy(

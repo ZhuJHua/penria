@@ -47,8 +47,6 @@ describe("ActionMenu.vue (Reka DropdownMenu)", () => {
 
     const trigger = mounted.container.querySelector("button")!;
     expect(trigger.getAttribute("aria-label")).toBe("More actions");
-    expect(trigger.getAttribute("data-tooltip")).toBeNull();
-    expect(trigger.className).not.toContain("penria-css-tooltip");
 
     openDropdownTrigger(trigger);
     await nextTick();

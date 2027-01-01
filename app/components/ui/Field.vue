@@ -26,15 +26,22 @@ const FieldContextBridge = defineComponent({
     htmlFor: String,
     hintId: String,
     errorId: String,
+    hasLabel: Boolean,
     hasHint: Boolean,
     isInvalid: Boolean,
   },
   slots: Object as SlotsType<{
-    default?: (props: { id: string; hintId: string; errorId: string }) => unknown;
+    default?: (props: {
+      id: string;
+      labelId: string | undefined;
+      hintId: string;
+      errorId: string;
+    }) => unknown;
   }>,
   setup(bridgeProps, { slots: bridgeSlots }) {
     const fieldContext = injectFieldRootContext();
     const id = computed(() => bridgeProps.htmlFor || fieldContext.fieldId.value);
+    const labelId = computed(() => (bridgeProps.hasLabel ? `${id.value}-label` : undefined));
     const hintId = computed(() => bridgeProps.hintId ?? `${id.value}-hint`);
     const errorId = computed(() => bridgeProps.errorId ?? `${id.value}-error`);
     const describedBy = computed(() =>
@@ -45,10 +52,15 @@ const FieldContextBridge = defineComponent({
       ),
     );
 
-    provideFieldBridgeContext({ id, describedBy });
+    provideFieldBridgeContext({ id, labelId, describedBy });
 
     return () =>
-      bridgeSlots.default?.({ id: id.value, hintId: hintId.value, errorId: errorId.value });
+      bridgeSlots.default?.({
+        id: id.value,
+        labelId: labelId.value,
+        hintId: hintId.value,
+        errorId: errorId.value,
+      });
   },
 });
 </script>
@@ -86,6 +98,14 @@ const isInvalid = computed(() => normalizedError.value.length > 0);
 const hasLabel = computed(() => Boolean(props.label || slots.label));
 const hasControl = computed(() => Boolean(props.htmlFor || slots.default));
 const hasHint = computed(() => Boolean(props.hint || slots.hint));
+
+function isFieldGroupSlot(): boolean {
+  return (
+    slots
+      .default?.()
+      .some((v) => typeof v.type === "object" && v.type !== null && "fieldGroup" in v.type) ?? false
+  );
+}
 </script>
 
 <template>
@@ -97,18 +117,34 @@ const hasHint = computed(() => Boolean(props.hint || slots.hint));
     :class="cn(styles.root(), props.class)"
   >
     <FieldContextBridge
-      v-slot="{ id, hintId, errorId }"
+      v-slot="{ id, labelId, hintId, errorId }"
       :html-for="props.htmlFor"
       :hint-id="props.hintId"
       :error-id="props.errorId"
+      :has-label="hasLabel"
       :has-hint="hasHint"
       :is-invalid="isInvalid"
     >
-      <FieldLabel v-if="hasLabel && hasControl" :for="id" :class="styles.label()">
+      <FieldLabel
+        v-if="hasLabel && isFieldGroupSlot()"
+        :id="labelId"
+        as="span"
+        :native-label="false"
+        :class="styles.label()"
+      >
         <slot name="label">{{ props.label }}</slot>
         <span v-if="props.required" aria-hidden="true" :class="styles.requiredMark()">*</span>
       </FieldLabel>
-      <span v-else-if="hasLabel" :class="styles.label()">
+      <FieldLabel
+        v-else-if="hasLabel && hasControl"
+        :id="labelId"
+        :for="id"
+        :class="styles.label()"
+      >
+        <slot name="label">{{ props.label }}</slot>
+        <span v-if="props.required" aria-hidden="true" :class="styles.requiredMark()">*</span>
+      </FieldLabel>
+      <span v-else-if="hasLabel" :id="labelId" :class="styles.label()">
         <slot name="label">{{ props.label }}</slot>
         <span v-if="props.required" aria-hidden="true" :class="styles.requiredMark()">*</span>
       </span>

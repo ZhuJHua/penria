@@ -1,15 +1,3 @@
-<script lang="ts">
-export {
-  type DialogFeedback,
-  dialogStyles,
-  type FocusReturnTarget,
-  hasHigherDismissableLayer,
-  type UseNavDrawerOptions,
-  useDialogReturnFocus,
-  useNavDrawer,
-} from "./dialog-shared";
-</script>
-
 <script setup lang="ts">
 import { X } from "@lucide/vue";
 import { storeToRefs } from "pinia";

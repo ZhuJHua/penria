@@ -256,28 +256,28 @@ async function handleSubmit() {
       </FeedbackNote>
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="saving">
-        <Field :label="t(locale, 'settingsMotifMode')">
+        <Field :label="t(locale, 'settingsMotifMode')" :disabled="saving">
           <RadioGroup
             v-model="mode"
             name="motif-mode"
             variant="card"
             orientation="horizontal"
             class="sm:grid-cols-3"
-            :aria-label="t(locale, 'settingsMotifMode')"
             :options="modeOptions"
-            :disabled="saving"
           />
         </Field>
 
-        <Field v-if="mode === 'manual'" :label="t(locale, 'settingsMotifSelect')">
+        <Field
+          v-if="mode === 'manual'"
+          :label="t(locale, 'settingsMotifSelect')"
+          :disabled="saving"
+        >
           <RadioGroup
             v-model="selectedMotif"
             name="motif-select"
             variant="card"
             orientation="horizontal"
-            :aria-label="t(locale, 'settingsMotifSelect')"
             :options="motifOptions"
-            :disabled="saving"
           >
             <template #option="{ option }">
               <span
@@ -300,14 +300,8 @@ async function handleSubmit() {
           </RadioGroup>
         </Field>
 
-        <Field v-if="mode !== 'off'" :label="t(locale, 'settingsMotifDensity')">
-          <SegmentedControl
-            group-id="motif-density"
-            :label="t(locale, 'settingsMotifDensity')"
-            v-model="density"
-            :options="densityOptions"
-            :disabled="saving"
-          />
+        <Field v-if="mode !== 'off'" :label="t(locale, 'settingsMotifDensity')" :disabled="saving">
+          <SegmentedControl group-id="motif-density" v-model="density" :options="densityOptions" />
         </Field>
 
         <div

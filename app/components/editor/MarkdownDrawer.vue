@@ -137,7 +137,6 @@ function handleApplyImport() {
           <SegmentedControl
             v-model="dialect"
             group-id="markdown-drawer-dialect"
-            :label="isZh ? '导出方言' : 'Dialect'"
             :options="dialectOptions"
           />
           <template #hint>

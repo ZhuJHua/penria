@@ -9,8 +9,7 @@ export interface SegmentedOption<V extends string = string> {
 
 const segmentedControlStyles = tv({
   slots: {
-    fieldset: "border-0 m-0 p-0 min-w-0",
-    group: "relative isolate group/ink flex flex-wrap gap-1",
+    group: "relative isolate group/ink flex flex-wrap gap-1 min-w-0",
     item: [
       "inline-flex items-center justify-center gap-1.5 flex-[0_1_auto] max-w-full text-start",
       "min-h-11 md:min-h-9 pointer-coarse:min-h-11 px-2 md:px-2.5 py-1",
@@ -24,30 +23,65 @@ const segmentedControlStyles = tv({
       "disabled:text-metadata disabled:opacity-65 disabled:cursor-default",
     ],
   },
+  variants: {
+    invalid: {
+      true: {
+        item: "border-danger-accent data-[state=on]:border-danger-accent",
+      },
+    },
+  },
 });
 </script>
 
 <script setup lang="ts" generic="T extends string">
-import { type AcceptableValue, ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
-import { ref } from "vue";
+import {
+  type AcceptableValue,
+  injectFieldRootContext,
+  ToggleGroupItem,
+  ToggleGroupRoot,
+} from "reka-ui";
+import { computed, ref } from "vue";
 import { useInkIndicator } from "~/composables/useInkIndicator";
-import { resolveControlElement, type UiClassValue } from "./field-utils";
+import {
+  resolveControlElement,
+  type UiClassValue,
+  useFieldDescribedBy,
+  useFieldLabelledBy,
+} from "./field-utils";
 
-const props = defineProps<{
-  groupId: string;
-  label: string;
-  options: readonly SegmentedOption<T>[];
-  modelValue: T;
-  disabled?: boolean;
-  class?: UiClassValue;
-}>();
+defineOptions({ fieldGroup: true });
+
+const props = withDefaults(
+  defineProps<{
+    groupId: string;
+    label?: string;
+    options: readonly SegmentedOption<T>[];
+    modelValue: T;
+    disabled?: boolean;
+    invalid?: boolean;
+    describedBy?: string;
+    ariaLabel?: string;
+    ariaLabelledby?: string;
+    class?: UiClassValue;
+  }>(),
+  {
+    disabled: false,
+    invalid: undefined,
+  },
+);
 
 const emit = defineEmits<{
   "update:modelValue": [value: T];
 }>();
 
+const fieldContext = injectFieldRootContext(null);
+const isDisabled = computed(() => Boolean(props.disabled || fieldContext?.disabled.value));
+const isInvalid = computed(() => props.invalid ?? fieldContext?.invalid.value ?? false);
+const resolvedDescribedBy = useFieldDescribedBy(() => props.describedBy);
+const resolvedLabelledBy = useFieldLabelledBy(() => props.ariaLabelledby);
+
 const groupRef = ref<HTMLElement | null>(null);
-const styles = segmentedControlStyles();
+const styles = computed(() => segmentedControlStyles({ invalid: isInvalid.value }));
 
 useInkIndicator(
   groupRef,
@@ -67,30 +101,31 @@ function handleUpdate(value: AcceptableValue | AcceptableValue[]) {
 </script>
 
 <template>
-  <fieldset :class="cn(styles.fieldset(), props.class)">
-    <legend class="sr-only">{{ props.label }}</legend>
-    <ToggleGroupRoot
-      :ref="setGroupRef"
-      type="single"
-      :roving-focus="true"
-      :disabled="props.disabled"
-      :model-value="props.modelValue"
-      :aria-label="props.label"
-      :data-ink-group="props.groupId"
-      data-ink-pill=""
-      :class="styles.group()"
-      @update:model-value="handleUpdate"
+  <ToggleGroupRoot
+    :ref="setGroupRef"
+    type="single"
+    :roving-focus="true"
+    :disabled="isDisabled"
+    :model-value="props.modelValue"
+    :aria-labelledby="resolvedLabelledBy"
+    :aria-label="resolvedLabelledBy ? props.ariaLabel : (props.ariaLabel ?? props.label)"
+    :aria-describedby="resolvedDescribedBy"
+    :aria-invalid="isInvalid ? 'true' : undefined"
+    :data-invalid="isInvalid ? '' : undefined"
+    :data-ink-group="props.groupId"
+    data-ink-pill=""
+    :class="cn(styles.group(), props.class)"
+    @update:model-value="handleUpdate"
+  >
+    <ToggleGroupItem
+      v-for="option in props.options"
+      :key="option.value"
+      :value="option.value"
+      :disabled="isDisabled || option.disabled"
+      :data-active="option.value === props.modelValue ? 'true' : undefined"
+      :class="styles.item()"
     >
-      <ToggleGroupItem
-        v-for="option in props.options"
-        :key="option.value"
-        :value="option.value"
-        :disabled="props.disabled || option.disabled"
-        :data-active="option.value === props.modelValue ? 'true' : undefined"
-        :class="styles.item()"
-      >
-        {{ option.label }}
-      </ToggleGroupItem>
-    </ToggleGroupRoot>
-  </fieldset>
+      {{ option.label }}
+    </ToggleGroupItem>
+  </ToggleGroupRoot>
 </template>
