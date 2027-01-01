@@ -1,5 +1,9 @@
 {
   "clearSearch": "Clear search",
+  "clearValue": "Clear",
+  "openCalendar": "Open calendar",
+  "incrementValue": "Increase",
+  "decrementValue": "Decrease",
   "showPassword": "Show password",
   "hidePassword": "Hide password",
   "dismiss": "Dismiss",

@@ -1,7 +1,26 @@
+<script lang="ts">
+import { cn, tv } from "./tv";
+
+const checklineStyles = tv({
+  slots: {
+    label: "flex items-start gap-2.5 text-interface leading-[1.55] cursor-pointer select-none",
+    checkbox: "mt-[3px]",
+    text: "min-w-0",
+  },
+  variants: {
+    disabled: {
+      true: {
+        label: "cursor-default text-metadata",
+      },
+    },
+  },
+});
+</script>
+
 <script setup lang="ts">
-import type { ClassValue } from "clsx";
-import { useId } from "vue";
-import { cn } from "./utils";
+import { computed, useId } from "vue";
+import Checkbox from "./Checkbox.vue";
+import type { UiClassValue } from "./field-utils";
 
 const fallbackId = useId();
 
@@ -11,38 +30,27 @@ const props = defineProps<{
   label?: string;
   modelValue: boolean;
   disabled?: boolean;
-  class?: ClassValue;
+  class?: UiClassValue;
 }>();
 
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
 }>();
 
-function onChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  emit("update:modelValue", input.checked);
-}
+const resolvedId = computed(() => props.id ?? fallbackId);
+const styles = computed(() => checklineStyles({ disabled: Boolean(props.disabled) }));
 </script>
 
 <template>
-  <label
-    :class="
-      cn(
-        'flex items-start gap-2 text-[15px] cursor-pointer',
-        props.disabled && 'cursor-default text-metadata',
-        props.class,
-      )
-    "
-  >
-    <input
-      :id="props.id ?? fallbackId"
+  <label :for="resolvedId" :class="cn(styles.label(), props.class)">
+    <Checkbox
+      :id="resolvedId"
       :name="props.name"
-      type="checkbox"
-      :checked="props.modelValue"
+      :model-value="props.modelValue"
       :disabled="props.disabled"
-      class="mt-[0.42em] size-[1em] shrink-0 accent-ink"
-      @change="onChange"
-    >
-    <span><slot>{{ props.label }}</slot></span>
+      :class="styles.checkbox()"
+      @update:model-value="emit('update:modelValue', $event)"
+    />
+    <span :class="styles.text()"><slot>{{ props.label }}</slot></span>
   </label>
 </template>

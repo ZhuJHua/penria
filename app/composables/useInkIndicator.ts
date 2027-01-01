@@ -10,6 +10,19 @@ interface InkRect {
 }
 
 function measureWithin(node: Element, group: HTMLElement): InkRect {
+  if (node instanceof HTMLElement) {
+    let x = node.offsetLeft;
+    let y = node.offsetTop;
+    let parent = node.offsetParent;
+    while (parent instanceof HTMLElement && parent !== group) {
+      x += parent.offsetLeft + parent.clientLeft - parent.scrollLeft;
+      y += parent.offsetTop + parent.clientTop - parent.scrollTop;
+      parent = parent.offsetParent;
+    }
+    if (parent === group) {
+      return { x, y, w: node.offsetWidth, h: node.offsetHeight };
+    }
+  }
   const rect = node.getBoundingClientRect();
   const frame = group.getBoundingClientRect();
   return {
@@ -30,7 +43,7 @@ export function useInkIndicator(
   mode: "underline" | "fill" | "rail" = "underline",
 ): void {
   let observer: ResizeObserver | null = null;
-  let observed: Element | null = null;
+  const observed = new Set<Element>();
   let lastTransform = "";
 
   const sync = (animate: boolean) => {
@@ -40,12 +53,26 @@ export function useInkIndicator(
     const selected = group.querySelector(
       mode === "rail"
         ? "[aria-current]"
-        : ':scope > [aria-current], :scope > [aria-pressed="true"]',
+        : ':scope > [aria-current], :scope > [aria-pressed="true"], :scope > [data-state="on"], :scope > [data-state="active"]',
     );
-    if (selected !== observed) {
-      if (observed) observer?.unobserve(observed);
-      if (selected) observer?.observe(selected);
-      observed = selected;
+    const nextObserved = new Set<Element>();
+    for (const child of group.children) {
+      if (!child.classList.contains("ink-track")) {
+        nextObserved.add(child);
+      }
+    }
+    if (selected) nextObserved.add(selected);
+    for (const el of observed) {
+      if (!nextObserved.has(el)) {
+        observer?.unobserve(el);
+        observed.delete(el);
+      }
+    }
+    for (const el of nextObserved) {
+      if (!observed.has(el)) {
+        observer?.observe(el);
+        observed.add(el);
+      }
     }
     let mark = group.querySelector<HTMLElement>(":scope > .ink-track > .ink-marker");
 
@@ -99,7 +126,8 @@ export function useInkIndicator(
       onCleanup(() => {
         window.removeEventListener("resize", onResize);
         observer?.disconnect();
-        observed = null;
+        observed.clear();
+        lastTransform = "";
       });
     },
     { immediate: true, flush: "post" },

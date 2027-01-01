@@ -36,7 +36,7 @@
   --red11: #ce2c31;
 
   --paper: #faf9f6;
-  --control-edge: #a3a198;
+  --control-edge: var(--sand9);
   --popover-shadow: 0 8px 24px rgb(25 25 23 / 12%);
   --inset: var(--sand3);
   --ink: var(--sand12);
@@ -44,6 +44,16 @@
   --metadata: var(--sand11);
   --hairline: var(--sand6);
   --scrim: rgb(20 19 16 / 28%);
+
+  --radius-control: 2px;
+  --radius-panel: 3px;
+  --radius-card: 4px;
+  --button-height: 36px;
+  --control-height: 42px;
+  --touch-target: 44px;
+  --text-meta: 13px;
+  --text-control: 14px;
+  --text-interface: 15px;
 
   /* On step-3 light fills, a touch of step 12 keeps contrast above 4.5:1. */
   --feedback-radix-11-mix: 88%;
@@ -98,10 +108,11 @@
   --ink-theme: 180ms;
   --ink-page: 180ms;
 
-  /* Stacking layers (modals, drawers, lightbox, and popover toasts use the browser top layer). */
+  /* Stacking layers (Reka portals mount into body; z-index orders dialogs, poppers, and toasts). */
   --z-ambient: 10;
   --z-sticky: 20;
   --z-header: 30;
+  --z-dialog: 35;
   --z-popover: 40;
   --z-toast: 45;
   --z-skip: 50;
@@ -146,7 +157,7 @@
   --red11: #ff9592;
 
   --paper: #161614;
-  --control-edge: #52514c;
+  --control-edge: var(--sand9);
   --popover-shadow: 0 10px 28px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 6%);
   --inset: var(--sand3);
   --ink: var(--sand12);

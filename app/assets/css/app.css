@@ -18,6 +18,8 @@
   --color-secondary: var(--secondary);
   --color-metadata: var(--metadata);
   --color-hairline: var(--hairline);
+  --color-control-edge: var(--control-edge);
+  --color-scrim: var(--scrim);
 
   --color-sand-3: var(--sand3);
   --color-sand-6: var(--sand6);
@@ -42,8 +44,31 @@
   --font-sans: var(--sans);
   --font-mono: var(--mono);
 
+  --radius-control: var(--radius-control);
+  --radius-panel: var(--radius-panel);
+  --radius-card: var(--radius-card);
+
+  --text-meta: var(--text-meta);
+  --text-control: var(--text-control);
+  --text-interface: var(--text-interface);
+
+  --shadow-popover: var(--popover-shadow);
+
   --ease-ink: var(--ink-ease);
   --ease-ink-exit: var(--ink-exit);
+
+  --animate-backdrop-in: ink-backdrop-in var(--ink-fast) var(--ink-ease) both;
+  --animate-backdrop-out: ink-backdrop-out var(--ink-fast) var(--ink-exit) both;
+  --animate-dialog-in: ink-dialog-in var(--ink-page) var(--ink-ease) both;
+  --animate-dialog-out: ink-dialog-out var(--ink-fast) var(--ink-exit) both;
+  --animate-drawer-in: ink-drawer-in var(--ink-page) var(--ink-ease) both;
+  --animate-drawer-out: ink-drawer-out var(--ink-fast) var(--ink-exit) both;
+  --animate-drawer-in-rtl: ink-drawer-in-rtl var(--ink-page) var(--ink-ease) both;
+  --animate-drawer-out-rtl: ink-drawer-out-rtl var(--ink-fast) var(--ink-exit) both;
+  --animate-overlay-in: ink-overlay-in var(--ink-fast) var(--ink-ease) both;
+  --animate-overlay-out: ink-overlay-out var(--ink-fast) var(--ink-exit) both;
+  --animate-toast-in: ink-toast-in var(--ink-page) var(--ink-ease) both;
+  --animate-toast-out: ink-toast-out var(--ink-fast) var(--ink-exit) both;
 }
 
 @utility no-scrollbar {
@@ -122,7 +147,7 @@
   }
 
   /* Lock scroll on the root element so body never becomes a scroll container and breaks position: sticky. */
-  html:has(dialog[open]) {
+  html:has([data-dialog-backdrop][data-state="open"], body[style*="overflow: hidden"]) {
     overflow: hidden;
   }
 
@@ -133,7 +158,11 @@
     flex-direction: column;
     background: transparent;
     font: var(--interface-weight-regular) 15px / 1.6 var(--sans);
-    overflow-x: clip;
+    /* Root html locks scroll so Reka's body overflow toggle never breaks position: sticky on #site-header. */
+    /* biome-ignore lint/complexity/noImportantStyles: Overrides Reka useBodyScrollLock inline overflow: hidden on body. */
+    overflow-x: clip !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Overrides Reka useBodyScrollLock inline overflow: hidden on body. */
+    overflow-y: visible !important;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -303,9 +332,8 @@
   }
 }
 
-/* Native hidden, closed-dialog, and reduced-motion states stay unlayered. */
-[hidden]:not([hidden="until-found" i]),
-dialog:not([open]) {
+/* Native hidden and reduced-motion states stay unlayered. */
+[hidden]:not([hidden="until-found" i]) {
   display: none;
 }
 
@@ -319,22 +347,15 @@ dialog:not([open]) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms;
   }
-
-  :is(.toast, .dialog),
-  .dialog::backdrop {
-    animation: none;
-  }
-
-  .dialog[open] {
-    transform: none;
-  }
 }
 
-/* Sliding ink track and native <dialog> top-layer primitives. */
+/* Sliding ink indicator track. */
 @layer components {
   [data-ink-group][data-ink-ready] > [aria-current],
   [data-ink-group][data-ink-ready] > [aria-pressed="true"],
   [data-ink-group][data-ink-ready] > [aria-checked="true"],
+  [data-ink-group][data-ink-ready] > [data-state="on"],
+  [data-ink-group][data-ink-ready] > [data-state="active"],
   [data-ink-group][data-ink-ready] > [data-active="true"] {
     box-shadow: none;
   }
@@ -368,132 +389,5 @@ dialog:not([open]) {
 
   [data-ink-pill] > .ink-track > .ink-marker {
     background: var(--inset);
-  }
-
-  .dialog::backdrop {
-    background: var(--scrim);
-    backdrop-filter: blur(1px);
-  }
-
-  .menu-drawer {
-    position: fixed;
-    inset: 0 0 auto auto;
-    margin: 0;
-    width: min(360px, 86vw);
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
-    padding: 0;
-    overflow: hidden;
-    border: 0;
-    border-inline-start: 1px solid var(--hairline);
-    background: var(--paper);
-    color: var(--ink);
-  }
-
-  .menu-drawer::backdrop {
-    background: var(--scrim);
-    opacity: 0;
-    transition: opacity 180ms ease-out;
-  }
-
-  .menu-drawer[data-visible]::backdrop {
-    opacity: 1;
-  }
-
-  @starting-style {
-    .menu-drawer[data-visible]::backdrop {
-      opacity: 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .menu-drawer::backdrop {
-      transition: none;
-    }
-  }
-
-  @keyframes ink-toast-in {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-  }
-
-  @keyframes ink-toast-out {
-    to {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
-
-  @keyframes ink-dialog-in {
-    from {
-      opacity: 0;
-      transform: translateY(4px) scale(0.985);
-    }
-  }
-
-  @keyframes ink-backdrop-in {
-    from {
-      opacity: 0;
-    }
-  }
-
-  @supports (overlay: auto) and (transition-behavior: allow-discrete) {
-    .dialog {
-      opacity: 0;
-      transform: translateY(4px) scale(0.985);
-      transition:
-        opacity var(--ink-fast) var(--ink-exit),
-        transform var(--ink-fast) var(--ink-exit),
-        display var(--ink-fast) allow-discrete,
-        overlay var(--ink-fast) allow-discrete,
-        color var(--ink-theme) ease-out,
-        background-color var(--ink-theme) ease-out,
-        border-color var(--ink-theme) ease-out;
-    }
-
-    .dialog[open] {
-      opacity: 1;
-      transform: none;
-      transition-duration: var(--ink-fast);
-      transition-timing-function: var(--ink-ease);
-    }
-
-    .dialog::backdrop {
-      opacity: 0;
-      transition:
-        opacity var(--ink-fast) var(--ink-exit),
-        display var(--ink-fast) allow-discrete,
-        overlay var(--ink-fast) allow-discrete;
-    }
-
-    .dialog[open]::backdrop {
-      opacity: 1;
-      transition-duration: var(--ink-fast);
-      transition-timing-function: var(--ink-ease);
-    }
-
-    @starting-style {
-      .dialog[open] {
-        opacity: 0;
-        transform: translateY(4px) scale(0.985);
-      }
-
-      .dialog[open]::backdrop {
-        opacity: 0;
-      }
-    }
-  }
-
-  @supports not ((overlay: auto) and (transition-behavior: allow-discrete)) {
-    .dialog[open] {
-      animation: ink-dialog-in var(--ink-page) var(--ink-ease) both;
-    }
-
-    .dialog[open]::backdrop {
-      animation: ink-backdrop-in var(--ink-page) var(--ink-ease) both;
-    }
   }
 }

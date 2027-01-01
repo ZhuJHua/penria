@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "@lucide/vue";
-import type { ClassValue } from "clsx";
 import { type Component, computed } from "vue";
 import type { FeedbackTone } from "~/stores/toast";
+import type { UiClassValue } from "./field-utils";
 import Icon from "./Icon.vue";
 
 const TONE_ICONS: Record<FeedbackTone, Component> = {
@@ -15,7 +15,7 @@ const TONE_ICONS: Record<FeedbackTone, Component> = {
 const props = defineProps<{
   tone: FeedbackTone;
   size?: number;
-  class?: ClassValue;
+  class?: UiClassValue;
 }>();
 
 const iconComponent = computed(() => TONE_ICONS[props.tone]);

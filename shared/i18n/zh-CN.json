@@ -1,5 +1,9 @@
 {
   "clearSearch": "清空搜索",
+  "clearValue": "清空",
+  "openCalendar": "打开日历",
+  "incrementValue": "增加",
+  "decrementValue": "减少",
   "showPassword": "显示密码",
   "hidePassword": "隐藏密码",
   "dismiss": "关闭提示",

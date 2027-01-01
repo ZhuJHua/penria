@@ -1,46 +1,41 @@
-<script setup lang="ts">
-import { cva } from "class-variance-authority";
-import type { ClassValue } from "clsx";
-import type { FeedbackTone } from "~/stores/toast";
-import SemanticIcon from "./SemanticIcon.vue";
-import { cn } from "./utils";
+<script lang="ts">
+import { cn, tv } from "./tv";
 
-const serviceStampVariants = cva(
-  [
-    "inline-flex items-center gap-1 shrink-0 whitespace-nowrap border px-1 md:px-1.5 py-0.5",
-    "font-sans text-[12px] leading-[1.5] font-ui-medium transition-colors duration-180 ease-out",
-  ],
-  {
-    variants: {
-      toned: {
-        false: "border-hairline bg-transparent text-metadata",
-        true: "border-feedback-line bg-feedback-bg text-feedback-text",
-      },
-    },
-    defaultVariants: {
-      toned: false,
-    },
+const serviceStampStyles = tv({
+  slots: {
+    root: "truncate",
+    label: "min-w-0 truncate",
   },
-);
+});
+</script>
+
+<script setup lang="ts">
+import type { FeedbackTone } from "~/stores/toast";
+import type { UiClassValue } from "./field-utils";
+import Stamp from "./Stamp.vue";
 
 const props = withDefaults(
   defineProps<{
     tone?: FeedbackTone;
     showIcon?: boolean;
-    class?: ClassValue;
+    class?: UiClassValue;
   }>(),
   {
     showIcon: true,
   },
 );
+
+const styles = serviceStampStyles();
 </script>
 
 <template>
-  <span
-    :data-tone="props.tone"
-    :class="cn(serviceStampVariants({ toned: Boolean(props.tone) }), props.class)"
+  <Stamp
+    :tone="props.tone"
+    :show-icon="props.showIcon"
+    density="compact"
+    nowrap
+    :class="cn(styles.root(), props.class)"
   >
-    <SemanticIcon v-if="props.tone && props.showIcon" :tone="props.tone" />
-    <slot />
-  </span>
+    <span :class="styles.label()"><slot /></span>
+  </Stamp>
 </template>

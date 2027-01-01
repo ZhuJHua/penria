@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ClassValue } from "clsx";
 import { computed, resolveComponent } from "vue";
 import { resolveDocumentZone } from "#shared/lib/site";
 import { buttonVariants } from "./Button.vue";
-import { cn } from "./utils";
+import type { UiClassValue } from "./field-utils";
+import { cn } from "./tv";
 
 const props = withDefaults(
   defineProps<{
@@ -13,7 +13,7 @@ const props = withDefaults(
     target?: string;
     rel?: string;
     external?: boolean;
-    class?: ClassValue;
+    class?: UiClassValue;
   }>(),
   {
     variant: "default",
@@ -36,9 +36,11 @@ const useNativeAnchor = computed(() => {
     :href="useNativeAnchor ? props.href : undefined"
     :to="useNativeAnchor ? undefined : props.href"
     :target="props.target"
-    :rel="props.rel"
+    :rel="props.rel ?? (props.target === '_blank' ? 'noopener noreferrer' : undefined)"
     :data-tone="props.tone"
-    :class="cn(buttonVariants({ variant: props.variant, tone: props.tone }), props.class)"
+    :class="
+      cn(buttonVariants({ variant: props.variant, tone: props.tone ?? 'default' }), props.class)
+    "
   >
     <slot />
   </component>

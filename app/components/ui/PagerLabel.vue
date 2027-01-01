@@ -1,32 +1,48 @@
+<script lang="ts">
+import { tv } from "./tv";
+
+const pagerLabelStyles = tv({
+  slots: {
+    root: "inline-flex items-center gap-1",
+    arrow: "shrink-0 transition-transform duration-240 ease-ink",
+  },
+  variants: {
+    direction: {
+      prev: {
+        arrow: "[@media(hover:hover)]:[:is(a,button:enabled):hover_&]:-translate-x-[3px]",
+      },
+      next: {
+        arrow: "[@media(hover:hover)]:[:is(a,button:enabled):hover_&]:translate-x-[3px]",
+      },
+    },
+  },
+});
+</script>
+
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight } from "@lucide/vue";
+import { computed } from "vue";
 
-defineProps<{
+const props = defineProps<{
   direction: "prev" | "next";
 }>();
 
-const arrowClass = "shrink-0 transition-transform duration-240 ease-ink";
+const styles = computed(() => pagerLabelStyles({ direction: props.direction }));
 </script>
 
 <template>
-  <span class="inline-flex items-center gap-1">
+  <span :class="styles.root()">
     <ArrowLeft
-      v-if="direction === 'prev'"
+      v-if="props.direction === 'prev'"
       :size="14"
-      :class="[
-        arrowClass,
-        '[@media(hover:hover)]:[:is(a,button:enabled):hover_&]:-translate-x-[3px]',
-      ]"
+      :class="styles.arrow()"
       aria-hidden="true"
     />
     <slot />
     <ArrowRight
-      v-if="direction === 'next'"
+      v-if="props.direction === 'next'"
       :size="14"
-      :class="[
-        arrowClass,
-        '[@media(hover:hover)]:[:is(a,button:enabled):hover_&]:translate-x-[3px]',
-      ]"
+      :class="styles.arrow()"
       aria-hidden="true"
     />
   </span>
