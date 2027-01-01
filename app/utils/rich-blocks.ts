@@ -50,6 +50,11 @@ export function revealHashTarget(root: HTMLElement, id: string): HTMLElement | n
   return target;
 }
 
+function restoreAttribute(el: Element, name: string, value: string | null) {
+  if (value === null) el.removeAttribute(name);
+  else el.setAttribute(name, value);
+}
+
 export function enhanceRichBlocks(
   root: HTMLElement,
   options: { getLocale?: () => Locale } = {},
@@ -62,6 +67,21 @@ export function enhanceRichBlocks(
     if (container.hasAttribute("data-tabs-ready")) continue;
     const bar = container.querySelector<HTMLElement>(":scope > .tabs-bar");
     if (!bar) continue;
+
+    const initialButtons = [
+      ...container.querySelectorAll<HTMLButtonElement>(":scope > .tabs-bar .tab-btn"),
+    ].map((btn) => ({
+      btn,
+      ariaSelected: btn.getAttribute("aria-selected"),
+      tabIndex: btn.getAttribute("tabindex"),
+    }));
+    const initialPanels = [
+      ...container.querySelectorAll<HTMLElement>(":scope > [data-tab-panel]"),
+    ].map((panel) => ({
+      panel,
+      hidden: panel.hidden,
+    }));
+
     container.setAttribute("data-tabs-ready", "");
     activateTab(container, 0, false);
 
@@ -97,6 +117,14 @@ export function enhanceRichBlocks(
     cleanups.push(() => {
       bar.removeEventListener("click", onClick);
       bar.removeEventListener("keydown", onKeyDown);
+      container.removeAttribute("data-tabs-ready");
+      for (const { btn, ariaSelected, tabIndex } of initialButtons) {
+        restoreAttribute(btn, "aria-selected", ariaSelected);
+        restoreAttribute(btn, "tabindex", tabIndex);
+      }
+      for (const { panel, hidden } of initialPanels) {
+        panel.hidden = hidden;
+      }
     });
   }
 
@@ -108,6 +136,8 @@ export function enhanceRichBlocks(
     if (!audio) continue;
     audioEls.push(audio);
 
+    const hadControls = audio.controls || audio.hasAttribute("controls");
+    const initialPlaybackRate = audio.playbackRate;
     const coverEl = card.querySelector<HTMLImageElement>(":scope > .audio-cover-img");
     const title = card.dataset.title || audio.getAttribute("src")?.split("/").pop() || "Audio";
     const artist = card.dataset.artist || "";
@@ -226,7 +256,6 @@ export function enhanceRichBlocks(
     syncTime();
 
     cleanups.push(() => {
-      audio.pause();
       playBtn.removeEventListener("click", onPlayClick);
       rateBtn.removeEventListener("click", onRateClick);
       range.removeEventListener("input", onSeek);
@@ -235,10 +264,18 @@ export function enhanceRichBlocks(
       audio.removeEventListener("play", syncPlaying);
       audio.removeEventListener("pause", syncPlaying);
       audio.removeEventListener("ended", syncPlaying);
+      if (!audio.paused) audio.pause();
+      grid.remove();
+      card.removeAttribute("data-audio-ready");
+      audio.controls = hadControls;
+      audio.playbackRate = initialPlaybackRate;
     });
   }
 
+  let disposed = false;
   return () => {
+    if (disposed) return;
+    disposed = true;
     for (const fn of cleanups) fn();
   };
 }

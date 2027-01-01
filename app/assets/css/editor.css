@@ -34,10 +34,16 @@
   }
 
   .ProseMirror ul[data-type="taskList"] > li[data-type="taskItem"] > label {
+    position: relative;
     flex: none;
     margin-block-start: 0.45em;
     display: inline-flex;
     align-items: center;
+    cursor: pointer;
+  }
+
+  .ProseMirror ul[data-type="taskList"] > li[data-type="taskItem"] > label:has(> input:disabled) {
+    cursor: default;
   }
 
   .ProseMirror
@@ -45,10 +51,99 @@
     > li[data-type="taskItem"]
     > label
     > input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    display: inline-grid;
+    place-content: center;
     inline-size: 1em;
     block-size: 1em;
     margin: 0;
-    accent-color: var(--ink);
+    border: 1px solid var(--control-edge);
+    border-radius: 2px;
+    background-color: var(--paper);
+    cursor: pointer;
+    transition:
+      background-color var(--ink-fast) var(--ink-ease),
+      border-color var(--ink-fast) var(--ink-ease);
+  }
+
+  .ProseMirror
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > label
+    > input[type="checkbox"]::after {
+    content: "";
+    inline-size: 0.32em;
+    block-size: 0.56em;
+    border-right: 1.75px solid var(--paper);
+    border-bottom: 1.75px solid var(--paper);
+    transform: translateY(-0.08em) rotate(45deg);
+    opacity: 0;
+    transition: opacity var(--ink-fast) var(--ink-ease);
+  }
+
+  .ProseMirror
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > label
+    > input[type="checkbox"]:checked {
+    background-color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .ProseMirror
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > label
+    > input[type="checkbox"]:checked::after {
+    opacity: 1;
+  }
+
+  .ProseMirror
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > label
+    > input[type="checkbox"]:disabled {
+    cursor: default;
+    opacity: 0.65;
+  }
+
+  .ProseMirror
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > label
+    > input[type="checkbox"]:disabled:not(:checked) {
+    background-color: var(--inset);
+  }
+
+  :root:not([data-pointer-focus])
+    .ProseMirror
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > label
+    > input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  :root[data-pointer-focus]
+    .ProseMirror
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > label
+    > input[type="checkbox"]:focus-visible {
+    outline: none;
+  }
+
+  @media (hover: hover) {
+    .ProseMirror
+      ul[data-type="taskList"]
+      > li[data-type="taskItem"]
+      > label
+      > input[type="checkbox"]:not(:disabled, :checked):hover {
+      border-color: var(--secondary);
+    }
   }
 
   .ProseMirror .editor-code {
@@ -395,6 +490,16 @@
   }
 
   @media (pointer: coarse) {
+    .ProseMirror
+      ul[data-type="taskList"]
+      > li[data-type="taskItem"]
+      > label
+      > input[type="checkbox"]:not(:disabled)::before {
+      content: "";
+      position: absolute;
+      inset: -7px -9px;
+    }
+
     .ProseMirror .editor-chip-btn {
       min-block-size: 40px;
       min-inline-size: 40px;

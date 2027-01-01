@@ -1,3 +1,6 @@
+/* Lock Tailwind v4 layer order before opening @layer components so prose/editor sheets never invert @layer base above @layer components. */
+@layer theme, base, components, utilities;
+
 @layer components {
   .prose-column,
   .penria-prose {
@@ -152,6 +155,13 @@
     .penria-prose a:not(.heading-anchor):hover {
       text-decoration-color: var(--ink);
     }
+
+    .penria-prose
+      ul[data-type="taskList"]
+      > li[data-type="taskItem"]
+      > input[type="checkbox"]:not(:disabled, :checked):hover {
+      border-color: var(--secondary);
+    }
   }
 
   .penria-prose ul {
@@ -199,11 +209,94 @@
   }
 
   .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > input[type="checkbox"] {
-    margin-block-start: 0.45em;
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    display: inline-grid;
+    place-content: center;
+    margin: 0.45em 0 0;
     inline-size: 1em;
     block-size: 1em;
     flex: none;
-    accent-color: var(--ink);
+    border: 1px solid var(--control-edge);
+    border-radius: 2px;
+    background-color: var(--paper);
+    cursor: pointer;
+    transition:
+      background-color var(--ink-fast) var(--ink-ease),
+      border-color var(--ink-fast) var(--ink-ease);
+  }
+
+  .penria-prose
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > input[type="checkbox"]::after {
+    content: "";
+    inline-size: 0.32em;
+    block-size: 0.56em;
+    border-right: 1.75px solid var(--paper);
+    border-bottom: 1.75px solid var(--paper);
+    transform: translateY(-0.08em) rotate(45deg);
+    opacity: 0;
+    transition: opacity var(--ink-fast) var(--ink-ease);
+  }
+
+  .penria-prose
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > input[type="checkbox"]:checked {
+    background-color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .penria-prose
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > input[type="checkbox"]:checked::after {
+    opacity: 1;
+  }
+
+  .penria-prose
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > input[type="checkbox"]:disabled {
+    cursor: default;
+    opacity: 0.72;
+  }
+
+  .penria-prose
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > input[type="checkbox"]:disabled:not(:checked) {
+    background-color: var(--inset);
+  }
+
+  :root:not([data-pointer-focus])
+    .penria-prose
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  :root[data-pointer-focus]
+    .penria-prose
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"]
+    > input[type="checkbox"]:focus-visible {
+    outline: none;
+  }
+
+  @media (pointer: coarse) {
+    .penria-prose
+      ul[data-type="taskList"]
+      > li[data-type="taskItem"]
+      > input[type="checkbox"]:not(:disabled)::before {
+      content: "";
+      position: absolute;
+      inset: -7px -9px;
+    }
   }
 
   .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > div {
