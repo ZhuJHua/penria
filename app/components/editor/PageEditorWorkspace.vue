@@ -47,7 +47,7 @@ import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { copyToClipboard } from "~/utils/format";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
-import { buildRichNodeLabels, EDITOR_UI } from "./editor-helpers";
+import { EDITOR_UI } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
@@ -124,7 +124,6 @@ const {
   },
 });
 
-const richNodeLabels = computed(() => buildRichNodeLabels(locale.value));
 const published = computed(() => saved.value?.status === "published");
 const invalidSlug = computed(() => !pageSlugSchema.safeParse(slug.value).success);
 
@@ -176,19 +175,6 @@ function markDirty() {
   dirty.value = true;
 }
 
-function resizeTitle() {
-  const el = titleRef.value?.element;
-  if (!el) return;
-  el.style.height = "auto";
-  if (el.scrollHeight > 0) {
-    el.style.height = `${el.scrollHeight}px`;
-  }
-}
-
-watch(title, () => {
-  void nextTick(resizeTitle);
-});
-
 const shouldBlockNavigation = () => !allowLeave && (dirty.value || busy.value || conflict.value);
 const leaveConfirm = useLeaveConfirm({ isDirty: shouldBlockNavigation });
 onBeforeRouteUpdate((to, from) =>
@@ -211,7 +197,6 @@ function onGlobalKeyDown(event: KeyboardEvent) {
 }
 
 function onResize() {
-  resizeTitle();
   menusRef.value?.scheduleUpdate();
 }
 
@@ -544,11 +529,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
             :content="contentJson"
             :editable="!busy"
             :placeholder="t(locale, 'editorBodyPlaceholder')"
-            :aria-label="t(locale, 'pageBody')"
-            :code-block-label="t(locale, 'editorToolCodeBlock')"
-            :code-language-label="t(locale, 'editorCodeLanguage')"
-            :plain-text-label="t(locale, 'editorCodePlainText')"
-            :rich-node-labels="richNodeLabels"
+            :label="t(locale, 'pageBody')"
             :on-key-down="(event) => menusRef?.handleEditorKeyDown(event) ?? false"
             :on-pick-media-asset="(kind, onSelect) => openMediaPicker(kind, { onSelect })"
             @ready="(ed) => (editor = ed)"
@@ -578,9 +559,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
       :locale="locale"
       :disabled="menusDisabled"
       :selection-tick="selectionTick"
-      @pick-inline-image="(pos) => openMediaPicker('image', { position: pos })"
-      @pick-inline-audio="(pos) => openMediaPicker('audio', { position: pos })"
-      @pick-inline-video="(pos) => openMediaPicker('video', { position: pos })"
+      @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
 
     <MediaPickerModal

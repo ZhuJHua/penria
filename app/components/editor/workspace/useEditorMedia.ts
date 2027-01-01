@@ -1,11 +1,9 @@
 import type { Editor } from "@tiptap/core";
 import { nextTick, ref, type ShallowRef } from "vue";
 import type { MediaSummary } from "#shared/contracts";
-import type { RichMediaAsset } from "~/lib/editor/rich-nodes";
+import type { EditorMediaAsset, EditorMediaKind } from "~/lib/editor/context";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import { ALLOWED_AUDIO_MIME, ALLOWED_IMAGE_MIME, ALLOWED_VIDEO_MIME } from "~/utils/format";
-
-export type EditorMediaKind = "image" | "audio" | "video";
 
 export function insertMediaIntoEditor(
   instance: Editor,
@@ -71,14 +69,14 @@ export function useEditorMedia(options: UseEditorMediaOptions) {
   const mediaPickerSession = ref(0);
   let handledSession = 0;
   let mediaPickerPosition: number | undefined;
-  let mediaPickerCallback: ((asset: RichMediaAsset) => void) | null = null;
+  let mediaPickerCallback: ((asset: EditorMediaAsset) => void) | null = null;
   let mediaPickerForCover = false;
 
   function openMediaPicker(
     kind: EditorMediaKind,
     opts: {
       position?: number;
-      onSelect?: (asset: RichMediaAsset) => void;
+      onSelect?: (asset: EditorMediaAsset) => void;
       forCover?: boolean;
     } = {},
   ) {

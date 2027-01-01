@@ -1,54 +1,24 @@
 <script setup lang="ts">
-import {
-  Bold,
-  CheckSquare,
-  ChevronsUpDown,
-  Code,
-  Code2,
-  Columns2,
-  Columns3,
-  Film,
-  Heading2,
-  Heading3,
-  Heading4,
-  Highlighter,
-  ImagePlus,
-  Info,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  Minus,
-  Music,
-  PanelTop,
-  Quote,
-  Sigma,
-  SquareSigma,
-  Strikethrough,
-  Table,
-  Underline,
-  Workflow,
-} from "@lucide/vue";
-import { Button, Dialog, Field, IconButton, Input } from "@penria/ui";
+import { Link2 } from "@lucide/vue";
+import { Button, Dialog, Field, Icon, IconButton, Input, Toolbar } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
-import { type Component, computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import type { CalloutVariant } from "#shared/editor/tiptap";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
+import type { EditorMediaKind } from "~/lib/editor/context";
 import { computeFloatingPosition } from "~/utils/floating";
 import { isSafeLinkUrl } from "~/utils/validation";
+import {
+  createInsertCommands,
+  createMarkCommands,
+  createTextBlockCommands,
+  type EditorCommand,
+  flattenCommands,
+} from "./editor-commands";
 
 export interface EditorMenusHandle {
   scheduleUpdate: () => void;
   handleEditorKeyDown: (event: KeyboardEvent) => boolean;
   openLinkDialog: () => void;
-}
-
-interface SlashItem {
-  id: string;
-  label: string;
-  keywords: string;
-  icon: Component;
-  run: (editor: Editor, pos: number) => void;
 }
 
 const props = withDefaults(
@@ -65,9 +35,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  pickInlineImage: [position: number];
-  pickInlineAudio: [position: number];
-  pickInlineVideo: [position: number];
+  pickMedia: [kind: EditorMediaKind, position: number];
 }>();
 
 const bubble = ref<{ left: number; top: number } | null>(null);
@@ -79,7 +47,7 @@ const slash = ref<{
   query: string;
 } | null>(null);
 const slashIndex = ref(0);
-const bubbleRef = ref<HTMLDivElement | null>(null);
+const bubbleRef = ref<InstanceType<typeof Toolbar> | null>(null);
 const slashRef = ref<HTMLDivElement | null>(null);
 const linkOpen = ref(false);
 const linkUrl = ref("");
@@ -87,211 +55,20 @@ const linkError = ref<string | null>(null);
 
 let rafId: number | null = null;
 
-function insertCallout(instance: Editor, variant: CalloutVariant) {
-  instance.chain().focus().setCallout(variant).run();
-}
-
-const isZh = computed(() => props.locale === "zh-CN");
-
-const slashItems = computed<SlashItem[]>(() => [
-  {
-    id: "h2",
-    label: t(props.locale, "editorToolH2"),
-    keywords: "h2 heading2 标题 二级",
-    icon: Heading2,
-    run: (ed) => ed.chain().focus().toggleHeading({ level: 2 }).run(),
-  },
-  {
-    id: "h3",
-    label: t(props.locale, "editorToolH3"),
-    keywords: "h3 heading3 标题 三级",
-    icon: Heading3,
-    run: (ed) => ed.chain().focus().toggleHeading({ level: 3 }).run(),
-  },
-  {
-    id: "h4",
-    label: isZh.value ? "四级标题" : "Heading 4",
-    keywords: "h4 heading4 标题 四级",
-    icon: Heading4,
-    run: (ed) => ed.chain().focus().toggleHeading({ level: 4 }).run(),
-  },
-  {
-    id: "bullet",
-    label: t(props.locale, "editorToolBulletList"),
-    keywords: "ul bullet list 列表 无序",
-    icon: List,
-    run: (ed) => ed.chain().focus().toggleBulletList().run(),
-  },
-  {
-    id: "ordered",
-    label: t(props.locale, "editorToolOrderedList"),
-    keywords: "ol ordered number list 有序 列表",
-    icon: ListOrdered,
-    run: (ed) => ed.chain().focus().toggleOrderedList().run(),
-  },
-  {
-    id: "task",
-    label: t(props.locale, "editorToolTaskList"),
-    keywords: "todo task checklist 任务 待办",
-    icon: CheckSquare,
-    run: (ed) => ed.chain().focus().toggleTaskList().run(),
-  },
-  {
-    id: "quote",
-    label: t(props.locale, "editorToolQuote"),
-    keywords: "quote blockquote 引用",
-    icon: Quote,
-    run: (ed) => ed.chain().focus().toggleBlockquote().run(),
-  },
-  {
-    id: "code",
-    label: t(props.locale, "editorToolCodeBlock"),
-    keywords: "code pre 代码",
-    icon: Code2,
-    run: (ed) => ed.chain().focus().setCodeBlock().run(),
-  },
-  {
-    id: "math-inline",
-    label: isZh.value ? "行内公式 ($…$)" : "Inline math ($…$)",
-    keywords: "math inline katex latex tex 公式 行内",
-    icon: Sigma,
-    run: (ed) => ed.chain().focus().insertContent("$E = mc^2$").run(),
-  },
-  {
-    id: "math-block",
-    label: isZh.value ? "块级公式 (KaTeX)" : "Math block (KaTeX)",
-    keywords: "math block equation katex latex tex 公式 块级",
-    icon: SquareSigma,
-    run: (ed) =>
-      ed
-        .chain()
-        .focus()
-        .insertContent({
-          type: "codeBlock",
-          attrs: { language: "math", filename: null, highlightLines: null },
-          content: [{ type: "text", text: "E = mc^2" }],
-        })
-        .run(),
-  },
-  {
-    id: "mermaid",
-    label: isZh.value ? "Mermaid 图表" : "Mermaid diagram",
-    keywords: "mermaid diagram flowchart graph chart 图表 流程图",
-    icon: Workflow,
-    run: (ed) =>
-      ed
-        .chain()
-        .focus()
-        .insertContent({
-          type: "codeBlock",
-          attrs: { language: "mermaid", filename: null, highlightLines: null },
-          content: [{ type: "text", text: "graph TD\n  A[Start] --> B[End]" }],
-        })
-        .run(),
-  },
-  {
-    id: "callout-info",
-    label: `${t(props.locale, "editorToolCallout")} · NOTE`,
-    keywords: "callout note info 提示",
-    icon: Info,
-    run: (ed) => insertCallout(ed, "info"),
-  },
-  {
-    id: "callout-tip",
-    label: `${t(props.locale, "editorToolCallout")} · TIP`,
-    keywords: "callout tip 技巧 建议",
-    icon: Info,
-    run: (ed) => insertCallout(ed, "tip"),
-  },
-  {
-    id: "callout-warning",
-    label: `${t(props.locale, "editorToolCallout")} · WARNING`,
-    keywords: "callout warning 注意 警告",
-    icon: Info,
-    run: (ed) => insertCallout(ed, "warning"),
-  },
-  {
-    id: "callout-danger",
-    label: `${t(props.locale, "editorToolCallout")} · DANGER`,
-    keywords: "callout danger 危险",
-    icon: Info,
-    run: (ed) => insertCallout(ed, "danger"),
-  },
-  {
-    id: "image",
-    label: t(props.locale, "editorToolImage"),
-    keywords: "image img photo 图片",
-    icon: ImagePlus,
-    run: (_ed, pos) => emit("pickInlineImage", pos),
-  },
-  {
-    id: "audio",
-    label: t(props.locale, "editorToolAudio"),
-    keywords: "audio music sound mp3 音频 音乐 播放",
-    icon: Music,
-    run: (_ed, pos) => emit("pickInlineAudio", pos),
-  },
-  {
-    id: "video",
-    label: t(props.locale, "editorToolVideo"),
-    keywords: "video mp4 movie clip 视频 播放",
-    icon: Film,
-    run: (_ed, pos) => emit("pickInlineVideo", pos),
-  },
-  {
-    id: "details",
-    label: t(props.locale, "editorToolDetails"),
-    keywords: "details collapse fold accordion 折叠 展开",
-    icon: ChevronsUpDown,
-    run: (ed) =>
-      ed
-        .chain()
-        .focus()
-        .setDetails({ summary: t(props.locale, "editorDetailsSummary") })
-        .run(),
-  },
-  {
-    id: "tabs",
-    label: t(props.locale, "editorToolTabs"),
-    keywords: "tabs tab switch 标签 页签 切换",
-    icon: PanelTop,
-    run: (ed) => ed.chain().focus().setTabs(["Tab 1", "Tab 2"]).run(),
-  },
-  {
-    id: "columns-2",
-    label: `${t(props.locale, "editorToolColumns")} · ${t(props.locale, "editorColumnsTwo")}`,
-    keywords: "columns column grid layout 2cols 分栏 多栏 双栏",
-    icon: Columns2,
-    run: (ed) => ed.chain().focus().setColumns(2).run(),
-  },
-  {
-    id: "columns-3",
-    label: `${t(props.locale, "editorToolColumns")} · ${t(props.locale, "editorColumnsThree")}`,
-    keywords: "columns column grid layout 3cols 分栏 多栏 三栏",
-    icon: Columns3,
-    run: (ed) => ed.chain().focus().setColumns(3).run(),
-  },
-  {
-    id: "table",
-    label: t(props.locale, "editorToolTable"),
-    keywords: "table grid 表格",
-    icon: Table,
-    run: (ed) => ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-  },
-  {
-    id: "hr",
-    label: t(props.locale, "editorToolDivider"),
-    keywords: "hr rule divider 分隔线",
-    icon: Minus,
-    run: (ed) => ed.chain().focus().setHorizontalRule().run(),
-  },
-]);
+const markCommands = computed(() => createMarkCommands(props.locale));
+const slashItems = computed(() => {
+  const pickMedia = (kind: EditorMediaKind, position: number) => emit("pickMedia", kind, position);
+  return [
+    ...createTextBlockCommands(props.locale, pickMedia),
+    ...flattenCommands(createInsertCommands(props.locale, pickMedia)),
+  ];
+});
 
 const filteredSlashItems = computed(() => {
   const q = slash.value?.query.trim().toLowerCase() ?? "";
   if (!q) return slashItems.value;
   return slashItems.value.filter(
-    (item) => item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q),
+    (item) => item.label.toLowerCase().includes(q) || item.keywords?.includes(q),
   );
 });
 
@@ -327,8 +104,8 @@ function updateMenus() {
         Math.max(1, bottom - top),
       );
       const size = {
-        width: bubbleRef.value?.offsetWidth || 280,
-        height: bubbleRef.value?.offsetHeight || 44,
+        width: bubbleRef.value?.element?.offsetWidth || 280,
+        height: bubbleRef.value?.element?.offsetHeight || 44,
       };
       bubble.value = computeFloatingPosition(anchorRect, size, {
         placement: "top-center",
@@ -399,13 +176,13 @@ function scrollActiveSlashOptionIntoView() {
   });
 }
 
-function executeSlashItem(item: SlashItem) {
+function executeSlashItem(item: EditorCommand) {
   const ed = props.editor;
   const active = slash.value;
   if (!ed || !active) return;
   ed.chain().focus().deleteRange({ from: active.from, to: active.to }).run();
   slash.value = null;
-  item.run(ed, active.from);
+  item.run(ed);
 }
 
 function openLinkDialog() {
@@ -496,67 +273,23 @@ defineExpose<EditorMenusHandle>({
 <template>
   <div>
     <Teleport v-if="(bubble && editor) || (slash && filteredSlashItems.length > 0)" to="body">
-      <div
+      <Toolbar
         v-if="bubble && editor"
         ref="bubbleRef"
         class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-panel p-1 shadow-popover flex flex-wrap items-center gap-1"
         :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
-        role="toolbar"
-        :aria-label="t(locale, 'editorBubbleToolbar')"
+        :label="t(locale, 'editorBubbleToolbar')"
       >
         <IconButton
+          v-for="command in markCommands"
+          :key="command.id"
           variant="toolbar"
           size="sm"
-          :label="t(locale, 'editorToolBold')"
-          :pressed="isMarkActive('bold')"
-          @click="editor.chain().focus().toggleBold().run()"
+          :label="command.label"
+          :pressed="isMarkActive(command.active![0])"
+          @click="command.run(editor)"
         >
-          <Bold :size="15" class="shrink-0" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          variant="toolbar"
-          size="sm"
-          :label="t(locale, 'editorToolItalic')"
-          :pressed="isMarkActive('italic')"
-          @click="editor.chain().focus().toggleItalic().run()"
-        >
-          <Italic :size="15" class="shrink-0" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          variant="toolbar"
-          size="sm"
-          :label="isZh ? '下划线' : 'Underline'"
-          :pressed="isMarkActive('underline')"
-          @click="editor.chain().focus().toggleUnderline().run()"
-        >
-          <Underline :size="15" class="shrink-0" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          variant="toolbar"
-          size="sm"
-          :label="t(locale, 'editorToolStrike')"
-          :pressed="isMarkActive('strike')"
-          @click="editor.chain().focus().toggleStrike().run()"
-        >
-          <Strikethrough :size="15" class="shrink-0" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          variant="toolbar"
-          size="sm"
-          :label="isZh ? '高亮' : 'Highlight'"
-          :pressed="isMarkActive('highlight')"
-          @click="editor.chain().focus().toggleHighlight().run()"
-        >
-          <Highlighter :size="15" class="shrink-0" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          variant="toolbar"
-          size="sm"
-          :label="t(locale, 'editorToolCode')"
-          :pressed="isMarkActive('code')"
-          @click="editor.chain().focus().toggleCode().run()"
-        >
-          <Code :size="15" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="command.icon" />
         </IconButton>
         <IconButton
           variant="toolbar"
@@ -565,9 +298,9 @@ defineExpose<EditorMenusHandle>({
           :pressed="isMarkActive('link')"
           @click="openLinkDialog"
         >
-          <Link2 :size="15" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="Link2" />
         </IconButton>
-      </div>
+      </Toolbar>
 
       <div
         v-if="slash && filteredSlashItems.length > 0"
@@ -588,7 +321,7 @@ defineExpose<EditorMenusHandle>({
           @mouseenter="slashIndex = idx"
           @click="executeSlashItem(item)"
         >
-          <component :is="item.icon" :size="15" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="item.icon" :size="15" />
           <span>{{ item.label }}</span>
         </Button>
       </div>

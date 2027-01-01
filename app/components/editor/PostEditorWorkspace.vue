@@ -22,7 +22,7 @@ import { copyToClipboard } from "~/utils/format";
 import { isValidSlug } from "~/utils/validation";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
-import { buildRichNodeLabels, EDITOR_UI } from "./editor-helpers";
+import { EDITOR_UI } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
@@ -182,8 +182,6 @@ const {
   },
 });
 
-const richNodeLabels = computed(() => buildRichNodeLabels(locale.value));
-
 const menusDisabled = computed(
   () =>
     reloading.value ||
@@ -216,29 +214,12 @@ function openHistoryModal() {
   historyOpen.value = true;
 }
 
-function resizeTitle() {
-  const el = titleRef.value?.element;
-  if (!el) return;
-  el.style.height = "auto";
-  if (el.scrollHeight > 0) {
-    el.style.height = `${el.scrollHeight}px`;
-  }
-}
-
-watch(
-  () => manuscript.value.title,
-  () => {
-    void nextTick(resizeTitle);
-  },
-);
-
 const leaveConfirm = useWorkspaceLifecycle({
   getCurrentPostId: () => postMeta.value?.id,
   shouldBlockNavigation: draft.shouldBlockNavigation,
   hasPendingSaveTimer: draft.hasPendingSaveTimer,
   onSaveShortcut: () => void performSave(),
   onResize: () => {
-    resizeTitle();
     menusRef.value?.scheduleUpdate();
   },
   onScroll: () => {
@@ -395,11 +376,7 @@ function handleConfirmLeave() {
             :content="manuscript.contentJson"
             :editable="!reloading"
             :placeholder="t(locale, 'editorBodyPlaceholder')"
-            :aria-label="t(locale, 'editorPageTitle')"
-            :code-block-label="t(locale, 'editorToolCodeBlock')"
-            :code-language-label="t(locale, 'editorCodeLanguage')"
-            :plain-text-label="t(locale, 'editorCodePlainText')"
-            :rich-node-labels="richNodeLabels"
+            :label="t(locale, 'editorPageTitle')"
             :on-key-down="(event) => menusRef?.handleEditorKeyDown(event) ?? false"
             :on-pick-media-asset="(kind, onSelect) => openMediaPicker(kind, { onSelect })"
             @ready="(ed) => (editor = ed)"
@@ -424,9 +401,7 @@ function handleConfirmLeave() {
       :locale="locale"
       :disabled="menusDisabled"
       :selection-tick="selectionTick"
-      @pick-inline-image="(pos) => openMediaPicker('image', { position: pos })"
-      @pick-inline-audio="(pos) => openMediaPicker('audio', { position: pos })"
-      @pick-inline-video="(pos) => openMediaPicker('video', { position: pos })"
+      @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
 
     <MediaPickerModal
