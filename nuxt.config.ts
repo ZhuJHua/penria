@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { THEME_BOOT_SCRIPT } from "./shared/lib/theme";
 
@@ -31,6 +32,20 @@ export default defineNuxtConfig({
     },
   },
   hooks: {
+    ready(nuxt) {
+      // nuxt.config.ts runs in Node/jiti before Vite defines import.meta.dev; gate strictly on nuxt.options.dev.
+      if (nuxt.options.dev) {
+        nuxt.hook("pages:extend", (pages) => {
+          pages.push({
+            name: "design-gallery",
+            path: "/__design",
+            file: fileURLToPath(
+              new URL("./app/components/design/DesignGalleryPage.vue", import.meta.url),
+            ),
+          });
+        });
+      }
+    },
     "build:manifest"(manifest) {
       for (const chunk of Object.values(manifest)) {
         if (chunk.isEntry && chunk.dynamicImports) {
