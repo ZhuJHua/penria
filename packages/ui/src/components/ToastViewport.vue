@@ -50,15 +50,13 @@ const dismissLabel = useUiLabel("dismiss");
        hideOthers() never marks the toast layer aria-hidden="true" when a modal dialog opens first. -->
   <Teleport to="body">
     <div data-toast-layer="" aria-live="off">
-      <ToastProvider :duration="DURATION">
+      <ToastProvider :duration="DURATION" disable-swipe>
         <ToastRoot
           v-if="props.item"
           :key="props.item.id"
           v-model:open="open"
           :duration="isError ? ERROR_DURATION : DURATION"
           :type="isError ? 'foreground' : 'background'"
-          :role="isError ? 'alert' : 'status'"
-          :aria-live="isError ? 'assertive' : 'polite'"
           :data-tone="props.item.tone"
           data-toast-item=""
           :class="styles.toast()"

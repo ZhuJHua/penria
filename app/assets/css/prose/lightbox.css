@@ -16,6 +16,8 @@
     background: transparent;
     color: var(--ink);
     overflow: hidden;
+    /* An open modal Dialog underneath turns pointer events off on body. */
+    pointer-events: auto;
   }
 
   dialog.media-lightbox:not([open]) {

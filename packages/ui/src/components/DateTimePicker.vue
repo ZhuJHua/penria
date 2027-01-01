@@ -141,11 +141,12 @@ defineExpose<DateControlHandle>({
     @incomplete-change="emit('incompleteChange', $event)"
     @clear="emit('update:modelValue', '')"
   >
-    <template #popover>
+    <template #popover="{ disabled }">
       <Calendar
         :model-value="datePart"
         :min="extractDateOnlyPrefix(props.min)"
         :max="extractDateOnlyPrefix(props.max)"
+        :disabled="disabled"
         @update:model-value="handleCalendarSelect"
       />
       <div :class="styles.timeRow()">
@@ -157,6 +158,7 @@ defineExpose<DateControlHandle>({
           :key="timeFieldKey"
           :model-value="parsedModel ?? MIDNIGHT"
           :hour-cycle="24"
+          :disabled="disabled"
           :aria-labelledby="timeLabelId"
           :class="styles.timeField()"
           @update:model-value="handleTimeUpdate"

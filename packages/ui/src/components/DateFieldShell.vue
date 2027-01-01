@@ -106,6 +106,10 @@ function reset() {
   resetKey.value += 1;
 }
 
+defineSlots<{
+  popover: (props: { disabled: boolean }) => unknown;
+}>();
+
 defineExpose({ setIncomplete, focus, reset });
 </script>
 
@@ -190,7 +194,7 @@ defineExpose({ setIncomplete, focus, reset });
         data-popover-content=""
         :class="styles.popover()"
       >
-        <slot name="popover" />
+        <slot name="popover" :disabled="field.disabled || props.readonly" />
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>

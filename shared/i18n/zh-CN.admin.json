@@ -603,7 +603,7 @@
   "settingsMotifGreetingHint": "选填，留空使用默认祝词。",
   "settingsMotifExpiresAt": "结束日期",
   "settingsMotifExpiresAtHint": "选填，次日自动关闭。",
-  "settingsMotifExpiresAtInvalid": "请输入完整的结束日期。",
+  "settingsDateIncomplete": "请输入完整的日期。",
   "settingsMotifScheduleHeading": "自动开启日期（UTC+8）",
   "settingsMotifActiveNow": "当前生效：{name}",
   "settingsMotifInactiveNow": "当前未开启",

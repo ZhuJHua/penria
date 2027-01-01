@@ -174,6 +174,14 @@ describe("DateTimePicker.vue time row", () => {
     unmount();
   });
 
+  it("keeps the date when the selected day is pressed again", async () => {
+    const { model, unmount } = await openTimeRow("2028-05-15T17:30");
+    document.querySelector<HTMLElement>('[data-value="2028-05-15"]')?.click();
+    await nextTick();
+    expect(model.value).toBe("2028-05-15T17:30");
+    unmount();
+  });
+
   it("restores a half-deleted time and applies bounds on leave", async () => {
     const { model, segment, press, leave, unmount } = await openTimeRow(
       "2028-05-15T17:30",

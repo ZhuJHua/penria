@@ -62,11 +62,12 @@ defineExpose<DateControlHandle>({
     @incomplete-change="emit('incompleteChange', $event)"
     @clear="emit('update:modelValue', '')"
   >
-    <template #popover>
+    <template #popover="{ disabled }">
       <Calendar
         :model-value="props.modelValue"
         :min="props.min"
         :max="props.max"
+        :disabled="disabled"
         @update:model-value="handleCalendarSelect"
       />
     </template>

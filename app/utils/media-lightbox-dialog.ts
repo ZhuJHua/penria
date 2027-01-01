@@ -546,6 +546,11 @@ function openDialog(
     }
   });
 
+  // A modal Dialog underneath would take these as interaction outside itself and close.
+  for (const type of ["pointerdown", "keydown", "focusin"]) {
+    dialog.addEventListener(type, (event) => event.stopPropagation());
+  }
+
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     void requestClose();

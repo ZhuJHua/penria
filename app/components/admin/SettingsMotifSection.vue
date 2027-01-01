@@ -107,9 +107,7 @@ function applyDraftFrom(source: SiteMotifSettings) {
 
 function handleExpiresAtIncomplete(incomplete: boolean) {
   expiresAtIncomplete.value = incomplete;
-  if (!incomplete && expiresAtError.value) {
-    expiresAtError.value = "";
-  }
+  if (!incomplete) expiresAtError.value = "";
 }
 
 const trimmedGreeting = computed(() => greeting.value.trim());
@@ -187,7 +185,7 @@ async function handleSubmit() {
   expiresAtError.value = "";
 
   if (mode.value === "manual" && expiresAtIncomplete.value) {
-    expiresAtError.value = t(locale.value, "settingsMotifExpiresAtInvalid");
+    expiresAtError.value = t(locale.value, "settingsDateIncomplete");
     return;
   }
 
@@ -333,7 +331,8 @@ async function handleSubmit() {
             :label="t(locale, 'settingsMotifExpiresAt')"
             html-for="motif-expires-at"
             :hint="t(locale, 'settingsMotifExpiresAtHint')"
-            :error="expiresAtError || undefined"
+            :error="expiresAtError"
+            :disabled="saving"
           >
             <DatePicker
               ref="expiresAtRef"

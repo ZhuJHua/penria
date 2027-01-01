@@ -24,6 +24,12 @@ export interface UiLabels {
   nextMonth: string;
   increment: string;
   decrement: string;
+  calendar: string;
+  emptyValue: string;
+  numberField: string;
+  notification: string;
+  /** Names the notification region; `{hotkey}` is replaced by the key that focuses it. */
+  notifications: string;
   time: string;
   showPassword: string;
   hidePassword: string;
@@ -37,10 +43,15 @@ export const DEFAULT_UI_LABELS: Readonly<UiLabels> = {
   clearSearch: "Clear search",
   clearValue: "Clear",
   openCalendar: "Open calendar",
-  prevMonth: "Previous",
-  nextMonth: "Next",
+  prevMonth: "Previous month",
+  nextMonth: "Next month",
   increment: "Increase",
   decrement: "Decrease",
+  calendar: "Calendar",
+  emptyValue: "Empty",
+  numberField: "Number field",
+  notification: "Notification",
+  notifications: "Notifications ({hotkey})",
   time: "Time",
   showPassword: "Show password",
   hidePassword: "Hide password",

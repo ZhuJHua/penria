@@ -189,7 +189,7 @@ describe("useSiteStore & useSiteHead", () => {
       },
     ]);
 
-    store.setCodeTheme("catppuccin");
+    store.setSite({ ...store.site, codeTheme: "catppuccin" });
     expect(head.mock.calls[0]![0]().htmlAttrs["data-code-theme"]).toBe("catppuccin");
 
     useSiteHead({ mode: "admin" });
@@ -382,19 +382,18 @@ describe("useSiteStore & useSiteHead", () => {
     store.refreshReferenceTime();
     expect(store.effectiveMotif).toBeNull();
 
-    // Custom greeting overrides default and setSiteMotif resets dismissed state
+    // Custom greeting overrides default and setSite resets dismissed state
     store.motifGreetingDismissed = true;
-    store.setSiteMotif({
-      ...store.site.motif,
-      expiresAt: "",
-      greeting: "夏日清和",
+    store.setSite({
+      ...store.site,
+      motif: { ...store.site.motif, expiresAt: "", greeting: "夏日清和" },
     });
     expect(store.motifGreeting).toBe("夏日清和");
     expect(store.motifGreetingDismissed).toBe(false);
 
-    store.setSiteMotif({
-      ...store.site.motif,
-      mode: "off",
+    store.setSite({
+      ...store.site,
+      motif: { ...store.site.motif, mode: "off" },
     });
     expect(store.effectiveMotif).toBeNull();
     expect(store.motifGreeting).toBe("");

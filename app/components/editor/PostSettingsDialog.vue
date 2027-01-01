@@ -74,6 +74,8 @@ const password = ref("");
 const unappliedPasswordPrompt = ref(false);
 const mediaItems = ref<AdminMediaItem[]>([]);
 const coverBusy = ref(false);
+/** Locked while uploading, since the uploaded cover replaces the current choice. */
+const coverLocked = computed(() => props.disabled || coverBusy.value);
 const coverError = ref<string | null>(null);
 const dragOver = ref(false);
 
@@ -191,7 +193,7 @@ function discardPasswordAndClose() {
 }
 
 async function uploadCoverFile(file: File | undefined) {
-  if (props.disabled || !file) return;
+  if (coverLocked.value || !file) return;
   if (!ALLOWED_IMAGE_MIME.has(file.type)) {
     coverError.value = t(props.locale, "errorGeneric");
     return;
@@ -502,10 +504,10 @@ defineExpose({ focusSlug });
                 :options="coverSelectOptions"
                 :model-value="values.cover?.id ?? null"
                 :empty-label="t(locale, 'editorMetaCoverChoose')"
-                :disabled="disabled"
+                :disabled="coverLocked"
                 @update:model-value="onCoverSelect"
               />
-              <Button @click="emit('pickCoverFromLibrary')">
+              <Button :disabled="coverLocked" @click="emit('pickCoverFromLibrary')">
                 <ImageIcon :size="14" class="shrink-0" aria-hidden="true" />
                 {{ t(locale, "navMedia") }}
               </Button>
@@ -517,7 +519,7 @@ defineExpose({ focusSlug });
               id="post-settings-cover-file"
               name="coverFile"
               :accept="IMAGE_ACCEPT"
-              :disabled="disabled || coverBusy"
+              :disabled="coverLocked"
               :label="coverBusy ? t(locale, 'saving') : t(locale, 'editorMetaCoverUpload')"
               @select="void uploadCoverFile($event[0])"
             />
@@ -533,7 +535,11 @@ defineExpose({ focusSlug });
               <span class="type-meta min-w-0 [overflow-wrap:anywhere]">
                 {{ values.cover.originalName }}
               </span>
-              <Button variant="quiet" @click="emit('change', { cover: null })">
+              <Button
+                variant="quiet"
+                :disabled="coverLocked"
+                @click="emit('change', { cover: null })"
+              >
                 {{ t(locale, "remove") }}
               </Button>
             </div>

@@ -9,6 +9,7 @@ import {
   Heading,
   Icon,
   PasswordInput,
+  RadioGroup,
 } from "@penria/ui";
 import { computed, ref } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
@@ -33,6 +34,10 @@ const emit = defineEmits<{
 }>();
 
 const { toast } = useToastStore();
+const localeOptions = [
+  { value: "zh-CN" as const, label: t("zh-CN", "localeZh"), description: t("en", "localeOther") },
+  { value: "en" as const, label: t("en", "localeEn"), description: t("zh-CN", "localeOther") },
+];
 const tokenInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 const tokenCommand = computed(() => `cat ${props.tokenHintPath}`);
 
@@ -62,32 +67,14 @@ defineExpose({
         :legend="t(props.locale, 'setupLangHeading')"
         :description="t(props.locale, props.reuse ? 'setupLangHintReuse' : 'setupLangHintNew')"
       >
-        <div class="grid grid-cols-2 gap-3">
-          <Button
-            class="grid gap-0.5 content-center justify-items-start text-start min-h-0 h-auto px-3.5 py-3 bg-paper text-secondary font-ui-regular tracking-normal hover:not-disabled:bg-paper hover:not-disabled:border-secondary hover:not-disabled:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
-            :aria-pressed="props.locale === 'zh-CN'"
-            @click="emit('selectLocale', 'zh-CN')"
-          >
-            <strong class="font-sans font-ui-semibold text-interface/[1.4]">
-              {{ t("zh-CN", "localeZh") }}
-            </strong>
-            <span class="type-meta">
-              {{ t("en", "localeOther") }}
-            </span>
-          </Button>
-          <Button
-            class="grid gap-0.5 content-center justify-items-start text-start min-h-0 h-auto px-3.5 py-3 bg-paper text-secondary font-ui-regular tracking-normal hover:not-disabled:bg-paper hover:not-disabled:border-secondary hover:not-disabled:text-ink aria-[pressed=true]:bg-inset aria-[pressed=true]:border-ink aria-[pressed=true]:text-ink"
-            :aria-pressed="props.locale === 'en'"
-            @click="emit('selectLocale', 'en')"
-          >
-            <strong class="font-sans font-ui-semibold text-interface/[1.4]">
-              {{ t("en", "localeEn") }}
-            </strong>
-            <span class="type-meta">
-              {{ t("zh-CN", "localeOther") }}
-            </span>
-          </Button>
-        </div>
+        <RadioGroup
+          :model-value="props.locale"
+          :options="localeOptions"
+          variant="card"
+          orientation="horizontal"
+          :aria-label="t(props.locale, 'setupLangHeading')"
+          @update:model-value="emit('selectLocale', $event)"
+        />
       </FormGroup>
 
       <FormGroup :legend="t(props.locale, 'setupTokenField')">

@@ -60,6 +60,8 @@ const props = defineProps<{
   initial?: PageDto;
 }>();
 
+const emit = defineEmits<{ created: [id: string] }>();
+
 const { locale } = storeToRefs(useSiteStore());
 const { toast } = useToastStore();
 
@@ -92,7 +94,6 @@ type PageConfirmKind = "withdraw" | "reload" | "replace";
 const activeConfirm = ref<PageConfirmKind | null>(null);
 let allowLeave = false;
 let editSeq = 0;
-let lastTargetStatus: PageStatus = props.initial?.status === "published" ? "published" : "draft";
 
 const titleRef = ref<ControlHandle<HTMLTextAreaElement> | null>(null);
 const menusRef = ref<EditorMenusHandle | null>(null);
@@ -188,7 +189,6 @@ watch(title, () => {
   void nextTick(resizeTitle);
 });
 
-const router = useRouter();
 const shouldBlockNavigation = () => !allowLeave && (dirty.value || busy.value || conflict.value);
 const leaveConfirm = useLeaveConfirm({ isDirty: shouldBlockNavigation });
 onBeforeRouteUpdate((to, from) =>
@@ -278,7 +278,6 @@ async function save(status: PageStatus, opts: { forceVersion?: number } = {}) {
     settingsOpen.value = true;
     return;
   }
-  lastTargetStatus = status;
   const submittedSeq = editSeq;
   const input = {
     title: title.value,
@@ -291,7 +290,6 @@ async function save(status: PageStatus, opts: { forceVersion?: number } = {}) {
   };
   const creating = !saved.value;
   const wasPublished = published.value;
-  const origin = router.currentRoute.value.path;
   busy.value = true;
   error.value = "";
   try {
@@ -316,10 +314,7 @@ async function save(status: PageStatus, opts: { forceVersion?: number } = {}) {
       ),
       status === "draft" && wasPublished && opts.forceVersion === undefined ? "info" : "success",
     );
-    if (creating && router.currentRoute.value.path === origin) {
-      busy.value = false;
-      await router.replace(`/admin/pages/${encodeURIComponent(page.id)}`);
-    }
+    if (creating) emit("created", page.id);
   } catch (err) {
     if (err instanceof AdminApiError && err.status === 401) {
       sessionExpired.value = true;

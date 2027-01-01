@@ -306,12 +306,16 @@ describe("UI Primitives", () => {
     open.value = true;
     await nextTick();
     await nextTick();
-    expect(viewport.querySelector("[data-toast-item]")?.getAttribute("role")).toBe("status");
+    const announced = () =>
+      [...document.querySelectorAll('[aria-live]:not([aria-live="off"])')].map((el) =>
+        [el.getAttribute("aria-live"), el.textContent?.trim()].join(" "),
+      );
+    await vi.waitFor(() => expect(announced()).toEqual(["polite Notification Saved"]));
     item.value = { id: 2, message: "Failed", tone: "error" };
     await nextTick();
     await nextTick();
     const err = viewport.querySelector<HTMLElement>("[data-toast-item]")!;
-    expect(err.getAttribute("role")).toBe("alert");
+    await vi.waitFor(() => expect(announced()).toEqual(["assertive Notification Failed"]));
     const closeBtn = err.querySelector<HTMLButtonElement>("button")!;
     expect(closeBtn.getAttribute("aria-label")).toBe("Dismiss notice");
     closeBtn.click();

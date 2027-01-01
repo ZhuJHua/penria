@@ -51,30 +51,17 @@ const manualInputBySlot = ref<Record<FontSlot, string>>({
   ui: resolveInitialInput(props.fonts.ui),
 });
 const manualErrorBySlot = ref<Record<FontSlot, string>>({ reading: "", ui: "" });
-const savingBySlot = ref<Record<FontSlot, boolean>>({ reading: false, ui: false });
-const removingBySlot = ref<Record<FontSlot, boolean>>({ reading: false, ui: false });
-const reusing = ref(false);
 const restoreTarget = ref<FontSlot | null>(null);
 
-const busySlot: Record<FontSlot, boolean> = { reading: false, ui: false };
-const slotReqSeq: Record<FontSlot, number> = { reading: 0, ui: 0 };
+/** One write at a time: each response carries both slots, so a late one would undo the other. */
+const pending = ref<"save" | "reuse" | "restore" | null>(null);
 
 const otherSlot = computed<FontSlot>(() => (slot.value === "reading" ? "ui" : "reading"));
 const activeFont = computed(() => props.fonts[slot.value]);
 const otherFont = computed(() => props.fonts[otherSlot.value]);
 const sharedAcrossSlots = computed(() => isSameSlotFont(activeFont.value, otherFont.value));
 
-const saving = computed(() => savingBySlot.value[slot.value]);
-const removing = computed(() => removingBySlot.value[slot.value]);
-const anyBusy = computed(
-  () =>
-    reusing.value ||
-    savingBySlot.value.reading ||
-    savingBySlot.value.ui ||
-    removingBySlot.value.reading ||
-    removingBySlot.value.ui,
-);
-const slotBusy = computed(() => reusing.value || saving.value || removing.value);
+const busy = computed(() => pending.value !== null);
 const manualError = computed(() => manualErrorBySlot.value[slot.value]);
 const manualInput = computed(() => manualInputBySlot.value[slot.value]);
 const normalizedDraft = computed(() => normalizeManualFontFamily(manualInput.value));
@@ -118,11 +105,9 @@ const otherSlotLabel = computed(() =>
 );
 
 function syncSlotInputs(nextFonts: CustomFontsSettings, targets: FontSlot[]) {
-  const nextManual = { ...manualInputBySlot.value };
   for (const target of targets) {
-    nextManual[target] = resolveInitialInput(nextFonts[target]);
+    manualInputBySlot.value[target] = resolveInitialInput(nextFonts[target]);
   }
-  manualInputBySlot.value = nextManual;
 }
 
 const slotOptions = computed(() => [
@@ -139,88 +124,53 @@ const slotOptions = computed(() => [
 ]);
 
 function handleManualInput(raw: string) {
-  const targetSlot = slot.value;
-  manualInputBySlot.value = { ...manualInputBySlot.value, [targetSlot]: raw };
-  if (manualErrorBySlot.value[targetSlot]) {
-    manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
-  }
+  manualInputBySlot.value[slot.value] = raw;
+  manualErrorBySlot.value[slot.value] = "";
 }
 
 function handleDiscardManual() {
-  const targetSlot = slot.value;
-  manualInputBySlot.value = {
-    ...manualInputBySlot.value,
-    [targetSlot]: resolveInitialInput(props.fonts[targetSlot]),
-  };
-  manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
+  syncSlotInputs(props.fonts, [slot.value]);
+  manualErrorBySlot.value[slot.value] = "";
 }
 
 async function handleSaveManual() {
+  if (busy.value) return;
   const targetSlot = slot.value;
   const both = applyToBoth.value;
-  if (busySlot[targetSlot] || (both && busySlot[otherSlot.value]) || reusing.value) return;
-
   const normalized = normalizeManualFontFamily(manualInputBySlot.value[targetSlot]);
   if (!normalized) {
-    manualErrorBySlot.value = {
-      ...manualErrorBySlot.value,
-      [targetSlot]: t(locale.value, "fontsManualInvalid"),
-    };
+    manualErrorBySlot.value[targetSlot] = t(locale.value, "fontsManualInvalid");
     return;
   }
 
-  manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
-  const affectedSlots: FontSlot[] = both ? ["reading", "ui"] : [targetSlot];
-  for (const s of affectedSlots) {
-    busySlot[s] = true;
-    slotReqSeq[s] += 1;
-  }
-  const seq = slotReqSeq[targetSlot];
-  savingBySlot.value = {
-    ...savingBySlot.value,
-    ...(both ? { reading: true, ui: true } : { [targetSlot]: true }),
-  };
+  manualErrorBySlot.value[targetSlot] = "";
+  pending.value = "save";
   try {
     const res = await adminApi.setManualFont(targetSlot, {
       fontFamily: normalized,
       applyToBoth: both,
     });
-    if (seq !== slotReqSeq[targetSlot]) return;
     emit("fontsUpdated", res.fonts);
-    syncSlotInputs(res.fonts, affectedSlots);
+    syncSlotInputs(res.fonts, both ? ["reading", "ui"] : [targetSlot]);
     toast(t(locale.value, "fontsManualSaved"), "success");
   } catch (err) {
     if (err instanceof AdminApiError && err.status === 401) {
       emit("unauthorized");
       return;
     }
-    if (seq === slotReqSeq[targetSlot]) {
-      manualErrorBySlot.value = {
-        ...manualErrorBySlot.value,
-        [targetSlot]:
-          err instanceof AdminApiError ? err.message : t(locale.value, "fontsManualInvalid"),
-      };
-    }
+    manualErrorBySlot.value[targetSlot] =
+      err instanceof AdminApiError ? err.message : t(locale.value, "fontsManualInvalid");
   } finally {
-    for (const s of affectedSlots) busySlot[s] = false;
-    if (seq === slotReqSeq[targetSlot]) {
-      savingBySlot.value = {
-        ...savingBySlot.value,
-        ...(both ? { reading: false, ui: false } : { [targetSlot]: false }),
-      };
-    }
+    pending.value = null;
   }
 }
 
 async function handleReuseFont(targetSlot: FontSlot, sourceSlot: FontSlot) {
-  if (!props.fonts[sourceSlot] || busySlot.reading || busySlot.ui || reusing.value) return;
-  reusing.value = true;
-  busySlot[targetSlot] = true;
-  const seq = ++slotReqSeq[targetSlot];
-  manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
+  if (busy.value) return;
+  pending.value = "reuse";
+  manualErrorBySlot.value[targetSlot] = "";
   try {
     const res = await adminApi.reuseFont(targetSlot, sourceSlot);
-    if (seq !== slotReqSeq[targetSlot]) return;
     emit("fontsUpdated", res.fonts);
     syncSlotInputs(res.fonts, [targetSlot]);
     toast(
@@ -236,36 +186,29 @@ async function handleReuseFont(targetSlot: FontSlot, sourceSlot: FontSlot) {
     }
     toast(err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"), "error");
   } finally {
-    busySlot[targetSlot] = false;
-    reusing.value = false;
+    pending.value = null;
   }
 }
 
 async function handleRestoreDefault() {
-  if (!restoreTarget.value || busySlot[restoreTarget.value]) return;
+  if (!restoreTarget.value || busy.value) return;
   const targetSlot = restoreTarget.value;
-
-  busySlot[targetSlot] = true;
-  const seq = ++slotReqSeq[targetSlot];
-  removingBySlot.value = { ...removingBySlot.value, [targetSlot]: true };
+  pending.value = "restore";
   try {
     const res = await adminApi.deleteFont(targetSlot);
-    if (seq !== slotReqSeq[targetSlot]) return;
     emit("fontsUpdated", res.fonts);
     syncSlotInputs(res.fonts, [targetSlot]);
-    manualErrorBySlot.value = { ...manualErrorBySlot.value, [targetSlot]: "" };
-    restoreTarget.value = null;
+    manualErrorBySlot.value[targetSlot] = "";
     toast(t(locale.value, "saved"), "success");
   } catch (err) {
-    restoreTarget.value = null;
     if (err instanceof AdminApiError && err.status === 401) {
       emit("unauthorized");
       return;
     }
     toast(err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"), "error");
   } finally {
-    busySlot[targetSlot] = false;
-    removingBySlot.value = { ...removingBySlot.value, [targetSlot]: false };
+    restoreTarget.value = null;
+    pending.value = null;
   }
 }
 </script>
@@ -317,13 +260,13 @@ async function handleRestoreDefault() {
           <div class="flex flex-wrap items-center gap-2 min-w-0">
             <Button
               v-if="!sharedAcrossSlots"
-              :disabled="anyBusy"
+              :disabled="busy"
               @click="handleReuseFont(otherSlot, slot)"
             >
               <Icon :icon="Copy" :size="15" />
               <span>{{ tf(locale, "fontsApplyToOtherSlot", { slot: otherSlotLabel }) }}</span>
             </Button>
-            <Button tone="error" :disabled="slotBusy" @click="restoreTarget = slot">
+            <Button tone="error" :disabled="busy" @click="restoreTarget = slot">
               {{ t(locale, "fontsRestoreDefault") }}
             </Button>
           </div>
@@ -356,7 +299,7 @@ async function handleRestoreDefault() {
             maxlength="200"
             autocomplete="off"
             :spellcheck="false"
-            :disabled="slotBusy || (applyToBoth && anyBusy)"
+            :disabled="busy"
             :model-value="manualInput"
             :placeholder="
               slot === 'reading'
@@ -370,30 +313,25 @@ async function handleRestoreDefault() {
         <Checkline
           :id="`font-manual-apply-both-${slot}`"
           v-model="applyToBoth"
-          :disabled="anyBusy"
+          :disabled="busy"
           :label="t(locale, 'fontsApplyToBoth')"
         />
         <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button
             type="button"
             variant="primary"
-            :disabled="slotBusy || (applyToBoth && anyBusy) || !canSaveManual"
+            :disabled="busy || !canSaveManual"
             @click="handleSaveManual"
           >
-            {{ saving ? t(locale, "saving") : t(locale, "fontsManualSave") }}
+            {{ pending === "save" ? t(locale, "saving") : t(locale, "fontsManualSave") }}
           </Button>
-          <Button
-            v-if="manualDirty"
-            type="button"
-            :disabled="slotBusy"
-            @click="handleDiscardManual"
-          >
+          <Button v-if="manualDirty" type="button" :disabled="busy" @click="handleDiscardManual">
             {{ t(locale, "discardChanges") }}
           </Button>
           <Button
             v-if="otherFont && !sharedAcrossSlots"
             type="button"
-            :disabled="anyBusy"
+            :disabled="busy"
             @click="handleReuseFont(slot, otherSlot)"
           >
             <Icon :icon="Copy" :size="15" />
@@ -447,7 +385,7 @@ async function handleRestoreDefault() {
       :message="t(locale, 'fontsRestoreManualConfirm')"
       :confirm-label="t(locale, 'fontsRestoreDefault')"
       destructive
-      :busy="restoreTarget !== null && removingBySlot[restoreTarget]"
+      :busy="pending === 'restore'"
       @close="restoreTarget = null"
       @confirm="handleRestoreDefault"
     />

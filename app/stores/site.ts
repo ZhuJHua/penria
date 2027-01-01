@@ -17,12 +17,7 @@ import {
   THEME_COOKIE,
   type ThemePreference,
 } from "#shared/lib/theme";
-import type {
-  CodeTheme,
-  CustomFontsSettings,
-  MotifDensity,
-  SiteMotifSettings,
-} from "#shared/schema";
+import type { MotifDensity } from "#shared/schema";
 import {
   applyFontsToDocument,
   applyThemeToDocument,
@@ -126,21 +121,11 @@ export const useSiteStore = defineStore("site", () => {
     }
   }
 
-  function setSiteFonts(fonts: CustomFontsSettings) {
-    site.value = { ...site.value, fonts };
-    applyFontsToDocument(fonts);
-  }
-
-  function setCodeTheme(codeTheme: CodeTheme) {
-    site.value = { ...site.value, codeTheme };
-    if (typeof document !== "undefined") {
-      document.documentElement.dataset.codeTheme = codeTheme;
-    }
-  }
-
-  function setSiteMotif(motif: SiteMotifSettings) {
-    site.value = { ...site.value, motif };
+  /** Applies settings saved in the admin without reloading the page. */
+  function setSite(next: PublicSiteSummary) {
+    site.value = next;
     motifGreetingDismissed.value = false;
+    applyFontsToDocument(next.fonts);
   }
 
   function bindSystemTheme() {
@@ -179,9 +164,7 @@ export const useSiteStore = defineStore("site", () => {
     setLocale,
     toggleLocale,
     setTheme,
-    setSiteFonts,
-    setCodeTheme,
-    setSiteMotif,
+    setSite,
     bindSystemTheme,
   };
 });

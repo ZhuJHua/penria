@@ -603,7 +603,7 @@
   "settingsMotifGreetingHint": "Optional. Leave blank for the default greeting.",
   "settingsMotifExpiresAt": "End date",
   "settingsMotifExpiresAtHint": "Optional. Turns off the next day.",
-  "settingsMotifExpiresAtInvalid": "Enter a complete end date.",
+  "settingsDateIncomplete": "Enter a complete date.",
   "settingsMotifScheduleHeading": "Auto schedule (UTC+8)",
   "settingsMotifActiveNow": "Active now: {name}",
   "settingsMotifInactiveNow": "Not active now",

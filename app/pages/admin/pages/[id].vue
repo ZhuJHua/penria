@@ -14,14 +14,16 @@ import { AdminApiError, adminApi } from "~/utils/admin-api";
 
 definePageMeta({
   layout: "admin",
+  key: "page-editor",
 });
 
 const route = useRoute();
+const router = useRouter();
 const { locale } = storeToRefs(useSiteStore());
 const pageId = computed(() => String(route.params.id ?? ""));
 
 useHead(() => ({
-  title: t(locale.value, "navPages"),
+  title: t(locale.value, pageId.value === "new" ? "newPage" : "navPages"),
 }));
 
 type LoadState =
@@ -29,23 +31,35 @@ type LoadState =
   | { status: "unauthorized" }
   | { status: "not_found" }
   | { status: "error" }
-  | { status: "ready"; page: PageDto };
+  | { status: "ready"; session: number; page?: PageDto };
 
 const state = ref<LoadState>({ status: "loading" });
 let loadToken = 0;
+let createdId: string | undefined;
+
+// Keep the active editor mounted across the first save.
+function onCreated(id: string) {
+  createdId = id;
+  void router.replace(`/admin/pages/${encodeURIComponent(id)}`);
+}
 
 async function loadPage() {
   const id = pageId.value;
+  createdId = undefined;
   if (!id) {
     state.value = { status: "not_found" };
     return;
   }
   const token = ++loadToken;
+  if (id === "new") {
+    state.value = { status: "ready", session: token };
+    return;
+  }
   state.value = { status: "loading" };
   try {
     const result = await adminApi.getPage(id);
     if (token !== loadToken) return;
-    state.value = { status: "ready", page: result.page };
+    state.value = { status: "ready", session: token, page: result.page };
   } catch (error) {
     if (token !== loadToken) return;
     if (error instanceof AdminApiError && error.status === 401) {
@@ -62,8 +76,8 @@ onMounted(() => {
   void loadPage();
 });
 
-watch(pageId, () => {
-  if (import.meta.client) {
+watch(pageId, (id) => {
+  if (import.meta.client && id !== createdId) {
     void loadPage();
   }
 });
@@ -105,5 +119,5 @@ watch(pageId, () => {
     </div>
   </div>
 
-  <PageEditorWorkspace v-else :key="state.page.id" :initial="state.page" />
+  <PageEditorWorkspace v-else :key="state.session" :initial="state.page" @created="onCreated" />
 </template>

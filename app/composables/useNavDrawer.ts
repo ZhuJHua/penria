@@ -12,12 +12,10 @@ export function useNavDrawer(options: UseNavDrawerOptions) {
   let pendingAfterClose: (() => void) | null = null;
   let desktopQuery: MediaQueryList | null = null;
 
-  function flushPendingAfterClose(): boolean {
+  function flushPendingAfterClose() {
     const next = pendingAfterClose;
     pendingAfterClose = null;
-    if (!next) return false;
-    next();
-    return true;
+    next?.();
   }
 
   function requestClose(afterClose?: () => void) {
@@ -26,12 +24,6 @@ export function useNavDrawer(options: UseNavDrawerOptions) {
       options.close();
     } else {
       flushPendingAfterClose();
-    }
-  }
-
-  function onCloseAutoFocus(event: Event) {
-    if (flushPendingAfterClose()) {
-      event.preventDefault();
     }
   }
 
@@ -57,5 +49,6 @@ export function useNavDrawer(options: UseNavDrawerOptions) {
     desktopQuery?.removeEventListener("change", onDesktopBreakpoint);
   });
 
-  return { requestClose, onCloseAutoFocus };
+  /** Runs the follow-up as focus returns to the trigger, so a dialog it opens can return it there. */
+  return { requestClose, onCloseAutoFocus: flushPendingAfterClose };
 }

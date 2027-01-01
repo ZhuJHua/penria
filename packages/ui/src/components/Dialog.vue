@@ -10,26 +10,16 @@ import {
 } from "reka-ui";
 import { type ComponentPublicInstance, computed, ref } from "vue";
 import { useUiLabel } from "../config";
-import {
-  type DialogFeedback,
-  dialogStyles,
-  hasHigherDismissableLayer,
-  useDialogReturnFocus,
-} from "../dialog";
+import { type DialogFeedback, dialogStyles, hasHigherDismissableLayer } from "../dialog";
 import { resolveControlElement, type UiClassValue } from "../field";
 import { cn } from "../tv";
 import FeedbackNote from "./FeedbackNote.vue";
 import Icon from "./Icon.vue";
 import IconButton from "./IconButton.vue";
 
-const FOCUSABLE_SELECTOR = [
-  'input:not([type="hidden"]):not(:disabled)',
-  "textarea:not(:disabled)",
-  "select:not(:disabled)",
-  "button:not(:disabled)",
-  "a[href]",
-  '[tabindex]:not([tabindex="-1"])',
-].join(", ");
+const FOCUSABLE_SELECTOR = ["input", "textarea", "button", "a[href]", "summary", "[tabindex]"]
+  .map((selector) => `${selector}:not(:disabled, [tabindex="-1"])`)
+  .join(", ");
 
 const props = withDefaults(
   defineProps<{
@@ -74,7 +64,6 @@ const contentRef = ref<ComponentPublicInstance | HTMLElement | null>(null);
 const bodyRef = ref<HTMLDivElement | null>(null);
 
 const styles = computed(() => dialogStyles({ variant: props.variant, size: props.size }));
-const { handleCloseAutoFocus } = useDialogReturnFocus(() => props.open);
 const isMenu = computed(() => props.variant === "menu");
 
 function handleOpenChange(nextOpen: boolean) {
@@ -89,31 +78,27 @@ function handleEscapeKeyDown(event: KeyboardEvent) {
   else event.preventDefault();
 }
 
-function onCloseAutoFocus(event: Event) {
-  emit("closeAutoFocus", event);
-  if (!event.defaultPrevented) handleCloseAutoFocus(event);
-}
-
 function handleOutsideInteract(event: Event) {
   if (!props.dismissible || hasHigherDismissableLayer(resolveControlElement(contentRef.value))) {
     event.preventDefault();
   }
 }
 
+/** Prefers the body over the close button, which comes first and is Reka's own default. */
 function handleOpenAutoFocus(event: Event) {
   emit("openAutoFocus", event);
   if (event.defaultPrevented) return;
-  const content = resolveControlElement(contentRef.value);
-  if (!content) return;
-  const target =
-    (props.initialFocusSelector
-      ? content.querySelector<HTMLElement>(props.initialFocusSelector)
-      : null) ??
-    bodyRef.value?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ??
-    content.querySelector<HTMLElement>("[data-dialog-close]");
-  if (target) {
-    event.preventDefault();
-    target.focus({ preventScroll: true });
+  const candidates =
+    bodyRef.value?.querySelectorAll<HTMLElement>(
+      props.initialFocusSelector ?? FOCUSABLE_SELECTOR,
+    ) ?? [];
+  for (const candidate of candidates) {
+    candidate.focus({ preventScroll: true });
+    // Hidden candidates do not take focus.
+    if (document.activeElement === candidate) {
+      event.preventDefault();
+      return;
+    }
   }
 }
 </script>
@@ -130,7 +115,7 @@ function handleOpenAutoFocus(event: Event) {
         :aria-describedby="undefined"
         :class="cn(styles.content(), props.class)"
         @open-auto-focus="handleOpenAutoFocus"
-        @close-auto-focus="onCloseAutoFocus"
+        @close-auto-focus="emit('closeAutoFocus', $event)"
         @escape-key-down="handleEscapeKeyDown"
         @pointer-down-outside="handleOutsideInteract"
         @interact-outside="handleOutsideInteract"

@@ -9,15 +9,9 @@ import {
   AlertDialogRoot,
   AlertDialogTitle,
 } from "reka-ui";
-import { type ComponentPublicInstance, ref } from "vue";
 import { useUiLabel } from "../config";
-import {
-  type DialogFeedback,
-  dialogStyles,
-  type FocusReturnTarget,
-  useDialogReturnFocus,
-} from "../dialog";
-import { resolveControlElement, type UiClassValue } from "../field";
+import { type DialogFeedback, dialogStyles, type FocusReturnTarget } from "../dialog";
+import type { UiClassValue } from "../field";
 import { cn } from "../tv";
 import Button from "./Button.vue";
 import FeedbackNote from "./FeedbackNote.vue";
@@ -33,6 +27,7 @@ const props = defineProps<{
   destructive?: boolean;
   confirmLabel?: string;
   busy?: boolean;
+  /** Where focus goes on close when the element that had it is removed by the action. */
   returnFocusTo?: FocusReturnTarget;
   class?: UiClassValue;
 }>();
@@ -47,12 +42,6 @@ const closeLabel = useUiLabel("close");
 const cancelLabel = useUiLabel("cancel");
 const confirmText = useUiLabel("confirm", () => props.confirmLabel);
 const styles = dialogStyles({ variant: "dialog", size: "default" });
-const contentRef = ref<ComponentPublicInstance | HTMLElement | null>(null);
-
-const { handleCloseAutoFocus } = useDialogReturnFocus(
-  () => props.open,
-  () => props.returnFocusTo,
-);
 
 function requestClose() {
   if (props.busy) return;
@@ -66,13 +55,12 @@ function handleEscapeKeyDown(event: KeyboardEvent) {
   }
 }
 
-function handleOpenAutoFocus(event: Event) {
-  const content = resolveControlElement(contentRef.value);
-  const cancelBtn = content?.querySelector<HTMLElement>("[data-confirm-cancel]");
-  if (cancelBtn) {
-    event.preventDefault();
-    cancelBtn.focus({ preventScroll: true });
-  }
+function handleCloseAutoFocus(event: Event) {
+  const target =
+    typeof props.returnFocusTo === "function" ? props.returnFocusTo() : props.returnFocusTo;
+  if (!target?.isConnected) return;
+  event.preventDefault();
+  target.focus({ preventScroll: true });
 }
 </script>
 
@@ -81,10 +69,8 @@ function handleOpenAutoFocus(event: Event) {
     <AlertDialogPortal>
       <AlertDialogOverlay data-dialog-backdrop="" :class="styles.overlay()" @click="requestClose" />
       <AlertDialogContent
-        ref="contentRef"
         data-dialog-surface=""
         :class="cn(styles.content(), props.class)"
-        @open-auto-focus="handleOpenAutoFocus"
         @close-auto-focus="handleCloseAutoFocus"
         @escape-key-down="handleEscapeKeyDown"
       >
@@ -128,7 +114,7 @@ function handleOpenAutoFocus(event: Event) {
                 data-confirm-action=""
                 variant="primary"
                 :tone="props.destructive ? 'error' : undefined"
-                :disabled="props.busy"
+                :busy="props.busy"
                 @click="emit('confirm')"
               >
                 {{ confirmText }}

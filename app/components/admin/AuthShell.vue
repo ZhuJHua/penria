@@ -7,35 +7,19 @@ import ThemeToggle from "~/components/app/ThemeToggle.vue";
 import { useStickyHeaderMetrics } from "~/composables/useStickyHeaderMetrics";
 import { useSiteStore } from "~/stores/site";
 
-const props = withDefaults(
-  defineProps<{
-    variant?: "auth" | "setup";
-    editionLabel?: string;
-    showSiteLink?: boolean;
-    hideLocaleToggle?: boolean;
-    compactHeader?: boolean;
-  }>(),
-  {
-    variant: "auth",
-  },
-);
+const props = defineProps<{
+  variant: "auth" | "setup";
+}>();
 
 const { site, locale } = storeToRefs(useSiteStore());
 useStickyHeaderMetrics();
 
 const isSetup = computed(() => props.variant === "setup");
-const resolvedShowSiteLink = computed(() => props.showSiteLink ?? !isSetup.value);
-const resolvedHideLocaleToggle = computed(() => props.hideLocaleToggle ?? isSetup.value);
-const resolvedCompactHeader = computed(() => props.compactHeader ?? isSetup.value);
 const measureClass = "min-w-0 max-w-(--stream) mx-auto";
 const bodyClass = computed(() =>
   isSetup.value ? "min-w-0 max-w-(--stream) mx-auto" : "min-w-0 max-w-[420px] mx-auto",
 );
-const label = computed(
-  () =>
-    props.editionLabel ??
-    (isSetup.value ? t(locale.value, "setupHeading") : t(locale.value, "editorialDesk")),
-);
+const label = computed(() => t(locale.value, isSetup.value ? "setupHeading" : "editorialDesk"));
 const year = new Date().getFullYear();
 </script>
 
@@ -55,18 +39,18 @@ const year = new Date().getFullYear();
       <div
         :class="[
           'flex flex-wrap items-center justify-between gap-2 md:gap-x-4',
-          resolvedCompactHeader ? 'min-h-[48px] pt-0' : 'min-h-[48px] md:min-h-[55px] pt-1',
+          isSetup ? 'min-h-[48px] pt-0' : 'min-h-[48px] md:min-h-[55px] pt-1',
         ]"
       >
         <a
-          v-if="resolvedShowSiteLink"
+          v-if="!isSetup"
           class="inline-flex flex-wrap items-baseline gap-x-2 md:gap-x-3 gap-y-0.5 min-w-0 no-underline"
           href="/"
         >
           <span
             :class="[
               'font-serif font-reading-bold text-heading-md leading-[1.08] tracking-[-0.025em] wrap-anywhere text-ink',
-              !resolvedCompactHeader && 'md:text-heading-lg',
+              !isSetup && 'md:text-heading-lg',
             ]"
           >
             {{ site.title }}
@@ -84,7 +68,7 @@ const year = new Date().getFullYear();
           <span
             :class="[
               'font-serif font-reading-bold text-heading-md leading-[1.08] tracking-[-0.025em] wrap-anywhere text-ink',
-              !resolvedCompactHeader && 'md:text-heading-lg',
+              !isSetup && 'md:text-heading-lg',
             ]"
           >
             Penria
@@ -98,9 +82,9 @@ const year = new Date().getFullYear();
 
         <div class="flex flex-wrap items-center gap-x-1 md:gap-x-4 gap-y-1 flex-none">
           <ThemeToggle />
-          <LocaleToggle v-if="!resolvedHideLocaleToggle" />
+          <LocaleToggle v-if="!isSetup" />
           <a
-            v-if="resolvedShowSiteLink"
+            v-if="!isSetup"
             class="inline-flex items-center justify-center gap-1.5 min-h-10 md:min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] whitespace-nowrap no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink"
             href="/"
           >
@@ -135,7 +119,7 @@ const year = new Date().getFullYear();
         <span aria-hidden="true">/</span> {{ year }}
       </p>
       <a
-        v-if="resolvedShowSiteLink"
+        v-if="!isSetup"
         class="inline-flex items-center justify-center gap-1.5 min-h-[32px] p-0 border-0 bg-transparent text-secondary text-meta/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-fast ease-ink"
         href="/"
       >

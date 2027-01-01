@@ -45,7 +45,6 @@ import {
   CalendarRoot,
 } from "reka-ui";
 import { computed } from "vue";
-import { useUiLabel } from "../config";
 import { formatLocalDateString, parseLocalDateString } from "../date-field";
 import Icon from "./Icon.vue";
 
@@ -53,6 +52,7 @@ const props = defineProps<{
   modelValue: string;
   min?: string;
   max?: string;
+  disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -60,8 +60,6 @@ const emit = defineEmits<{
 }>();
 
 const styles = calendarStyles();
-const prevMonthLabel = useUiLabel("prevMonth");
-const nextMonthLabel = useUiLabel("nextMonth");
 
 const parsedModel = computed<DateValue | undefined>(() => parseLocalDateString(props.modelValue));
 const parsedMin = computed<DateValue | undefined>(() => parseLocalDateString(props.min));
@@ -78,15 +76,18 @@ function handleUpdate(value: DateValue | undefined) {
     :model-value="parsedModel"
     :min-value="parsedMin"
     :max-value="parsedMax"
+    :disabled="props.disabled"
+    prevent-deselect
+    initial-focus
     :class="styles.root()"
     @update:model-value="handleUpdate"
   >
     <CalendarHeader :class="styles.header()">
-      <CalendarPrev data-control-action="" :aria-label="prevMonthLabel" :class="styles.navButton()">
+      <CalendarPrev data-control-action="" :class="styles.navButton()">
         <Icon :icon="ChevronLeft" :size="15" />
       </CalendarPrev>
       <CalendarHeading :class="styles.heading()" />
-      <CalendarNext data-control-action="" :aria-label="nextMonthLabel" :class="styles.navButton()">
+      <CalendarNext data-control-action="" :class="styles.navButton()">
         <Icon :icon="ChevronRight" :size="15" />
       </CalendarNext>
     </CalendarHeader>

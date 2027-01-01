@@ -59,6 +59,8 @@ const error = ref("");
 const faviconError = ref("");
 const analyticsUrlError = ref("");
 const startedAtRef = ref<DateControlHandle | null>(null);
+const startedAtIncomplete = ref(false);
+const startedAtError = ref("");
 
 const localeOptions = computed<SelectOption<SiteSettings["defaultLocale"]>[]>(() => [
   { value: "zh-CN", label: t(locale.value, "localeZh") },
@@ -89,6 +91,8 @@ function applyDraftFrom(source: SiteSettings) {
   description.value = source.description;
   author.value = source.author;
   startedAt.value = source.startedAt;
+  startedAtIncomplete.value = false;
+  startedAtError.value = "";
   startedAtRef.value?.reset();
   defaultLocale.value = source.defaultLocale;
   defaultTheme.value = source.defaultTheme;
@@ -133,6 +137,7 @@ const dirty = computed(
         analyticsDirty.value)) ||
     author.value !== baseline.value.author ||
     startedAt.value !== baseline.value.startedAt ||
+    startedAtIncomplete.value ||
     defaultTheme.value !== baseline.value.defaultTheme ||
     codeTheme.value !== baseline.value.codeTheme ||
     slugStrategy.value !== baseline.value.slugStrategy ||
@@ -155,11 +160,21 @@ function isValidFavicon(value: string): boolean {
   return isValidSchemeUrl(value, ["http:", "https:"]);
 }
 
+function handleStartedAtIncomplete(incomplete: boolean) {
+  startedAtIncomplete.value = incomplete;
+  if (!incomplete) startedAtError.value = "";
+}
+
 async function handleSubmit() {
   error.value = "";
   faviconError.value = "";
   analyticsUrlError.value = "";
+  startedAtError.value = "";
 
+  if (startedAtIncomplete.value) {
+    startedAtError.value = t(locale.value, "settingsDateIncomplete");
+    return;
+  }
   if (!props.locked && !trimmedTitle.value) {
     error.value = t(locale.value, "setupErrorSiteName");
     return;
@@ -298,8 +313,15 @@ const lockedHint = computed(() =>
             :label="t(locale, 'settingsStartedAt')"
             html-for="settings-started-at"
             :hint="t(locale, 'settingsStartedAtHint')"
+            :error="startedAtError"
+            :disabled="saving"
           >
-            <DatePicker ref="startedAtRef" id="settings-started-at" v-model="startedAt" />
+            <DatePicker
+              ref="startedAtRef"
+              id="settings-started-at"
+              v-model="startedAt"
+              @incomplete-change="handleStartedAtIncomplete"
+            />
           </Field>
 
           <Field

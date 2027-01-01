@@ -205,7 +205,7 @@ async function confirmDeleteMoment() {
               <div class="penria-prose" v-html="item.contentHtml" />
               <fieldset
                 class="border-0 m-0 p-0 min-w-0 mt-3 flex flex-wrap items-center gap-3"
-                :disabled="busy || Boolean(editing)"
+                :disabled="busy || loading || Boolean(editing)"
               >
                 <Button variant="quiet" @click="editing = item">
                   {{ t(locale, "edit") }}

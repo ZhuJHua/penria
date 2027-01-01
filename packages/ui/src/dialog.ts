@@ -1,4 +1,3 @@
-import { ref, watch } from "vue";
 import type { FeedbackTone } from "./config";
 import { tv } from "./tv";
 
@@ -122,54 +121,4 @@ export function hasHigherDismissableLayer(content: HTMLElement | null): boolean 
   return (
     selfIndex !== -1 && layers.slice(selfIndex + 1).some((el) => el.dataset.state !== "closed")
   );
-}
-
-function resolveMenuTrigger(el: HTMLElement): HTMLElement | null {
-  const menu = el.closest<HTMLElement>('[role="menu"][aria-labelledby]');
-  const triggerId = menu?.getAttribute("aria-labelledby");
-  if (!triggerId) return null;
-  const trigger = document.getElementById(triggerId);
-  return trigger instanceof HTMLElement ? trigger : null;
-}
-
-export function useDialogReturnFocus(
-  open: () => boolean,
-  returnFocusTo?: () => FocusReturnTarget | undefined,
-) {
-  const triggerEl = ref<HTMLElement | null>(null);
-  const fallbackTriggerEl = ref<HTMLElement | null>(null);
-
-  watch(
-    open,
-    (isOpen) => {
-      if (isOpen && typeof document !== "undefined") {
-        const active =
-          document.activeElement instanceof HTMLElement &&
-          document.activeElement !== document.body &&
-          document.activeElement !== document.documentElement
-            ? document.activeElement
-            : null;
-        triggerEl.value = active;
-        fallbackTriggerEl.value = active ? resolveMenuTrigger(active) : null;
-      }
-    },
-    { immediate: true, flush: "sync" },
-  );
-
-  function handleCloseAutoFocus(event: Event) {
-    const rawCustom = returnFocusTo?.();
-    const customTarget = typeof rawCustom === "function" ? rawCustom() : rawCustom;
-    const prev = triggerEl.value;
-    const fallback = fallbackTriggerEl.value;
-    triggerEl.value = null;
-    fallbackTriggerEl.value = null;
-
-    const target = [customTarget, prev, fallback].find((el) => el?.isConnected);
-    if (target) {
-      event.preventDefault();
-      target.focus({ preventScroll: true });
-    }
-  }
-
-  return { handleCloseAutoFocus };
 }

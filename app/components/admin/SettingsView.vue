@@ -39,7 +39,6 @@ const VALID_SECTION_IDS = new Set<string>(SETTINGS_SECTIONS.map((s) => s.id));
 
 const siteStore = useSiteStore();
 const { locale } = storeToRefs(siteStore);
-const { setSiteFonts, setCodeTheme, setSiteMotif } = siteStore;
 const settings = ref<SiteSettings | null>(null);
 const locked = ref(false);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
@@ -89,10 +88,7 @@ onMounted(() => {
 });
 
 watch(settings, (next) => {
-  if (!next) return;
-  setSiteFonts(next.fonts);
-  setCodeTheme(next.codeTheme);
-  setSiteMotif(next.motif);
+  if (next) siteStore.setSite(next);
 });
 
 watch(settings, async (next) => {

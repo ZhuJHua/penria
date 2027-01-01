@@ -76,7 +76,8 @@ export type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["var
 
 const buttonContentStyles = tv({
   slots: {
-    inner: "inline-flex items-center justify-center gap-[inherit]",
+    /** No box of its own, so the button's own layout classes apply to the slot content. */
+    inner: "contents",
     spinner: "pointer-events-none absolute inset-0 grid place-items-center",
   },
   variants: {
@@ -87,7 +88,7 @@ const buttonContentStyles = tv({
     },
     busy: {
       true: {
-        inner: "invisible",
+        inner: "text-transparent",
       },
     },
   },

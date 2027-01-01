@@ -20,7 +20,6 @@ import {
   NumberFieldRoot,
 } from "reka-ui";
 import { type ComponentPublicInstance, computed, ref } from "vue";
-import { useUiLabel } from "../config";
 import {
   controlHandle,
   type FieldControlProps,
@@ -55,8 +54,6 @@ const emit = defineEmits<{
 }>();
 
 const field = useFieldControl(props);
-const decrementLabel = useUiLabel("decrement");
-const incrementLabel = useUiLabel("increment");
 const inputRef = ref<ComponentPublicInstance | null>(null);
 const baseControl = computed(() => controlStyles({ size: props.size }));
 const styles = numberInputStyles();
@@ -87,7 +84,6 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLInputElement>(inputRe
   >
     <NumberFieldDecrement
       data-control-action=""
-      :aria-label="decrementLabel"
       :class="baseControl.action({ class: styles.decrement() })"
     >
       <Icon :icon="Minus" :size="14" />
@@ -101,7 +97,6 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLInputElement>(inputRe
     />
     <NumberFieldIncrement
       data-control-action=""
-      :aria-label="incrementLabel"
       :class="baseControl.action({ class: styles.increment() })"
     >
       <Icon :icon="Plus" :size="14" />

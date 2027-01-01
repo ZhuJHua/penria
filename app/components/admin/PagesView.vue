@@ -28,6 +28,7 @@ const loadError = ref(false);
 const unauthorized = ref(false);
 const pendingDelete = ref<PageDto | null>(null);
 const deleteFeedback = ref<DialogFeedback | null>(null);
+const deleteReturnFocus = ref<HTMLElement | null>(null);
 
 async function loadPages() {
   loading.value = true;
@@ -50,7 +51,16 @@ onMounted(() => {
   void loadPages();
 });
 
+function neighbourLink(id: string): HTMLElement | null {
+  const index = items.value.findIndex((page) => page.id === id);
+  const neighbour = items.value[index + 1] ?? items.value[index - 1];
+  return document.querySelector<HTMLElement>(
+    neighbour ? `[data-page-row="${neighbour.id}"] a` : "#new-page-link",
+  );
+}
+
 function openDelete(page: PageDto) {
+  deleteReturnFocus.value = null;
   deleteFeedback.value = null;
   pendingDelete.value = page;
 }
@@ -68,6 +78,7 @@ async function confirmRemove() {
   deleteFeedback.value = null;
   try {
     await adminApi.deletePage(target.id);
+    deleteReturnFocus.value = neighbourLink(target.id);
     items.value = items.value.filter((page) => page.id !== target.id);
     pendingDelete.value = null;
     toast(t(locale.value, "saved"), "success");
@@ -93,7 +104,7 @@ async function confirmRemove() {
       <Heading :level="1">
         {{ t(locale, "navPages") }}
       </Heading>
-      <LinkButton variant="primary" href="/admin/pages/new">
+      <LinkButton id="new-page-link" variant="primary" href="/admin/pages/new">
         {{ t(locale, "newPage") }}
       </LinkButton>
     </div>
@@ -128,6 +139,7 @@ async function confirmRemove() {
         <li
           v-for="page in items"
           :key="page.id"
+          :data-page-row="page.id"
           class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
         >
           <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
@@ -175,6 +187,7 @@ async function confirmRemove() {
       :feedback="deleteFeedback"
       destructive
       :busy="busy"
+      :return-focus-to="deleteReturnFocus"
       @close="closeDelete"
       @confirm="confirmRemove"
     />

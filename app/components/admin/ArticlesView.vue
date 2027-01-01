@@ -105,7 +105,7 @@ let mounted = true;
 let searchTimer: number | null = null;
 
 watch(urlQuery, (next) => {
-  if (searchInput.value !== next) {
+  if (searchInput.value.trim() !== next) {
     searchInput.value = next;
   }
 });
@@ -125,7 +125,7 @@ watch(searchInput, (next) => {
     window.clearTimeout(searchTimer);
     searchTimer = null;
   }
-  if (next === urlQuery.value) return;
+  if (next.trim() === urlQuery.value) return;
   searchTimer = window.setTimeout(() => {
     searchTimer = null;
     updateSearch({ q: next });
