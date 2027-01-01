@@ -16,7 +16,8 @@ export type ControlLeakKind =
   | "native-title-attr"
   | "window-confirm"
   | "create-element-select"
-  | "dom-title-assignment";
+  | "dom-title-assignment"
+  | "alert-dialog-action";
 
 export interface ControlLeakViolation {
   file: string;
@@ -354,6 +355,134 @@ export function findScriptControlLeaks(
   return violations;
 }
 
+/**
+ * Detects forbidden `<AlertDialogAction>` / `<alert-dialog-action>` tags in Vue SFC templates.
+ * `AlertDialogAction` automatically closes `AlertDialogRoot` on click, racing with confirm handlers.
+ */
+export function findAlertDialogActionTemplateTags(
+  sfcSource: string,
+  filePath = "anonymous.vue",
+): ControlLeakViolation[] {
+  const file = toPosix(filePath);
+  const violations: ControlLeakViolation[] = [];
+  walkTemplateElements(sfcSource, (el) => {
+    if (el.tag === "AlertDialogAction" || el.tag?.toLowerCase() === "alert-dialog-action") {
+      violations.push({
+        file,
+        line: el.loc?.start?.line ?? 1,
+        kind: "alert-dialog-action",
+        detail:
+          'forbidden <AlertDialogAction> tag (use <Button @click="...">; AlertDialogAction auto-closes AlertDialogRoot on click)',
+      });
+    }
+  });
+  return violations;
+}
+
+/**
+ * Detects imports, re-exports, property accesses, and identifier references to `AlertDialogAction`
+ * in TypeScript and Vue `<script>` blocks.
+ */
+export function findAlertDialogActionScriptUsages(
+  sourceText: string,
+  filePath = "anonymous.ts",
+  lineOffset = 0,
+): ControlLeakViolation[] {
+  const file = toPosix(filePath);
+  const sf = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const violations: ControlLeakViolation[] = [];
+
+  const lineOf = (node: ts.Node): number =>
+    sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1 + lineOffset;
+
+  const visit = (node: ts.Node) => {
+    if (ts.isImportSpecifier(node)) {
+      const imported = node.propertyName ?? node.name;
+      if (imported.text === "AlertDialogAction") {
+        violations.push({
+          file,
+          line: lineOf(node),
+          kind: "alert-dialog-action",
+          detail:
+            'forbidden AlertDialogAction import (use <Button @click="...">; AlertDialogAction auto-closes AlertDialogRoot on click)',
+        });
+        return;
+      }
+    } else if (ts.isExportSpecifier(node)) {
+      const exported = node.propertyName ?? node.name;
+      if (exported.text === "AlertDialogAction") {
+        violations.push({
+          file,
+          line: lineOf(node),
+          kind: "alert-dialog-action",
+          detail: "forbidden AlertDialogAction export",
+        });
+        return;
+      }
+    } else if (ts.isPropertyAccessExpression(node) && node.name.text === "AlertDialogAction") {
+      violations.push({
+        file,
+        line: lineOf(node),
+        kind: "alert-dialog-action",
+        detail: `forbidden AlertDialogAction access (${node.getText(sf)})`,
+      });
+      visit(node.expression);
+      return;
+    } else if (
+      ts.isElementAccessExpression(node) &&
+      (ts.isStringLiteral(node.argumentExpression) ||
+        ts.isNoSubstitutionTemplateLiteral(node.argumentExpression)) &&
+      node.argumentExpression.text === "AlertDialogAction"
+    ) {
+      violations.push({
+        file,
+        line: lineOf(node),
+        kind: "alert-dialog-action",
+        detail: `forbidden AlertDialogAction access (${node.getText(sf)})`,
+      });
+      visit(node.expression);
+      return;
+    } else if (ts.isIdentifier(node) && node.text === "AlertDialogAction") {
+      violations.push({
+        file,
+        line: lineOf(node),
+        kind: "alert-dialog-action",
+        detail: "forbidden AlertDialogAction reference",
+      });
+      return;
+    }
+
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sf);
+  return violations;
+}
+
+/** Scans a Vue SFC or TypeScript source for any `AlertDialogAction` tags, imports, or usages. */
+export function findAlertDialogActionUsages(
+  source: string,
+  filePath = "anonymous.vue",
+): ControlLeakViolation[] {
+  if (!filePath.endsWith(".vue")) {
+    return findAlertDialogActionScriptUsages(source, filePath);
+  }
+
+  const violations: ControlLeakViolation[] = [
+    ...findAlertDialogActionTemplateTags(source, filePath),
+  ];
+
+  const { descriptor } = parseSfc(source);
+  for (const block of [descriptor.script, descriptor.scriptSetup]) {
+    if (block?.content.trim()) {
+      const lineOffset = (block.loc.start.line ?? 1) - 1;
+      violations.push(...findAlertDialogActionScriptUsages(block.content, filePath, lineOffset));
+    }
+  }
+
+  return violations.sort((a, b) => a.line - b.line);
+}
+
 /** Scans an entire Vue SFC (both `<template>` and `<script>` / `<script setup>`) for control leaks. */
 export function findVueControlLeaks(
   sfcSource: string,
@@ -426,6 +555,10 @@ export function collectProductControlScanFiles(rootDir = ROOT): string[] {
     }
   }
   return files.sort();
+}
+
+export function collectAllAppScanFiles(rootDir = ROOT): string[] {
+  return walkProductFiles(join(rootDir, "app")).sort();
 }
 
 function formatViolations(violations: readonly ControlLeakViolation[]): string[] {
@@ -536,6 +669,73 @@ if (window.confirm("Leave without saving?")) {
     ]);
   });
 
+  it("detects forbidden AlertDialogAction template tags, imports, and script usages while allowing other AlertDialog primitives", () => {
+    const sfc = `
+<script setup lang="ts">
+import {
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogRoot,
+} from "reka-ui";
+// AlertDialogAction in a comment is ignored.
+const label = "AlertDialogAction";
+</script>
+
+<template>
+  <AlertDialogRoot :open="true">
+    <AlertDialogContent>
+      <AlertDialogCancel>Cancel</AlertDialogCancel>
+      <AlertDialogAction as-child><button type="button">Confirm</button></AlertDialogAction>
+      <alert-dialog-action>Confirm kebab</alert-dialog-action>
+    </AlertDialogContent>
+  </AlertDialogRoot>
+</template>
+`;
+    const sfcViolations = findAlertDialogActionUsages(sfc, "app/components/ui/ConfirmDialog.vue");
+    expect(sfcViolations.map((v) => ({ line: v.line, kind: v.kind }))).toEqual([
+      { line: 4, kind: "alert-dialog-action" },
+      { line: 17, kind: "alert-dialog-action" },
+      { line: 18, kind: "alert-dialog-action" },
+    ]);
+
+    const tsSource = `
+import { AlertDialogAction as ConfirmAction } from "reka-ui";
+import * as Reka from "reka-ui";
+import { h } from "vue";
+
+export const views = [
+  h(ConfirmAction),
+  h(Reka.AlertDialogAction),
+  h(Reka["AlertDialogAction"]),
+  h(AlertDialogAction),
+];
+`;
+    const tsViolations = findAlertDialogActionUsages(tsSource, "app/lib/sample.ts");
+    expect(tsViolations.map((v) => ({ line: v.line, kind: v.kind }))).toEqual([
+      { line: 2, kind: "alert-dialog-action" },
+      { line: 8, kind: "alert-dialog-action" },
+      { line: 9, kind: "alert-dialog-action" },
+      { line: 10, kind: "alert-dialog-action" },
+    ]);
+
+    const cleanSfc = `
+<script setup lang="ts">
+import { AlertDialogCancel, AlertDialogContent, AlertDialogRoot } from "reka-ui";
+</script>
+<template>
+  <AlertDialogRoot :open="true">
+    <AlertDialogContent>
+      <AlertDialogCancel>Cancel</AlertDialogCancel>
+    </AlertDialogContent>
+  </AlertDialogRoot>
+</template>
+`;
+    expect(findAlertDialogActionUsages(cleanSfc, "app/components/ui/ConfirmDialog.vue")).toEqual(
+      [],
+    );
+  });
+
   it("keeps app/components/design/** free of raw system controls and native HTML titles", () => {
     const designFiles = walkProductFiles(join(ROOT, "app/components/design"));
     expect(designFiles.length).toBeGreaterThan(0);
@@ -557,6 +757,20 @@ describe("product zero-system-control-leak enforcement", () => {
     expect(files.length).toBeGreaterThan(0);
 
     const violations = files.flatMap((file) => scanFileForControlLeaks(file, ROOT));
+    expect(formatViolations(violations)).toEqual([]);
+  });
+
+  it("forbids AlertDialogAction tags, imports, and usages across all of app/** (including app/components/ui/**)", () => {
+    const appFiles = collectAllAppScanFiles(ROOT);
+    expect(appFiles.length).toBeGreaterThan(0);
+    expect(appFiles.map((file) => toPosix(relative(ROOT, file)))).toContain(
+      "app/components/ui/ConfirmDialog.vue",
+    );
+
+    const violations = appFiles.flatMap((file) => {
+      const rel = toPosix(relative(ROOT, file));
+      return findAlertDialogActionUsages(readFileSync(file, "utf8"), rel);
+    });
     expect(formatViolations(violations)).toEqual([]);
   });
 });

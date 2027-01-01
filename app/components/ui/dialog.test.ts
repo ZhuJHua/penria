@@ -372,59 +372,6 @@ describe("ConfirmDialog.vue (Reka AlertDialog)", () => {
 
     mounted.unmount();
   });
-
-  it("never emits close when Confirm is activated across microtask flushes between pointerdown/capture and click/keydown", async () => {
-    const open = ref(true);
-    const events: string[] = [];
-
-    const mounted = mountComponent({
-      setup() {
-        return () =>
-          h(ConfirmDialog, {
-            open: open.value,
-            title: "Leave editor?",
-            message: "Unsaved changes will be lost.",
-            onClose: () => {
-              events.push("close");
-              open.value = false;
-            },
-            onConfirm: () => {
-              events.push("confirm");
-            },
-          });
-      },
-    });
-    await nextTick();
-    await nextTick();
-
-    const confirmBtn = document.body.querySelector<HTMLButtonElement>("[data-confirm-action]")!;
-    expect(confirmBtn).not.toBeNull();
-
-    // Simulate real browser pointerdown -> microtask checkpoint -> click sequence.
-    confirmBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
-    await Promise.resolve();
-    confirmBtn.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
-    await Promise.resolve();
-    confirmBtn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    await Promise.resolve();
-    await nextTick();
-
-    expect(events).toEqual(["confirm"]);
-    expect(open.value).toBe(true);
-
-    // Simulate keyboard activation with microtask flush between keydown and click.
-    confirmBtn.focus();
-    confirmBtn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    await Promise.resolve();
-    confirmBtn.click();
-    await Promise.resolve();
-    await nextTick();
-
-    expect(events).toEqual(["confirm", "confirm"]);
-    expect(open.value).toBe(true);
-
-    mounted.unmount();
-  });
 });
 
 describe("ToastViewport aria-hidden isolation with modal dialogs", () => {
