@@ -332,7 +332,7 @@ function toggleMotionStage() {
             <div
               class="flex items-center justify-between font-mono text-micro text-metadata tabular-nums"
             >
-              <span>spring("snappy") · k=480, c=38 (useInkIndicator)</span>
+              <span>spring("snappy") · k=480, c=38 (InkGroup)</span>
               <span>320ms linear(...)</span>
             </div>
             <div

@@ -1,6 +1,12 @@
 <script lang="ts">
 import { cn, tv, type VariantProps } from "../tv";
 
+const textAction = [
+  "gap-1.5 min-h-quiet pointer-coarse:min-h-touch p-0 border-0 bg-transparent text-secondary font-ui-medium leading-[1.5]",
+  "hover:not-disabled:text-ink disabled:text-metadata disabled:opacity-65",
+  "aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1.5px_var(--ink)]",
+];
+
 export const buttonVariants = tv({
   base: [
     "relative inline-flex items-center justify-center font-sans text-control tracking-[0.02em] no-underline cursor-pointer",
@@ -23,19 +29,25 @@ export const buttonVariants = tv({
         "disabled:not-data-[busy]:text-metadata disabled:not-data-[busy]:bg-inset disabled:not-data-[busy]:border-hairline",
         "data-[busy]:opacity-80",
       ],
-      quiet: [
-        "gap-1.5 min-h-quiet pointer-coarse:min-h-touch p-0 border-0 bg-transparent text-secondary font-ui-medium leading-[1.5]",
-        "hover:not-disabled:text-ink hover:not-disabled:underline",
-        "aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1.5px_var(--ink)]",
-        "disabled:text-metadata disabled:opacity-65 disabled:no-underline",
+      quiet: [textAction, "hover:not-disabled:underline"],
+      nav: [textAction, "hover:not-disabled:no-underline"],
+      row: [
+        "flex w-full min-w-0 justify-start pointer-coarse:min-h-touch text-start text-ink font-ui-regular tracking-normal leading-[1.5]",
+        "hover:not-disabled:bg-inset disabled:opacity-50",
       ],
       icon: [
-        "gap-1.5 min-w-10 min-h-10 md:min-w-0 md:w-8 md:min-h-button pointer-coarse:min-w-touch pointer-coarse:min-h-touch",
-        "p-0 border-0 rounded-control bg-transparent text-secondary font-ui-medium leading-[1.5] [&>svg]:size-4",
+        "gap-1.5 pointer-coarse:min-w-touch pointer-coarse:min-h-touch",
+        "p-0 border-0 rounded-control bg-transparent text-secondary font-ui-medium leading-[1.5] [&>svg]:size-4 [&>.contents>svg]:size-4",
         "hover:not-disabled:bg-inset hover:not-disabled:text-ink hover:not-disabled:no-underline",
         "motion-safe:active:not-disabled:scale-[0.985]",
         "disabled:text-metadata disabled:opacity-65",
       ],
+    },
+    iconSize: {
+      default: "",
+      sm: "size-7 shrink-0 [&>svg]:size-3.5 [&>.contents>svg]:size-3.5",
+      xs: "size-6.5 shrink-0 [&>svg]:size-3.5 [&>.contents>svg]:size-3.5",
+      touch: "size-touch shrink-0",
     },
     tone: {
       default: "",
@@ -43,6 +55,11 @@ export const buttonVariants = tv({
     },
   },
   compoundVariants: [
+    {
+      variant: "icon",
+      iconSize: "default",
+      class: "min-w-10 min-h-10 md:min-w-0 md:w-8 md:min-h-button",
+    },
     {
       variant: "default",
       tone: "error",
@@ -56,7 +73,7 @@ export const buttonVariants = tv({
         "text-danger bg-danger-bg border-danger-edge hover:not-disabled:text-paper hover:not-disabled:bg-danger hover:not-disabled:border-danger",
     },
     {
-      variant: "quiet",
+      variant: ["quiet", "nav", "row"],
       tone: "error",
       class: "text-danger hover:not-disabled:text-danger",
     },
@@ -68,11 +85,14 @@ export const buttonVariants = tv({
   ],
   defaultVariants: {
     variant: "default",
+    iconSize: "default",
     tone: "default",
   },
 });
 
-export type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
+type ButtonVariants = VariantProps<typeof buttonVariants>;
+export type ButtonVariant = NonNullable<ButtonVariants["variant"]>;
+export type IconButtonSize = NonNullable<ButtonVariants["iconSize"]>;
 
 const buttonContentStyles = tv({
   slots: {
@@ -81,11 +101,6 @@ const buttonContentStyles = tv({
     spinner: "pointer-events-none absolute inset-0 grid place-items-center",
   },
   variants: {
-    icon: {
-      true: {
-        inner: "[&>svg]:size-4",
-      },
-    },
     busy: {
       true: {
         inner: "text-transparent",
@@ -106,6 +121,7 @@ const props = withDefaults(
   defineProps<{
     as?: AsTag | Component;
     variant?: ButtonVariant;
+    iconSize?: IconButtonSize;
     tone?: "error";
     type?: "button" | "submit" | "reset";
     disabled?: boolean;
@@ -130,9 +146,7 @@ function blockWhenInert(event: Event) {
   event.preventDefault();
   event.stopImmediatePropagation();
 }
-const contentStyles = computed(() =>
-  buttonContentStyles({ icon: props.variant === "icon", busy: props.busy }),
-);
+const contentStyles = computed(() => buttonContentStyles({ busy: props.busy }));
 </script>
 
 <template>
@@ -145,7 +159,14 @@ const contentStyles = computed(() =>
     :data-tone="props.tone"
     :data-busy="props.busy ? '' : undefined"
     :class="
-      cn(buttonVariants({ variant: props.variant, tone: props.tone ?? 'default' }), props.class)
+      cn(
+        buttonVariants({
+          variant: props.variant,
+          iconSize: props.variant === 'icon' ? props.iconSize : undefined,
+          tone: props.tone ?? 'default',
+        }),
+        props.class,
+      )
     "
     @click.capture="blockWhenInert"
     @auxclick.capture="blockWhenInert"

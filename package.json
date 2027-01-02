@@ -26,6 +26,7 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.32",
     "@better-auth/passkey": "^1.7.32",
+    "@floating-ui/dom": "^1.8.1",
     "@lucide/vue": "^1.96.0",
     "@penria/ui": "workspace:*",
     "@pinia/nuxt": "^1.0.4",
@@ -39,6 +40,7 @@
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@tiptap/static-renderer": "^3.35.3",
+    "@tiptap/suggestion": "^3.35.3",
     "@tiptap/vue-3": "^3.35.3",
     "@vue/devtools-api": "^8.2.1",
     "better-auth": "^1.7.32",

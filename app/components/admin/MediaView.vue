@@ -19,6 +19,7 @@ import type { AdminMediaItem } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import LoadError from "~/components/admin/LoadError.vue";
 import { useFileDrop } from "~/composables/useFileDrop";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -38,12 +39,9 @@ const uploadError = ref<string | null>(null);
 const outsideFilterUpload = ref<AdminMediaItem | null>(null);
 const inUseNotice = ref<string | null>(null);
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus("button", "#media-file-input");
 const previewItem = ref<AdminMediaItem | null>(null);
-const deleteTarget = ref<{
-  item: AdminMediaItem;
-  nextFocusId: string | null;
-} | null>(null);
-const deleteReturnFocus = ref<HTMLElement | null>(null);
+const deleteTarget = ref<AdminMediaItem | null>(null);
 
 let mounted = true;
 
@@ -145,48 +143,23 @@ async function handleViewOutsideUpload() {
   filter.value = target.visibility;
   outsideFilterUpload.value = null;
   await nextTick();
-  document
-    .querySelector<HTMLElement>(`[data-media-row="${target.id}"] button`)
+  listRef.value
+    ?.querySelector<HTMLElement>(`[data-row-id="${target.id}"] button`)
     ?.focus({ preventScroll: true });
-}
-
-function openDelete(item: AdminMediaItem, idx: number) {
-  deleteReturnFocus.value = null;
-  deleteTarget.value = {
-    item,
-    nextFocusId: filtered.value[idx + 1]?.id ?? filtered.value[idx - 1]?.id ?? null,
-  };
-}
-
-function closeDelete() {
-  if (busy.value) return;
-  deleteReturnFocus.value = null;
-  deleteTarget.value = null;
-}
-
-const uploadRef = ref<InstanceType<typeof FilePicker> | null>(null);
-
-function resolveDeleteReturnFocus(nextId: string | null): HTMLElement | null {
-  if (nextId) {
-    const btn = document.querySelector<HTMLElement>(`[data-media-row="${nextId}"] button`);
-    if (btn) return btn;
-  }
-  return uploadRef.value?.element ?? null;
 }
 
 async function handleConfirmDelete() {
   if (!deleteTarget.value) return;
-  const { item: target, nextFocusId } = deleteTarget.value;
+  const target = deleteTarget.value;
+  const restoreFocus = captureRowFocus(target.id);
   busy.value = true;
   inUseNotice.value = null;
   try {
     await adminApi.deleteMedia(target.id);
-    deleteReturnFocus.value = resolveDeleteReturnFocus(nextFocusId);
     items.value = items.value.filter((item) => item.id !== target.id);
     deleteTarget.value = null;
     toast(t(locale.value, "adminMediaDeleted"), "success");
   } catch (error) {
-    deleteReturnFocus.value = null;
     deleteTarget.value = null;
     if (error instanceof AdminApiError && error.status === 401) {
       loadState.value = "unauthorized";
@@ -199,9 +172,11 @@ async function handleConfirmDelete() {
     } else {
       toast(t(locale.value, "errorGeneric"), "error");
     }
+    return;
   } finally {
     busy.value = false;
   }
+  await restoreFocus();
 }
 
 function mediaDetail(item: AdminMediaItem) {
@@ -214,6 +189,7 @@ function mediaDetail(item: AdminMediaItem) {
 
 <template>
   <section
+    ref="listRef"
     aria-labelledby="admin-media-heading"
     :data-dragging="dragging ? '' : undefined"
     class="rounded-control transition-colors duration-theme ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
@@ -224,7 +200,6 @@ function mediaDetail(item: AdminMediaItem) {
         {{ t(locale, "adminMediaTitle") }}
       </Heading>
       <FilePicker
-        ref="uploadRef"
         v-if="loadState !== 'unauthorized'"
         id="media-file-input"
         :disabled="uploading"
@@ -289,16 +264,12 @@ function mediaDetail(item: AdminMediaItem) {
         class="list-none m-0 p-0 mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
       >
         <li
-          v-for="(item, idx) in filtered"
+          v-for="item in filtered"
           :key="item.id"
           class="flex flex-col border border-hairline rounded-control bg-paper transition-colors duration-theme ease-out min-w-0"
-          :data-media-row="item.id"
+          :data-row-id="item.id"
         >
-          <Button
-            variant="quiet"
-            class="group block w-full min-h-0 p-0 text-start font-ui-regular tracking-normal text-ink hover:no-underline min-w-0"
-            @click="previewItem = item"
-          >
+          <Button variant="row" class="group block" @click="previewItem = item">
             <span
               class="block w-full border-b border-hairline bg-inset overflow-hidden group-hover:opacity-90 transition-opacity duration-fast ease-ink"
             >
@@ -346,7 +317,7 @@ function mediaDetail(item: AdminMediaItem) {
                 :label="t(locale, 'delete')"
                 tone="error"
                 :disabled="busy"
-                @click="openDelete(item, idx)"
+                @click="deleteTarget = item"
               >
                 <Icon :icon="Trash2" :size="15" />
               </IconButton>
@@ -380,13 +351,10 @@ function mediaDetail(item: AdminMediaItem) {
     <ConfirmDialog
       :open="deleteTarget !== null"
       :title="t(locale, 'adminMediaDeleteTitle')"
-      :message="
-        tf(locale, 'adminMediaDeleteConfirm', { name: deleteTarget?.item.originalName ?? '' })
-      "
+      :message="tf(locale, 'adminMediaDeleteConfirm', { name: deleteTarget?.originalName ?? '' })"
       destructive
       :busy="busy"
-      :return-focus-to="deleteReturnFocus"
-      @close="closeDelete"
+      @close="deleteTarget = null"
       @confirm="handleConfirmDelete"
     />
   </section>

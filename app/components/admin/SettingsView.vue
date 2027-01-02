@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ConfirmDialog, Heading, prefersReducedMotion, Tooltip, useInkIndicator } from "@penria/ui";
+import { ConfirmDialog, Heading, InkGroup, prefersReducedMotion, Tooltip } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n/admin";
@@ -45,15 +45,9 @@ const dirtyMap = ref<Record<SectionId, boolean>>({
   "account-security": false,
 });
 
-const navRef = ref<HTMLElement | null>(null);
+const navRef = ref<InstanceType<typeof InkGroup> | null>(null);
 let initialHashApplied = false;
 let cleanupScrollObserver: (() => void) | null = null;
-
-useInkIndicator(
-  navRef,
-  () => (settings.value ? `${activeSection.value}:${locale.value}` : null),
-  "underline",
-);
 
 async function loadSettings() {
   loadState.value = "loading";
@@ -109,7 +103,7 @@ watch(settings, async (next) => {
     (el): el is HTMLElement => el !== null,
   );
   const firstEl = elements[0];
-  const nav = navRef.value;
+  const nav = navRef.value?.element;
   if (!firstEl || !nav) return;
 
   const root = document.documentElement;
@@ -257,11 +251,12 @@ function jumpToSection(id: SectionId) {
       <div
         class="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)] gap-3 lg:gap-x-10 lg:gap-y-5 items-start [&>*]:min-w-0"
       >
-        <nav
+        <InkGroup
           ref="navRef"
-          class="group/snav sticky isolate z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-theme ease-out"
-          data-ink-group=""
-          data-ink-scrollable=""
+          as="nav"
+          :active-key="`${activeSection}:${locale}`"
+          scrollable
+          class="group/snav sticky z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-theme ease-out"
           :aria-label="t(locale, 'adminSettingsGroups')"
         >
           <Tooltip
@@ -286,7 +281,7 @@ function jumpToSection(id: SectionId) {
               </template>
             </a>
           </Tooltip>
-        </nav>
+        </InkGroup>
 
         <div>
           <SettingsProfileSection

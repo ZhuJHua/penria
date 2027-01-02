@@ -453,11 +453,7 @@ defineExpose({
       <div v-if="props.visitor.turnstileSiteKey.value" class="grid content-start gap-4">
         <div class="flex max-w-full flex-wrap items-center gap-2 overflow-x-auto">
           <div ref="turnstileContainerRef" />
-          <Button
-            v-if="turnstileError || turnstileExpired"
-            class="pointer-coarse:min-h-touch"
-            @click="retryTurnstile"
-          >
+          <Button v-if="turnstileError || turnstileExpired" @click="retryTurnstile">
             {{ props.messages.retry }}
           </Button>
         </div>

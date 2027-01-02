@@ -435,7 +435,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           "
         >
           <Select
-            id="nested-dialog-select"
             v-model="nestedVisibility"
             data-testid="nested-dialog-select"
             :options="nestedVisibilityOptions"
@@ -453,7 +452,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           :hint="`Model: ${nestedPublishAt || '∅'}`"
         >
           <DateTimePicker
-            id="nested-dialog-datetime"
             v-model="nestedPublishAt"
             data-testid="nested-dialog-datetime"
             clearable
@@ -466,7 +464,7 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           "
           html-for="nested-dialog-date"
         >
-          <DatePicker id="nested-dialog-date" v-model="nestedArchiveDate" clearable />
+          <DatePicker v-model="nestedArchiveDate" clearable />
         </Field>
 
         <div

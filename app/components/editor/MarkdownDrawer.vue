@@ -135,7 +135,6 @@ function handleApplyImport() {
 
         <Field label="Markdown" html-for="md-export-output">
           <Textarea
-            id="md-export-output"
             monospace
             readonly
             :rows="14"
@@ -170,7 +169,6 @@ function handleApplyImport() {
 
         <Field :label="t(locale, 'markdownPaste')" html-for="md-import-input">
           <Textarea
-            id="md-import-input"
             v-model="importText"
             monospace
             :rows="14"

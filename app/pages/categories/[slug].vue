@@ -76,8 +76,7 @@ usePublicHead(() => ({
         <LinkButton
           v-for="child in data.children"
           :key="child.id"
-          variant="quiet"
-          class="hover:not-disabled:no-underline"
+          variant="nav"
           :href="`/categories/${encodeURIComponent(child.slug)}`"
         >
           {{ child.name }}

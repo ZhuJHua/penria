@@ -18,25 +18,13 @@ defineProps<{
     :aria-label="label"
   >
     <span>
-      <LinkButton
-        v-if="prev"
-        variant="quiet"
-        class="hover:not-disabled:no-underline"
-        rel="prev"
-        :href="prev"
-      >
+      <LinkButton v-if="prev" variant="nav" rel="prev" :href="prev">
         <PagerLabel direction="prev">{{ t(locale, "paginationPrev") }}</PagerLabel>
       </LinkButton>
     </span>
     <span class="type-meta">{{ status }}</span>
     <span>
-      <LinkButton
-        v-if="next"
-        variant="quiet"
-        class="hover:not-disabled:no-underline"
-        rel="next"
-        :href="next"
-      >
+      <LinkButton v-if="next" variant="nav" rel="next" :href="next">
         <PagerLabel direction="next">{{ t(locale, "paginationNext") }}</PagerLabel>
       </LinkButton>
     </span>

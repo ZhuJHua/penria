@@ -1,26 +1,23 @@
 <script setup lang="ts">
-import { useInkIndicator } from "@penria/ui";
+import { InkGroup } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
 import type { TocItem } from "#shared/schema";
 
-const props = defineProps<{
+defineProps<{
   items: readonly TocItem[];
   locale: Locale;
   activeId?: string;
   inline?: boolean;
 }>();
-
-const groupRef = ref<HTMLElement | null>(null);
-useInkIndicator(groupRef, () => props.activeId, "rail");
 </script>
 
 <template>
-  <div
-    ref="groupRef"
-    data-ink-group
-    data-ink-scrollable
+  <InkGroup
+    mode="rail"
+    :active-key="activeId"
+    scrollable
     :class="[
-      'toc-links relative isolate pl-3',
+      'toc-links pl-3',
       inline ? 'max-h-[min(45dvh,285px)] overflow-y-auto overscroll-contain pt-1 pb-3' : 'my-2',
     ]"
   >
@@ -44,5 +41,5 @@ useInkIndicator(groupRef, () => props.activeId, "rail");
         </a>
       </li>
     </ol>
-  </div>
+  </InkGroup>
 </template>

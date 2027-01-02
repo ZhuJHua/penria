@@ -11,7 +11,7 @@ import {
   Sparkles,
   Tags,
 } from "@lucide/vue";
-import { Button, Dialog, Icon, IconButton, useInkIndicator } from "@penria/ui";
+import { Button, Dialog, Icon, IconButton, InkGroup } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, ref } from "vue";
 import { t } from "#shared/i18n/admin";
@@ -56,9 +56,7 @@ const activeNavId = computed(() => {
   return pathname || "/admin";
 });
 
-const navRef = ref<HTMLElement | null>(null);
 useStickyHeaderMetrics();
-useInkIndicator(navRef, () => `${activeNavId.value}:${locale.value}`, "underline");
 
 const drawerOpen = ref(false);
 const { requestClose, onCloseAutoFocus } = useNavDrawer({
@@ -115,10 +113,10 @@ const year = new Date().getFullYear();
         <Icon :icon="Menu" :size="22" :stroke-width="1.75" />
       </IconButton>
 
-      <nav
-        ref="navRef"
-        class="group/nav relative isolate hidden lg:flex flex-1 min-w-0 min-h-14 flex-nowrap items-center gap-x-3.5 xl:gap-x-4"
-        data-ink-group=""
+      <InkGroup
+        as="nav"
+        :active-key="`${activeNavId}:${locale}`"
+        class="group/nav hidden lg:flex flex-1 min-w-0 min-h-14 flex-nowrap items-center gap-x-3.5 xl:gap-x-4"
         :aria-label="t(locale, 'editorialDesk')"
       >
         <NuxtLink
@@ -130,22 +128,18 @@ const year = new Date().getFullYear();
         >
           {{ t(locale, item.key) }}
         </NuxtLink>
-      </nav>
+      </InkGroup>
 
       <div class="hidden lg:flex flex-none ml-auto items-center gap-x-2.5 xl:gap-x-3">
         <ThemeToggle />
         <LocaleToggle />
-        <LinkButton
-          variant="quiet"
-          class="whitespace-nowrap hover:not-disabled:no-underline"
-          href="/"
-        >
+        <LinkButton variant="nav" class="whitespace-nowrap" href="/">
           {{ t(locale, "viewSite") }}
         </LinkButton>
 
         <Button
-          variant="quiet"
-          class="whitespace-nowrap hover:no-underline motion-safe:active:scale-[0.985]"
+          variant="nav"
+          class="whitespace-nowrap motion-safe:active:scale-[0.985]"
           @click="emit('signOut')"
         >
           <Icon :icon="LogOut" :size="15" />
@@ -201,7 +195,7 @@ const year = new Date().getFullYear();
     <template #footer>
       <div class="grid gap-2">
         <div class="flex items-center justify-between gap-2">
-          <ThemeToggle class="size-touch md:size-touch" />
+          <ThemeToggle icon-size="touch" />
           <LocaleToggle class="min-h-touch px-2" />
         </div>
         <div class="-mx-2.5 grid gap-1">
@@ -213,8 +207,8 @@ const year = new Date().getFullYear();
             <span>{{ t(locale, "viewSite") }}</span>
           </a>
           <Button
-            variant="quiet"
-            class="flex min-h-touch w-full justify-start gap-3 rounded-card px-2.5 py-2 text-start text-interface leading-[1.4] hover:bg-inset hover:no-underline"
+            variant="row"
+            class="min-h-touch gap-3 rounded-card px-2.5 py-2 text-interface font-ui-medium leading-[1.4] text-secondary hover:not-disabled:text-ink"
             @click="requestClose(() => emit('signOut'))"
           >
             <Icon :icon="LogOut" :size="16" class="opacity-75" />

@@ -280,7 +280,6 @@ async function handleSubmit() {
             :span-all="mode !== 'manual'"
           >
             <Input
-              id="motif-greeting"
               v-model="greeting"
               type="text"
               maxlength="80"
@@ -298,7 +297,6 @@ async function handleSubmit() {
           >
             <DatePicker
               ref="expiresAtRef"
-              id="motif-expires-at"
               v-model="expiresAt"
               clearable
               @incomplete-change="handleExpiresAtIncomplete"

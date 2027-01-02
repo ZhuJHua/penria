@@ -13,7 +13,6 @@ const props = withDefaults(
     editable?: boolean;
     placeholder: string;
     label: string;
-    onKeyDown?: (event: KeyboardEvent, editor: Editor) => boolean;
     onPickMediaAsset: PickMediaAsset;
   }>(),
   {
@@ -24,8 +23,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   change: [doc: TiptapDoc];
   ready: [editor: Editor | null];
-  selectionChange: [editor: Editor];
-  focusChange: [focused: boolean, editor: Editor];
   mediaFiles: [files: File[], editor: Editor, position?: number];
 }>();
 
@@ -59,11 +56,6 @@ const editor = useEditor({
       "aria-multiline": "true",
       "aria-label": props.label,
     }),
-    handleKeyDown: (_view, event) => {
-      const instance = editor.value;
-      if (!instance || !props.onKeyDown) return false;
-      return props.onKeyDown(event, instance);
-    },
     handlePaste: (_view, event) => {
       const instance = editor.value;
       const media = extractMediaFiles(event.clipboardData);
@@ -84,18 +76,7 @@ const editor = useEditor({
     },
   },
   onUpdate: ({ editor: current }) => {
-    const normalized = normalizePenriaDoc(current.getJSON());
-    emit("change", normalized);
-    emit("selectionChange", current);
-  },
-  onSelectionUpdate: ({ editor: current }) => {
-    emit("selectionChange", current);
-  },
-  onFocus: ({ editor: current }) => {
-    emit("focusChange", true, current);
-  },
-  onBlur: ({ editor: current }) => {
-    emit("focusChange", false, current);
+    emit("change", normalizePenriaDoc(current.getJSON()));
   },
 });
 

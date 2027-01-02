@@ -279,13 +279,7 @@ const lockedHint = computed(() =>
             :required="!props.locked"
             span-all
           >
-            <Input
-              id="settings-title"
-              v-model="title"
-              type="text"
-              maxlength="80"
-              :disabled="props.locked"
-            />
+            <Input v-model="title" type="text" maxlength="80" :disabled="props.locked" />
           </Field>
 
           <Field
@@ -294,17 +288,11 @@ const lockedHint = computed(() =>
             :hint="lockedHint"
             span-all
           >
-            <Input
-              id="settings-description"
-              v-model="description"
-              type="text"
-              maxlength="300"
-              :disabled="props.locked"
-            />
+            <Input v-model="description" type="text" maxlength="300" :disabled="props.locked" />
           </Field>
 
           <Field :label="t(locale, 'settingsAuthor')" html-for="settings-author">
-            <Input id="settings-author" v-model="author" type="text" maxlength="100" />
+            <Input v-model="author" type="text" maxlength="100" />
           </Field>
 
           <Field
@@ -316,7 +304,6 @@ const lockedHint = computed(() =>
           >
             <DatePicker
               ref="startedAtRef"
-              id="settings-started-at"
               v-model="startedAt"
               @incomplete-change="handleStartedAtIncomplete"
             />
@@ -327,32 +314,23 @@ const lockedHint = computed(() =>
             html-for="settings-locale"
             :hint="lockedHint"
           >
-            <Select
-              id="settings-locale"
-              v-model="defaultLocale"
-              :options="localeOptions"
-              :disabled="props.locked"
-            />
+            <Select v-model="defaultLocale" :options="localeOptions" :disabled="props.locked" />
           </Field>
 
           <Field :label="t(locale, 'settingsDefaultTheme')" html-for="settings-theme">
-            <Select id="settings-theme" v-model="defaultTheme" :options="themeOptions" />
+            <Select v-model="defaultTheme" :options="themeOptions" />
           </Field>
 
           <Field :label="t(locale, 'settingsCodeTheme')" html-for="settings-code-theme">
-            <Select id="settings-code-theme" v-model="codeTheme" :options="codeThemeOptions" />
+            <Select v-model="codeTheme" :options="codeThemeOptions" />
           </Field>
 
           <Field :label="t(locale, 'settingsSlugStrategy')" html-for="settings-slug-strategy">
-            <Select
-              id="settings-slug-strategy"
-              v-model="slugStrategy"
-              :options="slugStrategyOptions"
-            />
+            <Select v-model="slugStrategy" :options="slugStrategyOptions" />
           </Field>
 
           <Field :label="t(locale, 'settingsCaption')" html-for="settings-caption" span-all>
-            <Input id="settings-caption" v-model="caption" type="text" maxlength="300" />
+            <Input v-model="caption" type="text" maxlength="300" />
           </Field>
 
           <Field
@@ -363,7 +341,6 @@ const lockedHint = computed(() =>
             span-all
           >
             <Input
-              id="settings-favicon"
               v-model="favicon"
               type="text"
               :disabled="props.locked"
@@ -380,7 +357,6 @@ const lockedHint = computed(() =>
             span-all
           >
             <Input
-              id="settings-analytics-url"
               v-model="analyticsScriptUrl"
               type="url"
               :disabled="props.locked"
@@ -396,7 +372,6 @@ const lockedHint = computed(() =>
             :hint="lockedHint"
           >
             <Input
-              id="settings-analytics-id"
               v-model="analyticsWebsiteId"
               type="text"
               maxlength="200"
@@ -411,7 +386,6 @@ const lockedHint = computed(() =>
             :hint="lockedHint"
           >
             <Input
-              id="settings-analytics-domains"
               v-model="analyticsDomains"
               type="text"
               maxlength="500"
@@ -427,7 +401,6 @@ const lockedHint = computed(() =>
             span-all
           >
             <Textarea
-              id="settings-footer-html"
               v-model="footerHtml"
               :rows="3"
               maxlength="4000"

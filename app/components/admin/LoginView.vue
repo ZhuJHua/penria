@@ -221,7 +221,6 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
       >
         <Input
           ref="proofInputRef"
-          id="login-proof"
           v-model="proofCode"
           type="text"
           :inputmode="useRecovery ? 'text' : 'numeric'"
@@ -280,7 +279,6 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
     <Field :label="t(locale, 'authEmail')" html-for="login-email">
       <Input
         ref="emailInputRef"
-        id="login-email"
         v-model="email"
         name="email"
         type="email"
@@ -296,7 +294,6 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
     <Field :label="t(locale, 'authPassword')" html-for="login-password">
       <PasswordInput
         ref="passwordInputRef"
-        id="login-password"
         v-model="password"
         name="password"
         autocomplete="current-password"

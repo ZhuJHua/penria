@@ -92,8 +92,8 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
       <p class="text-control leading-[1.65] text-secondary">
         {{
           isZh
-            ? "统一按钮层级（默认纸面、浓墨主操作、静默文字、图标与编辑器工具条），配合 useInkIndicator 驱动的水墨滑行底线与填充指示器。"
-            : "Unified button hierarchy across default paper, solid ink primary, quiet inline actions, icon controls, and editor toolbars, paired with spring-driven InkIndicator tracks."
+            ? "统一按钮层级（默认纸面、浓墨主操作、静默文字、图标与编辑器工具条），配合 InkGroup 驱动的水墨滑行底线与填充指示器。"
+            : "Unified button hierarchy across default paper, solid ink primary, quiet inline actions, icon controls, and editor toolbars, paired with spring-driven InkGroup tracks."
         }}
       </p>
     </header>
@@ -103,7 +103,9 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
       <div class="grid gap-4 content-start p-4 border border-hairline rounded-card">
         <div class="flex items-center justify-between gap-2">
           <Heading :level="3">Button</Heading>
-          <span class="font-mono text-micro text-metadata">default · primary · quiet · icon</span>
+          <span class="font-mono text-micro text-metadata"
+            >default · primary · quiet · nav · row · icon</span
+          >
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">

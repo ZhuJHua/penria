@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { shift } from "@floating-ui/dom";
 import { Link2 } from "@lucide/vue";
 import { Button, Dialog, Field, Icon, Input, Toolbar } from "@penria/ui";
-import type { Editor } from "@tiptap/core";
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import type { Editor, EditorEvents } from "@tiptap/core";
+import { PluginKey } from "@tiptap/pm/state";
+import { Suggestion, type SuggestionProps } from "@tiptap/suggestion";
+import { BubbleMenu } from "@tiptap/vue-3/menus";
+import { computed, nextTick, ref, shallowRef, watch } from "vue";
 import { type Locale, t } from "#shared/i18n/admin";
 import type { EditorMediaKind } from "~/lib/editor/context";
-import { computeFloatingPosition } from "~/utils/floating";
 import { isSafeLinkUrl } from "~/utils/validation";
 import EditorToolbarButton from "./EditorToolbarButton.vue";
 import {
@@ -17,45 +20,33 @@ import {
 } from "./editor-commands";
 
 export interface EditorMenusHandle {
-  scheduleUpdate: () => void;
-  handleEditorKeyDown: (event: KeyboardEvent) => boolean;
   openLinkDialog: () => void;
 }
 
-const props = withDefaults(
-  defineProps<{
-    editor: Editor | null;
-    locale: Locale;
-    disabled?: boolean;
-  }>(),
-  {
-    disabled: false,
-  },
-);
+const props = defineProps<{
+  editor: Editor | null;
+  locale: Locale;
+}>();
 
 const emit = defineEmits<{
   pickMedia: [kind: EditorMediaKind, position: number];
 }>();
 
-const bubble = ref<{ left: number; top: number } | null>(null);
-const slash = ref<{
-  left: number;
-  top: number;
-  from: number;
-  to: number;
-  query: string;
-} | null>(null);
+const BUBBLE_KEY = new PluginKey("penriaBubbleMenu");
+const SLASH_KEY = new PluginKey("penriaSlashMenu");
+const PANEL =
+  "z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-panel p-1 shadow-popover";
+
+const bubbleRef = ref<InstanceType<typeof BubbleMenu> | null>(null);
+const slash = shallowRef<SuggestionProps<EditorCommand, EditorCommand> | null>(null);
 const slashIndex = ref(0);
-const bubbleRef = ref<InstanceType<typeof Toolbar> | null>(null);
 const slashRef = ref<HTMLDivElement | null>(null);
 const linkOpen = ref(false);
 const linkUrl = ref("");
 const linkError = ref<string | null>(null);
 
-let rafId: number | null = null;
-
 const markCommands = computed(() => createMarkCommands(props.locale));
-const slashItems = computed(() => {
+const slashCommands = computed(() => {
   const pickMedia = (kind: EditorMediaKind, position: number) => emit("pickMedia", kind, position);
   return [
     ...createTextBlockCommands(props.locale, pickMedia),
@@ -63,166 +54,111 @@ const slashItems = computed(() => {
   ];
 });
 
-const filteredSlashItems = computed(() => {
-  const q = slash.value?.query.trim().toLowerCase() ?? "";
-  if (!q) return slashItems.value;
-  return slashItems.value.filter(
-    (item) => item.label.toLowerCase().includes(q) || item.keywords?.includes(q),
-  );
-});
-
 function isMarkActive(name: string): boolean {
   return Boolean(props.editor?.isActive(name));
 }
 
-function updateMenus() {
-  const ed = props.editor;
-  if (!ed || props.disabled || linkOpen.value || !ed.isEditable || !ed.isFocused || !ed.view?.dom) {
-    bubble.value = null;
-    slash.value = null;
-    return;
-  }
+const shouldShowBubble: InstanceType<typeof BubbleMenu>["shouldShow"] = ({
+  editor,
+  element,
+  view,
+  state,
+  from,
+  to,
+}) =>
+  editor.isEditable &&
+  (view.hasFocus() || element.contains(document.activeElement)) &&
+  state.doc.textBetween(from, to).length > 0 &&
+  !editor.isActive("codeBlock");
 
-  const { selection } = ed.state;
-  const { from, to, empty, $from } = selection;
-
-  if (!empty && !ed.isActive("codeBlock")) {
-    slash.value = null;
-    try {
-      const start = ed.view.coordsAtPos(from);
-      const end = ed.view.coordsAtPos(to);
-      const left = Math.min(start.left, end.left);
-      const top = Math.min(start.top, end.top);
-      const right = Math.max(start.right, end.right);
-      const bottom = Math.max(start.bottom, end.bottom);
-      const anchorRect = new DOMRect(
-        left,
-        top,
-        Math.max(1, right - left),
-        Math.max(1, bottom - top),
+function createSlashPlugin(editor: Editor) {
+  return Suggestion<EditorCommand, EditorCommand>({
+    editor,
+    pluginKey: SLASH_KEY,
+    char: "/",
+    allow: ({ state, range }) => state.doc.resolve(range.from).parent.type.name === "paragraph",
+    items: ({ query }) => {
+      const q = query.toLowerCase();
+      return slashCommands.value.filter(
+        ({ label, keywords }) => label.toLowerCase().includes(q) || keywords?.includes(q),
       );
-      const size = {
-        width: bubbleRef.value?.element?.offsetWidth || 280,
-        height: bubbleRef.value?.element?.offsetHeight || 44,
-      };
-      bubble.value = computeFloatingPosition(anchorRect, size, {
-        placement: "top-center",
-        gap: 8,
-        padding: 12,
-        respectHeader: true,
-      });
-    } catch {
-      bubble.value = null;
-    }
-    return;
-  }
-
-  bubble.value = null;
-
-  if (empty && $from.parent.type.name === "paragraph") {
-    const textBefore = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
-    const match = /(?:^|\s)\/([^\s/]*)$/.exec(textBefore);
-    if (match) {
-      const query = match[1] ?? "";
-      const slashFrom = from - query.length - 1;
-      try {
-        const coords = ed.view.coordsAtPos(from);
-        const anchorRect = new DOMRect(
-          coords.left,
-          coords.top,
-          Math.max(1, coords.right - coords.left),
-          Math.max(1, coords.bottom - coords.top),
-        );
-        const size = {
-          width: slashRef.value?.offsetWidth || 240,
-          height: slashRef.value?.offsetHeight || 280,
-        };
-        const pos = computeFloatingPosition(anchorRect, size, {
-          placement: "bottom-start-flip",
-          gap: 6,
-          padding: 12,
-          respectHeader: true,
-        });
-        if (!slash.value || slash.value.query !== query) {
-          slashIndex.value = 0;
-        }
-        slash.value = { ...pos, from: slashFrom, to: from, query };
-        return;
-      } catch {
+    },
+    command: ({ editor: ed, range, props: command }) => {
+      ed.chain().focus().deleteRange(range).run();
+      command.run(ed);
+    },
+    offset: { mainAxis: 6 },
+    floatingUi: { middleware: [shift({ padding: 12 })] },
+    render: () => ({
+      onUpdate: (next) => {
+        // Every update is announced once more, without items, before they are looked up.
+        if (next.loading) return;
+        if (next.query !== slash.value?.query) slashIndex.value = 0;
+        slash.value = next;
+      },
+      onExit: () => {
         slash.value = null;
-        return;
-      }
-    }
+      },
+      onKeyDown: ({ event }) => handleSlashKeyDown(event),
+    }),
+  });
+}
+
+function handleSlashKeyDown(event: KeyboardEvent): boolean {
+  const items = slash.value?.items ?? [];
+  // Safari ends a composition before the Enter that confirmed it, and marks that key 229.
+  if (items.length === 0 || event.keyCode === 229) return false;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    slashIndex.value = (slashIndex.value + step + items.length) % items.length;
+    void nextTick(() =>
+      slashRef.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }),
+    );
+    return true;
   }
-  slash.value = null;
+  const chosen = items[slashIndex.value];
+  if (event.key !== "Enter" || !chosen) return false;
+  slash.value?.command(chosen);
+  return true;
 }
 
-function scheduleUpdate() {
-  if (!import.meta.client) return;
-  if (rafId !== null) cancelAnimationFrame(rafId);
-  rafId = requestAnimationFrame(() => {
-    rafId = null;
-    updateMenus();
-  });
+/** BubbleMenu ignores the first blur after a button press, even if the press kept the focus. */
+function closeMenusOnBlur({ editor, event }: EditorEvents["blur"]) {
+  if (bubbleRef.value?.$el.contains(event.relatedTarget)) return;
+  editor.view.dispatch(
+    editor.state.tr.setMeta(BUBBLE_KEY, "hide").setMeta(SLASH_KEY, { exit: true }),
+  );
 }
 
-function scrollActiveSlashOptionIntoView() {
-  void nextTick(() => {
-    slashRef.value
-      ?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
-      ?.scrollIntoView({ block: "nearest" });
-  });
-}
+watch(
+  () => props.editor,
+  (editor, _, onCleanup) => {
+    if (!editor) return;
+    // First, so that Enter and the arrow keys reach the menu before the editor's own keymap.
+    editor.registerPlugin(createSlashPlugin(editor), (plugin, plugins) => [plugin, ...plugins]);
+    editor.on("blur", closeMenusOnBlur);
+    onCleanup(() => {
+      editor.off("blur", closeMenusOnBlur);
+      editor.unregisterPlugin(SLASH_KEY);
+    });
+  },
+  { immediate: true },
+);
 
-function executeSlashItem(item: EditorCommand) {
-  const ed = props.editor;
-  const active = slash.value;
-  if (!ed || !active) return;
-  ed.chain().focus().deleteRange({ from: active.from, to: active.to }).run();
-  slash.value = null;
-  item.run(ed);
-}
+watch(
+  slashRef,
+  (element, _, onCleanup) => {
+    if (element && slash.value) onCleanup(slash.value.mount(element));
+  },
+  { flush: "post" },
+);
 
 function openLinkDialog() {
   const ed = props.editor;
   if (!ed) return;
   linkUrl.value = String(ed.getAttributes("link").href ?? "");
   linkError.value = null;
-  bubble.value = null;
-  slash.value = null;
   linkOpen.value = true;
-}
-
-function handleEditorKeyDown(event: KeyboardEvent): boolean {
-  if (event.isComposing || event.keyCode === 229) return false;
-  if (event.key === "Escape" && (slash.value || bubble.value)) {
-    event.preventDefault();
-    slash.value = null;
-    bubble.value = null;
-    return true;
-  }
-  if (!slash.value) return false;
-  const items = filteredSlashItems.value;
-  if (items.length === 0) return false;
-  if (event.key === "ArrowDown") {
-    event.preventDefault();
-    slashIndex.value = (slashIndex.value + 1) % items.length;
-    scrollActiveSlashOptionIntoView();
-    return true;
-  }
-  if (event.key === "ArrowUp") {
-    event.preventDefault();
-    slashIndex.value = (slashIndex.value - 1 + items.length) % items.length;
-    scrollActiveSlashOptionIntoView();
-    return true;
-  }
-  if (event.key === "Enter") {
-    event.preventDefault();
-    const chosen = items[slashIndex.value % items.length];
-    if (chosen) executeSlashItem(chosen);
-    return true;
-  }
-  return false;
 }
 
 async function handleSaveLink() {
@@ -252,32 +188,23 @@ async function handleRemoveLink() {
   ed.chain().focus().extendMarkRange("link").unsetLink().run();
 }
 
-watch(
-  () => [props.editor, props.disabled, linkOpen.value],
-  () => scheduleUpdate(),
-);
-
-onBeforeUnmount(() => {
-  if (rafId !== null) cancelAnimationFrame(rafId);
-});
-
 defineExpose<EditorMenusHandle>({
-  scheduleUpdate,
-  handleEditorKeyDown,
   openLinkDialog,
 });
 </script>
 
 <template>
   <div>
-    <Teleport v-if="(bubble && editor) || (slash && filteredSlashItems.length > 0)" to="body">
-      <Toolbar
-        v-if="bubble && editor"
-        ref="bubbleRef"
-        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-panel p-1 shadow-popover flex flex-wrap items-center gap-1"
-        :style="{ left: `${bubble.left}px`, top: `${bubble.top}px` }"
-        :label="t(locale, 'editorBubbleToolbar')"
-      >
+    <BubbleMenu
+      v-if="editor"
+      ref="bubbleRef"
+      :editor="editor"
+      :plugin-key="BUBBLE_KEY"
+      :should-show="shouldShowBubble"
+      :options="{ shift: { padding: 12 } }"
+      :class="PANEL"
+    >
+      <Toolbar class="flex flex-wrap items-center gap-1" :label="t(locale, 'editorBubbleToolbar')">
         <EditorToolbarButton
           v-for="command in markCommands"
           :key="command.id"
@@ -295,25 +222,25 @@ defineExpose<EditorMenusHandle>({
           @click="openLinkDialog"
         />
       </Toolbar>
+    </BubbleMenu>
 
+    <Teleport v-if="slash && slash.items.length > 0" to="body">
       <div
-        v-if="slash && filteredSlashItems.length > 0"
         ref="slashRef"
-        class="fixed z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-panel p-1 shadow-popover grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto"
-        :style="{ left: `${slash.left}px`, top: `${slash.top}px` }"
+        :class="[PANEL, 'grid gap-0.5 min-w-[220px] max-h-[280px] overflow-y-auto']"
         role="listbox"
         :aria-label="t(locale, 'editorBodyPlaceholder')"
       >
         <Button
-          v-for="(item, idx) in filteredSlashItems"
+          v-for="(item, index) in slash.items"
           :key="item.id"
-          variant="quiet"
+          variant="row"
           role="option"
-          class="justify-start gap-2 w-full min-h-0 px-2.5 py-1.5 border-0 rounded-control text-start text-ink font-sans font-ui-regular tracking-normal text-control leading-[1.45] hover:not-disabled:no-underline hover:not-disabled:bg-inset aria-selected:bg-inset"
-          :aria-selected="idx === slashIndex % filteredSlashItems.length"
+          class="gap-2 px-2.5 py-1.5 rounded-control aria-selected:bg-inset"
+          :aria-selected="index === slashIndex"
           @mousedown.prevent
-          @mouseenter="slashIndex = idx"
-          @click="executeSlashItem(item)"
+          @mouseenter="slashIndex = index"
+          @click="slash.command(item)"
         >
           <Icon :icon="item.icon" :size="15" />
           <span>{{ item.label }}</span>
@@ -325,7 +252,6 @@ defineExpose<EditorMenusHandle>({
       <form class="grid gap-4 content-start" novalidate @submit.prevent="void handleSaveLink()">
         <Field :label="t(locale, 'editorToolLink')" html-for="editor-link-url" :error="linkError">
           <Input
-            id="editor-link-url"
             v-model="linkUrl"
             size="compact"
             type="url"

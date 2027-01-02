@@ -46,7 +46,6 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
           :error="props.errors.name"
         >
           <Input
-            id="setup-site-name"
             :model-value="props.site.name"
             maxlength="80"
             required
@@ -57,7 +56,6 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
 
         <Field :label="t(props.locale, 'setupFieldTagline')" html-for="setup-site-tagline">
           <Input
-            id="setup-site-tagline"
             :model-value="props.site.tagline"
             maxlength="100"
             autocomplete="off"
@@ -75,7 +73,6 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
             :error="props.errors.adminName"
           >
             <Input
-              id="setup-admin-name"
               :model-value="props.site.adminName"
               maxlength="48"
               required
@@ -91,7 +88,6 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
             :error="props.errors.email"
           >
             <Input
-              id="setup-admin-email"
               :model-value="props.site.email"
               type="email"
               maxlength="254"
@@ -109,7 +105,6 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
             :error="props.errors.password"
           >
             <PasswordInput
-              id="setup-admin-password"
               :model-value="props.site.password"
               maxlength="128"
               required
@@ -125,7 +120,6 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
             :error="props.errors.confirmPassword"
           >
             <PasswordInput
-              id="setup-admin-confirm"
               :model-value="props.site.confirmPassword"
               maxlength="128"
               required

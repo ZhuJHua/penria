@@ -38,6 +38,7 @@ import type {
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import LoadError from "~/components/admin/LoadError.vue";
 import LinkButton from "~/components/app/LinkButton.vue";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -91,13 +92,12 @@ const categories = ref<CategorySummary[]>([]);
 const categoryTree = ref<CategoryTreeNode[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus("a", "#admin-new-article-link");
 const confirmState = ref<{
   kind: "withdraw" | "cancel_schedule" | "delete";
   post: AdminPostSummary;
-  nextFocusId: string | null;
 } | null>(null);
 const confirmFeedback = ref<DialogFeedback | null>(null);
-const confirmReturnFocus = ref<HTMLElement | null>(null);
 
 let reqSeq = 0;
 let mounted = true;
@@ -208,34 +208,21 @@ async function handleTogglePin(post: AdminPostSummary) {
   }
 }
 
-function openConfirm(
-  kind: "withdraw" | "cancel_schedule" | "delete",
-  post: AdminPostSummary,
-  nextFocusId: string | null,
-) {
+function openConfirm(kind: "withdraw" | "cancel_schedule" | "delete", post: AdminPostSummary) {
   confirmFeedback.value = null;
-  confirmReturnFocus.value = null;
-  confirmState.value = { kind, post, nextFocusId };
+  confirmState.value = { kind, post };
 }
 
 function closeConfirm() {
   if (busy.value) return;
   confirmFeedback.value = null;
-  confirmReturnFocus.value = null;
   confirmState.value = null;
-}
-
-function resolveNextFocusTarget(nextId: string | null): HTMLElement | null {
-  if (nextId) {
-    const link = document.querySelector<HTMLElement>(`[data-post-row="${nextId}"] a`);
-    if (link) return link;
-  }
-  return document.getElementById("admin-new-article-link");
 }
 
 async function handleConfirmAction() {
   if (!confirmState.value) return;
-  const { kind, post, nextFocusId } = confirmState.value;
+  const { kind, post } = confirmState.value;
+  const restoreFocus = captureRowFocus(post.id);
   busy.value = true;
   confirmFeedback.value = null;
   try {
@@ -249,16 +236,13 @@ async function handleConfirmAction() {
       await adminApi.deletePost(post.id);
       toast(t(locale.value, "saved"), "success");
     }
-    confirmReturnFocus.value = kind === "delete" ? resolveNextFocusTarget(nextFocusId) : null;
-    confirmState.value = null;
     await loadPosts();
+    confirmState.value = null;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
-      confirmReturnFocus.value = null;
       confirmState.value = null;
       loadState.value = "unauthorized";
     } else if (error instanceof AdminApiError && error.status === 409) {
-      confirmReturnFocus.value = null;
       confirmState.value = null;
       toast(t(locale.value, "adminArticleChanged"), "error");
       await loadPosts();
@@ -268,8 +252,12 @@ async function handleConfirmAction() {
         message: error instanceof AdminApiError ? error.message : t(locale.value, "errorGeneric"),
       };
     }
+    return;
   } finally {
     busy.value = false;
+  }
+  if (loadState.value === "ready" && !filteredPosts.value.some((row) => row.id === post.id)) {
+    await restoreFocus();
   }
 }
 
@@ -349,10 +337,7 @@ function postMetaLine(post: AdminPostSummary) {
     .join(" · ");
 }
 
-function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[] {
-  const nextSurvivingId =
-    filteredPosts.value[index + 1]?.id ?? filteredPosts.value[index - 1]?.id ?? null;
-
+function buildMenuItems(post: AdminPostSummary): ActionMenuEntry[] {
   return [
     {
       id: "pin",
@@ -368,7 +353,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
             label: t(locale.value, "adminArticleCancelSchedule"),
             icon: CalendarX2,
             disabled: busy.value,
-            onSelect: () => openConfirm("cancel_schedule", post, nextSurvivingId),
+            onSelect: () => openConfirm("cancel_schedule", post),
           },
         ]
       : post.effectiveStatus === "published"
@@ -378,7 +363,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
               label: t(locale.value, "editorActionWithdraw"),
               icon: Undo2,
               disabled: busy.value,
-              onSelect: () => openConfirm("withdraw", post, nextSurvivingId),
+              onSelect: () => openConfirm("withdraw", post),
             },
           ]
         : []),
@@ -389,14 +374,14 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       icon: Trash2,
       tone: "error",
       disabled: busy.value,
-      onSelect: () => openConfirm("delete", post, nextSurvivingId),
+      onSelect: () => openConfirm("delete", post),
     },
   ];
 }
 </script>
 
 <template>
-  <section aria-labelledby="admin-articles-heading">
+  <section ref="listRef" aria-labelledby="admin-articles-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
       <Heading :level="1" id="admin-articles-heading">
         {{ t(locale, "adminArticlesTitle") }}
@@ -422,16 +407,11 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
         />
 
         <Field :label="t(locale, 'searchArticles')" html-for="admin-query">
-          <SearchInput
-            id="admin-query"
-            v-model="searchInput"
-            :placeholder="t(locale, 'adminSearchPlaceholder')"
-          />
+          <SearchInput v-model="searchInput" :placeholder="t(locale, 'adminSearchPlaceholder')" />
         </Field>
 
         <Field :label="t(locale, 'adminFilterCategory')" html-for="admin-category">
           <Select
-            id="admin-category"
             :model-value="categoryFilter || null"
             :options="categorySelectOptions"
             :empty-label="t(locale, 'adminAllCategories')"
@@ -467,10 +447,10 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
         </li>
         <template v-else>
           <li
-            v-for="(post, index) in filteredPosts"
+            v-for="post in filteredPosts"
             :key="post.id"
             class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
-            :data-post-row="post.id"
+            :data-row-id="post.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
               <NuxtLink
@@ -544,7 +524,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
                 <ActionMenu
                   :label="t(locale, 'moreActions')"
                   :disabled="busy"
-                  :items="buildMenuItems(post, index)"
+                  :items="buildMenuItems(post)"
                 />
               </div>
             </div>
@@ -576,7 +556,6 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       :feedback="confirmFeedback"
       :destructive="confirmState?.kind === 'delete'"
       :busy="busy"
-      :return-focus-to="confirmReturnFocus"
       @close="closeConfirm"
       @confirm="handleConfirmAction"
     />

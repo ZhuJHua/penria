@@ -9,7 +9,7 @@ export interface SegmentedOption<V extends string = string> {
 
 const segmentedControlStyles = tv({
   slots: {
-    group: "relative isolate group/ink flex flex-wrap items-center min-w-0",
+    group: "group/ink flex flex-wrap items-center min-w-0",
     item: [
       "inline-flex items-center justify-center gap-1.5 max-w-full text-start",
       "min-h-touch md:min-h-button pointer-coarse:min-h-touch py-1",
@@ -56,14 +56,9 @@ const segmentedControlStyles = tv({
 
 <script setup lang="ts" generic="T extends string">
 import { type AcceptableValue, ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
-import { type ComponentPublicInstance, computed, ref } from "vue";
-import {
-  type FieldControlProps,
-  resolveControlElement,
-  type UiClassValue,
-  useFieldControl,
-} from "../field";
-import { useInkIndicator } from "../ink-indicator";
+import { computed } from "vue";
+import { type FieldControlProps, type UiClassValue, useFieldControl } from "../field";
+import InkGroup from "./InkGroup.vue";
 
 const props = withDefaults(
   defineProps<
@@ -92,7 +87,6 @@ const emit = defineEmits<{
 }>();
 
 const field = useFieldControl(props);
-const rootRef = ref<ComponentPublicInstance | null>(null);
 const styles = computed(() =>
   segmentedControlStyles({
     variant: props.variant,
@@ -102,10 +96,8 @@ const styles = computed(() =>
   }),
 );
 
-useInkIndicator(
-  computed(() => resolveControlElement(rootRef.value)),
-  () => JSON.stringify([props.modelValue, ...props.options.map((o) => o.label)]),
-  props.variant === "pill" ? "fill" : "underline",
+const activeKey = computed(() =>
+  JSON.stringify([props.modelValue, ...props.options.map((o) => o.label)]),
 );
 
 /** Pressing the active item would clear a ToggleGroup; here one option is always on. */
@@ -116,7 +108,7 @@ function handleUpdate(value: AcceptableValue | AcceptableValue[]) {
 
 <template>
   <ToggleGroupRoot
-    ref="rootRef"
+    as-child
     type="single"
     :disabled="field.disabled"
     :model-value="props.modelValue"
@@ -124,19 +116,22 @@ function handleUpdate(value: AcceptableValue | AcceptableValue[]) {
     :aria-label="field.labelId ? undefined : props.label"
     :aria-describedby="field.describedBy"
     :aria-invalid="field.invalid ? 'true' : undefined"
-    data-ink-group=""
-    :data-ink-pill="props.variant === 'pill' ? '' : undefined"
-    :class="cn(styles.group(), props.class)"
     @update:model-value="handleUpdate"
   >
-    <ToggleGroupItem
-      v-for="option in props.options"
-      :key="option.value"
-      :value="option.value"
-      :disabled="field.disabled || option.disabled"
-      :class="styles.item()"
+    <InkGroup
+      :active-key="activeKey"
+      :mode="props.variant === 'pill' ? 'fill' : 'underline'"
+      :class="cn(styles.group(), props.class)"
     >
-      {{ option.label }}
-    </ToggleGroupItem>
+      <ToggleGroupItem
+        v-for="option in props.options"
+        :key="option.value"
+        :value="option.value"
+        :disabled="field.disabled || option.disabled"
+        :class="styles.item()"
+      >
+        {{ option.label }}
+      </ToggleGroupItem>
+    </InkGroup>
   </ToggleGroupRoot>
 </template>

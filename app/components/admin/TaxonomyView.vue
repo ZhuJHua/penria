@@ -19,7 +19,7 @@ import {
   Textarea,
 } from "@penria/ui";
 import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import type {
   CategorySummary,
   CategoryTreeNode,
@@ -29,6 +29,7 @@ import type {
 } from "#shared/contracts";
 import { t, tf } from "#shared/i18n/admin";
 import LoadError from "~/components/admin/LoadError.vue";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -52,6 +53,10 @@ const categoryTree = ref<CategoryTreeNode[]>([]);
 const tags = ref<TagWithCount[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus(
+  "button",
+  "#taxonomy-new-category-btn, #new-tag-name",
+);
 const collapsedIds = ref<Set<string>>(new Set());
 
 const catDialogOpen = ref(false);
@@ -69,23 +74,11 @@ const tagEditSlug = ref("");
 const tagEditError = ref<string | null>(null);
 
 /** What the open confirmation deletes, in the current tab. */
-const deleteTarget = ref<{ id: string; name: string; nextFocusId: string | null } | null>(null);
+const deleteTarget = ref<{ id: string; name: string } | null>(null);
 const deleteFeedback = ref<DialogFeedback | null>(null);
 
 const newTagInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 let mounted = true;
-
-function focusAfterDelete(nextFocusId: string | null) {
-  const row = tab.value === "categories" ? "data-category-row" : "data-tag-row";
-  const fallback =
-    tab.value === "categories"
-      ? document.getElementById("taxonomy-new-category-btn")
-      : newTagInputRef.value?.element;
-  const next = document.querySelector<HTMLElement>(
-    `[${row}="${nextFocusId}"] button:not(:disabled)`,
-  );
-  (next ?? fallback)?.focus({ preventScroll: true });
-}
 
 async function loadTaxonomy() {
   if (loadState.value !== "ready") loadState.value = "loading";
@@ -128,10 +121,6 @@ const validParentChoices = computed(() => {
 
 const parentSelectOptions = computed<SelectOption[]>(() =>
   validParentChoices.value.map((choice) => ({ value: choice.id, label: choice.pathLabel })),
-);
-
-const flatCategoryIds = computed(() =>
-  flattenCategoryTree(categoryTree.value).map((item) => item.id),
 );
 
 const tabOptions = computed(() => [
@@ -235,21 +224,22 @@ async function handleSaveCategory() {
   }
 }
 
-function openDelete({ id, name }: CategorySummary | TagSummary, nextFocusId: string | null) {
+function openDelete({ id, name }: CategorySummary | TagSummary) {
   deleteFeedback.value = null;
-  deleteTarget.value = { id, name, nextFocusId };
+  deleteTarget.value = { id, name };
 }
 
 async function handleConfirmDelete() {
   if (!deleteTarget.value) return;
-  const { id, nextFocusId } = deleteTarget.value;
+  const { id } = deleteTarget.value;
+  const restoreFocus = captureRowFocus(id);
   busy.value = true;
   deleteFeedback.value = null;
   try {
     await (tab.value === "categories" ? adminApi.deleteCategory(id) : adminApi.deleteTag(id));
-    deleteTarget.value = null;
     toast(t(locale.value, "saved"), "success");
     await loadTaxonomy();
+    deleteTarget.value = null;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
       deleteTarget.value = null;
@@ -264,9 +254,7 @@ async function handleConfirmDelete() {
   } finally {
     busy.value = false;
   }
-  if (!mounted || loadState.value !== "ready") return;
-  await nextTick();
-  focusAfterDelete(nextFocusId);
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 async function handleCreateTag() {
@@ -350,7 +338,7 @@ async function handleSaveTag() {
 </script>
 
 <template>
-  <section aria-labelledby="taxonomy-heading">
+  <section ref="listRef" aria-labelledby="taxonomy-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
       <Heading :level="1" id="taxonomy-heading">
         {{ t(locale, "adminTaxonomyTitle") }}
@@ -388,13 +376,12 @@ async function handleSaveTag() {
           v-if="categoryTree.length > 0"
           :nodes="categoryTree"
           :collapsed-ids="collapsedIds"
-          :flat-category-ids="flatCategoryIds"
           :busy="busy"
           is-root
           @toggle="toggleBranch"
           @edit="openCategoryDialog($event)"
           @add-sub="handleAddSubcategory"
-          @delete="openDelete($event.cat, $event.nextFocusId)"
+          @delete="openDelete"
         />
         <p v-else class="text-metadata py-5">{{ t(locale, "adminCategoryEmpty") }}</p>
       </template>
@@ -424,11 +411,11 @@ async function handleSaveTag() {
             {{ t(locale, "adminTagEmpty") }}
           </li>
           <li
-            v-for="(tag, idx) in tags"
+            v-for="tag in tags"
             v-else
             :key="tag.id"
             class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
-            :data-tag-row="tag.id"
+            :data-row-id="tag.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
               <span class="font-ui-semibold text-ink">{{ tag.name }}</span>
@@ -446,7 +433,7 @@ async function handleSaveTag() {
                 :label="t(locale, 'delete')"
                 tone="error"
                 :disabled="busy"
-                @click="openDelete(tag, tags[idx + 1]?.id ?? tags[idx - 1]?.id ?? null)"
+                @click="openDelete(tag)"
               >
                 <Icon :icon="Trash2" :size="15" />
               </IconButton>
@@ -466,7 +453,6 @@ async function handleSaveTag() {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field :label="t(locale, 'adminCategoryName')" html-for="cat-name" required>
             <Input
-              id="cat-name"
               v-model="catName"
               maxlength="64"
               required
@@ -477,7 +463,6 @@ async function handleSaveTag() {
 
           <Field :label="t(locale, 'adminCategorySlug')" html-for="cat-slug">
             <Input
-              id="cat-slug"
               monospace
               maxlength="120"
               :spellcheck="false"
@@ -499,7 +484,6 @@ async function handleSaveTag() {
             span-all
           >
             <Select
-              id="cat-parent"
               :model-value="catParentId"
               :options="parentSelectOptions"
               :empty-label="t(locale, 'adminCategoryTopLevel')"
@@ -512,7 +496,7 @@ async function handleSaveTag() {
           </Field>
 
           <Field :label="t(locale, 'adminCategoryDescription')" html-for="cat-desc" span-all>
-            <Textarea id="cat-desc" v-model="catDesc" :rows="3" maxlength="300" :disabled="busy" />
+            <Textarea v-model="catDesc" :rows="3" maxlength="300" :disabled="busy" />
           </Field>
         </div>
 
@@ -539,7 +523,6 @@ async function handleSaveTag() {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field :label="t(locale, 'adminCategoryName')" html-for="tag-edit-name" required>
             <Input
-              id="tag-edit-name"
               v-model="tagEditName"
               maxlength="64"
               required
@@ -549,7 +532,6 @@ async function handleSaveTag() {
           </Field>
           <Field :label="t(locale, 'adminCategorySlug')" html-for="tag-edit-slug">
             <Input
-              id="tag-edit-slug"
               monospace
               maxlength="120"
               :spellcheck="false"

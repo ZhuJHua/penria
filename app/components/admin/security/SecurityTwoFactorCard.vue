@@ -289,7 +289,6 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
         :error="totpError || undefined"
       >
         <PasswordInput
-          id="totp-enable-pw"
           ref="totpPwRef"
           v-model="totpPassword"
           autocomplete="current-password"
@@ -335,7 +334,6 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
         :error="totpError || undefined"
       >
         <Input
-          id="totp-verify-code"
           ref="totpCodeRef"
           v-model="totpCode"
           type="text"
@@ -397,7 +395,6 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
         :error="resetBackupError || undefined"
       >
         <PasswordInput
-          id="totp-reset-pw"
           v-model="resetBackupPassword"
           autocomplete="current-password"
           :disabled="resetBackupBusy"
@@ -441,7 +438,6 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
         :error="disableTotpError || undefined"
       >
         <PasswordInput
-          id="totp-disable-pw"
           v-model="disableTotpPassword"
           autocomplete="current-password"
           :disabled="disableTotpBusy"

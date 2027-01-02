@@ -306,8 +306,8 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
         >
           <Button
             v-if="item.type === 'collapsed'"
-            variant="quiet"
-            class="block w-full min-h-0 py-1.5 px-3 text-center bg-inset text-metadata hover:not-disabled:text-ink hover:not-disabled:no-underline border-y border-hairline rounded-none font-sans font-ui-regular tracking-normal text-caption leading-[1.5]"
+            variant="row"
+            class="block py-1.5 px-3 text-center bg-inset text-metadata hover:not-disabled:text-ink border-y border-hairline text-caption"
             @click="expandedRuns.add(item.id)"
           >
             ⋯ {{ tf(locale, "editorHistoryDiffCollapsed", { count: item.count }) }} ⋯

@@ -14,7 +14,7 @@ const toastViewportStyles = tv({
       "data-[tone]:border data-[tone]:border-feedback-line data-[tone]:bg-feedback-bg data-[tone]:text-feedback-text",
     ],
     close: [
-      "pointer-events-auto -my-0.5 size-7 min-w-7 min-h-7 md:w-7 md:min-h-7 shrink-0 text-current",
+      "pointer-events-auto -my-0.5 text-current",
       "hover:not-disabled:bg-feedback-line hover:not-disabled:text-current",
     ],
   },

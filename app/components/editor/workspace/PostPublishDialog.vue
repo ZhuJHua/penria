@@ -11,7 +11,7 @@ import {
   type SegmentedOption,
   Surface,
 } from "@penria/ui";
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import { isScheduledTime } from "~/utils/format";
 
@@ -25,17 +25,19 @@ const props = defineProps<{
   isPublished: boolean;
   isScheduled: boolean;
   busy: boolean;
-  scheduleError: string | null;
+  publish: (
+    mode: "now" | "schedule",
+    publishAtLocal: string,
+  ) => Promise<"schedule_time_past" | undefined>;
 }>();
 
 const emit = defineEmits<{
   close: [];
-  submit: [mode: "now" | "schedule", publishAtLocal: string];
-  clearScheduleError: [];
 }>();
 
 const publishTiming = ref<"now" | "schedule">("now");
 const scheduleDraft = ref("");
+const scheduleError = ref<string | null>(null);
 
 const localTimeZone = computed(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "Local");
 
@@ -52,20 +54,33 @@ watch(
     if (!isOpen) return;
     publishTiming.value = isScheduledTime(props.publishAt) ? "schedule" : "now";
     scheduleDraft.value = props.publishAt;
-    emit("clearScheduleError");
+    scheduleError.value = null;
   },
+  { immediate: true },
 );
 
 function onTimingChange(value: "now" | "schedule") {
   publishTiming.value = value;
-  emit("clearScheduleError");
+  scheduleError.value = null;
 }
 
-function focusScheduleInput() {
-  requestAnimationFrame(() => scheduleRef.value?.focus());
+async function submit() {
+  const mode = publishTiming.value;
+  const time = scheduleDraft.value;
+  scheduleError.value = null;
+  if (mode === "schedule" && !isScheduledTime(time)) {
+    scheduleError.value = t(
+      props.locale,
+      time.trim() ? "scheduleTimePast" : "editorMetaScheduleHint",
+    );
+  } else if ((await props.publish(mode, time)) === "schedule_time_past") {
+    scheduleError.value = t(props.locale, "scheduleTimePast");
+  }
+  if (scheduleError.value) {
+    await nextTick();
+    scheduleRef.value?.focus();
+  }
 }
-
-defineExpose({ focusScheduleInput });
 </script>
 
 <template>
@@ -103,10 +118,9 @@ defineExpose({ focusScheduleInput });
       >
         <DateTimePicker
           ref="scheduleRef"
-          id="publish-schedule-input"
           v-model="scheduleDraft"
           :disabled="busy"
-          @update:model-value="emit('clearScheduleError')"
+          @update:model-value="scheduleError = null"
         />
       </Field>
 
@@ -116,11 +130,7 @@ defineExpose({ focusScheduleInput });
         <Button :disabled="busy" @click="emit('close')">
           {{ t(locale, "cancel") }}
         </Button>
-        <Button
-          variant="primary"
-          :disabled="busy"
-          @click="emit('submit', publishTiming, scheduleDraft)"
-        >
+        <Button variant="primary" :disabled="busy" @click="submit">
           <Icon :icon="Send" :size="14" />
           {{
             publishTiming === "schedule"

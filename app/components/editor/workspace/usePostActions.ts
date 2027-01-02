@@ -19,14 +19,11 @@ export interface UsePostActionsOptions {
   locale: Ref<Locale>;
   toast: (message: string, tone?: FeedbackTone) => void;
   onOpenSettings: () => void;
-  onFocusSlug: () => void;
   onClosePublish: () => void;
   onCloseHistory: () => void;
   onCloseWithdraw: () => void;
   onCloseDiscard: () => void;
   onCloseDelete: () => void;
-  onScheduleError: (message: string | null) => void;
-  onFocusScheduleInput: () => void;
 }
 
 export function formatRestoreWarnings(
@@ -76,19 +73,11 @@ export function usePostActions(options: UsePostActionsOptions) {
     }
   }
 
-  async function handlePublish(mode: "now" | "schedule", publishAtLocal: string) {
-    if (draft.isActionInFlight() || draft.conflict.value) return;
-    const pastScheduleMsg = t(locale.value, "scheduleTimePast");
-    if (mode === "schedule" && !isScheduledTime(publishAtLocal)) {
-      options.onScheduleError(
-        publishAtLocal.trim() ? pastScheduleMsg : t(locale.value, "editorMetaScheduleHint"),
-      );
-      options.onFocusScheduleInput();
-      return;
-    }
-
-    options.onScheduleError(null);
-    if (!draft.beginAction()) return;
+  async function handlePublish(
+    mode: "now" | "schedule",
+    publishAtLocal: string,
+  ): Promise<"schedule_time_past" | undefined> {
+    if (draft.conflict.value || !draft.beginAction()) return;
     try {
       await draft.settleInFlightSave();
       if (draft.conflict.value) return;
@@ -98,9 +87,7 @@ export function usePostActions(options: UsePostActionsOptions) {
         if (!current || draft.conflict.value) return;
       }
       if (mode === "schedule" && !isScheduledTime(publishAtLocal)) {
-        options.onScheduleError(pastScheduleMsg);
-        options.onFocusScheduleInput();
-        return;
+        return "schedule_time_past";
       }
       const submittedSeq = draft.getEditSeq();
       const state = draft.manuscript.value;
@@ -157,23 +144,14 @@ export function usePostActions(options: UsePostActionsOptions) {
           draft.sessionExpired.value = true;
           return;
         }
-        if (error.code === "schedule_time_past") {
-          options.onScheduleError(pastScheduleMsg);
-          options.onFocusScheduleInput();
-          return;
-        }
-        if (error.code === "slug_conflict") {
+        if (error.code === "schedule_time_past") return error.code;
+        if (error.code === "slug_conflict" || error.code === "invalid_slug") {
           options.onClosePublish();
+          draft.slugError.value = t(
+            locale.value,
+            error.code === "slug_conflict" ? "slugTaken" : "editorMetaSlugHint",
+          );
           options.onOpenSettings();
-          draft.slugError.value = t(locale.value, "slugTaken");
-          options.onFocusSlug();
-          return;
-        }
-        if (error.code === "invalid_slug") {
-          options.onClosePublish();
-          options.onOpenSettings();
-          draft.slugError.value = t(locale.value, "editorMetaSlugHint");
-          options.onFocusSlug();
           return;
         }
         if (error.code === "stale_tags") {

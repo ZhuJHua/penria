@@ -1,27 +1,9 @@
 <script lang="ts">
 import { cn, tv } from "../tv";
-import { buttonVariants } from "./Button.vue";
+import { buttonVariants, type IconButtonSize } from "./Button.vue";
 
 const PRESSED =
   "aria-[pressed=true]:border-hairline aria-[pressed=true]:bg-inset aria-[pressed=true]:text-ink";
-
-const iconButtonVariants = tv({
-  extend: buttonVariants,
-  base: ["border border-transparent", PRESSED],
-  variants: {
-    size: {
-      default: "",
-      sm: "min-w-8 min-h-8 md:w-7 md:min-h-7 [&>svg]:size-3.5",
-      xs: "min-w-6.5 min-h-6.5 p-1 [&>svg]:size-3.5",
-      touch: "min-w-touch min-h-touch md:min-w-touch md:min-h-touch",
-    },
-  },
-  defaultVariants: {
-    variant: "icon",
-    size: "default",
-    tone: "default",
-  },
-});
 
 export const toolbarButtonVariants = tv({
   base: [
@@ -66,11 +48,11 @@ const props = withDefaults(
     /** "toolbar" keeps focus and selection where they are, for buttons that act on an editor. */
     variant?: "icon" | "toolbar";
     /** "touch" keeps the coarse-pointer size everywhere. */
-    size?: "default" | "sm" | "xs" | "touch";
+    size?: IconButtonSize;
     tone?: "error";
     pressed?: boolean;
     disabled?: boolean;
-    tooltip?: boolean;
+    tooltip?: boolean | string;
     shortcut?: string;
     class?: UiClassValue;
   }>(),
@@ -86,8 +68,18 @@ const buttonRef = ref<unknown>(null);
 const tag = injectToolbarContext(null) ? ToolbarButton : "button";
 
 const buttonClass = computed(() => {
-  const variants = props.variant === "toolbar" ? toolbarButtonVariants : iconButtonVariants;
-  return cn(variants({ size: props.size, tone: props.tone ?? "default" }), props.class);
+  const tone = props.tone ?? "default";
+  return cn(
+    props.variant === "toolbar"
+      ? toolbarButtonVariants({ size: props.size, tone })
+      : buttonVariants({
+          variant: "icon",
+          iconSize: props.size,
+          tone,
+          class: ["border border-transparent", PRESSED],
+        }),
+    props.class,
+  );
 });
 
 function handleMousedown(event: MouseEvent) {
@@ -99,10 +91,10 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(button
 
 <template>
   <Tooltip
-    :content="props.label"
+    :content="typeof props.tooltip === 'string' ? props.tooltip : props.label"
     :shortcut="props.shortcut"
     :aria-label="props.shortcut"
-    :decorative="!props.shortcut"
+    :decorative="!props.shortcut && typeof props.tooltip !== 'string'"
     :disabled="props.disabled || !props.tooltip"
   >
     <component

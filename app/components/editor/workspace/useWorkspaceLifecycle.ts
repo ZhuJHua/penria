@@ -7,7 +7,6 @@ export interface UseWorkspaceLifecycleOptions {
   /** Clears unsaved state so a confirmed full page load is not blocked again. */
   allowLeave: () => void;
   onSaveShortcut: () => void;
-  onViewportChange: () => void;
   /** Autosave waiting for its delay. It runs when the tab is hidden. */
   hasPendingSaveTimer?: () => boolean;
 }
@@ -73,10 +72,6 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): Le
   }
 
   onMounted(() => {
-    options.onViewportChange();
-    document.fonts?.ready.then(options.onViewportChange);
-    window.addEventListener("resize", options.onViewportChange);
-    window.addEventListener("scroll", options.onViewportChange, { passive: true });
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onDocumentClick, { capture: true });
     document.addEventListener("keydown", onGlobalKeyDown);
@@ -84,8 +79,6 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): Le
   });
 
   onBeforeUnmount(() => {
-    window.removeEventListener("resize", options.onViewportChange);
-    window.removeEventListener("scroll", options.onViewportChange);
     window.removeEventListener("beforeunload", onBeforeUnload);
     document.removeEventListener("click", onDocumentClick, { capture: true });
     document.removeEventListener("keydown", onGlobalKeyDown);

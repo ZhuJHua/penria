@@ -22,11 +22,8 @@ const ariaLabel = computed(() =>
   <Tooltip :content="ariaLabel" decorative>
     <Button
       v-bind="$attrs"
-      variant="quiet"
-      :class="[
-        'hover:not-disabled:no-underline motion-safe:active:not-disabled:scale-[0.985]',
-        $attrs.class,
-      ]"
+      variant="nav"
+      class="motion-safe:active:not-disabled:scale-[0.985]"
       :aria-label="ariaLabel"
       @click="toggleLocale"
     >

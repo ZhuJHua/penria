@@ -64,12 +64,9 @@ const historyOpen = ref(false);
 const historyMounted = ref(false);
 const markdownOpen = ref(false);
 const publishOpen = ref(false);
-const scheduleError = ref<string | null>(null);
 const activeConfirm = ref<PostConfirmKind | null>(null);
 
 const titleRef = ref<ControlHandle<HTMLTextAreaElement> | null>(null);
-const settingsRef = ref<InstanceType<typeof PostSettingsDialog> | null>(null);
-const publishDialogRef = ref<InstanceType<typeof PostPublishDialog> | null>(null);
 const menusRef = ref<EditorMenusHandle | null>(null);
 
 const draft = usePostDraft({
@@ -137,9 +134,6 @@ const {
   onOpenSettings: () => {
     settingsOpen.value = true;
   },
-  onFocusSlug: () => {
-    requestAnimationFrame(() => settingsRef.value?.focusSlug());
-  },
   onClosePublish: () => {
     publishOpen.value = false;
   },
@@ -149,12 +143,6 @@ const {
   onCloseWithdraw: closeConfirm,
   onCloseDiscard: closeConfirm,
   onCloseDelete: closeConfirm,
-  onScheduleError: (message) => {
-    scheduleError.value = message;
-  },
-  onFocusScheduleInput: () => {
-    publishDialogRef.value?.focusScheduleInput();
-  },
 });
 
 const {
@@ -178,19 +166,6 @@ const {
     toast(t(locale.value, "errorGeneric"), "error");
   },
 });
-
-const menusDisabled = computed(
-  () =>
-    reloading.value ||
-    settingsOpen.value ||
-    previewOpen.value ||
-    historyOpen.value ||
-    markdownOpen.value ||
-    mediaPickerOpen.value ||
-    publishOpen.value ||
-    activeConfirm.value !== null ||
-    leaveConfirm.confirmOpen.value,
-);
 
 const currentDiffSnapshot = computed<RevisionDiffSnapshot>(() => ({
   title: manuscript.value.title,
@@ -217,7 +192,6 @@ const leaveConfirm = useWorkspaceLifecycle({
   allowLeave: draft.markAllowLeave,
   hasPendingSaveTimer: draft.hasPendingSaveTimer,
   onSaveShortcut: () => void performSave(),
-  onViewportChange: () => menusRef.value?.scheduleUpdate(),
 });
 onBeforeUnmount(draft.cancelPendingSave);
 
@@ -232,10 +206,8 @@ function openPublishDialog() {
   if (trimmedSlug && !isValidSlug(trimmedSlug)) {
     settingsOpen.value = true;
     slugError.value = t(locale.value, "editorMetaSlugHint");
-    requestAnimationFrame(() => settingsRef.value?.focusSlug());
     return;
   }
-  scheduleError.value = null;
   publishOpen.value = true;
 }
 
@@ -352,12 +324,9 @@ function handleConfirmLeave() {
             :editable="!reloading"
             :placeholder="t(locale, 'editorBodyPlaceholder')"
             :label="t(locale, 'editorPageTitle')"
-            :on-key-down="(event) => menusRef?.handleEditorKeyDown(event) ?? false"
             :on-pick-media-asset="(kind, onSelect) => openMediaPicker(kind, { onSelect })"
             @ready="(ed) => (editor = ed)"
             @change="(doc) => patchManuscript({ contentJson: doc })"
-            @selection-change="menusRef?.scheduleUpdate()"
-            @focus-change="menusRef?.scheduleUpdate()"
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
           <template #fallback>
@@ -371,7 +340,6 @@ function handleConfirmLeave() {
       ref="menusRef"
       :editor="editor"
       :locale="locale"
-      :disabled="menusDisabled"
       @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
 
@@ -396,7 +364,6 @@ function handleConfirmLeave() {
     />
 
     <PostSettingsDialog
-      ref="settingsRef"
       :open="settingsOpen"
       :locale="locale"
       :disabled="actionBusy"
@@ -417,7 +384,6 @@ function handleConfirmLeave() {
     />
 
     <PostPublishDialog
-      ref="publishDialogRef"
       :open="publishOpen"
       :locale="locale"
       :title="manuscript.title"
@@ -427,10 +393,8 @@ function handleConfirmLeave() {
       :is-published="isPublished"
       :is-scheduled="isScheduled"
       :busy="actionBusy"
-      :schedule-error="scheduleError"
+      :publish="handlePublish"
       @close="publishOpen = false"
-      @clear-schedule-error="scheduleError = null"
-      @submit="(mode, publishAtLocal) => void handlePublish(mode, publishAtLocal)"
     />
 
     <PostPreviewModal

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Tooltip } from "@penria/ui";
+import { IconButton } from "@penria/ui";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { MotifId } from "#shared/lib/motif";
 import { useSiteStore } from "~/stores/site";
@@ -44,20 +44,20 @@ function handleActivate(event: MouseEvent) {
     aria-hidden="true"
     v-html="sealSvg"
   />
-  <Tooltip v-else :content="props.greeting || motifName">
-    <Button
-      variant="icon"
-      class="motif-seal-trigger size-7 min-w-7 min-h-7 md:w-7 md:min-h-7 shrink-0 text-metadata [&>svg]:size-auto"
-      :aria-label="tf(props.locale, 'motifSealAria', { name: motifName })"
-      @click="handleActivate"
-    >
-      <span
-        class="motif-seal-art inline-flex items-center justify-center"
-        aria-hidden="true"
-        v-html="sealSvg"
-      />
-    </Button>
-  </Tooltip>
+  <IconButton
+    v-else
+    size="sm"
+    class="motif-seal-trigger text-metadata"
+    :label="tf(props.locale, 'motifSealAria', { name: motifName })"
+    :tooltip="props.greeting || motifName"
+    @click="handleActivate"
+  >
+    <span
+      class="motif-seal-art inline-flex items-center justify-center"
+      aria-hidden="true"
+      v-html="sealSvg"
+    />
+  </IconButton>
 </template>
 
 <style scoped>

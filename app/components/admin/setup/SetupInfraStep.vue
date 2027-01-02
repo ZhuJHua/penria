@@ -196,7 +196,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               required
             >
               <Input
-                id="setup-db-url"
                 type="url"
                 autocomplete="off"
                 :spellcheck="false"
@@ -209,7 +208,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
             <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
               <Field :label="t(props.locale, 'setupFieldHost')" html-for="setup-db-host" required>
                 <Input
-                  id="setup-db-host"
                   autocomplete="off"
                   placeholder="127.0.0.1"
                   :model-value="props.services.database.host"
@@ -218,7 +216,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               </Field>
               <Field :label="t(props.locale, 'setupFieldPort')" html-for="setup-db-port">
                 <Input
-                  id="setup-db-port"
                   inputmode="numeric"
                   :placeholder="DEFAULT_POSTGRES_PORT"
                   :model-value="props.services.database.port"
@@ -231,7 +228,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
                 required
               >
                 <Input
-                  id="setup-db-name"
                   autocomplete="off"
                   :model-value="props.services.database.database"
                   @update:model-value="(val) => updateService('database', { database: val })"
@@ -239,7 +235,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               </Field>
               <Field :label="t(props.locale, 'setupFieldUser')" html-for="setup-db-user" required>
                 <Input
-                  id="setup-db-user"
                   autocomplete="off"
                   :model-value="props.services.database.user"
                   @update:model-value="(val) => updateService('database', { user: val })"
@@ -251,7 +246,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
                 required
               >
                 <PasswordInput
-                  id="setup-db-password"
                   autocomplete="off"
                   :model-value="props.services.database.password"
                   @update:model-value="(val) => updateService('database', { password: val })"
@@ -259,7 +253,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               </Field>
               <Field :label="t(props.locale, 'setupFieldSslMode')" html-for="setup-db-ssl">
                 <Select
-                  id="setup-db-ssl"
                   :model-value="props.services.database.ssl"
                   :options="sslModeOptions"
                   @update:model-value="updateService('database', { ssl: $event })"
@@ -281,7 +274,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               span-all
             >
               <Input
-                id="setup-search-url"
                 type="url"
                 autocomplete="off"
                 :spellcheck="false"
@@ -292,7 +284,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
             </Field>
             <Field :label="t(props.locale, 'setupFieldMeiliKey')" html-for="setup-search-key">
               <PasswordInput
-                id="setup-search-key"
                 autocomplete="off"
                 :model-value="props.services.search.apiKey"
                 @update:model-value="(val) => updateService('search', { apiKey: val })"
@@ -300,7 +291,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
             </Field>
             <Field :label="t(props.locale, 'setupFieldMeiliIndex')" html-for="setup-search-index">
               <Input
-                id="setup-search-index"
                 autocomplete="off"
                 :placeholder="DEFAULT_MEILISEARCH_INDEX"
                 :model-value="props.services.search.indexName"

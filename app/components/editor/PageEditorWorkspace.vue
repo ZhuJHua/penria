@@ -149,17 +149,6 @@ const statusTone = computed<FeedbackTone | undefined>(() =>
           : undefined,
 );
 
-const menusDisabled = computed(
-  () =>
-    busy.value ||
-    settingsOpen.value ||
-    previewOpen.value ||
-    markdownOpen.value ||
-    mediaPickerOpen.value ||
-    activeConfirm.value !== null ||
-    leaveConfirm.confirmOpen.value,
-);
-
 function markDirty() {
   editSeq += 1;
   dirty.value = true;
@@ -176,7 +165,6 @@ const leaveConfirm = useWorkspaceLifecycle({
       void save(published.value ? "published" : "draft");
     }
   },
-  onViewportChange: () => menusRef.value?.scheduleUpdate(),
 });
 
 async function save(status: PageStatus, opts: { forceVersion?: number } = {}) {
@@ -440,7 +428,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
             :editable="!busy"
             :placeholder="t(locale, 'editorBodyPlaceholder')"
             :label="t(locale, 'pageBody')"
-            :on-key-down="(event) => menusRef?.handleEditorKeyDown(event) ?? false"
             :on-pick-media-asset="(kind, onSelect) => openMediaPicker(kind, { onSelect })"
             @ready="(ed) => (editor = ed)"
             @change="
@@ -449,8 +436,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
                 markDirty();
               }
             "
-            @selection-change="menusRef?.scheduleUpdate()"
-            @focus-change="menusRef?.scheduleUpdate()"
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
           <template #fallback>
@@ -464,7 +449,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
       ref="menusRef"
       :editor="editor"
       :locale="locale"
-      :disabled="menusDisabled"
       @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
 
@@ -492,7 +476,6 @@ function handleMarkdownImport(doc: TiptapDoc) {
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="busy">
         <Field :label="t(locale, 'editorMetaSlug')" html-for="page-slug-input" :error="slugError">
           <Input
-            id="page-slug-input"
             monospace
             autocomplete="off"
             maxlength="120"

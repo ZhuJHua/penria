@@ -27,8 +27,6 @@ const props = defineProps<{
   destructive?: boolean;
   confirmLabel?: string;
   busy?: boolean;
-  /** Where focus goes on close when the element that had it is removed by the action. */
-  returnFocusTo?: HTMLElement | null;
   class?: UiClassValue;
 }>();
 
@@ -54,12 +52,6 @@ function handleEscapeKeyDown(event: KeyboardEvent) {
     event.preventDefault();
   }
 }
-
-function handleCloseAutoFocus(event: Event) {
-  if (!props.returnFocusTo?.isConnected) return;
-  event.preventDefault();
-  props.returnFocusTo.focus({ preventScroll: true });
-}
 </script>
 
 <template>
@@ -69,7 +61,6 @@ function handleCloseAutoFocus(event: Event) {
       <AlertDialogContent
         data-dialog-surface=""
         :class="cn(styles.content(), props.class)"
-        @close-auto-focus="handleCloseAutoFocus"
         @escape-key-down="handleEscapeKeyDown"
       >
         <div :class="styles.header()">

@@ -109,8 +109,7 @@ const colophonLine = computed(() => {
   return parts.join(" · ");
 });
 
-const modeBtnClass =
-  "relative -mb-px min-h-0 rounded-none border-b-[1.5px] pb-2 text-meta leading-none hover:not-disabled:no-underline";
+const modeBtnClass = "-mb-px min-h-0 border-b-[1.5px] pb-2 text-meta leading-none";
 </script>
 
 <template>
@@ -144,8 +143,8 @@ const modeBtnClass =
           <span class="min-w-0 [overflow-wrap:anywhere]">{{ motifGreeting }}</span>
           <IconButton
             :label="t(locale, 'motifDismissGreeting')"
-            size="sm"
-            class="min-w-5 min-h-5 md:w-5 md:min-h-5 shrink-0 text-caption leading-none text-metadata opacity-55 hover:opacity-100"
+            size="xs"
+            class="text-caption leading-none text-metadata opacity-55 hover:opacity-100"
             @click="motifGreetingDismissed = true"
           >
             <span aria-hidden="true">×</span>
@@ -156,26 +155,26 @@ const modeBtnClass =
 
       <div v-if="hasToc" class="flex shrink-0 items-center gap-5 border-b border-hairline">
         <Button
-          variant="quiet"
+          variant="nav"
           :aria-pressed="showToc"
           :class="[
             modeBtnClass,
             showToc
               ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata hover:not-disabled:text-ink',
+              : 'border-transparent font-ui-regular text-metadata',
           ]"
           @click="mode = 'toc'"
         >
           {{ t(locale, "tocTitle") }}
         </Button>
         <Button
-          variant="quiet"
+          variant="nav"
           :aria-pressed="!showToc"
           :class="[
             modeBtnClass,
             !showToc
               ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata hover:not-disabled:text-ink',
+              : 'border-transparent font-ui-regular text-metadata',
           ]"
           @click="mode = 'nav'"
         >
@@ -236,8 +235,8 @@ const modeBtnClass =
             </Heading>
             <Button
               v-if="hasMoreTags"
-              variant="quiet"
-              class="min-h-0 flex-none font-ui-regular text-micro leading-[1.4] text-metadata hover:not-disabled:no-underline"
+              variant="nav"
+              class="min-h-0 flex-none font-ui-regular text-micro leading-[1.4] text-metadata"
               @click="tagsExpanded = !tagsExpanded"
             >
               {{

@@ -97,7 +97,6 @@ defineExpose({
         >
           <PasswordInput
             ref="tokenInputRef"
-            id="setup-token"
             v-model="tokenInput"
             autocomplete="off"
             :spellcheck="false"

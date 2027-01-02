@@ -436,12 +436,8 @@ async function handleConfirmDelete() {
             >
               <li v-for="rev in revisions" :key="rev.id">
                 <Button
-                  :class="[
-                    'w-full h-auto min-h-0 text-start grid justify-items-stretch gap-1 px-2.5 py-2 font-ui-regular tracking-normal',
-                    rev.id === selectedId
-                      ? 'bg-inset border-(--control-edge)'
-                      : 'bg-paper border-hairline hover:not-disabled:bg-inset',
-                  ]"
+                  variant="row"
+                  class="grid grid-cols-1 gap-1 px-2.5 py-2 border border-hairline rounded-control aria-[current]:bg-inset aria-[current]:border-control-edge"
                   :aria-current="rev.id === selectedId ? 'true' : undefined"
                   @click="selectedId = rev.id"
                 >

@@ -81,7 +81,6 @@ defineExpose({
         :error="props.baseUrlError"
       >
         <Input
-          id="setup-review-base"
           :model-value="props.site.baseUrl"
           type="url"
           placeholder="https://blog.example.com"
@@ -115,7 +114,6 @@ defineExpose({
           >
             <PasswordInput
               ref="authSecretInputRef"
-              id="setup-auth-secret"
               v-model="authSecret"
               autocomplete="off"
               :spellcheck="false"
@@ -150,7 +148,6 @@ defineExpose({
               >
                 <PasswordInput
                   ref="authSecretInputRef"
-                  id="setup-auth-secret"
                   v-model="authSecret"
                   autocomplete="off"
                   :spellcheck="false"

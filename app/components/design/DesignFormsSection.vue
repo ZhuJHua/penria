@@ -326,7 +326,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
           "
         >
           <Select
-            id="gallery-select-category"
             v-model="selectedCategory"
             :options="categoryOptions"
             :empty-label="isZh ? '未归入专栏 (无分类)' : 'Uncategorized (None)'"
@@ -341,13 +340,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             html-for="gallery-date-picker"
             :hint="`YYYY-MM-DD: ${startedDate || '∅'}`"
           >
-            <DatePicker
-              id="gallery-date-picker"
-              v-model="startedDate"
-              clearable
-              min="2020-01-01"
-              max="2030-12-31"
-            />
+            <DatePicker v-model="startedDate" clearable min="2020-01-01" max="2030-12-31" />
           </Field>
 
           <Field
@@ -357,7 +350,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             html-for="gallery-datetime-picker"
             :hint="`Local 24h: ${scheduledDateTime || '∅'}`"
           >
-            <DateTimePicker id="gallery-datetime-picker" v-model="scheduledDateTime" clearable />
+            <DateTimePicker v-model="scheduledDateTime" clearable />
           </Field>
         </div>
 
@@ -366,7 +359,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             :label="isZh ? '窄列 216px 排期检验' : 'Narrow 216px DateTimePicker'"
             html-for="gallery-datetime-narrow"
           >
-            <DateTimePicker id="gallery-datetime-narrow" v-model="narrowDateTime" clearable />
+            <DateTimePicker v-model="narrowDateTime" clearable />
           </Field>
         </div>
       </FormGroup>
@@ -387,13 +380,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             html-for="gallery-number-bounded"
             :hint="`value = ${revisionLimit ?? 'null'} (step 5)`"
           >
-            <NumberInput
-              id="gallery-number-bounded"
-              v-model="revisionLimit"
-              :min="5"
-              :max="50"
-              :step="5"
-            />
+            <NumberInput v-model="revisionLimit" :min="5" :max="50" :step="5" />
           </Field>
 
           <Field
@@ -401,13 +388,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             html-for="gallery-number-negative"
             :hint="`value = ${offsetDelta ?? 'null'} (step 2.5)`"
           >
-            <NumberInput
-              id="gallery-number-negative"
-              v-model="offsetDelta"
-              :min="-20"
-              :max="20"
-              :step="2.5"
-            />
+            <NumberInput v-model="offsetDelta" :min="-20" :max="20" :step="2.5" />
           </Field>
         </div>
 
@@ -449,7 +430,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             :error="isZh ? '请选择目标专栏。' : 'Select a target category.'"
           >
             <Select
-              id="gallery-select-invalid"
               v-model="invalidSelectCategory"
               :options="categoryOptions"
               :empty-label="isZh ? '未选择' : 'Select…'"
@@ -461,7 +441,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             html-for="gallery-date-invalid"
             :error="isZh ? '请填写完整日期。' : 'Enter a valid date.'"
           >
-            <DatePicker id="gallery-date-invalid" v-model="invalidDate" />
+            <DatePicker v-model="invalidDate" />
           </Field>
 
           <Field
@@ -469,7 +449,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             html-for="gallery-number-invalid"
             :error="isZh ? '数值超出上限 50。' : 'Exceeds max limit 50.'"
           >
-            <NumberInput id="gallery-number-invalid" v-model="invalidNumber" :min="0" :max="50" />
+            <NumberInput v-model="invalidNumber" :min="0" :max="50" />
           </Field>
         </div>
       </FormGroup>

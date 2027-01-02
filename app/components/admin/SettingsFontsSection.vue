@@ -294,7 +294,6 @@ async function handleRestoreDefault() {
           :error-id="`font-manual-${slot}-error`"
         >
           <Input
-            :id="`font-manual-${slot}`"
             type="text"
             maxlength="200"
             autocomplete="off"

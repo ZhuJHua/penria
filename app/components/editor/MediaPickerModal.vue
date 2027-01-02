@@ -179,7 +179,6 @@ function chooseItem(item: AdminMediaItem) {
           {{ t(locale, "editorMetaCoverChoose") }}
         </template>
         <SearchInput
-          id="media-picker-search"
           v-model="query"
           :disabled="uploading"
           :placeholder="t(locale, 'mediaFilterPlaceholder')"
@@ -204,7 +203,8 @@ function chooseItem(item: AdminMediaItem) {
           v-for="item in filteredItems"
           :key="item.id"
           :disabled="uploading"
-          class="grid gap-1.5 h-auto min-h-0 p-1.5 justify-items-stretch text-start font-ui-regular tracking-normal disabled:opacity-50"
+          variant="row"
+          class="grid grid-cols-1 gap-1.5 p-1.5 border border-hairline rounded-control"
           @click="chooseItem(item)"
         >
           <img
@@ -220,9 +220,9 @@ function chooseItem(item: AdminMediaItem) {
       <ul v-else class="list-none m-0 p-0 max-h-[320px] overflow-y-auto border-t border-hairline">
         <li v-for="item in filteredItems" :key="item.id">
           <Button
-            variant="quiet"
+            variant="row"
             :disabled="uploading"
-            class="flex items-center justify-start gap-2.5 w-full min-h-0 px-1.5 py-2.5 border-0 border-b border-hairline rounded-none text-ink font-ui-regular tracking-normal text-start hover:not-disabled:no-underline hover:not-disabled:bg-inset disabled:opacity-50"
+            class="gap-2.5 px-1.5 py-2.5 border-b border-hairline"
             @click="chooseItem(item)"
           >
             <Icon v-if="kind === 'audio'" :icon="Music" :size="16" />

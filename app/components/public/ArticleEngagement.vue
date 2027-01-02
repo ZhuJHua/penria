@@ -82,7 +82,7 @@ function handleApprovedComment() {
   >
     <Button
       v-if="targetKind === 'post'"
-      class="aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset pointer-coarse:min-h-touch"
+      class="aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset"
       :aria-pressed="visitor.liked.value"
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"

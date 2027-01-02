@@ -20,6 +20,7 @@ export { default as FormGroup } from "./components/FormGroup.vue";
 export { default as Heading } from "./components/Heading.vue";
 export { default as Icon } from "./components/Icon.vue";
 export { default as IconButton } from "./components/IconButton.vue";
+export { default as InkGroup } from "./components/InkGroup.vue";
 export { default as Input } from "./components/Input.vue";
 export { default as Kbd } from "./components/Kbd.vue";
 export { default as NumberInput } from "./components/NumberInput.vue";
@@ -51,6 +52,5 @@ export {
   prefersReducedMotion,
   snappyTiming,
   springTo,
-  useInkIndicator,
-} from "./ink-indicator";
+} from "./motion";
 export { cn, tv } from "./tv";

@@ -5,7 +5,6 @@ import {
   type ActionMenuEntry,
   Button,
   ConfirmDialog,
-  type ControlHandle,
   Disclosure,
   Field,
   Heading,
@@ -15,11 +14,12 @@ import {
   Textarea,
 } from "@penria/ui";
 import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
 import LoadError from "~/components/admin/LoadError.vue";
 import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -41,18 +41,14 @@ const statusFilterRef = { current: "pending" as CommentStatusTab };
 const data = ref<AdminCommentsListResponse | null>(null);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus("button", "#admin-letters-heading");
 
 const replyTarget = ref<string | null>(null);
 const replyText = ref("");
 const replyError = ref<string | null>(null);
 const pendingSwitchAction = ref<(() => void) | null>(null);
-const deleteTarget = ref<{
-  comment: AdminCommentDTO;
-  nextFocusId: string | null;
-} | null>(null);
-const deleteReturnFocus = ref<HTMLElement | null>(null);
+const deleteTarget = ref<string | null>(null);
 
-const headingRef = ref<ControlHandle<HTMLHeadingElement> | null>(null);
 let mounted = true;
 let reqSeq = 0;
 
@@ -63,17 +59,6 @@ const {
 } = useLeaveConfirm({
   isDirty: () => Boolean(replyTarget.value && replyText.value.trim()),
 });
-
-function resolveCommentFocusTarget(focusId: string | null): HTMLElement | null {
-  if (focusId) {
-    const target =
-      document.querySelector<HTMLElement>(
-        `[data-comment-row="${focusId}"] button:not(:disabled)`,
-      ) ?? document.querySelector<HTMLElement>(`[data-comment-row="${focusId}"]`);
-    if (target) return target;
-  }
-  return headingRef.value?.element ?? null;
-}
 
 async function loadComments() {
   const seq = ++reqSeq;
@@ -110,24 +95,14 @@ function guardDirtyReply(action: () => void, affectedId?: string) {
   action();
 }
 
-function closeDeleteDialog() {
-  if (busy.value) return;
-  deleteReturnFocus.value = null;
+function handleModerate(id: string, action: ModerationAction) {
   deleteTarget.value = null;
+  guardDirtyReply(() => void moderate(id, action), id);
 }
 
-function handleModerate(id: string, action: ModerationAction, nextFocusId: string | null) {
-  if (action === "delete") {
-    deleteReturnFocus.value = resolveCommentFocusTarget(nextFocusId);
-    deleteTarget.value = null;
-  }
-  guardDirtyReply(() => void moderate(id, action, nextFocusId), id);
-}
-
-async function moderate(id: string, action: ModerationAction, nextFocusId: string | null) {
+async function moderate(id: string, action: ModerationAction) {
+  const restoreFocus = captureRowFocus(id);
   busy.value = true;
-  let shouldRestoreFocus = false;
-  let focusId: string | null = null;
   try {
     await adminApi.moderateComment(id, action);
     toast(
@@ -139,24 +114,18 @@ async function moderate(id: string, action: ModerationAction, nextFocusId: strin
       replyText.value = "";
       replyError.value = null;
     }
-    focusId = status.value === statusFilterRef.current ? nextFocusId : null;
     await loadComments();
-    shouldRestoreFocus = true;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
-      deleteReturnFocus.value = null;
-      deleteTarget.value = null;
       loadState.value = "unauthorized";
     } else {
       toast(t(locale.value, "errorGeneric"), "error");
     }
+    return;
   } finally {
     busy.value = false;
   }
-  if (shouldRestoreFocus && mounted && loadState.value === "ready") {
-    await nextTick();
-    resolveCommentFocusTarget(focusId)?.focus({ preventScroll: true });
-  }
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 async function handleReplySubmit(commentId: string) {
@@ -165,6 +134,7 @@ async function handleReplySubmit(commentId: string) {
     replyError.value = t(locale.value, "adminLetterReplyRequired");
     return;
   }
+  const restoreFocus = status.value === "pending" ? captureRowFocus(commentId) : null;
   busy.value = true;
   replyError.value = null;
   try {
@@ -179,9 +149,11 @@ async function handleReplySubmit(commentId: string) {
     } else {
       replyError.value = t(locale.value, "errorGeneric");
     }
+    return;
   } finally {
     busy.value = false;
   }
+  if (loadState.value === "ready") await restoreFocus?.();
 }
 
 function switchTab(next: CommentStatusTab) {
@@ -213,8 +185,7 @@ function toggleReply(comment: AdminCommentDTO) {
   }
 }
 
-function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntry[] {
-  const nextFocusId = comments.value[index + 1]?.id ?? comments.value[index - 1]?.id ?? null;
+function buildMoreItems(comment: AdminCommentDTO): ActionMenuEntry[] {
   return [
     ...(comment.status === "spam"
       ? [
@@ -223,7 +194,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
             label: t(locale.value, "adminLetterApprove"),
             icon: Check,
             disabled: busy.value,
-            onSelect: () => handleModerate(comment.id, "approve", nextFocusId),
+            onSelect: () => handleModerate(comment.id, "approve"),
           },
         ]
       : []),
@@ -234,7 +205,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
             label: t(locale.value, "adminLetterMovePending"),
             icon: Inbox,
             disabled: busy.value,
-            onSelect: () => handleModerate(comment.id, "restore", nextFocusId),
+            onSelect: () => handleModerate(comment.id, "restore"),
           },
         ]
       : []),
@@ -245,7 +216,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
             label: t(locale.value, "adminLetterMarkSpam"),
             icon: ShieldAlert,
             disabled: busy.value,
-            onSelect: () => handleModerate(comment.id, "spam", nextFocusId),
+            onSelect: () => handleModerate(comment.id, "spam"),
           },
         ]
       : []),
@@ -257,8 +228,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
       tone: "error",
       disabled: busy.value,
       onSelect: () => {
-        deleteReturnFocus.value = null;
-        deleteTarget.value = { comment, nextFocusId };
+        deleteTarget.value = comment.id;
       },
     },
   ];
@@ -269,10 +239,6 @@ function contactInfo(comment: AdminCommentDTO) {
   return contact
     ? `${contact} · ${t(locale.value, "adminLetterMasked")}`
     : t(locale.value, "adminLetterNoEmail");
-}
-
-function nextFocusIdFor(index: number) {
-  return comments.value[index + 1]?.id ?? comments.value[index - 1]?.id ?? null;
 }
 
 const notice = computed(() =>
@@ -307,9 +273,9 @@ const tabOptions = computed(() => [
 </script>
 
 <template>
-  <section aria-labelledby="admin-letters-heading">
+  <section ref="listRef" aria-labelledby="admin-letters-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <Heading :level="1" id="admin-letters-heading" ref="headingRef" tabindex="-1">
+      <Heading :level="1" id="admin-letters-heading" tabindex="-1">
         {{ t(locale, "adminLettersTitle") }}
       </Heading>
     </div>
@@ -340,12 +306,11 @@ const tabOptions = computed(() => [
           {{ t(locale, "adminLettersEmpty") }}
         </p>
         <article
-          v-for="(comment, index) in comments"
+          v-for="comment in comments"
           v-else
           :key="comment.id"
           class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-theme ease-out"
-          :data-comment-row="comment.id"
-          tabindex="-1"
+          :data-row-id="comment.id"
         >
           <!-- Sanitized server-side via renderCommentMarkdown. -->
           <!-- eslint-disable-next-line vue/no-v-html -->
@@ -417,7 +382,7 @@ const tabOptions = computed(() => [
               v-if="comment.status === 'pending'"
               variant="primary"
               :disabled="busy"
-              @click="handleModerate(comment.id, 'approve', nextFocusIdFor(index))"
+              @click="handleModerate(comment.id, 'approve')"
             >
               <Icon :icon="Check" :size="14" />
               {{ t(locale, "adminLetterApprove") }}
@@ -433,7 +398,7 @@ const tabOptions = computed(() => [
               :label="t(locale, 'moreActions')"
               align="start"
               :disabled="busy"
-              :items="buildMoreItems(comment, index)"
+              :items="buildMoreItems(comment)"
             />
           </div>
 
@@ -450,7 +415,6 @@ const tabOptions = computed(() => [
               :error="replyError"
             >
               <Textarea
-                :id="`reply-${comment.id}`"
                 v-model="replyText"
                 :rows="3"
                 maxlength="10000"
@@ -512,11 +476,8 @@ const tabOptions = computed(() => [
       :message="t(locale, 'adminLetterDeleteConfirm')"
       destructive
       :busy="busy"
-      :return-focus-to="deleteReturnFocus"
-      @close="closeDeleteDialog"
-      @confirm="
-        deleteTarget && handleModerate(deleteTarget.comment.id, 'delete', deleteTarget.nextFocusId)
-      "
+      @close="deleteTarget = null"
+      @confirm="deleteTarget && handleModerate(deleteTarget, 'delete')"
     />
   </section>
 </template>

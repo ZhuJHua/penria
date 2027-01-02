@@ -6,6 +6,7 @@ import { t } from "#shared/i18n/admin";
 import type { PageDto } from "#shared/schema";
 import LoadError from "~/components/admin/LoadError.vue";
 import LinkButton from "~/components/app/LinkButton.vue";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -16,11 +17,11 @@ const { toast } = useToastStore();
 const items = ref<PageDto[]>([]);
 const loading = ref(true);
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus("a", "#new-page-link");
 const loadError = ref(false);
 const unauthorized = ref(false);
 const pendingDelete = ref<PageDto | null>(null);
 const deleteFeedback = ref<DialogFeedback | null>(null);
-const deleteReturnFocus = ref<HTMLElement | null>(null);
 
 async function loadPages() {
   loading.value = true;
@@ -43,16 +44,7 @@ onMounted(() => {
   void loadPages();
 });
 
-function neighbourLink(id: string): HTMLElement | null {
-  const index = items.value.findIndex((page) => page.id === id);
-  const neighbour = items.value[index + 1] ?? items.value[index - 1];
-  return document.querySelector<HTMLElement>(
-    neighbour ? `[data-page-row="${neighbour.id}"] a` : "#new-page-link",
-  );
-}
-
 function openDelete(page: PageDto) {
-  deleteReturnFocus.value = null;
   deleteFeedback.value = null;
   pendingDelete.value = page;
 }
@@ -66,11 +58,11 @@ function closeDelete() {
 async function confirmRemove() {
   if (!pendingDelete.value) return;
   const target = pendingDelete.value;
+  const restoreFocus = captureRowFocus(target.id);
   busy.value = true;
   deleteFeedback.value = null;
   try {
     await adminApi.deletePage(target.id);
-    deleteReturnFocus.value = neighbourLink(target.id);
     items.value = items.value.filter((page) => page.id !== target.id);
     pendingDelete.value = null;
     toast(t(locale.value, "saved"), "success");
@@ -84,14 +76,16 @@ async function confirmRemove() {
         message: err instanceof AdminApiError ? err.message : t(locale.value, "errorGeneric"),
       };
     }
+    return;
   } finally {
     busy.value = false;
   }
+  await restoreFocus();
 }
 </script>
 
 <template>
-  <section>
+  <section ref="listRef">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
       <Heading :level="1">
         {{ t(locale, "navPages") }}
@@ -123,7 +117,7 @@ async function confirmRemove() {
         <li
           v-for="page in items"
           :key="page.id"
-          :data-page-row="page.id"
+          :data-row-id="page.id"
           class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
         >
           <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
@@ -168,7 +162,6 @@ async function confirmRemove() {
       :feedback="deleteFeedback"
       destructive
       :busy="busy"
-      :return-focus-to="deleteReturnFocus"
       @close="closeDelete"
       @confirm="confirmRemove"
     />

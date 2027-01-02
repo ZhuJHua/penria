@@ -273,11 +273,11 @@ function onCoverSelect(selectedId: string | null) {
 
 const { dragging, dropListeners } = useFileDrop((file) => void uploadCoverFile(file));
 
-function focusSlug() {
+function handleOpenAutoFocus(event: Event) {
+  if (!props.slugError) return;
+  event.preventDefault();
   slugInputRef.value?.focus();
 }
-
-defineExpose({ focusSlug });
 </script>
 
 <template>
@@ -286,6 +286,7 @@ defineExpose({ focusSlug });
     :title="t(locale, 'editorMetaTitle')"
     variant="drawer"
     :feedback="dialogFeedback"
+    @open-auto-focus="handleOpenAutoFocus"
     @close="requestClose"
   >
     <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-8 content-start" :disabled="disabled">
@@ -307,7 +308,6 @@ defineExpose({ focusSlug });
       <FormGroup :legend="t(locale, 'editorMetaGroupTaxonomy')">
         <Field :label="t(locale, 'editorMetaCategory')" html-for="edit-category">
           <Select
-            id="edit-category"
             :options="categorySelectOptions"
             :model-value="values.categoryId"
             :empty-label="t(locale, 'uncategorized')"
@@ -389,7 +389,6 @@ defineExpose({ focusSlug });
 
         <Field :label="t(locale, 'editorMetaExcerpt')" html-for="edit-excerpt">
           <Textarea
-            id="edit-excerpt"
             :rows="3"
             maxlength="500"
             :disabled="disabled"

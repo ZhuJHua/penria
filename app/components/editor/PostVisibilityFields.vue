@@ -44,7 +44,6 @@ const options = computed<SelectOption<PostVisibility>[]>(() => [
     </FeedbackNote>
     <Field html-for="edit-visibility">
       <Select
-        id="edit-visibility"
         :aria-label="t(locale, 'visibility')"
         :options="options"
         :model-value="visibility"
@@ -58,7 +57,6 @@ const options = computed<SelectOption<PostVisibility>[]>(() => [
     >
       <Field :label="t(locale, 'protectedPost')" html-for="new-access">
         <PasswordInput
-          id="new-access"
           v-model="password"
           autocomplete="new-password"
           maxlength="128"

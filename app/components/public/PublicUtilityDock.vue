@@ -59,12 +59,7 @@ const containerClass = computed(() =>
     : "-ml-1.5 flex items-center gap-1",
 );
 
-/** One square for buttons and links, so the row stays even. */
-const itemClass = computed(() =>
-  isTouch.value
-    ? "min-w-touch min-h-touch md:min-w-touch md:min-h-touch text-metadata"
-    : "md:min-h-8 text-metadata",
-);
+const buttonSize = computed(() => (isTouch.value ? "touch" : "default"));
 </script>
 
 <template>
@@ -73,17 +68,28 @@ const itemClass = computed(() =>
       v-if="showSearch"
       :label="t(locale, 'searchArticles')"
       shortcut="⌘K"
-      :class="itemClass"
+      :size="buttonSize"
+      class="text-metadata"
       @click="emit('openSearch')"
     >
       <Icon :icon="Search" :size="iconSize" :stroke-width="iconStroke" />
     </IconButton>
-    <IconButton :label="themeAriaLabel" :class="itemClass" @click="cycleTheme">
+    <IconButton
+      :label="themeAriaLabel"
+      :size="buttonSize"
+      class="text-metadata"
+      @click="cycleTheme"
+    >
       <Icon v-if="theme === 'light'" :icon="Sun" :size="iconSize" :stroke-width="iconStroke" />
       <Icon v-else-if="theme === 'dark'" :icon="Moon" :size="iconSize" :stroke-width="iconStroke" />
       <Icon v-else :icon="Monitor" :size="iconSize" :stroke-width="iconStroke" />
     </IconButton>
-    <IconButton :label="nextLangAriaLabel" :class="itemClass" @click="emit('toggleLocale')">
+    <IconButton
+      :label="nextLangAriaLabel"
+      :size="buttonSize"
+      class="text-metadata"
+      @click="emit('toggleLocale')"
+    >
       <Icon :icon="Languages" :size="iconSize" :stroke-width="iconStroke" />
     </IconButton>
     <Tooltip v-if="showRss" :content="t(locale, 'navRss')" decorative>
@@ -92,7 +98,8 @@ const itemClass = computed(() =>
         variant="icon"
         to="/rss"
         :aria-current="normalizedPath === '/rss' ? 'page' : undefined"
-        :class="[itemClass, 'aria-[current=page]:bg-inset aria-[current=page]:text-ink']"
+        :icon-size="buttonSize"
+        class="text-metadata aria-[current=page]:bg-inset aria-[current=page]:text-ink"
         :aria-label="t(locale, 'navRss')"
         @click="emit('navigate')"
       >
@@ -105,7 +112,8 @@ const itemClass = computed(() =>
         variant="icon"
         to="/admin"
         external
-        :class="itemClass"
+        :icon-size="buttonSize"
+        class="text-metadata"
         :aria-label="t(locale, 'navAdmin')"
         @click="emit('navigate')"
       >

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Button } from "@penria/ui";
+import { Button, type ButtonVariant } from "@penria/ui";
 import { computed, resolveComponent } from "vue";
 import { resolveDocumentZone } from "#shared/lib/site";
 
 const props = withDefaults(
   defineProps<{
     href: string;
-    variant?: "default" | "primary" | "quiet";
+    variant?: Exclude<ButtonVariant, "icon">;
     tone?: "error";
     target?: string;
     rel?: string;
