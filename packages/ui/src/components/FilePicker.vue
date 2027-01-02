@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { Upload } from "@lucide/vue";
 import { type Component, computed, ref, useId } from "vue";
-import {
-  controlHandle,
-  type FieldControlProps,
-  mergeAriaIds,
-  resolveControlElement,
-  type UiClassValue,
-  useFieldControl,
-} from "../field";
+import { type FieldControlProps, mergeAriaIds, type UiClassValue, useFieldControl } from "../field";
 import Button, { type ButtonVariant } from "./Button.vue";
 import Icon from "./Icon.vue";
 
@@ -37,7 +30,6 @@ const emit = defineEmits<{
 const field = useFieldControl(props);
 const fallbackId = useId();
 const buttonId = computed(() => field.id ?? fallbackId);
-const buttonRef = ref<InstanceType<typeof Button> | null>(null);
 const inputRef = ref<HTMLInputElement | null>(null);
 
 function handleChange(event: Event) {
@@ -47,8 +39,6 @@ function handleChange(event: Event) {
   input.value = "";
   if (files.length > 0) emit("select", files);
 }
-
-defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(buttonRef.value)));
 </script>
 
 <template>
@@ -63,7 +53,6 @@ defineExpose(controlHandle(() => resolveControlElement<HTMLButtonElement>(button
       @change="handleChange"
     >
     <Button
-      ref="buttonRef"
       :id="buttonId"
       :variant="props.variant"
       :tone="field.invalid ? 'error' : undefined"

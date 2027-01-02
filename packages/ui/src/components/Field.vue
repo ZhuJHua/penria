@@ -31,9 +31,7 @@ const props = defineProps<{
   group?: boolean;
   required?: boolean;
   hint?: string;
-  hintId?: string;
   error?: string | null;
-  errorId?: string;
   spanAll?: boolean;
   class?: UiClassValue;
 }>();
@@ -56,8 +54,8 @@ const hasHint = computed(() => Boolean(props.hint || slots.hint));
 const generatedId = useId(undefined, "reka-field");
 const id = computed(() => props.htmlFor || generatedId);
 const labelId = computed(() => (hasLabel.value ? `${id.value}-label` : undefined));
-const hintId = computed(() => props.hintId ?? `${id.value}-hint`);
-const errorId = computed(() => props.errorId ?? `${id.value}-error`);
+const hintId = computed(() => `${id.value}-hint`);
+const errorId = computed(() => `${id.value}-error`);
 const describedBy = computed(() =>
   mergeAriaIds(
     hasHint.value ? hintId.value : undefined,

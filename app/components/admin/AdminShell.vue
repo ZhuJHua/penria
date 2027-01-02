@@ -107,7 +107,7 @@ const year = new Date().getFullYear();
         :aria-expanded="drawerOpen"
         aria-controls="admin-menu-drawer"
         size="touch"
-        class="lg:hidden -mr-2 shrink-0 rounded-card active:bg-inset"
+        class="lg:hidden -mr-2 rounded-card active:bg-inset"
         @click="drawerOpen = true"
       >
         <Icon :icon="Menu" :size="22" :stroke-width="1.75" />
@@ -115,33 +115,29 @@ const year = new Date().getFullYear();
 
       <InkGroup
         as="nav"
-        :active-key="`${activeNavId}:${locale}`"
-        class="group/nav hidden lg:flex flex-1 min-w-0 min-h-14 flex-nowrap items-center gap-x-3.5 xl:gap-x-4"
+        class="hidden lg:flex flex-1 min-w-0 min-h-14 flex-nowrap items-center gap-x-3.5 xl:gap-x-4"
         :aria-label="t(locale, 'editorialDesk')"
       >
-        <NuxtLink
+        <LinkButton
           v-for="item in links"
           :key="item.href"
-          :to="item.href"
-          class="flex-none whitespace-nowrap inline-flex items-center justify-center min-h-14 p-0 border-0 text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1.5px_var(--ink)] group-data-[ink-ready]/nav:aria-[current]:shadow-none"
+          variant="nav"
+          :href="item.href"
+          class="flex-none min-h-14 pointer-coarse:min-h-14"
           :aria-current="item.href === activeNavId ? 'page' : undefined"
         >
           {{ t(locale, item.key) }}
-        </NuxtLink>
+        </LinkButton>
       </InkGroup>
 
       <div class="hidden lg:flex flex-none ml-auto items-center gap-x-2.5 xl:gap-x-3">
         <ThemeToggle />
         <LocaleToggle />
-        <LinkButton variant="nav" class="whitespace-nowrap" href="/">
+        <LinkButton variant="nav" href="/">
           {{ t(locale, "viewSite") }}
         </LinkButton>
 
-        <Button
-          variant="nav"
-          class="whitespace-nowrap motion-safe:active:scale-[0.985]"
-          @click="emit('signOut')"
-        >
+        <Button variant="nav" @click="emit('signOut')">
           <Icon :icon="LogOut" :size="15" />
           {{ t(locale, "signOut") }}
         </Button>
@@ -174,43 +170,31 @@ const year = new Date().getFullYear();
     </template>
 
     <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'editorialDesk')">
-      <NuxtLink
+      <LinkButton
         v-for="item in links"
         :key="item.href"
-        :to="item.href"
+        variant="menu"
+        :href="item.href"
         :aria-current="item.href === activeNavId ? 'page' : undefined"
-        :class="[
-          'flex min-h-touch items-center gap-3 rounded-card px-2.5 py-2 font-sans text-interface leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
-          item.href === activeNavId
-            ? 'bg-inset font-ui-semibold text-ink'
-            : 'font-ui-regular text-secondary hover:text-ink',
-        ]"
         @click="requestClose()"
       >
-        <component :is="item.icon" :size="17" class="shrink-0 opacity-75" aria-hidden="true" />
+        <Icon :icon="item.icon" :size="17" class="opacity-75" />
         <span>{{ t(locale, item.key) }}</span>
-      </NuxtLink>
+      </LinkButton>
     </nav>
 
     <template #footer>
       <div class="grid gap-2">
         <div class="flex items-center justify-between gap-2">
-          <ThemeToggle icon-size="touch" />
+          <ThemeToggle size="touch" />
           <LocaleToggle class="min-h-touch px-2" />
         </div>
         <div class="-mx-2.5 grid gap-1">
-          <a
-            href="/"
-            class="flex min-h-touch items-center gap-3 rounded-card px-2.5 py-2 font-sans font-ui-medium text-interface leading-[1.4] text-secondary no-underline transition-colors duration-fast ease-ink hover:bg-inset hover:text-ink hover:no-underline"
-          >
+          <LinkButton variant="menu" href="/">
             <Icon :icon="ExternalLink" :size="16" class="opacity-75" />
             <span>{{ t(locale, "viewSite") }}</span>
-          </a>
-          <Button
-            variant="row"
-            class="min-h-touch gap-3 rounded-card px-2.5 py-2 text-interface font-ui-medium leading-[1.4] text-secondary hover:not-disabled:text-ink"
-            @click="requestClose(() => emit('signOut'))"
-          >
+          </LinkButton>
+          <Button variant="menu" @click="requestClose(() => emit('signOut'))">
             <Icon :icon="LogOut" :size="16" class="opacity-75" />
             <span>{{ t(locale, "signOut") }}</span>
           </Button>

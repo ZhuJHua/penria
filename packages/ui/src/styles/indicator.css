@@ -1,10 +1,12 @@
 /* Sliding ink indicator track. */
-@layer components {
-  [data-ink-group][data-ink-ready] > [aria-current],
-  [data-ink-group][data-ink-ready] > [data-state="on"] {
+@layer utilities {
+  /* The marker replaces the underline a link draws for itself. */
+  [data-ink-group][data-ink-ready] > [aria-current] {
     box-shadow: none;
   }
+}
 
+@layer components {
   .ink-track {
     position: absolute;
     inset: 0;

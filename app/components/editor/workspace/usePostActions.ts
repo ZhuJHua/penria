@@ -7,7 +7,7 @@ import type {
 } from "#shared/contracts";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { fromDatetimeLocal, isScheduledTime } from "~/utils/format";
+import { fromDatetimeLocal } from "~/utils/format";
 import { isValidSlug } from "~/utils/validation";
 import { joinList } from "../editor-helpers";
 import { extractManuscript, type PostDraftController } from "./usePostDraft";
@@ -85,9 +85,6 @@ export function usePostActions(options: UsePostActionsOptions) {
       if (!current) {
         current = await draft.performSave({ allowDuringAction: true });
         if (!current || draft.conflict.value) return;
-      }
-      if (mode === "schedule" && !isScheduledTime(publishAtLocal)) {
-        return "schedule_time_past";
       }
       const submittedSeq = draft.getEditSeq();
       const state = draft.manuscript.value;

@@ -134,7 +134,7 @@ async function handleReplySubmit(commentId: string) {
     replyError.value = t(locale.value, "adminLetterReplyRequired");
     return;
   }
-  const restoreFocus = status.value === "pending" ? captureRowFocus(commentId) : null;
+  const restoreFocus = captureRowFocus(commentId);
   busy.value = true;
   replyError.value = null;
   try {
@@ -153,7 +153,7 @@ async function handleReplySubmit(commentId: string) {
   } finally {
     busy.value = false;
   }
-  if (loadState.value === "ready") await restoreFocus?.();
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 function switchTab(next: CommentStatusTab) {
@@ -410,7 +410,6 @@ const tabOptions = computed(() => [
           >
             <Field
               :label="tf(locale, 'letterReplyingTo', { name: comment.authorName })"
-              :html-for="`reply-${comment.id}`"
               :hint="replyPrompt(locale, comment.status).notice"
               :error="replyError"
             >

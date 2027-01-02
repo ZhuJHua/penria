@@ -88,7 +88,7 @@ async function toggleExpanded(id: string) {
             :size="compact ? 'sm' : 'default'"
             :aria-expanded="isExpanded(entry.node.id)"
             :aria-controls="`${treeId}-${entry.node.id}`"
-            :class="['shrink-0', compact ? '-ml-1.5' : '-ml-2 md:-ml-1.5']"
+            :class="compact ? '-ml-1.5' : '-ml-2 shrink-0 md:-ml-1.5'"
             @click="toggleExpanded(entry.node.id)"
           >
             <ChevronRight

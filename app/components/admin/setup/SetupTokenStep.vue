@@ -90,7 +90,6 @@ defineExpose({
 
         <Field
           :label="t(props.locale, 'setupTokenField')"
-          html-for="setup-token"
           required
           :hint="props.verifiedToken ? t(props.locale, 'setupTokenVerifiedHint') : undefined"
           :error="props.tokenError"

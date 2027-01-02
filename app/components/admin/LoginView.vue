@@ -215,7 +215,6 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
     >
       <Field
         :label="t(locale, useRecovery ? 'authRecoveryCode' : 'authTotpCode')"
-        html-for="login-proof"
         :hint="t(locale, useRecovery ? 'authRecoveryHint' : 'authTotpHint')"
         :error="totpError"
       >
@@ -276,7 +275,7 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
     novalidate
     @submit.prevent="handlePasswordSubmit"
   >
-    <Field :label="t(locale, 'authEmail')" html-for="login-email">
+    <Field :label="t(locale, 'authEmail')">
       <Input
         ref="emailInputRef"
         v-model="email"

@@ -51,11 +51,10 @@ function branchCountText(node: CategoryTreeNode) {
       >
         <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <Button
+            <IconButton
               v-if="node.children.length > 0"
-              variant="icon"
               :aria-expanded="!props.collapsedIds.has(node.id)"
-              :aria-label="
+              :label="
                 t(
                   locale,
                   props.collapsedIds.has(node.id) ? 'adminExpandCategory' : 'adminCollapseCategory',
@@ -67,7 +66,7 @@ function branchCountText(node: CategoryTreeNode) {
                 :icon="props.collapsedIds.has(node.id) ? ChevronRight : ChevronDown"
                 :size="15"
               />
-            </Button>
+            </IconButton>
             <span class="font-ui-semibold text-ink wrap-anywhere">{{ node.name }}</span>
           </div>
           <div

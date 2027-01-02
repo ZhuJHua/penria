@@ -85,7 +85,7 @@ const year = new Date().getFullYear();
         <div class="flex flex-wrap items-center gap-x-1 md:gap-x-4 gap-y-1 flex-none">
           <ThemeToggle />
           <LocaleToggle v-if="!isSetup" />
-          <LinkButton v-if="!isSetup" variant="nav" class="whitespace-nowrap" href="/">
+          <LinkButton v-if="!isSetup" variant="nav" href="/">
             {{ t(locale, "viewSite") }}
           </LinkButton>
         </div>

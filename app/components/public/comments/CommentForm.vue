@@ -349,12 +349,7 @@ defineExpose({
       </div>
 
       <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-        <Field
-          html-for="letter-name"
-          :label="props.messages.letterName"
-          required
-          :error="fieldErrors.authorName"
-        >
+        <Field :label="props.messages.letterName" required :error="fieldErrors.authorName">
           <Input
             ref="nameRef"
             v-model="authorName"
@@ -370,7 +365,6 @@ defineExpose({
         </Field>
 
         <Field
-          html-for="letter-email"
           :label="emailLabel"
           :hint="emailHint"
           :required="props.policy.requireEmail"
@@ -390,7 +384,6 @@ defineExpose({
         </Field>
 
         <Field
-          html-for="letter-website"
           :label="props.messages.letterWebsite"
           :error="fieldErrors.authorUrl"
           class="sm:col-span-full"
@@ -430,12 +423,7 @@ defineExpose({
             {{ props.messages.letterCancelReply }}
           </Button>
         </div>
-        <Field
-          html-for="letter-body"
-          :label="props.messages.letterBody"
-          required
-          :error="fieldErrors.contentMd"
-        >
+        <Field :label="props.messages.letterBody" required :error="fieldErrors.contentMd">
           <Textarea
             ref="bodyRef"
             v-model="contentMd"

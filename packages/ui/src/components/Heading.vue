@@ -24,8 +24,7 @@ const DEFAULT_SIZE = { 1: "page", 2: "md", 3: "sm", 4: "xs" } as const;
 </script>
 
 <script setup lang="ts">
-import { ref } from "vue";
-import { controlHandle, type UiClassValue } from "../field";
+import type { UiClassValue } from "../field";
 
 /** `level` sets the document outline; `size` sets the look and defaults from the level. */
 const props = defineProps<{
@@ -33,16 +32,11 @@ const props = defineProps<{
   size?: HeadingSize;
   class?: UiClassValue;
 }>();
-
-const rootRef = ref<HTMLHeadingElement | null>(null);
-
-defineExpose(controlHandle(() => rootRef.value));
 </script>
 
 <template>
   <component
     :is="`h${props.level}`"
-    ref="rootRef"
     :class="cn(headingVariants({ size: props.size ?? DEFAULT_SIZE[props.level] }), props.class)"
   >
     <slot />

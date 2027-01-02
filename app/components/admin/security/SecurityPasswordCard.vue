@@ -95,7 +95,7 @@ async function handleChangePassword() {
     @close="!passwordBusy && (passwordOpen = false)"
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleChangePassword">
-      <Field :label="t(locale, 'securityCurrentPassword')" html-for="pw-current" required>
+      <Field :label="t(locale, 'securityCurrentPassword')" required>
         <PasswordInput
           v-model="currentPassword"
           autocomplete="current-password"
@@ -104,13 +104,12 @@ async function handleChangePassword() {
       </Field>
       <Field
         :label="t(locale, 'securityNewPassword')"
-        html-for="pw-new"
         :hint="t(locale, 'setupPasswordHint')"
         required
       >
         <PasswordInput v-model="newPassword" autocomplete="new-password" :disabled="passwordBusy" />
       </Field>
-      <Field :label="t(locale, 'securityConfirmNewPassword')" html-for="pw-confirm" required>
+      <Field :label="t(locale, 'securityConfirmNewPassword')" required>
         <PasswordInput
           v-model="confirmNewPassword"
           autocomplete="new-password"

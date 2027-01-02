@@ -96,10 +96,6 @@ const styles = computed(() =>
   }),
 );
 
-const activeKey = computed(() =>
-  JSON.stringify([props.modelValue, ...props.options.map((o) => o.label)]),
-);
-
 /** Pressing the active item would clear a ToggleGroup; here one option is always on. */
 function handleUpdate(value: AcceptableValue | AcceptableValue[]) {
   if (value) emit("update:modelValue", value as T);
@@ -119,7 +115,6 @@ function handleUpdate(value: AcceptableValue | AcceptableValue[]) {
     @update:model-value="handleUpdate"
   >
     <InkGroup
-      :active-key="activeKey"
       :mode="props.variant === 'pill' ? 'fill' : 'underline'"
       :class="cn(styles.group(), props.class)"
     >

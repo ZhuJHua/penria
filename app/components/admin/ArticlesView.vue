@@ -256,9 +256,7 @@ async function handleConfirmAction() {
   } finally {
     busy.value = false;
   }
-  if (loadState.value === "ready" && !filteredPosts.value.some((row) => row.id === post.id)) {
-    await restoreFocus();
-  }
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 const counts = computed(
@@ -406,11 +404,11 @@ function buildMenuItems(post: AdminPostSummary): ActionMenuEntry[] {
           @update:model-value="(next) => updateSearch({ status: next })"
         />
 
-        <Field :label="t(locale, 'searchArticles')" html-for="admin-query">
+        <Field :label="t(locale, 'searchArticles')">
           <SearchInput v-model="searchInput" :placeholder="t(locale, 'adminSearchPlaceholder')" />
         </Field>
 
-        <Field :label="t(locale, 'adminFilterCategory')" html-for="admin-category">
+        <Field :label="t(locale, 'adminFilterCategory')">
           <Select
             :model-value="categoryFilter || null"
             :options="categorySelectOptions"

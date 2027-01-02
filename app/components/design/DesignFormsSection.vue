@@ -182,7 +182,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
       >
         <Field
           :label="isZh ? '文章标题 (Default Input)' : 'Article Title (Default Input)'"
-          html-for="gallery-input-title"
           required
           :hint="
             isZh
@@ -197,7 +196,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
           :label="
             isZh ? '固定链接前后缀 (Prefix & Suffix + Monospace)' : 'Permalink Affixes & Monospace'
           "
-          html-for="gallery-input-slug"
         >
           <Input v-model="slugPart" monospace>
             <template #prefix>
@@ -210,10 +208,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
         </Field>
 
         <div class="grid sm:grid-cols-2 gap-3">
-          <Field
-            :label="isZh ? '紧凑尺寸 (Compact 36px)' : 'Compact Size (36px)'"
-            html-for="gallery-input-compact"
-          >
+          <Field :label="isZh ? '紧凑尺寸 (Compact 36px)' : 'Compact Size (36px)'">
             <Input v-model="compactNote" size="compact" monospace>
               <template #prefix>
                 <Icon :icon="AtSign" :size="13" />
@@ -221,18 +216,13 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             </Input>
           </Field>
 
-          <Field
-            :label="isZh ? '禁用态 (Disabled)' : 'Disabled Input'"
-            html-for="gallery-input-disabled"
-            disabled
-          >
+          <Field :label="isZh ? '禁用态 (Disabled)' : 'Disabled Input'" disabled>
             <Input model-value="readonly-system-token" />
           </Field>
         </div>
 
         <Field
           :label="isZh ? '校验错误态 (Invalid Input)' : 'Validation Error State'"
-          html-for="gallery-input-invalid"
           :error="
             isZh
               ? '路径别名仅允许小写字母、数字与连字符 (-)。'
@@ -251,16 +241,12 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             : 'Built-in password reveal, clearable search, FieldLine bar, and autosize/monospace Textareas.'
         "
       >
-        <Field
-          :label="isZh ? '访问口令 (PasswordInput)' : 'Access Passphrase (PasswordInput)'"
-          html-for="gallery-password"
-        >
+        <Field :label="isZh ? '访问口令 (PasswordInput)' : 'Access Passphrase (PasswordInput)'">
           <PasswordInput v-model="secretPassphrase" />
         </Field>
 
         <Field
           :label="isZh ? '即时检索与 FieldLine (SearchInput)' : 'SearchInput inside FieldLine'"
-          html-for="gallery-search"
           :hint="
             isZh ? `已触发清空事件次数：${searchClears}` : `Clear event count: ${searchClears}`
           "
@@ -282,7 +268,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
           :label="
             isZh ? '自适应多行批注 (Textarea autosize)' : 'Editorial Note (Textarea autosize)'
           "
-          html-for="gallery-textarea-auto"
         >
           <Textarea v-model="autosizeBody" autosize :rows="2" />
         </Field>
@@ -291,7 +276,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
           :label="
             isZh ? '等宽源码片段 (Textarea monospace)' : 'Frontmatter Source (Textarea monospace)'
           "
-          html-for="gallery-textarea-mono"
         >
           <Textarea v-model="monoSnippet" monospace :rows="3" />
         </Field>
@@ -318,7 +302,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
               ? '专栏分类 (Select with emptyLabel & long option)'
               : 'Editorial Category (Select with emptyLabel)'
           "
-          html-for="gallery-select-category"
           :hint="
             isZh
               ? `当前绑定值：${selectedCategory ?? 'null'}`
@@ -337,7 +320,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             :label="
               isZh ? '创刊日期 (DatePicker clearable)' : 'Started Date (DatePicker clearable)'
             "
-            html-for="gallery-date-picker"
             :hint="`YYYY-MM-DD: ${startedDate || '∅'}`"
           >
             <DatePicker v-model="startedDate" clearable min="2020-01-01" max="2030-12-31" />
@@ -347,7 +329,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
             :label="
               isZh ? '定时刊发 (DateTimePicker 24h)' : 'Scheduled Publish (DateTimePicker 24h)'
             "
-            html-for="gallery-datetime-picker"
             :hint="`Local 24h: ${scheduledDateTime || '∅'}`"
           >
             <DateTimePicker v-model="scheduledDateTime" clearable />
@@ -355,10 +336,7 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
         </div>
 
         <div class="w-[216px] max-w-full">
-          <Field
-            :label="isZh ? '窄列 216px 排期检验' : 'Narrow 216px DateTimePicker'"
-            html-for="gallery-datetime-narrow"
-          >
+          <Field :label="isZh ? '窄列 216px 排期检验' : 'Narrow 216px DateTimePicker'">
             <DateTimePicker v-model="narrowDateTime" clearable />
           </Field>
         </div>
@@ -377,7 +355,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
         <div class="grid sm:grid-cols-2 gap-3">
           <Field
             :label="isZh ? '修订保留上限 [5, 50]' : 'Revision Retention [5, 50]'"
-            html-for="gallery-number-bounded"
             :hint="`value = ${revisionLimit ?? 'null'} (step 5)`"
           >
             <NumberInput v-model="revisionLimit" :min="5" :max="50" :step="5" />
@@ -385,7 +362,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
 
           <Field
             :label="isZh ? '基线微调 [-20, 20] (负数步进)' : 'Baseline Offset [-20, 20] (Negative)'"
-            html-for="gallery-number-negative"
             :hint="`value = ${offsetDelta ?? 'null'} (step 2.5)`"
           >
             <NumberInput v-model="offsetDelta" :min="-20" :max="20" :step="2.5" />
@@ -426,7 +402,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
         <div class="grid sm:grid-cols-3 gap-3 pt-3 border-t border-hairline">
           <Field
             :label="isZh ? 'Select 错误态' : 'Invalid Select'"
-            html-for="gallery-select-invalid"
             :error="isZh ? '请选择目标专栏。' : 'Select a target category.'"
           >
             <Select
@@ -438,7 +413,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
 
           <Field
             :label="isZh ? 'DatePicker 错误态' : 'Invalid DatePicker'"
-            html-for="gallery-date-invalid"
             :error="isZh ? '请填写完整日期。' : 'Enter a valid date.'"
           >
             <DatePicker v-model="invalidDate" />
@@ -446,7 +420,6 @@ const inlineRadioOptions = computed<readonly RadioOption<CodeThemeChoice>[]>(() 
 
           <Field
             :label="isZh ? 'NumberInput 错误态' : 'Invalid NumberInput'"
-            html-for="gallery-number-invalid"
             :error="isZh ? '数值超出上限 50。' : 'Exceeds max limit 50.'"
           >
             <NumberInput v-model="invalidNumber" :min="0" :max="50" />

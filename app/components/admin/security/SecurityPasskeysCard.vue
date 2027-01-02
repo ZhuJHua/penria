@@ -195,7 +195,7 @@ async function handleRemovePasskey() {
     @close="!passkeyBusy && (addPasskeyOpen = false)"
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleAddPasskey">
-      <Field :label="t(locale, 'securityPasskeyDeviceName')" html-for="passkey-name">
+      <Field :label="t(locale, 'securityPasskeyDeviceName')">
         <Input
           ref="passkeyNameRef"
           v-model="passkeyName"

@@ -125,17 +125,16 @@ async function handleSubmit() {
 
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="saving">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-          <Field :label="t(locale, 'commentsPolicyRule')" html-for="comments-moderation">
+          <Field :label="t(locale, 'commentsPolicyRule')">
             <Select v-model="moderation" :options="moderationOptions" />
           </Field>
 
-          <Field :label="t(locale, 'commentsPolicyMaxLinks')" html-for="comments-max-links">
+          <Field :label="t(locale, 'commentsPolicyMaxLinks')">
             <NumberInput v-model="maxLinks" :min="0" :max="50" :step="1" />
           </Field>
 
           <Field
             :label="t(locale, 'commentsPolicyBlockedWords')"
-            html-for="comments-blocked-words"
             :hint="t(locale, 'commentsPolicyBlockedWordsHint')"
             span-all
           >

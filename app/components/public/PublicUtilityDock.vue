@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "@lucide/vue";
-import { Button, Icon, IconButton, Tooltip } from "@penria/ui";
+import { Icon, IconButton } from "@penria/ui";
 import { NuxtLink } from "#components";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { ThemePreference } from "#shared/lib/theme";
@@ -69,17 +69,12 @@ const buttonSize = computed(() => (isTouch.value ? "touch" : "default"));
       :label="t(locale, 'searchArticles')"
       shortcut="⌘K"
       :size="buttonSize"
-      class="text-metadata"
+      tone="muted"
       @click="emit('openSearch')"
     >
       <Icon :icon="Search" :size="iconSize" :stroke-width="iconStroke" />
     </IconButton>
-    <IconButton
-      :label="themeAriaLabel"
-      :size="buttonSize"
-      class="text-metadata"
-      @click="cycleTheme"
-    >
+    <IconButton :label="themeAriaLabel" :size="buttonSize" tone="muted" @click="cycleTheme">
       <Icon v-if="theme === 'light'" :icon="Sun" :size="iconSize" :stroke-width="iconStroke" />
       <Icon v-else-if="theme === 'dark'" :icon="Moon" :size="iconSize" :stroke-width="iconStroke" />
       <Icon v-else :icon="Monitor" :size="iconSize" :stroke-width="iconStroke" />
@@ -87,38 +82,35 @@ const buttonSize = computed(() => (isTouch.value ? "touch" : "default"));
     <IconButton
       :label="nextLangAriaLabel"
       :size="buttonSize"
-      class="text-metadata"
+      tone="muted"
       @click="emit('toggleLocale')"
     >
       <Icon :icon="Languages" :size="iconSize" :stroke-width="iconStroke" />
     </IconButton>
-    <Tooltip v-if="showRss" :content="t(locale, 'navRss')" decorative>
-      <Button
-        :as="NuxtLink"
-        variant="icon"
-        to="/rss"
-        :aria-current="normalizedPath === '/rss' ? 'page' : undefined"
-        :icon-size="buttonSize"
-        class="text-metadata aria-[current=page]:bg-inset aria-[current=page]:text-ink"
-        :aria-label="t(locale, 'navRss')"
-        @click="emit('navigate')"
-      >
-        <Icon :icon="Rss" :size="iconSize" :stroke-width="iconStroke" />
-      </Button>
-    </Tooltip>
-    <Tooltip v-if="showAdmin" :content="t(locale, 'navAdmin')" decorative>
-      <Button
-        :as="NuxtLink"
-        variant="icon"
-        to="/admin"
-        external
-        :icon-size="buttonSize"
-        class="text-metadata"
-        :aria-label="t(locale, 'navAdmin')"
-        @click="emit('navigate')"
-      >
-        <Icon :icon="LayoutDashboard" :size="iconSize" :stroke-width="iconStroke" />
-      </Button>
-    </Tooltip>
+    <IconButton
+      v-if="showRss"
+      :as="NuxtLink"
+      to="/rss"
+      :label="t(locale, 'navRss')"
+      :aria-current="normalizedPath === '/rss' ? 'page' : undefined"
+      :size="buttonSize"
+      tone="muted"
+      class="aria-[current=page]:bg-inset aria-[current=page]:text-ink"
+      @click="emit('navigate')"
+    >
+      <Icon :icon="Rss" :size="iconSize" :stroke-width="iconStroke" />
+    </IconButton>
+    <IconButton
+      v-if="showAdmin"
+      :as="NuxtLink"
+      to="/admin"
+      external
+      :label="t(locale, 'navAdmin')"
+      :size="buttonSize"
+      tone="muted"
+      @click="emit('navigate')"
+    >
+      <Icon :icon="LayoutDashboard" :size="iconSize" :stroke-width="iconStroke" />
+    </IconButton>
   </div>
 </template>

@@ -107,7 +107,6 @@ defineExpose({
           </FeedbackNote>
           <Field
             label="AUTH_SECRET"
-            html-for="setup-auth-secret"
             required
             :hint="t(props.locale, 'setupSecretSourceManualRequired')"
             :error="props.authSecretError"
@@ -142,7 +141,6 @@ defineExpose({
             <div class="grid pt-2">
               <Field
                 label="AUTH_SECRET"
-                html-for="setup-auth-secret"
                 :hint="t(props.locale, 'setupReviewAuthSecretHint')"
                 :error="props.authSecretError"
               >

@@ -104,7 +104,7 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
         <div class="flex items-center justify-between gap-2">
           <Heading :level="3">Button</Heading>
           <span class="font-mono text-micro text-metadata"
-            >default · primary · quiet · nav · row · icon</span
+            >default · primary · quiet · nav · menu · row</span
           >
         </div>
 
@@ -119,9 +119,9 @@ const densityOptions = computed<readonly SegmentedOption<DensityMode>[]>(() => [
           <Button variant="quiet">
             <span>{{ isZh ? "历史快照" : "View Snapshots" }}</span>
           </Button>
-          <Button variant="icon" :aria-label="isZh ? '灵感标记' : 'Highlight'">
+          <IconButton :label="isZh ? '灵感标记' : 'Highlight'">
             <Icon :icon="Sparkles" :size="15" />
-          </Button>
+          </IconButton>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5 pt-2 border-t border-hairline">

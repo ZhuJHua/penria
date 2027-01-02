@@ -391,7 +391,6 @@ async function handleSaveTag() {
           <Field :label="t(locale, 'adminNewTag')" html-for="new-tag-name" :error="newTagError">
             <FieldLine>
               <Input
-                id="new-tag-name"
                 ref="newTagInputRef"
                 v-model="newTagName"
                 maxlength="64"
@@ -451,7 +450,7 @@ async function handleSaveTag() {
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveCategory">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-          <Field :label="t(locale, 'adminCategoryName')" html-for="cat-name" required>
+          <Field :label="t(locale, 'adminCategoryName')" required>
             <Input
               v-model="catName"
               maxlength="64"
@@ -461,7 +460,7 @@ async function handleSaveTag() {
             />
           </Field>
 
-          <Field :label="t(locale, 'adminCategorySlug')" html-for="cat-slug">
+          <Field :label="t(locale, 'adminCategorySlug')">
             <Input
               monospace
               maxlength="120"
@@ -479,7 +478,6 @@ async function handleSaveTag() {
 
           <Field
             :label="t(locale, 'adminCategoryParent')"
-            html-for="cat-parent"
             :hint="t(locale, 'adminCategoryMaxDepthHint')"
             span-all
           >
@@ -495,7 +493,7 @@ async function handleSaveTag() {
             />
           </Field>
 
-          <Field :label="t(locale, 'adminCategoryDescription')" html-for="cat-desc" span-all>
+          <Field :label="t(locale, 'adminCategoryDescription')" span-all>
             <Textarea v-model="catDesc" :rows="3" maxlength="300" :disabled="busy" />
           </Field>
         </div>
@@ -521,7 +519,7 @@ async function handleSaveTag() {
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveTag">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-          <Field :label="t(locale, 'adminCategoryName')" html-for="tag-edit-name" required>
+          <Field :label="t(locale, 'adminCategoryName')" required>
             <Input
               v-model="tagEditName"
               maxlength="64"
@@ -530,7 +528,7 @@ async function handleSaveTag() {
               @input="tagEditError && (tagEditError = null)"
             />
           </Field>
-          <Field :label="t(locale, 'adminCategorySlug')" html-for="tag-edit-slug">
+          <Field :label="t(locale, 'adminCategorySlug')">
             <Input
               monospace
               maxlength="120"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { shift } from "@floating-ui/dom";
 import { Link2 } from "@lucide/vue";
-import { Button, Dialog, Field, Icon, Input, Toolbar } from "@penria/ui";
+import { Button, Dialog, Field, Icon, Input, overlayPanelVariants, Toolbar } from "@penria/ui";
 import type { Editor, EditorEvents } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import { Suggestion, type SuggestionProps } from "@tiptap/suggestion";
@@ -34,10 +34,20 @@ const emit = defineEmits<{
 
 const BUBBLE_KEY = new PluginKey("penriaBubbleMenu");
 const SLASH_KEY = new PluginKey("penriaSlashMenu");
-const PANEL =
-  "z-(--z-popover) max-w-[calc(100vw-24px)] bg-paper border border-hairline rounded-panel p-1 shadow-popover";
+const PANEL = overlayPanelVariants({ class: "max-w-[calc(100vw-24px)] p-1" });
 
 const bubbleRef = ref<InstanceType<typeof BubbleMenu> | null>(null);
+/** BubbleMenu keeps its slot mounted while hidden, where it would render on every transaction. */
+const bubbleOpen = ref(false);
+const bubbleOptions = {
+  shift: { padding: 12 },
+  onShow: () => {
+    bubbleOpen.value = true;
+  },
+  onHide: () => {
+    bubbleOpen.value = false;
+  },
+};
 const slash = shallowRef<SuggestionProps<EditorCommand, EditorCommand> | null>(null);
 const slashIndex = ref(0);
 const slashRef = ref<HTMLDivElement | null>(null);
@@ -124,6 +134,7 @@ function handleSlashKeyDown(event: KeyboardEvent): boolean {
 
 /** BubbleMenu ignores the first blur after a button press, even if the press kept the focus. */
 function closeMenusOnBlur({ editor, event }: EditorEvents["blur"]) {
+  if (!bubbleOpen.value && !slash.value) return;
   if (bubbleRef.value?.$el.contains(event.relatedTarget)) return;
   editor.view.dispatch(
     editor.state.tr.setMeta(BUBBLE_KEY, "hide").setMeta(SLASH_KEY, { exit: true }),
@@ -165,12 +176,7 @@ async function handleSaveLink() {
   const ed = props.editor;
   if (!ed) return;
   const clean = linkUrl.value.trim();
-  if (!clean) {
-    linkOpen.value = false;
-    await nextTick();
-    ed.chain().focus().extendMarkRange("link").unsetLink().run();
-    return;
-  }
+  if (!clean) return handleRemoveLink();
   if (!isSafeLinkUrl(clean)) {
     linkError.value = t(props.locale, "letterWebsiteInvalid");
     return;
@@ -201,10 +207,14 @@ defineExpose<EditorMenusHandle>({
       :editor="editor"
       :plugin-key="BUBBLE_KEY"
       :should-show="shouldShowBubble"
-      :options="{ shift: { padding: 12 } }"
+      :options="bubbleOptions"
       :class="PANEL"
     >
-      <Toolbar class="flex flex-wrap items-center gap-1" :label="t(locale, 'editorBubbleToolbar')">
+      <Toolbar
+        v-if="bubbleOpen"
+        class="flex flex-wrap items-center gap-1"
+        :label="t(locale, 'editorBubbleToolbar')"
+      >
         <EditorToolbarButton
           v-for="command in markCommands"
           :key="command.id"
@@ -250,7 +260,7 @@ defineExpose<EditorMenusHandle>({
 
     <Dialog v-model:open="linkOpen" :title="t(locale, 'editorToolLink')">
       <form class="grid gap-4 content-start" novalidate @submit.prevent="void handleSaveLink()">
-        <Field :label="t(locale, 'editorToolLink')" html-for="editor-link-url" :error="linkError">
+        <Field :label="t(locale, 'editorToolLink')" :error="linkError">
           <Input
             v-model="linkUrl"
             size="compact"

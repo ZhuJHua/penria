@@ -306,7 +306,7 @@ function handleOpenAutoFocus(event: Event) {
       />
 
       <FormGroup :legend="t(locale, 'editorMetaGroupTaxonomy')">
-        <Field :label="t(locale, 'editorMetaCategory')" html-for="edit-category">
+        <Field :label="t(locale, 'editorMetaCategory')">
           <Select
             :options="categorySelectOptions"
             :model-value="values.categoryId"
@@ -334,10 +334,9 @@ function handleOpenAutoFocus(event: Event) {
               {{ tag.name }}
             </Checkline>
           </div>
-          <Field class="mt-2.5" html-for="post-settings-new-tag" :error="tagError">
+          <Field class="mt-2.5" :error="tagError">
             <FieldLine>
               <Input
-                id="post-settings-new-tag"
                 v-model="newTagName"
                 name="newTag"
                 type="text"
@@ -364,13 +363,11 @@ function handleOpenAutoFocus(event: Event) {
         <Field
           class="min-w-0 [overflow-wrap:anywhere]"
           :label="t(locale, 'editorMetaSlug')"
-          html-for="edit-slug"
           :hint="`/posts/${values.slug.trim() || 'auto'} · ${t(locale, 'editorMetaSlugHint')}`"
           :error="slugError"
         >
           <FieldLine>
             <Input
-              id="edit-slug"
               ref="slugInputRef"
               monospace
               maxlength="120"
@@ -387,7 +384,7 @@ function handleOpenAutoFocus(event: Event) {
           </FieldLine>
         </Field>
 
-        <Field :label="t(locale, 'editorMetaExcerpt')" html-for="edit-excerpt">
+        <Field :label="t(locale, 'editorMetaExcerpt')">
           <Textarea
             :rows="3"
             maxlength="500"
@@ -403,10 +400,9 @@ function handleOpenAutoFocus(event: Event) {
           :data-over="dragging ? '' : undefined"
           v-on="dropListeners"
         >
-          <Field :label="t(locale, 'editorMetaCover')" html-for="edit-cover-select">
+          <Field :label="t(locale, 'editorMetaCover')">
             <FieldLine>
               <Select
-                id="edit-cover-select"
                 :options="coverSelectOptions"
                 :model-value="values.cover?.id ?? null"
                 :empty-label="t(locale, 'editorMetaCoverChoose')"

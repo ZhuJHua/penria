@@ -3,6 +3,14 @@ import { nextTick, ref } from "vue";
 export function useRowFocus(control: "a" | "button", fallback: string) {
   const listRef = ref<HTMLElement | null>(null);
 
+  function focusRow(id: string): boolean {
+    const target = listRef.value?.querySelector<HTMLElement>(
+      `[data-row-id="${CSS.escape(id)}"] ${control}:not(:disabled)`,
+    );
+    target?.focus({ preventScroll: true });
+    return Boolean(target);
+  }
+
   // Capture visible neighbours before mutation, but resolve their controls after busy clears.
   function captureRowFocus(id: string) {
     const ids = Array.from(
@@ -15,17 +23,11 @@ export function useRowFocus(control: "a" | "button", fallback: string) {
     return async () => {
       await nextTick();
       const list = listRef.value;
-      if (!list) return;
-      for (const key of neighbours) {
-        if (!key) continue;
-        const target = list.querySelector<HTMLElement>(
-          `[data-row-id="${CSS.escape(key)}"] ${control}:not(:disabled)`,
-        );
-        if (target) return target.focus({ preventScroll: true });
-      }
+      if (!list || list.querySelector(`[data-row-id="${CSS.escape(id)}"]`)) return;
+      if (neighbours.some((key) => key && focusRow(key))) return;
       list.querySelector<HTMLElement>(fallback)?.focus({ preventScroll: true });
     };
   }
 
-  return { listRef, captureRowFocus };
+  return { listRef, focusRow, captureRowFocus };
 }

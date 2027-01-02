@@ -427,7 +427,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
       <div class="grid gap-4 content-start">
         <Field
           :label="isZh ? '刊发可见范围 (Nested Select)' : 'Visibility Scope (Nested Select)'"
-          html-for="nested-dialog-select"
           :hint="
             isZh
               ? '展开下拉列表后按一次 Escape：仅关闭列表，对话框保持开启。'
@@ -448,7 +447,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
               ? '24h 本地刊发时刻 (Nested DateTimePicker)'
               : '24h Local Publish Timestamp (Nested DateTimePicker)'
           "
-          html-for="nested-dialog-datetime"
           :hint="`Model: ${nestedPublishAt || '∅'}`"
         >
           <DateTimePicker
@@ -462,7 +460,6 @@ function openNestedSheet(variant: "dialog" | "drawer") {
           :label="
             isZh ? '归档复核日期 (Nested DatePicker)' : 'Archival Review Date (Nested DatePicker)'
           "
-          html-for="nested-dialog-date"
         >
           <DatePicker v-model="nestedArchiveDate" clearable />
         </Field>

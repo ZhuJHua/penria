@@ -282,12 +282,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
       <p class="type-meta">
         {{ t(locale, "securityTotpConfirmPasswordHint") }}
       </p>
-      <Field
-        :label="t(locale, 'authPassword')"
-        html-for="totp-enable-pw"
-        required
-        :error="totpError || undefined"
-      >
+      <Field :label="t(locale, 'authPassword')" required :error="totpError || undefined">
         <PasswordInput
           ref="totpPwRef"
           v-model="totpPassword"
@@ -327,12 +322,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
           </Button>
         </div>
       </Disclosure>
-      <Field
-        :label="t(locale, 'authTotpCode')"
-        html-for="totp-verify-code"
-        required
-        :error="totpError || undefined"
-      >
+      <Field :label="t(locale, 'authTotpCode')" required :error="totpError || undefined">
         <Input
           ref="totpCodeRef"
           v-model="totpCode"
@@ -388,12 +378,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
       <p class="type-meta">
         {{ t(locale, "securityTotpResetRecoveryConfirm") }}
       </p>
-      <Field
-        :label="t(locale, 'authPassword')"
-        html-for="totp-reset-pw"
-        required
-        :error="resetBackupError || undefined"
-      >
+      <Field :label="t(locale, 'authPassword')" required :error="resetBackupError || undefined">
         <PasswordInput
           v-model="resetBackupPassword"
           autocomplete="current-password"
@@ -431,12 +416,7 @@ async function handleCopyText(text: string, target: "totp" | "reset") {
       <p class="type-meta">
         {{ t(locale, "securityTotpDisableConfirm") }}
       </p>
-      <Field
-        :label="t(locale, 'authPassword')"
-        html-for="totp-disable-pw"
-        required
-        :error="disableTotpError || undefined"
-      >
+      <Field :label="t(locale, 'authPassword')" required :error="disableTotpError || undefined">
         <PasswordInput
           v-model="disableTotpPassword"
           autocomplete="current-password"

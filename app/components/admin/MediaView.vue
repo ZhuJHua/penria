@@ -39,7 +39,7 @@ const uploadError = ref<string | null>(null);
 const outsideFilterUpload = ref<AdminMediaItem | null>(null);
 const inUseNotice = ref<string | null>(null);
 const busy = ref(false);
-const { listRef, captureRowFocus } = useRowFocus("button", "#media-file-input");
+const { listRef, focusRow, captureRowFocus } = useRowFocus("button", "#media-file-input");
 const previewItem = ref<AdminMediaItem | null>(null);
 const deleteTarget = ref<AdminMediaItem | null>(null);
 
@@ -143,9 +143,7 @@ async function handleViewOutsideUpload() {
   filter.value = target.visibility;
   outsideFilterUpload.value = null;
   await nextTick();
-  listRef.value
-    ?.querySelector<HTMLElement>(`[data-row-id="${target.id}"] button`)
-    ?.focus({ preventScroll: true });
+  focusRow(target.id);
 }
 
 async function handleConfirmDelete() {

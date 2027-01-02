@@ -14,6 +14,8 @@ export function usePublicNavigation(source: PublicNavigationSource) {
   const route = useRoute();
   const path = computed(() => route.path.replace(/\/$/, "") || "/");
 
+  const currentPage = (href: string) => (path.value === href ? "page" : undefined);
+
   const primaryItems = computed(() => {
     const { totalPosts } = source.sidebar.stats;
     const items = [
@@ -22,21 +24,21 @@ export function usePublicNavigation(source: PublicNavigationSource) {
         label: t(source.locale, "navArticles"),
         icon: BookOpen,
         count: totalPosts > 0 ? String(totalPosts) : "",
-        active: path.value === "/" || /^\/(posts|categories|tags)\//.test(path.value),
+        current: /^\/(posts|categories|tags)\//.test(path.value) ? "true" : currentPage("/"),
       },
       {
         href: "/moments",
         label: t(source.locale, "navMoments"),
         icon: Sparkles,
         count: "",
-        active: path.value === "/moments",
+        current: currentPage("/moments"),
       },
       {
         href: "/archives",
         label: t(source.locale, "navArchive"),
         icon: Archive,
         count: "",
-        active: path.value === "/archives",
+        current: currentPage("/archives"),
       },
     ];
     return source.navigation.moments ? items : items.filter((item) => item.href !== "/moments");
@@ -52,8 +54,6 @@ export function usePublicNavigation(source: PublicNavigationSource) {
       .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, source.locale))
       .map((tag) => ({ ...tag, href: `/tags/${encodeURIComponent(tag.slug)}` })),
   );
-
-  const currentPage = (href: string) => (path.value === href ? "page" : undefined);
 
   return { primaryItems, hasCategories, tags, currentPage };
 }

@@ -6,7 +6,7 @@ import { resolveDocumentZone } from "#shared/lib/site";
 const props = withDefaults(
   defineProps<{
     href: string;
-    variant?: Exclude<ButtonVariant, "icon">;
+    variant?: ButtonVariant;
     tone?: "error";
     target?: string;
     rel?: string;

@@ -53,4 +53,4 @@ export {
   snappyTiming,
   springTo,
 } from "./motion";
-export { cn, tv } from "./tv";
+export { cn, overlayPanelVariants, tv } from "./tv";

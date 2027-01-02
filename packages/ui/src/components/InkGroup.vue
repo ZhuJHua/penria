@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import { useUiConfig } from "../config";
 import type { UiClassValue } from "../field";
 import { placeAt, springTo } from "../motion";
@@ -9,7 +9,6 @@ const props = withDefaults(
   defineProps<{
     as?: "div" | "nav";
     mode?: "underline" | "fill" | "rail";
-    activeKey?: string | number | null;
     scrollable?: boolean;
     class?: UiClassValue;
   }>(),
@@ -19,7 +18,8 @@ const props = withDefaults(
 const { scheduleMeasure } = useUiConfig();
 const groupRef = ref<HTMLElement | null>(null);
 const markerRef = ref<HTMLElement | null>(null);
-const placement = ref("");
+const ready = ref(false);
+let placement = "";
 
 defineExpose({ element: groupRef });
 
@@ -74,7 +74,8 @@ function sync(animate: boolean) {
   const selected = selectedItem(group);
   const rect = selected && measureWithin(selected, group);
   if (!rect?.w || !rect.h) {
-    placement.value = "";
+    placement = "";
+    ready.value = false;
     return;
   }
 
@@ -86,39 +87,47 @@ function sync(animate: boolean) {
         : { x: rect.x, y: rect.y + rect.h - 1, w: rect.w, h: 1 };
 
   const transform = toTransform(target);
-  if (placement.value === transform) return;
-  if (animate && placement.value) springTo(marker, transform);
+  if (placement === transform) return;
+  if (animate && placement) springTo(marker, transform);
   else placeAt(marker, transform);
-  placement.value = transform;
+  placement = transform;
+  ready.value = true;
 }
 
 function onResize() {
   scheduleMeasure(() => sync(false));
 }
 
-watch(
-  [groupRef, () => props.activeKey, () => props.mode],
-  ([group], [previous], onCleanup) => {
-    if (!group) return;
-    if (group !== previous) placement.value = "";
-    const observer = new ResizeObserver(onResize);
-    observer.observe(group);
-    for (const child of group.children) {
-      if (!child.classList.contains("ink-track")) observer.observe(child);
-    }
-    const selected = selectedItem(group);
-    if (selected) observer.observe(selected);
-    scheduleMeasure(() => sync(true));
-    onCleanup(() => observer.disconnect());
-  },
-  { flush: "post" },
-);
+let sizes: ResizeObserver;
+let selection: MutationObserver;
+
+function observeSizes() {
+  const group = groupRef.value!;
+  sizes.disconnect();
+  for (const element of [group, ...group.children]) sizes.observe(element);
+}
 
 onMounted(() => {
+  sizes = new ResizeObserver(onResize);
+  selection = new MutationObserver((records) => {
+    if (records.some((record) => record.type === "childList")) observeSizes();
+    scheduleMeasure(() => sync(true));
+  });
+  observeSizes();
+  selection.observe(groupRef.value!, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["aria-current", "data-state"],
+  });
   window.addEventListener("resize", onResize);
   void document.fonts?.ready.then(onResize);
 });
-onUnmounted(() => window.removeEventListener("resize", onResize));
+
+onUnmounted(() => {
+  sizes.disconnect();
+  selection.disconnect();
+  window.removeEventListener("resize", onResize);
+});
 </script>
 
 <template>
@@ -127,13 +136,13 @@ onUnmounted(() => window.removeEventListener("resize", onResize));
     ref="groupRef"
     :class="cn('relative isolate', props.class)"
     data-ink-group=""
-    :data-ink-ready="placement ? '' : undefined"
+    :data-ink-ready="ready ? '' : undefined"
     :data-ink-scrollable="props.scrollable ? '' : undefined"
     :data-ink-pill="props.mode === 'fill' ? '' : undefined"
   >
     <slot />
     <span class="ink-track" aria-hidden="true">
-      <span v-show="placement" ref="markerRef" class="ink-marker" />
+      <span v-show="ready" ref="markerRef" class="ink-marker" />
     </span>
   </component>
 </template>

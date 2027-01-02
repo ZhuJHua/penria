@@ -75,7 +75,7 @@ import { computed, ref } from "vue";
 import { resolveControlElement, type UiClassValue } from "../field";
 import { buttonVariants } from "./Button.vue";
 import Icon from "./Icon.vue";
-import { toolbarButtonVariants } from "./IconButton.vue";
+import { iconButtonVariants, toolbarButtonVariants } from "./IconButton.vue";
 import { injectToolbarContext } from "./Toolbar.vue";
 import Tooltip from "./Tooltip.vue";
 
@@ -107,15 +107,15 @@ const defaultItemClass = styles.item();
 
 const hasItems = computed(() => !props.items.every(isSeparator));
 
+const TRIGGER_VARIANTS = {
+  button: () => buttonVariants(),
+  quiet: () => buttonVariants({ variant: "quiet" }),
+  icon: () => iconButtonVariants(),
+  toolbar: () => toolbarButtonVariants(),
+};
+
 const triggerClass = computed(() =>
-  cn(
-    props.triggerVariant === "toolbar"
-      ? toolbarButtonVariants()
-      : buttonVariants({
-          variant: props.triggerVariant === "button" ? "default" : props.triggerVariant,
-        }),
-    props.triggerClass,
-  ),
+  cn(TRIGGER_VARIANTS[props.triggerVariant](), props.triggerClass),
 );
 
 function itemElement({ href, target, disabled }: ActionMenuItem) {

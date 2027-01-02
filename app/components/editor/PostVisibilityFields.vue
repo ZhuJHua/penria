@@ -42,7 +42,7 @@ const options = computed<SelectOption<PostVisibility>[]>(() => [
     <FeedbackNote v-if="confirm" tone="error" role="alert">
       {{ t(locale, "protectionConflict") }}
     </FeedbackNote>
-    <Field html-for="edit-visibility">
+    <Field>
       <Select
         :aria-label="t(locale, 'visibility')"
         :options="options"
@@ -55,7 +55,7 @@ const options = computed<SelectOption<PostVisibility>[]>(() => [
       class="border-0 m-0 p-0 min-w-0 grid gap-1.5 content-start"
       :disabled="visibility === 'private'"
     >
-      <Field :label="t(locale, 'protectedPost')" html-for="new-access">
+      <Field :label="t(locale, 'protectedPost')">
         <PasswordInput
           v-model="password"
           autocomplete="new-password"

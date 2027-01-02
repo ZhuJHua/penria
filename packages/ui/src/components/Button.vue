@@ -30,24 +30,18 @@ export const buttonVariants = tv({
         "data-[busy]:opacity-80",
       ],
       quiet: [textAction, "hover:not-disabled:underline"],
-      nav: [textAction, "hover:not-disabled:no-underline"],
+      nav: [textAction, "whitespace-nowrap motion-safe:active:not-disabled:scale-[0.985]"],
+      /** A navigation row in a menu drawer or sidebar. */
+      menu: [
+        "flex w-full min-h-touch justify-start gap-3 rounded-card px-2.5 py-2",
+        "text-interface text-secondary font-ui-regular leading-[1.4] tracking-normal",
+        "hover:not-disabled:bg-inset hover:not-disabled:text-ink",
+        "aria-[current]:bg-inset aria-[current]:text-ink aria-[current]:font-ui-semibold",
+      ],
       row: [
         "flex w-full min-w-0 justify-start pointer-coarse:min-h-touch text-start text-ink font-ui-regular tracking-normal leading-[1.5]",
         "hover:not-disabled:bg-inset disabled:opacity-50",
       ],
-      icon: [
-        "gap-1.5 pointer-coarse:min-w-touch pointer-coarse:min-h-touch",
-        "p-0 border-0 rounded-control bg-transparent text-secondary font-ui-medium leading-[1.5] [&>svg]:size-4 [&>.contents>svg]:size-4",
-        "hover:not-disabled:bg-inset hover:not-disabled:text-ink hover:not-disabled:no-underline",
-        "motion-safe:active:not-disabled:scale-[0.985]",
-        "disabled:text-metadata disabled:opacity-65",
-      ],
-    },
-    iconSize: {
-      default: "",
-      sm: "size-7 shrink-0 [&>svg]:size-3.5 [&>.contents>svg]:size-3.5",
-      xs: "size-6.5 shrink-0 [&>svg]:size-3.5 [&>.contents>svg]:size-3.5",
-      touch: "size-touch shrink-0",
     },
     tone: {
       default: "",
@@ -55,11 +49,6 @@ export const buttonVariants = tv({
     },
   },
   compoundVariants: [
-    {
-      variant: "icon",
-      iconSize: "default",
-      class: "min-w-10 min-h-10 md:min-w-0 md:w-8 md:min-h-button",
-    },
     {
       variant: "default",
       tone: "error",
@@ -73,26 +62,18 @@ export const buttonVariants = tv({
         "text-danger bg-danger-bg border-danger-edge hover:not-disabled:text-paper hover:not-disabled:bg-danger hover:not-disabled:border-danger",
     },
     {
-      variant: ["quiet", "nav", "row"],
+      variant: ["quiet", "nav", "menu", "row"],
       tone: "error",
       class: "text-danger hover:not-disabled:text-danger",
-    },
-    {
-      variant: "icon",
-      tone: "error",
-      class: "text-danger hover:not-disabled:text-danger hover:not-disabled:bg-danger-bg",
     },
   ],
   defaultVariants: {
     variant: "default",
-    iconSize: "default",
     tone: "default",
   },
 });
 
-type ButtonVariants = VariantProps<typeof buttonVariants>;
-export type ButtonVariant = NonNullable<ButtonVariants["variant"]>;
-export type IconButtonSize = NonNullable<ButtonVariants["iconSize"]>;
+export type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
 
 const buttonContentStyles = tv({
   slots: {
@@ -121,7 +102,6 @@ const props = withDefaults(
   defineProps<{
     as?: AsTag | Component;
     variant?: ButtonVariant;
-    iconSize?: IconButtonSize;
     tone?: "error";
     type?: "button" | "submit" | "reset";
     disabled?: boolean;
@@ -162,7 +142,6 @@ const contentStyles = computed(() => buttonContentStyles({ busy: props.busy }));
       cn(
         buttonVariants({
           variant: props.variant,
-          iconSize: props.variant === 'icon' ? props.iconSize : undefined,
           tone: props.tone ?? 'default',
         }),
         props.class,

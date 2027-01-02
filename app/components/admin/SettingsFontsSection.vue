@@ -287,11 +287,8 @@ async function handleRestoreDefault() {
       <div class="border-t border-hairline pt-3 grid gap-4 content-start">
         <Field
           :label="`${t(locale, 'fontsManualLabel')} · ${t(locale, 'fontsApplyToSlot')}`"
-          :html-for="`font-manual-${slot}`"
           :hint="t(locale, 'fontsManualHint')"
-          :hint-id="`font-manual-${slot}-hint`"
           :error="manualError || undefined"
-          :error-id="`font-manual-${slot}-error`"
         >
           <Input
             type="text"

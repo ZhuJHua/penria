@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
           :label="t(locale, 'searchArticles')"
           shortcut="⌘K"
           size="touch"
-          class="shrink-0 text-metadata"
+          tone="muted"
           @click="openSearch"
         >
           <Icon :icon="Search" :size="21" :stroke-width="1.75" />
@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
         <IconButton
           :label="t(locale, 'navMenu')"
           size="touch"
-          class="shrink-0 text-metadata"
+          tone="muted"
           aria-haspopup="dialog"
           :aria-expanded="drawerOpen"
           aria-controls="public-menu-drawer"

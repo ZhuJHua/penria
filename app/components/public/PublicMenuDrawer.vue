@@ -4,6 +4,7 @@ import { Dialog, Heading, Icon } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
 import type { ThemePreference } from "#shared/lib/theme";
+import LinkButton from "~/components/app/LinkButton.vue";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import { useNavDrawer } from "~/composables/useNavDrawer";
@@ -69,17 +70,13 @@ defineExpose({ closeAndRun: requestClose });
 
     <div class="grid gap-6">
       <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'siteNavigation')">
-        <NuxtLink
+        <LinkButton
           v-for="item in primaryItems"
           :key="item.href"
-          :to="item.href"
-          :aria-current="currentPage(item.href)"
-          :class="[
-            'flex min-h-touch items-center justify-between rounded-card px-2.5 py-2 font-sans text-interface leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
-            item.active
-              ? 'bg-inset font-ui-semibold text-ink'
-              : 'font-ui-regular text-secondary hover:text-ink',
-          ]"
+          variant="menu"
+          :href="item.href"
+          :aria-current="item.current"
+          class="justify-between"
           @click="requestClose()"
         >
           <span class="inline-flex min-w-0 items-center gap-3">
@@ -89,7 +86,7 @@ defineExpose({ closeAndRun: requestClose });
           <span v-if="item.count" class="text-meta text-metadata tabular-nums">
             {{ item.count }}
           </span>
-        </NuxtLink>
+        </LinkButton>
       </nav>
 
       <section v-if="navigation.pages.length > 0" class="grid gap-1">
@@ -97,22 +94,17 @@ defineExpose({ closeAndRun: requestClose });
           {{ t(locale, "navPages") }}
         </Heading>
         <div class="-mx-2.5 grid gap-1">
-          <NuxtLink
+          <LinkButton
             v-for="pg in navigation.pages"
             :key="pg.slug"
-            :to="`/${pg.slug}`"
+            variant="menu"
+            :href="`/${pg.slug}`"
             :aria-current="currentPage(`/${pg.slug}`)"
-            :class="[
-              'flex min-h-touch items-center gap-3 rounded-card px-2.5 py-2 font-sans text-interface leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
-              currentPage(`/${pg.slug}`)
-                ? 'bg-inset font-ui-semibold text-ink'
-                : 'font-ui-regular text-secondary hover:text-ink',
-            ]"
             @click="requestClose()"
           >
             <Icon :icon="FileText" :size="16" class="opacity-65" />
             <span class="truncate">{{ pg.title }}</span>
-          </NuxtLink>
+          </LinkButton>
         </div>
       </section>
 

@@ -274,7 +274,6 @@ const lockedHint = computed(() =>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field
             :label="t(locale, 'settingsSiteName')"
-            html-for="settings-title"
             :hint="lockedHint"
             :required="!props.locked"
             span-all
@@ -282,22 +281,16 @@ const lockedHint = computed(() =>
             <Input v-model="title" type="text" maxlength="80" :disabled="props.locked" />
           </Field>
 
-          <Field
-            :label="t(locale, 'settingsTagline')"
-            html-for="settings-description"
-            :hint="lockedHint"
-            span-all
-          >
+          <Field :label="t(locale, 'settingsTagline')" :hint="lockedHint" span-all>
             <Input v-model="description" type="text" maxlength="300" :disabled="props.locked" />
           </Field>
 
-          <Field :label="t(locale, 'settingsAuthor')" html-for="settings-author">
+          <Field :label="t(locale, 'settingsAuthor')">
             <Input v-model="author" type="text" maxlength="100" />
           </Field>
 
           <Field
             :label="t(locale, 'settingsStartedAt')"
-            html-for="settings-started-at"
             :hint="t(locale, 'settingsStartedAtHint')"
             :error="startedAtError"
             :disabled="saving"
@@ -309,33 +302,28 @@ const lockedHint = computed(() =>
             />
           </Field>
 
-          <Field
-            :label="t(locale, 'settingsDefaultLocale')"
-            html-for="settings-locale"
-            :hint="lockedHint"
-          >
+          <Field :label="t(locale, 'settingsDefaultLocale')" :hint="lockedHint">
             <Select v-model="defaultLocale" :options="localeOptions" :disabled="props.locked" />
           </Field>
 
-          <Field :label="t(locale, 'settingsDefaultTheme')" html-for="settings-theme">
+          <Field :label="t(locale, 'settingsDefaultTheme')">
             <Select v-model="defaultTheme" :options="themeOptions" />
           </Field>
 
-          <Field :label="t(locale, 'settingsCodeTheme')" html-for="settings-code-theme">
+          <Field :label="t(locale, 'settingsCodeTheme')">
             <Select v-model="codeTheme" :options="codeThemeOptions" />
           </Field>
 
-          <Field :label="t(locale, 'settingsSlugStrategy')" html-for="settings-slug-strategy">
+          <Field :label="t(locale, 'settingsSlugStrategy')">
             <Select v-model="slugStrategy" :options="slugStrategyOptions" />
           </Field>
 
-          <Field :label="t(locale, 'settingsCaption')" html-for="settings-caption" span-all>
+          <Field :label="t(locale, 'settingsCaption')" span-all>
             <Input v-model="caption" type="text" maxlength="300" />
           </Field>
 
           <Field
             :label="t(locale, 'settingsFavicon')"
-            html-for="settings-favicon"
             :hint="lockedHint"
             :error="faviconError || undefined"
             span-all
@@ -351,7 +339,6 @@ const lockedHint = computed(() =>
 
           <Field
             :label="t(locale, 'settingsAnalyticsUrl')"
-            html-for="settings-analytics-url"
             :hint="lockedHint || t(locale, 'settingsAnalyticsUrlHint')"
             :error="analyticsUrlError || undefined"
             span-all
@@ -368,7 +355,6 @@ const lockedHint = computed(() =>
           <Field
             v-if="trimmedAnalyticsUrl"
             :label="t(locale, 'settingsAnalyticsWebsiteId')"
-            html-for="settings-analytics-id"
             :hint="lockedHint"
           >
             <Input
@@ -382,7 +368,6 @@ const lockedHint = computed(() =>
           <Field
             v-if="trimmedAnalyticsUrl"
             :label="t(locale, 'settingsAnalyticsDomains')"
-            html-for="settings-analytics-domains"
             :hint="lockedHint"
           >
             <Input
@@ -396,7 +381,6 @@ const lockedHint = computed(() =>
 
           <Field
             :label="t(locale, 'settingsFooterHtml')"
-            html-for="settings-footer-html"
             :hint="t(locale, 'settingsFooterHtmlHint')"
             span-all
           >

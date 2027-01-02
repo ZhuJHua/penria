@@ -20,13 +20,7 @@ const ariaLabel = computed(() =>
 
 <template>
   <Tooltip :content="ariaLabel" decorative>
-    <Button
-      v-bind="$attrs"
-      variant="nav"
-      class="motion-safe:active:not-disabled:scale-[0.985]"
-      :aria-label="ariaLabel"
-      @click="toggleLocale"
-    >
+    <Button v-bind="$attrs" variant="nav" :aria-label="ariaLabel" @click="toggleLocale">
       <span
         lang="zh-CN"
         class="inline-flex items-center gap-1 min-w-0"

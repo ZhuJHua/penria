@@ -47,7 +47,8 @@ function handleActivate(event: MouseEvent) {
   <IconButton
     v-else
     size="sm"
-    class="motif-seal-trigger text-metadata"
+    tone="muted"
+    class="motif-seal-trigger"
     :label="tf(props.locale, 'motifSealAria', { name: motifName })"
     :tooltip="props.greeting || motifName"
     @click="handleActivate"

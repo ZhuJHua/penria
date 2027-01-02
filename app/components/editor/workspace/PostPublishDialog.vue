@@ -56,13 +56,11 @@ watch(
     scheduleDraft.value = props.publishAt;
     scheduleError.value = null;
   },
-  { immediate: true },
 );
 
-function onTimingChange(value: "now" | "schedule") {
-  publishTiming.value = value;
+watch([publishTiming, scheduleDraft], () => {
   scheduleError.value = null;
-}
+});
 
 async function submit() {
   const mode = publishTiming.value;
@@ -102,26 +100,19 @@ async function submit() {
       </Surface>
 
       <SegmentedControl
-        :model-value="publishTiming"
+        v-model="publishTiming"
         :label="t(locale, 'editorPublishTiming')"
         :options="timingOptions"
         :disabled="busy"
-        @update:model-value="onTimingChange"
       />
 
       <Field
         v-if="publishTiming === 'schedule'"
         :label="t(locale, 'editorMetaSchedule')"
-        html-for="publish-schedule-input"
         :hint="tf(locale, 'editorLocalTimezoneHint', { tz: localTimeZone })"
         :error="scheduleError"
       >
-        <DateTimePicker
-          ref="scheduleRef"
-          v-model="scheduleDraft"
-          :disabled="busy"
-          @update:model-value="scheduleError = null"
-        />
+        <DateTimePicker ref="scheduleRef" v-model="scheduleDraft" :disabled="busy" />
       </Field>
 
       <div

@@ -14,7 +14,6 @@ defineProps<{
 <template>
   <InkGroup
     mode="rail"
-    :active-key="activeId"
     scrollable
     :class="[
       'toc-links pl-3',

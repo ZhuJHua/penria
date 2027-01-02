@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { ConfirmDialog, Heading, InkGroup, prefersReducedMotion, Tooltip } from "@penria/ui";
+import {
+  Button,
+  ConfirmDialog,
+  Heading,
+  InkGroup,
+  prefersReducedMotion,
+  Tooltip,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n/admin";
@@ -211,7 +218,7 @@ function setSectionDirty(id: SectionId, dirty: boolean) {
 
 function jumpToSection(id: SectionId) {
   activeSection.value = id;
-  window.history.replaceState(null, "", `#${id}`);
+  window.history.replaceState(window.history.state, "", `#${id}`);
   const target = document.getElementById(id);
   if (target) {
     target.scrollIntoView({
@@ -254,9 +261,8 @@ function jumpToSection(id: SectionId) {
         <InkGroup
           ref="navRef"
           as="nav"
-          :active-key="`${activeSection}:${locale}`"
           scrollable
-          class="group/snav sticky z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-theme ease-out"
+          class="sticky z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-theme ease-out"
           :aria-label="t(locale, 'adminSettingsGroups')"
         >
           <Tooltip
@@ -265,9 +271,11 @@ function jumpToSection(id: SectionId) {
             :content="t(locale, 'unsavedChanges')"
             :disabled="!dirtyMap[section.id]"
           >
-            <a
+            <Button
+              as="a"
+              variant="nav"
               :href="`#${section.id}`"
-              class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-10 lg:min-h-quiet p-0 border-0 bg-transparent text-secondary text-control/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-fast ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
+              class="flex-none min-h-10 lg:min-h-quiet"
               :aria-current="activeSection === section.id ? 'location' : undefined"
               @click.prevent="jumpToSection(section.id)"
             >
@@ -279,7 +287,7 @@ function jumpToSection(id: SectionId) {
                 />
                 <span class="sr-only">{{ t(locale, "unsavedChanges") }}</span>
               </template>
-            </a>
+            </Button>
           </Tooltip>
         </InkGroup>
 

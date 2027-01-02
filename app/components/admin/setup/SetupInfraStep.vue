@@ -251,7 +251,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
                   @update:model-value="(val) => updateService('database', { password: val })"
                 />
               </Field>
-              <Field :label="t(props.locale, 'setupFieldSslMode')" html-for="setup-db-ssl">
+              <Field :label="t(props.locale, 'setupFieldSslMode')">
                 <Select
                   :model-value="props.services.database.ssl"
                   :options="sslModeOptions"
@@ -282,14 +282,14 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
                 @update:model-value="(val) => updateService('search', { url: val })"
               />
             </Field>
-            <Field :label="t(props.locale, 'setupFieldMeiliKey')" html-for="setup-search-key">
+            <Field :label="t(props.locale, 'setupFieldMeiliKey')">
               <PasswordInput
                 autocomplete="off"
                 :model-value="props.services.search.apiKey"
                 @update:model-value="(val) => updateService('search', { apiKey: val })"
               />
             </Field>
-            <Field :label="t(props.locale, 'setupFieldMeiliIndex')" html-for="setup-search-index">
+            <Field :label="t(props.locale, 'setupFieldMeiliIndex')">
               <Input
                 autocomplete="off"
                 :placeholder="DEFAULT_MEILISEARCH_INDEX"

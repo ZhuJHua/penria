@@ -173,7 +173,7 @@ function chooseItem(item: AdminMediaItem) {
         {{ uploadError }}
       </FeedbackNote>
 
-      <Field html-for="media-picker-search">
+      <Field>
         <template #label>
           <Icon :icon="Search" :size="14" />
           {{ t(locale, "editorMetaCoverChoose") }}

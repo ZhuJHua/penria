@@ -275,7 +275,6 @@ async function handleSubmit() {
         <div v-if="mode !== 'off'" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
           <Field
             :label="t(locale, 'settingsMotifGreeting')"
-            html-for="motif-greeting"
             :hint="t(locale, 'settingsMotifGreetingHint')"
             :span-all="mode !== 'manual'"
           >
@@ -290,7 +289,6 @@ async function handleSubmit() {
           <Field
             v-if="mode === 'manual'"
             :label="t(locale, 'settingsMotifExpiresAt')"
-            html-for="motif-expires-at"
             :hint="t(locale, 'settingsMotifExpiresAtHint')"
             :error="expiresAtError"
             :disabled="saving"

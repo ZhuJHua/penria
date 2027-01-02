@@ -474,7 +474,7 @@ function handleMarkdownImport(doc: TiptapDoc) {
 
     <Dialog variant="drawer" :title="t(locale, 'pageSettings')" v-model:open="settingsOpen">
       <fieldset class="border-0 m-0 p-0 min-w-0 grid gap-4 content-start" :disabled="busy">
-        <Field :label="t(locale, 'editorMetaSlug')" html-for="page-slug-input" :error="slugError">
+        <Field :label="t(locale, 'editorMetaSlug')" :error="slugError">
           <Input
             monospace
             autocomplete="off"
@@ -499,9 +499,8 @@ function handleMarkdownImport(doc: TiptapDoc) {
           "
         />
 
-        <Field v-if="showInNav" :label="t(locale, 'navOrder')" html-for="page-nav-order">
+        <Field v-if="showInNav" :label="t(locale, 'navOrder')">
           <NumberInput
-            id="page-nav-order"
             :model-value="navOrder"
             :step="1"
             :disabled="busy"

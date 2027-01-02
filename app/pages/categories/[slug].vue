@@ -77,6 +77,7 @@ usePublicHead(() => ({
           v-for="child in data.children"
           :key="child.id"
           variant="nav"
+          class="whitespace-normal"
           :href="`/categories/${encodeURIComponent(child.slug)}`"
         >
           {{ child.name }}

@@ -54,7 +54,7 @@ function onInput(field: keyof SiteFormState, value: string, errorKey?: keyof Sit
           />
         </Field>
 
-        <Field :label="t(props.locale, 'setupFieldTagline')" html-for="setup-site-tagline">
+        <Field :label="t(props.locale, 'setupFieldTagline')">
           <Input
             :model-value="props.site.tagline"
             maxlength="100"

@@ -12,6 +12,7 @@ import {
 } from "#shared/i18n";
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
 import type { ThemePreference } from "#shared/lib/theme";
+import LinkButton from "~/components/app/LinkButton.vue";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
@@ -109,7 +110,8 @@ const colophonLine = computed(() => {
   return parts.join(" · ");
 });
 
-const modeBtnClass = "-mb-px min-h-0 border-b-[1.5px] pb-2 text-meta leading-none";
+const modeBtnClass =
+  "-mb-px min-h-0 border-b-[1.5px] border-transparent pb-2 text-meta leading-none font-ui-regular text-metadata aria-[pressed=true]:border-ink aria-[pressed=true]:font-ui-semibold aria-[pressed=true]:text-ink";
 </script>
 
 <template>
@@ -144,7 +146,8 @@ const modeBtnClass = "-mb-px min-h-0 border-b-[1.5px] pb-2 text-meta leading-non
           <IconButton
             :label="t(locale, 'motifDismissGreeting')"
             size="xs"
-            class="text-caption leading-none text-metadata opacity-55 hover:opacity-100"
+            tone="muted"
+            class="text-caption leading-none opacity-55 hover:opacity-100"
             @click="motifGreetingDismissed = true"
           >
             <span aria-hidden="true">×</span>
@@ -154,30 +157,10 @@ const modeBtnClass = "-mb-px min-h-0 border-b-[1.5px] pb-2 text-meta leading-non
       </header>
 
       <div v-if="hasToc" class="flex shrink-0 items-center gap-5 border-b border-hairline">
-        <Button
-          variant="nav"
-          :aria-pressed="showToc"
-          :class="[
-            modeBtnClass,
-            showToc
-              ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata',
-          ]"
-          @click="mode = 'toc'"
-        >
+        <Button variant="nav" :aria-pressed="showToc" :class="modeBtnClass" @click="mode = 'toc'">
           {{ t(locale, "tocTitle") }}
         </Button>
-        <Button
-          variant="nav"
-          :aria-pressed="!showToc"
-          :class="[
-            modeBtnClass,
-            !showToc
-              ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata',
-          ]"
-          @click="mode = 'nav'"
-        >
+        <Button variant="nav" :aria-pressed="!showToc" :class="modeBtnClass" @click="mode = 'nav'">
           {{ t(locale, "siteNavigation") }}
         </Button>
       </div>
@@ -194,17 +177,13 @@ const modeBtnClass = "-mb-px min-h-0 border-b-[1.5px] pb-2 text-meta leading-non
 
       <template v-else>
         <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'siteNavigation')">
-          <NuxtLink
+          <LinkButton
             v-for="item in primaryItems"
             :key="item.href"
-            :to="item.href"
-            :aria-current="currentPage(item.href)"
-            :class="[
-              'flex min-h-[38px] items-center justify-between rounded-card px-2.5 py-2 font-sans text-control leading-[1.4] no-underline transition-colors duration-fast ease-ink hover:no-underline',
-              item.active
-                ? 'bg-inset font-ui-semibold text-ink'
-                : 'font-ui-regular text-secondary hover:text-ink',
-            ]"
+            variant="menu"
+            :href="item.href"
+            :aria-current="item.current"
+            class="min-h-[38px] justify-between text-control"
           >
             <span class="inline-flex min-w-0 items-center gap-2.5">
               <component
@@ -218,7 +197,7 @@ const modeBtnClass = "-mb-px min-h-0 border-b-[1.5px] pb-2 text-meta leading-non
             <span v-if="item.count" class="text-micro text-metadata tabular-nums">
               {{ item.count }}
             </span>
-          </NuxtLink>
+          </LinkButton>
         </nav>
 
         <section v-if="hasCategories">
