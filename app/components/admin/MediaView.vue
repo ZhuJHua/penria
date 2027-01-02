@@ -1,22 +1,29 @@
 <script setup lang="ts">
-import { Copy, RefreshCw, Trash2, Upload } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import type { AdminMediaItem } from "#shared/contracts";
-import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import { Copy, Trash2, Upload } from "@lucide/vue";
 import {
   Button,
   ConfirmDialog,
   Dialog,
   FeedbackNote,
-  FilterTabs,
+  FilePicker,
+  Heading,
   Icon,
-  SemanticStamp,
-} from "~/components/ui";
+  IconButton,
+  SegmentedControl,
+  Stamp,
+  Surface,
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import type { AdminMediaItem } from "#shared/contracts";
+import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
+import { useFileDrop } from "~/composables/useFileDrop";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { copyToClipboard, formatByteSize } from "./format";
+import { copyToClipboard, formatByteSize } from "~/utils/format";
 import SessionNotice from "./SessionNotice.vue";
 
 type MediaFilter = "all" | "public" | "private";
@@ -28,19 +35,14 @@ const filter = ref<MediaFilter>("all");
 const items = ref<AdminMediaItem[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const uploading = ref(false);
-const dragging = ref(false);
 const uploadError = ref<string | null>(null);
 const outsideFilterUpload = ref<AdminMediaItem | null>(null);
 const inUseNotice = ref<string | null>(null);
 const busy = ref(false);
+const { listRef, focusRow, captureRowFocus } = useRowFocus("button", "#media-file-input");
 const previewItem = ref<AdminMediaItem | null>(null);
-const deleteTarget = ref<{
-  item: AdminMediaItem;
-  nextFocusId: string | null;
-} | null>(null);
-const deleteReturnFocus = ref<HTMLElement | null>(null);
+const deleteTarget = ref<AdminMediaItem | null>(null);
 
-const fileInputRef = ref<HTMLInputElement | null>(null);
 let mounted = true;
 
 async function loadMedia() {
@@ -122,25 +124,13 @@ async function handleUpload(file: File | undefined) {
   }
 }
 
-function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  void handleUpload(file);
+function onFileSelect(files: File[]) {
+  void handleUpload(files[0]);
 }
 
-function onDragLeave(event: DragEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
-    dragging.value = false;
-  }
-}
-
-function onDrop(event: DragEvent) {
-  dragging.value = false;
-  if (uploading.value || loadState.value === "unauthorized") return;
-  const file = event.dataTransfer?.files?.[0];
-  if (file) void handleUpload(file);
-}
+const { dragging, dropListeners } = useFileDrop((file) => {
+  if (!uploading.value && loadState.value !== "unauthorized") void handleUpload(file);
+});
 
 async function handleCopyUrl(url: string) {
   const ok = await copyToClipboard(url);
@@ -153,46 +143,21 @@ async function handleViewOutsideUpload() {
   filter.value = target.visibility;
   outsideFilterUpload.value = null;
   await nextTick();
-  document
-    .querySelector<HTMLElement>(`[data-media-row="${target.id}"] button`)
-    ?.focus({ preventScroll: true });
-}
-
-function openDelete(item: AdminMediaItem, idx: number) {
-  deleteReturnFocus.value = null;
-  deleteTarget.value = {
-    item,
-    nextFocusId: filtered.value[idx + 1]?.id ?? filtered.value[idx - 1]?.id ?? null,
-  };
-}
-
-function closeDelete() {
-  if (busy.value) return;
-  deleteReturnFocus.value = null;
-  deleteTarget.value = null;
-}
-
-function resolveDeleteReturnFocus(nextId: string | null): HTMLElement | null {
-  if (nextId) {
-    const btn = document.querySelector<HTMLElement>(`[data-media-row="${nextId}"] button`);
-    if (btn) return btn;
-  }
-  return document.getElementById("media-upload-btn");
+  focusRow(target.id);
 }
 
 async function handleConfirmDelete() {
   if (!deleteTarget.value) return;
-  const { item: target, nextFocusId } = deleteTarget.value;
+  const target = deleteTarget.value;
+  const restoreFocus = captureRowFocus(target.id);
   busy.value = true;
   inUseNotice.value = null;
   try {
     await adminApi.deleteMedia(target.id);
-    deleteReturnFocus.value = resolveDeleteReturnFocus(nextFocusId);
     items.value = items.value.filter((item) => item.id !== target.id);
     deleteTarget.value = null;
     toast(t(locale.value, "adminMediaDeleted"), "success");
   } catch (error) {
-    deleteReturnFocus.value = null;
     deleteTarget.value = null;
     if (error instanceof AdminApiError && error.status === 401) {
       loadState.value = "unauthorized";
@@ -205,9 +170,11 @@ async function handleConfirmDelete() {
     } else {
       toast(t(locale.value, "errorGeneric"), "error");
     }
+    return;
   } finally {
     busy.value = false;
   }
+  await restoreFocus();
 }
 
 function mediaDetail(item: AdminMediaItem) {
@@ -220,46 +187,33 @@ function mediaDetail(item: AdminMediaItem) {
 
 <template>
   <section
+    ref="listRef"
     aria-labelledby="admin-media-heading"
     :data-dragging="dragging ? '' : undefined"
-    class="rounded-[2px] transition-colors duration-180 ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
-    @dragover.prevent="dragging = true"
-    @dragleave="onDragLeave"
-    @drop.prevent="onDrop"
+    class="rounded-control transition-colors duration-theme ease-out data-[dragging]:ring-1 data-[dragging]:ring-ink data-[dragging]:bg-inset/40"
+    v-on="dropListeners"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-media-heading"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-media-heading">
         {{ t(locale, "adminMediaTitle") }}
-      </h1>
-      <template v-if="loadState !== 'unauthorized'">
-        <input
-          id="media-file-input"
-          ref="fileInputRef"
-          type="file"
-          hidden
-          :disabled="uploading"
-          @change="onFileChange"
-        >
-        <Button
-          id="media-upload-btn"
-          variant="primary"
-          :disabled="uploading"
-          @click="fileInputRef?.click()"
-        >
-          <Icon :icon="Upload" :size="15" />
-          {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
-        </Button>
-      </template>
+      </Heading>
+      <FilePicker
+        v-if="loadState !== 'unauthorized'"
+        id="media-file-input"
+        :disabled="uploading"
+        @select="onFileSelect"
+        :icon="Upload"
+        variant="primary"
+        :label="uploading ? t(locale, 'saving') : t(locale, 'adminMediaUploadLabel')"
+      />
     </div>
 
     <SessionNotice v-if="loadState === 'unauthorized'" />
 
     <template v-else>
-      <FilterTabs
-        group-id="media-visibility"
+      <SegmentedControl
+        variant="underline"
+        divided
         :label="t(locale, 'adminMediaTitle')"
         :model-value="filter"
         :options="filterOptions"
@@ -275,10 +229,7 @@ function mediaDetail(item: AdminMediaItem) {
         <FeedbackNote tone="error">{{ uploadError }}</FeedbackNote>
       </div>
 
-      <div
-        v-if="outsideFilterUpload"
-        class="mt-3 bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
-      >
+      <Surface v-if="outsideFilterUpload" class="mt-3">
         <FeedbackNote tone="info">
           {{
             tf(locale, "adminMediaUploadedOutsideFilter", {
@@ -291,21 +242,13 @@ function mediaDetail(item: AdminMediaItem) {
             {{ t(locale, "adminMediaViewUploaded") }}
           </Button>
         </div>
-      </div>
+      </Surface>
 
       <div v-if="inUseNotice" class="mt-3">
         <FeedbackNote tone="warning">{{ inUseNotice }}</FeedbackNote>
       </div>
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadMedia">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadMedia" />
 
       <p v-else-if="loadState === 'loading'" class="text-metadata py-5">
         {{ t(locale, "loading") }}
@@ -319,18 +262,14 @@ function mediaDetail(item: AdminMediaItem) {
         class="list-none m-0 p-0 mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
       >
         <li
-          v-for="(item, idx) in filtered"
+          v-for="item in filtered"
           :key="item.id"
-          class="flex flex-col border border-hairline rounded-[2px] bg-paper transition-colors duration-180 ease-out min-w-0"
-          :data-media-row="item.id"
+          class="flex flex-col border border-hairline rounded-control bg-paper transition-colors duration-theme ease-out min-w-0"
+          :data-row-id="item.id"
         >
-          <button
-            type="button"
-            class="group block w-full p-0 border-0 bg-transparent text-start min-w-0"
-            @click="previewItem = item"
-          >
+          <Button variant="row" class="group block" @click="previewItem = item">
             <span
-              class="block w-full border-b border-hairline bg-inset overflow-hidden group-hover:opacity-90 transition-opacity duration-160 ease-ink"
+              class="block w-full border-b border-hairline bg-inset overflow-hidden group-hover:opacity-90 transition-opacity duration-fast ease-ink"
             >
               <img
                 v-if="item.mimeType.startsWith('image/')"
@@ -341,30 +280,27 @@ function mediaDetail(item: AdminMediaItem) {
               >
               <span
                 v-else
-                class="flex w-full aspect-[4/3] items-center justify-center px-3 font-mono text-[12px] uppercase tracking-wider text-metadata"
+                class="flex w-full aspect-[4/3] items-center justify-center px-3 font-mono text-caption uppercase tracking-wider text-metadata"
               >
                 {{ item.mimeType.split("/")[1] || item.mimeType }}
               </span>
             </span>
             <span class="px-3 pt-3 pb-1 flex items-start justify-between gap-2 min-w-0">
               <span
-                class="min-w-0 flex-1 font-sans font-ui-semibold text-[14px]/[1.4] text-ink wrap-anywhere group-hover:underline"
+                class="min-w-0 flex-1 font-sans font-ui-semibold text-control/[1.4] text-ink wrap-anywhere group-hover:underline"
               >
                 {{ item.originalName }}
               </span>
-              <SemanticStamp
-                class="shrink-0"
-                :tone="item.visibility === 'public' ? 'success' : undefined"
-              >
+              <Stamp class="shrink-0" :tone="item.visibility === 'public' ? 'success' : undefined">
                 {{
                   t(locale, item.visibility === "public" ? "adminMediaPublic" : "adminMediaPrivate")
                 }}
-              </SemanticStamp>
+              </Stamp>
             </span>
-          </button>
+          </Button>
 
           <div class="px-3 pb-3 pt-1 flex flex-col gap-2 flex-1 min-w-0">
-            <span class="text-[12px]/[1.55] font-sans text-metadata tabular-nums wrap-anywhere">
+            <span class="text-caption/[1.55] font-sans text-metadata tabular-nums wrap-anywhere">
               {{ mediaDetail(item) }}
             </span>
 
@@ -375,16 +311,14 @@ function mediaDetail(item: AdminMediaItem) {
                 <Icon :icon="Copy" :size="14" />
                 {{ t(locale, "adminMediaCopyUrl") }}
               </Button>
-              <Button
-                variant="icon"
+              <IconButton
+                :label="t(locale, 'delete')"
                 tone="error"
                 :disabled="busy"
-                :aria-label="t(locale, 'delete')"
-                :title="t(locale, 'delete')"
-                @click="openDelete(item, idx)"
+                @click="deleteTarget = item"
               >
                 <Icon :icon="Trash2" :size="15" />
-              </Button>
+              </IconButton>
             </div>
           </div>
         </li>
@@ -397,16 +331,16 @@ function mediaDetail(item: AdminMediaItem) {
       @close="previewItem = null"
     >
       <div v-if="previewItem" class="grid gap-4 content-start">
-        <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <p class="type-meta">
           {{ previewItem.mimeType }} · {{ formatByteSize(previewItem.sizeBytes) }}
         </p>
         <img
           v-if="previewItem.mimeType.startsWith('image/')"
           :src="previewItem.url"
           :alt="previewItem.originalName"
-          class="max-w-full max-h-[65dvh] w-auto h-auto mx-auto object-contain rounded-[2px]"
+          class="max-w-full max-h-[65dvh] w-auto h-auto mx-auto object-contain rounded-control"
         >
-        <p v-else class="text-[13px]/[1.65] font-sans text-metadata">
+        <p v-else class="type-meta">
           {{ t(locale, "adminMediaNoPreview") }}
         </p>
       </div>
@@ -415,13 +349,10 @@ function mediaDetail(item: AdminMediaItem) {
     <ConfirmDialog
       :open="deleteTarget !== null"
       :title="t(locale, 'adminMediaDeleteTitle')"
-      :message="
-        tf(locale, 'adminMediaDeleteConfirm', { name: deleteTarget?.item.originalName ?? '' })
-      "
+      :message="tf(locale, 'adminMediaDeleteConfirm', { name: deleteTarget?.originalName ?? '' })"
       destructive
       :busy="busy"
-      :return-focus-to="deleteReturnFocus"
-      @close="closeDelete"
+      @close="deleteTarget = null"
       @confirm="handleConfirmDelete"
     />
   </section>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import { Button, FeedbackNote, Surface } from "@penria/ui";
 import { diffLines } from "diff";
 import { computed, ref, watch } from "vue";
 import { docToMarkdown } from "#shared/editor/markdown";
 import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
-import { FeedbackNote } from "~/components/ui";
-import { EDITOR_UI, joinList } from "./editor-helpers";
+import { joinList } from "./editor-helpers";
 
 export interface RevisionDiffSnapshot {
   title: string;
@@ -230,19 +230,21 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
 <template>
   <div class="grid gap-4 content-start min-w-0">
     <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
-      <span :class="[EDITOR_UI.meta, 'min-w-0 [overflow-wrap:anywhere]']">
+      <span class="type-meta min-w-0 [overflow-wrap:anywhere]">
         {{ tf(locale, "editorHistoryDiffFromTo", { from: beforeLabel, to: afterLabel }) }}
       </span>
       <div
         v-if="bodyDiff.added > 0 || bodyDiff.removed > 0"
-        class="inline-flex items-center gap-1.5 font-mono text-[12px] font-ui-semibold tabular-nums shrink-0"
+        class="inline-flex items-center gap-1.5 font-mono text-caption font-ui-semibold tabular-nums shrink-0"
       >
         <span
-          class="px-1.5 py-0.5 rounded-[2px] border border-(--jade6) bg-(--jade3) text-(--jade11)"
+          class="px-1.5 py-0.5 rounded-control border border-(--jade6) bg-(--jade3) text-(--jade11)"
         >
           +{{ bodyDiff.added }}
         </span>
-        <span class="px-1.5 py-0.5 rounded-[2px] border border-(--red6) bg-(--red3) text-(--red11)">
+        <span
+          class="px-1.5 py-0.5 rounded-control border border-(--red6) bg-(--red3) text-(--red11)"
+        >
           -{{ bodyDiff.removed }}
         </span>
       </div>
@@ -253,41 +255,38 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
     </FeedbackNote>
 
     <template v-else>
-      <section
-        v-if="metaDiffs.length > 0"
-        class="grid gap-2.5 bg-inset border border-hairline rounded-[2px] p-3.5 min-w-0"
-      >
-        <h3 class="font-sans font-ui-semibold text-[13px] text-secondary tracking-[0.02em]">
+      <Surface as="section" v-if="metaDiffs.length > 0" class="gap-2.5 p-3.5">
+        <h3 class="font-sans font-ui-semibold text-meta text-secondary tracking-[0.02em]">
           {{ t(locale, "editorHistoryDiffMetaHeading") }}
         </h3>
         <dl class="grid gap-2.5 m-0 min-w-0">
           <div
             v-for="row in metaDiffs"
             :key="row.key"
-            class="grid gap-1 sm:grid-cols-[88px_minmax(0,1fr)] sm:items-baseline text-[13.5px] min-w-0"
+            class="grid gap-1 sm:grid-cols-[88px_minmax(0,1fr)] sm:items-baseline text-control min-w-0"
           >
             <dt class="text-metadata font-ui-medium">{{ row.label }}</dt>
             <dd class="m-0 grid gap-1 min-w-0 [overflow-wrap:anywhere]">
               <span
-                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-[2px] border border-(--red6) bg-(--red3) text-(--red11) line-through decoration-(--red11)/60"
+                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-control border border-(--red6) bg-(--red3) text-(--red11) line-through decoration-(--red11)/60"
               >
                 {{ row.before }}
               </span>
               <span
-                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-[2px] border border-(--jade6) bg-(--jade3) text-(--jade11)"
+                class="inline-block w-fit max-w-full px-1.5 py-0.5 rounded-control border border-(--jade6) bg-(--jade3) text-(--jade11)"
               >
                 {{ row.after }}
               </span>
             </dd>
           </div>
         </dl>
-      </section>
+      </Surface>
 
       <FeedbackNote v-if="bodyDiff.tooLarge" tone="warning">
         {{ t(locale, "editorHistoryDiffTooLarge") }}
       </FeedbackNote>
 
-      <p v-else-if="bodyDiff.added === 0 && bodyDiff.removed === 0" :class="EDITOR_UI.meta">
+      <p v-else-if="bodyDiff.added === 0 && bodyDiff.removed === 0" class="type-meta">
         {{
           t(
             locale,
@@ -298,21 +297,21 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
 
       <section
         v-else
-        class="border border-hairline rounded-[2px] overflow-hidden bg-paper font-mono text-[12.5px] leading-[1.65] min-w-0"
+        class="border border-hairline rounded-control overflow-hidden bg-paper font-mono text-meta leading-[1.65] min-w-0"
         :aria-label="t(locale, 'editorHistoryModeDiff')"
       >
         <template
           v-for="item in displayItems"
           :key="item.type === 'line' ? item.id : `c-${item.id}`"
         >
-          <button
+          <Button
             v-if="item.type === 'collapsed'"
-            type="button"
-            class="block w-full py-1.5 px-3 text-center bg-inset text-metadata hover:text-ink border-y border-hairline font-sans text-[12px] leading-[1.5] transition-colors duration-150 ease-ink"
+            variant="row"
+            class="block py-1.5 px-3 text-center bg-inset text-metadata hover:not-disabled:text-ink border-y border-hairline text-caption"
             @click="expandedRuns.add(item.id)"
           >
             ⋯ {{ tf(locale, "editorHistoryDiffCollapsed", { count: item.count }) }} ⋯
-          </button>
+          </Button>
 
           <div
             v-else
@@ -326,19 +325,19 @@ const hasAnyChange = computed(() => metaDiffs.value.length > 0 || contentChanged
             "
           >
             <span
-              class="sm:hidden select-none text-right pe-2 py-px text-metadata tabular-nums text-[11px] opacity-75"
+              class="sm:hidden select-none text-right pe-2 py-px text-metadata tabular-nums text-micro opacity-75"
               aria-hidden="true"
             >
               {{ item.line.newLine ?? item.line.oldLine ?? "" }}
             </span>
             <span
-              class="hidden sm:block select-none text-right pe-2 py-px text-metadata tabular-nums text-[11px] opacity-75"
+              class="hidden sm:block select-none text-right pe-2 py-px text-metadata tabular-nums text-micro opacity-75"
               aria-hidden="true"
             >
               {{ item.line.oldLine ?? "" }}
             </span>
             <span
-              class="hidden sm:block select-none text-right pe-2 py-px text-metadata tabular-nums text-[11px] opacity-75"
+              class="hidden sm:block select-none text-right pe-2 py-px text-metadata tabular-nums text-micro opacity-75"
               aria-hidden="true"
             >
               {{ item.line.newLine ?? "" }}

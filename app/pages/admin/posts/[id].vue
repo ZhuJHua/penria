@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
+import { Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, ref, watch } from "vue";
 import type {
@@ -9,10 +9,11 @@ import type {
   TagSummary,
 } from "#shared/contracts";
 import { t } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
+import LinkButton from "~/components/app/LinkButton.vue";
 import { EDITOR_UI } from "~/components/editor/editor-helpers";
 import PostEditorWorkspace from "~/components/editor/PostEditorWorkspace.vue";
-import { Button, FeedbackNote, LinkButton } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 
@@ -117,26 +118,17 @@ watch(postId, (id) => {
     <SessionNotice />
   </div>
 
-  <div v-else-if="state.status === 'error'" :class="[EDITOR_UI.desk, 'grid gap-4 content-start']">
-    <FeedbackNote tone="error" role="alert">
-      {{ t(locale, "loadFailed") }}
-    </FeedbackNote>
-    <div class="flex flex-wrap items-center gap-2">
-      <Button @click="void loadPost()">
-        <RefreshCw :size="14" class="shrink-0" aria-hidden="true" />
-        {{ t(locale, "retry") }}
-      </Button>
-      <LinkButton href="/admin">
-        {{ t(locale, "navArticles") }}
-      </LinkButton>
-    </div>
-  </div>
+  <LoadError v-else-if="state.status === 'error'" :class="EDITOR_UI.desk" @retry="void loadPost()">
+    <LinkButton href="/admin">
+      {{ t(locale, "navArticles") }}
+    </LinkButton>
+  </LoadError>
 
   <div
     v-else-if="state.status === 'not_found'"
     :class="[EDITOR_UI.desk, 'grid gap-4 content-start']"
   >
-    <h1 :class="EDITOR_UI.pageTitle">{{ t(locale, "draftNotFound") }}</h1>
+    <Heading :level="1">{{ t(locale, "draftNotFound") }}</Heading>
     <div>
       <LinkButton href="/admin">
         {{ t(locale, "navArticles") }}

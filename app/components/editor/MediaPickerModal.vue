@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Film, Image as ImageIcon, Music, Search, Upload } from "@lucide/vue";
+import { Film, Image as ImageIcon, Music, Search } from "@lucide/vue";
+import { Button, Dialog, FeedbackNote, Field, FilePicker, Icon, SearchInput } from "@penria/ui";
 import { computed, ref, watch } from "vue";
 import type { AdminMediaItem, MediaSummary } from "#shared/contracts";
-import { type Locale, t } from "#shared/i18n/admin";
-import { Button, Dialog, FeedbackNote, Field } from "~/components/ui";
+import { type Locale, t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
+import { useFileDrop } from "~/composables/useFileDrop";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import {
   ALLOWED_AUDIO_MIME,
@@ -14,7 +16,6 @@ import {
   IMAGE_ACCEPT,
   VIDEO_ACCEPT,
 } from "~/utils/format";
-import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -37,14 +38,10 @@ const emit = defineEmits<{
 const items = ref<AdminMediaItem[]>([]);
 const loading = ref(false);
 const uploading = ref(false);
-const loadError = ref<string | null>(null);
+const loadError = ref(false);
 const uploadError = ref<string | null>(null);
 const query = ref("");
-const dragOver = ref(false);
-const fileInputRef = ref<HTMLInputElement | null>(null);
 let activeSession = 0;
-
-const isZh = computed(() => props.locale === "zh-CN");
 
 const acceptAttr = computed(() => {
   if (props.kind === "audio") return AUDIO_ACCEPT;
@@ -76,7 +73,7 @@ function isAllowedMime(mime: string): boolean {
 
 async function loadMedia(sid: number) {
   loading.value = true;
-  loadError.value = null;
+  loadError.value = false;
   try {
     const res = await adminApi.listMedia();
     if (sid !== activeSession) return;
@@ -89,7 +86,7 @@ async function loadMedia(sid: number) {
       return;
     }
     items.value = [];
-    loadError.value = t(props.locale, "loadFailed");
+    loadError.value = true;
   } finally {
     if (sid === activeSession) loading.value = false;
   }
@@ -99,10 +96,9 @@ watch(
   () => [props.open, props.session] as const,
   ([isOpen]) => {
     activeSession += 1;
-    dragOver.value = false;
     if (isOpen) {
       query.value = "";
-      loadError.value = null;
+      loadError.value = false;
       uploadError.value = null;
       void loadMedia(activeSession);
     }
@@ -112,9 +108,7 @@ watch(
 async function uploadFile(file: File | undefined) {
   if (!file || uploading.value) return;
   if (!isAllowedMime(file.type)) {
-    uploadError.value = isZh.value
-      ? `不支持的文件格式：${file.type || file.name}`
-      : `Unsupported file type: ${file.type || file.name}`;
+    uploadError.value = tf(props.locale, "mediaUnsupportedType", { type: file.type || file.name });
     return;
   }
   const sid = activeSession;
@@ -124,14 +118,7 @@ async function uploadFile(file: File | undefined) {
     const uploaded = await adminApi.uploadMedia(file);
     if (sid !== activeSession) return;
     items.value = [uploaded, ...items.value.filter((m) => m.id !== uploaded.id)];
-    emit("select", {
-      id: uploaded.id,
-      url: uploaded.url,
-      originalName: uploaded.originalName,
-      mimeType: uploaded.mimeType,
-      width: uploaded.width,
-      height: uploaded.height,
-    });
+    emit("select", uploaded);
   } catch (err) {
     if (sid !== activeSession) return;
     if (err instanceof AdminApiError && err.status === 401) {
@@ -145,38 +132,11 @@ async function uploadFile(file: File | undefined) {
   }
 }
 
-function handleFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  void uploadFile(file);
-}
-
-function handleDragLeave(event: DragEvent) {
-  const target = event.currentTarget as HTMLElement | null;
-  if (target && event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) {
-    return;
-  }
-  dragOver.value = false;
-}
-
-function handleDrop(event: DragEvent) {
-  dragOver.value = false;
-  if (uploading.value) return;
-  const file = event.dataTransfer?.files?.[0];
-  void uploadFile(file);
-}
+const { dragging, dropListeners } = useFileDrop((file) => void uploadFile(file));
 
 function chooseItem(item: AdminMediaItem) {
   if (uploading.value) return;
-  emit("select", {
-    id: item.id,
-    url: item.url,
-    originalName: item.originalName,
-    mimeType: item.mimeType,
-    width: item.width,
-    height: item.height,
-  });
+  emit("select", item);
 }
 </script>
 
@@ -190,60 +150,47 @@ function chooseItem(item: AdminMediaItem) {
     <div class="grid gap-4 content-start">
       <section
         :aria-label="t(locale, 'adminMediaUploadLabel')"
-        class="px-3 py-2.5 border border-dashed border-secondary rounded-[2px] data-[over]:bg-inset"
-        :data-over="dragOver ? '' : undefined"
-        @dragover.prevent="dragOver = true"
-        @dragleave="handleDragLeave"
-        @drop.prevent="handleDrop"
+        class="px-3 py-2.5 border border-dashed border-secondary rounded-control data-[over]:bg-inset"
+        :data-over="dragging ? '' : undefined"
+        v-on="dropListeners"
       >
         <div class="flex flex-wrap items-center gap-2">
-          <Button variant="primary" :disabled="uploading" @click="fileInputRef?.click()">
-            <Upload :size="15" class="shrink-0" aria-hidden="true" />
-            {{ uploading ? t(locale, "saving") : t(locale, "adminMediaUploadLabel") }}
-          </Button>
-          <span :class="EDITOR_UI.meta">
-            {{ isZh ? "或将文件拖拽到此处上传" : "Or drop a file here to upload" }}
+          <FilePicker
+            id="media-picker-file"
+            variant="primary"
+            :accept="acceptAttr"
+            :disabled="uploading"
+            :label="uploading ? t(locale, 'saving') : t(locale, 'adminMediaUploadLabel')"
+            @select="void uploadFile($event[0])"
+          />
+          <span class="type-meta">
+            {{ t(locale, "mediaDropHint") }}
           </span>
         </div>
-        <input
-          id="media-picker-file"
-          ref="fileInputRef"
-          name="mediaFile"
-          type="file"
-          hidden
-          :accept="acceptAttr"
-          :disabled="uploading"
-          @change="handleFileChange"
-        >
       </section>
 
       <FeedbackNote v-if="uploadError" tone="error" role="alert">
         {{ uploadError }}
       </FeedbackNote>
 
-      <Field html-for="media-picker-search">
+      <Field>
         <template #label>
-          <Search :size="14" class="shrink-0" aria-hidden="true" />
+          <Icon :icon="Search" :size="14" />
           {{ t(locale, "editorMetaCoverChoose") }}
         </template>
-        <input
-          id="media-picker-search"
+        <SearchInput
           v-model="query"
-          type="search"
           :disabled="uploading"
-          :placeholder="isZh ? '按文件名筛选…' : 'Filter by filename…'"
-        >
+          :placeholder="t(locale, 'mediaFilterPlaceholder')"
+        />
       </Field>
 
-      <p v-if="loading" :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
-      <div v-else-if="loadError" class="grid gap-2 justify-items-start">
-        <FeedbackNote tone="error" role="alert">
-          {{ loadError }}
-        </FeedbackNote>
-        <Button :disabled="uploading" @click="void loadMedia(activeSession)">
-          {{ t(locale, "retry") }}
-        </Button>
-      </div>
+      <p v-if="loading" class="type-meta">{{ t(locale, "loading") }}</p>
+      <LoadError
+        v-else-if="loadError"
+        :disabled="uploading"
+        @retry="void loadMedia(activeSession)"
+      />
       <p v-else-if="filteredItems.length === 0" class="text-metadata py-5">
         {{ t(locale, "adminMediaEmpty") }}
       </p>
@@ -252,38 +199,38 @@ function chooseItem(item: AdminMediaItem) {
         v-else-if="kind === 'image'"
         class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2.5 max-h-[320px] overflow-y-auto"
       >
-        <button
+        <Button
           v-for="item in filteredItems"
           :key="item.id"
-          type="button"
           :disabled="uploading"
-          class="grid gap-1.5 p-1.5 border border-hairline rounded-[2px] bg-paper text-start transition-colors duration-(--ink-fast) ease-ink hover:not-disabled:bg-inset disabled:opacity-50"
+          variant="row"
+          class="grid grid-cols-1 gap-1.5 p-1.5 border border-hairline rounded-control"
           @click="chooseItem(item)"
         >
           <img
             :src="item.url"
             :alt="item.originalName"
             loading="lazy"
-            class="block w-full h-[84px] object-cover rounded-[2px]"
+            class="block w-full h-[84px] object-cover rounded-control"
           >
-          <span class="text-[12px] text-secondary truncate">{{ item.originalName }}</span>
-        </button>
+          <span class="text-caption text-secondary truncate">{{ item.originalName }}</span>
+        </Button>
       </div>
 
       <ul v-else class="list-none m-0 p-0 max-h-[320px] overflow-y-auto border-t border-hairline">
         <li v-for="item in filteredItems" :key="item.id">
-          <button
-            type="button"
+          <Button
+            variant="row"
             :disabled="uploading"
-            class="flex items-center gap-2.5 w-full px-1.5 py-2.5 border-0 border-b border-hairline text-start hover:not-disabled:bg-inset disabled:opacity-50"
+            class="gap-2.5 px-1.5 py-2.5 border-b border-hairline"
             @click="chooseItem(item)"
           >
-            <Music v-if="kind === 'audio'" :size="16" class="shrink-0" aria-hidden="true" />
-            <Film v-else-if="kind === 'video'" :size="16" class="shrink-0" aria-hidden="true" />
-            <ImageIcon v-else :size="16" class="shrink-0" aria-hidden="true" />
-            <span class="flex-1 min-w-0 truncate text-[14px]">{{ item.originalName }}</span>
-            <span :class="EDITOR_UI.meta">{{ formatByteSize(item.sizeBytes) }}</span>
-          </button>
+            <Icon v-if="kind === 'audio'" :icon="Music" :size="16" />
+            <Icon v-else-if="kind === 'video'" :icon="Film" :size="16" />
+            <Icon v-else :icon="ImageIcon" :size="16" />
+            <span class="flex-1 min-w-0 truncate text-control">{{ item.originalName }}</span>
+            <span class="type-meta">{{ formatByteSize(item.sizeBytes) }}</span>
+          </Button>
         </li>
       </ul>
     </div>

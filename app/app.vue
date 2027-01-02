@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { setLucideProps } from "@lucide/vue";
-import { ICON_STROKE_WIDTH } from "~/components/ui/field-utils";
+import { UiProvider } from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed } from "vue";
+import { useSiteStore } from "~/stores/site";
+import { afterPageTransition } from "~/utils/page-transition";
+import { uiLabels } from "~/utils/ui-labels";
 
-setLucideProps({ strokeWidth: ICON_STROKE_WIDTH });
+const { locale } = storeToRefs(useSiteStore());
+
+const labels = computed(() => uiLabels(locale.value));
 </script>
 
 <template>
-  <NuxtLayout>
-    <NuxtPage />
-  </NuxtLayout>
+  <UiProvider :locale="locale" :labels="labels" :schedule-measure="afterPageTransition">
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+  </UiProvider>
 </template>

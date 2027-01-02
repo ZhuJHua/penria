@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Heart } from "@lucide/vue";
+import { Button } from "@penria/ui";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import ArticleComments from "~/components/public/ArticleComments.vue";
@@ -79,10 +80,9 @@ function handleApprovedComment() {
     v-if="targetKind === 'post' || visitor.failed.value"
     class="mt-8 mb-5 flex flex-wrap items-center gap-3"
   >
-    <button
+    <Button
       v-if="targetKind === 'post'"
-      type="button"
-      class="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[2px] border border-hairline bg-paper px-3 py-1.5 font-sans font-ui-medium text-[14px] leading-[1.55] tracking-[0.02em] text-ink transition-[scale,color,background-color,border-color] duration-160 ease-ink hover:enabled:bg-inset active:enabled:scale-[0.985] disabled:border-hairline disabled:bg-inset disabled:text-metadata aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset md:min-h-9 [@media(pointer:coarse)]:min-h-11"
+      class="aria-[pressed=true]:border-secondary aria-[pressed=true]:bg-inset"
       :aria-pressed="visitor.liked.value"
       :disabled="!visitor.ready.value || busy"
       @click="toggleLike"
@@ -97,35 +97,28 @@ function handleApprovedComment() {
         />
       </span>
       {{ visitor.liked.value ? messages.liked : messages.like }}
-      <span
-        class="ink-roll font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-        aria-hidden="true"
-      >
+      <span class="ink-roll type-meta" aria-hidden="true">
         <Transition :css="false" @enter="onRollEnter" @leave="onRollLeave">
           <span :key="likes">{{ likes }}</span>
         </Transition>
       </span>
       <span class="sr-only">{{ likes }}</span>
-    </button>
+    </Button>
     <span
       v-if="failed"
       role="alert"
-      class="inline-flex items-center gap-1.5 font-sans font-ui-regular text-[13px] leading-[1.65] text-feedback-text tabular-nums"
+      class="inline-flex items-center gap-1.5 font-sans font-ui-regular text-meta leading-[1.65] text-feedback-text tabular-nums"
       data-tone="error"
     >
       {{ messages.errorGeneric }}
     </span>
     <div v-if="visitor.failed.value" role="status" class="flex flex-wrap items-center gap-2">
-      <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
+      <span class="type-meta">
         {{ messages.visitorStatusLoadFailed }}
       </span>
-      <button
-        type="button"
-        class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
-        @click="visitor.refresh()"
-      >
+      <Button variant="quiet" @click="visitor.refresh()">
         {{ messages.visitorReloadStatus }}
-      </button>
+      </Button>
     </div>
   </div>
   <ArticleComments

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { IconButton } from "@penria/ui";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { MotifId } from "#shared/lib/motif";
 import { useSiteStore } from "~/stores/site";
@@ -19,14 +20,14 @@ const props = withDefaults(
 );
 
 const siteStore = useSiteStore();
-const buttonRef = ref<HTMLButtonElement | null>(null);
 
 const sealSvg = computed(() => MOTIF_SEAL_SVGS[props.motif]);
 const motifName = computed(() => t(props.locale, `motif_${props.motif}`));
 
-function handleActivate() {
+function handleActivate(event: MouseEvent) {
   siteStore.motifGreetingDismissed = false;
-  const rect = buttonRef.value?.getBoundingClientRect();
+  const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  const rect = target?.getBoundingClientRect();
   if (rect) {
     emitMotifBurst({
       x: rect.left + rect.width / 2,
@@ -43,13 +44,13 @@ function handleActivate() {
     aria-hidden="true"
     v-html="sealSvg"
   />
-  <button
+  <IconButton
     v-else
-    ref="buttonRef"
-    type="button"
-    class="motif-seal-trigger inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-metadata transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink"
-    :title="props.greeting || motifName"
-    :aria-label="tf(props.locale, 'motifSealAria', { name: motifName })"
+    size="sm"
+    tone="muted"
+    class="motif-seal-trigger"
+    :label="tf(props.locale, 'motifSealAria', { name: motifName })"
+    :tooltip="props.greeting || motifName"
     @click="handleActivate"
   >
     <span
@@ -57,7 +58,7 @@ function handleActivate() {
       aria-hidden="true"
       v-html="sealSvg"
     />
-  </button>
+  </IconButton>
 </template>
 
 <style scoped>

@@ -1,21 +1,25 @@
 <script setup lang="ts">
-import { Check, ChevronRight, Inbox, RefreshCw, Send, ShieldAlert, Trash2 } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
-import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import { Check, Inbox, Send, ShieldAlert, Trash2 } from "@lucide/vue";
 import {
   ActionMenu,
   type ActionMenuEntry,
   Button,
   ConfirmDialog,
-  FeedbackNote,
+  Disclosure,
   Field,
-  FilterTabs,
-  getFieldDescribedBy,
+  Heading,
   Icon,
-  SemanticStamp,
-} from "~/components/ui";
+  SegmentedControl,
+  Stamp,
+  Textarea,
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import type { AdminCommentDTO, AdminCommentsListResponse } from "#shared/contracts";
+import { formatIsoDate, t, tf } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
+import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
@@ -37,38 +41,24 @@ const statusFilterRef = { current: "pending" as CommentStatusTab };
 const data = ref<AdminCommentsListResponse | null>(null);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus("button", "#admin-letters-heading");
 
 const replyTarget = ref<string | null>(null);
 const replyText = ref("");
 const replyError = ref<string | null>(null);
 const pendingSwitchAction = ref<(() => void) | null>(null);
-const deleteTarget = ref<{
-  comment: AdminCommentDTO;
-  nextFocusId: string | null;
-} | null>(null);
-const deleteReturnFocus = ref<HTMLElement | null>(null);
+const deleteTarget = ref<string | null>(null);
 
-const headingRef = ref<HTMLHeadingElement | null>(null);
 let mounted = true;
 let reqSeq = 0;
 
-onBeforeRouteLeave(
-  () =>
-    !replyTarget.value ||
-    !replyText.value.trim() ||
-    window.confirm(t(locale.value, "editorUnsavedLeave")),
-);
-
-function resolveCommentFocusTarget(focusId: string | null): HTMLElement | null {
-  if (focusId) {
-    const target =
-      document.querySelector<HTMLElement>(
-        `[data-comment-row="${focusId}"] button:not(:disabled)`,
-      ) ?? document.querySelector<HTMLElement>(`[data-comment-row="${focusId}"]`);
-    if (target) return target;
-  }
-  return headingRef.value;
-}
+const {
+  confirmOpen: leaveConfirmOpen,
+  confirmLeave,
+  cancelLeave,
+} = useLeaveConfirm({
+  isDirty: () => Boolean(replyTarget.value && replyText.value.trim()),
+});
 
 async function loadComments() {
   const seq = ++reqSeq;
@@ -105,24 +95,14 @@ function guardDirtyReply(action: () => void, affectedId?: string) {
   action();
 }
 
-function closeDeleteDialog() {
-  if (busy.value) return;
-  deleteReturnFocus.value = null;
+function handleModerate(id: string, action: ModerationAction) {
   deleteTarget.value = null;
+  guardDirtyReply(() => void moderate(id, action), id);
 }
 
-function handleModerate(id: string, action: ModerationAction, nextFocusId: string | null) {
-  if (action === "delete") {
-    deleteReturnFocus.value = resolveCommentFocusTarget(nextFocusId);
-    deleteTarget.value = null;
-  }
-  guardDirtyReply(() => void moderate(id, action, nextFocusId), id);
-}
-
-async function moderate(id: string, action: ModerationAction, nextFocusId: string | null) {
+async function moderate(id: string, action: ModerationAction) {
+  const restoreFocus = captureRowFocus(id);
   busy.value = true;
-  let shouldRestoreFocus = false;
-  let focusId: string | null = null;
   try {
     await adminApi.moderateComment(id, action);
     toast(
@@ -134,24 +114,18 @@ async function moderate(id: string, action: ModerationAction, nextFocusId: strin
       replyText.value = "";
       replyError.value = null;
     }
-    focusId = status.value === statusFilterRef.current ? nextFocusId : null;
     await loadComments();
-    shouldRestoreFocus = true;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
-      deleteReturnFocus.value = null;
-      deleteTarget.value = null;
       loadState.value = "unauthorized";
     } else {
       toast(t(locale.value, "errorGeneric"), "error");
     }
+    return;
   } finally {
     busy.value = false;
   }
-  if (shouldRestoreFocus && mounted && loadState.value === "ready") {
-    await nextTick();
-    resolveCommentFocusTarget(focusId)?.focus({ preventScroll: true });
-  }
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 async function handleReplySubmit(commentId: string) {
@@ -160,6 +134,7 @@ async function handleReplySubmit(commentId: string) {
     replyError.value = t(locale.value, "adminLetterReplyRequired");
     return;
   }
+  const restoreFocus = captureRowFocus(commentId);
   busy.value = true;
   replyError.value = null;
   try {
@@ -174,9 +149,11 @@ async function handleReplySubmit(commentId: string) {
     } else {
       replyError.value = t(locale.value, "errorGeneric");
     }
+    return;
   } finally {
     busy.value = false;
   }
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 function switchTab(next: CommentStatusTab) {
@@ -208,8 +185,7 @@ function toggleReply(comment: AdminCommentDTO) {
   }
 }
 
-function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntry[] {
-  const nextFocusId = comments.value[index + 1]?.id ?? comments.value[index - 1]?.id ?? null;
+function buildMoreItems(comment: AdminCommentDTO): ActionMenuEntry[] {
   return [
     ...(comment.status === "spam"
       ? [
@@ -218,7 +194,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
             label: t(locale.value, "adminLetterApprove"),
             icon: Check,
             disabled: busy.value,
-            onSelect: () => handleModerate(comment.id, "approve", nextFocusId),
+            onSelect: () => handleModerate(comment.id, "approve"),
           },
         ]
       : []),
@@ -229,7 +205,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
             label: t(locale.value, "adminLetterMovePending"),
             icon: Inbox,
             disabled: busy.value,
-            onSelect: () => handleModerate(comment.id, "restore", nextFocusId),
+            onSelect: () => handleModerate(comment.id, "restore"),
           },
         ]
       : []),
@@ -240,7 +216,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
             label: t(locale.value, "adminLetterMarkSpam"),
             icon: ShieldAlert,
             disabled: busy.value,
-            onSelect: () => handleModerate(comment.id, "spam", nextFocusId),
+            onSelect: () => handleModerate(comment.id, "spam"),
           },
         ]
       : []),
@@ -252,8 +228,7 @@ function buildMoreItems(comment: AdminCommentDTO, index: number): ActionMenuEntr
       tone: "error",
       disabled: busy.value,
       onSelect: () => {
-        deleteReturnFocus.value = null;
-        deleteTarget.value = { comment, nextFocusId };
+        deleteTarget.value = comment.id;
       },
     },
   ];
@@ -264,10 +239,6 @@ function contactInfo(comment: AdminCommentDTO) {
   return contact
     ? `${contact} · ${t(locale.value, "adminLetterMasked")}`
     : t(locale.value, "adminLetterNoEmail");
-}
-
-function nextFocusIdFor(index: number) {
-  return comments.value[index + 1]?.id ?? comments.value[index - 1]?.id ?? null;
 }
 
 const notice = computed(() =>
@@ -302,23 +273,19 @@ const tabOptions = computed(() => [
 </script>
 
 <template>
-  <section aria-labelledby="admin-letters-heading">
+  <section ref="listRef" aria-labelledby="admin-letters-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-letters-heading"
-        ref="headingRef"
-        tabindex="-1"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-letters-heading" tabindex="-1">
         {{ t(locale, "adminLettersTitle") }}
-      </h1>
+      </Heading>
     </div>
 
     <SessionNotice v-if="notice === 'standalone'" />
 
     <template v-else>
-      <FilterTabs
-        group-id="moderation-status"
+      <SegmentedControl
+        variant="underline"
+        divided
         :label="t(locale, 'adminLettersFilterLabel')"
         :model-value="status"
         :options="tabOptions"
@@ -329,15 +296,7 @@ const tabOptions = computed(() => [
         <SessionNotice new-tab />
       </div>
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadComments">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadComments" />
 
       <div v-else class="grid gap-0" aria-live="polite">
         <p v-if="loadState === 'loading' && !data" class="text-metadata py-5">
@@ -347,12 +306,11 @@ const tabOptions = computed(() => [
           {{ t(locale, "adminLettersEmpty") }}
         </p>
         <article
-          v-for="(comment, index) in comments"
+          v-for="comment in comments"
           v-else
           :key="comment.id"
-          class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-180 ease-out"
-          :data-comment-row="comment.id"
-          tabindex="-1"
+          class="py-4 border-b border-hairline wrap-anywhere transition-colors duration-theme ease-out"
+          :data-row-id="comment.id"
         >
           <!-- Sanitized server-side via renderCommentMarkdown. -->
           <!-- eslint-disable-next-line vue/no-v-html -->
@@ -362,14 +320,12 @@ const tabOptions = computed(() => [
             v-html="comment.contentHtml"
           />
 
-          <div
-            class="flex flex-wrap items-center gap-2 min-w-0 mt-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-          >
+          <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2 type-meta">
             <strong class="font-ui-semibold text-ink">{{ comment.authorName }}</strong>
-            <span v-if="comment.isAuthor" class="tracking-[0.08em] text-[11px] text-metadata">
+            <span v-if="comment.isAuthor" class="tracking-[0.08em] text-micro text-metadata">
               {{ t(locale, "letterAuthorBadge") }}
             </span>
-            <SemanticStamp
+            <Stamp
               :tone="
                 comment.status === 'pending'
                   ? 'warning'
@@ -388,11 +344,11 @@ const tabOptions = computed(() => [
                       : "adminLettersSpam",
                 )
               }}
-            </SemanticStamp>
+            </Stamp>
             <time :datetime="comment.createdAt">{{ formatIsoDate(comment.createdAt) }}</time>
-            <SemanticStamp v-if="comment.targetKind === 'page'">
+            <Stamp v-if="comment.targetKind === 'page'">
               {{ t(locale, "pageBadge") }}
-            </SemanticStamp>
+            </Stamp>
             <span v-if="comment.targetTitle">
               ·
               <a
@@ -411,28 +367,22 @@ const tabOptions = computed(() => [
             </span>
           </div>
 
-          <details v-if="!comment.isAuthor" class="group/contact mt-1.5">
-            <summary
-              class="inline-flex items-center gap-1.5 min-h-[30px] cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[13px]/[1.65] font-sans font-ui-medium text-metadata hover:text-ink transition-colors duration-160 ease-ink"
-            >
-              <Icon
-                :icon="ChevronRight"
-                :size="14"
-                class="transition-transform duration-160 ease-ink group-open/contact:rotate-90"
-              />
-              <span>{{ t(locale, "adminLetterContactDetails") }}</span>
-            </summary>
-            <p class="mt-1 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <Disclosure
+            v-if="!comment.isAuthor"
+            class="mt-1.5"
+            :label="t(locale, 'adminLetterContactDetails')"
+          >
+            <p class="mt-1 type-meta">
               {{ contactInfo(comment) }}
             </p>
-          </details>
+          </Disclosure>
 
           <div class="flex flex-wrap items-center gap-2 min-w-0 mt-2">
             <Button
               v-if="comment.status === 'pending'"
               variant="primary"
               :disabled="busy"
-              @click="handleModerate(comment.id, 'approve', nextFocusIdFor(index))"
+              @click="handleModerate(comment.id, 'approve')"
             >
               <Icon :icon="Check" :size="14" />
               {{ t(locale, "adminLetterApprove") }}
@@ -448,7 +398,7 @@ const tabOptions = computed(() => [
               :label="t(locale, 'moreActions')"
               align="start"
               :disabled="busy"
-              :items="buildMoreItems(comment, index)"
+              :items="buildMoreItems(comment)"
             />
           </div>
 
@@ -460,24 +410,15 @@ const tabOptions = computed(() => [
           >
             <Field
               :label="tf(locale, 'letterReplyingTo', { name: comment.authorName })"
-              :html-for="`reply-${comment.id}`"
               :hint="replyPrompt(locale, comment.status).notice"
               :error="replyError"
             >
-              <textarea
-                :id="`reply-${comment.id}`"
+              <Textarea
                 v-model="replyText"
-                rows="3"
+                :rows="3"
                 maxlength="10000"
                 required
                 :disabled="busy"
-                :aria-invalid="replyError ? 'true' : undefined"
-                :aria-describedby="
-                  getFieldDescribedBy(`reply-${comment.id}`, {
-                    hint: Boolean(replyPrompt(locale, comment.status).notice),
-                    error: Boolean(replyError),
-                  })
-                "
                 @input="replyError && (replyError = null)"
               />
             </Field>
@@ -505,6 +446,15 @@ const tabOptions = computed(() => [
     </template>
 
     <ConfirmDialog
+      :open="leaveConfirmOpen"
+      :title="t(locale, 'discardChanges')"
+      :message="t(locale, 'editorUnsavedLeave')"
+      destructive
+      @close="cancelLeave"
+      @confirm="confirmLeave"
+    />
+
+    <ConfirmDialog
       :open="pendingSwitchAction !== null"
       :title="t(locale, 'discardChanges')"
       :message="t(locale, 'adminLetterDiscardReplyConfirm')"
@@ -525,11 +475,8 @@ const tabOptions = computed(() => [
       :message="t(locale, 'adminLetterDeleteConfirm')"
       destructive
       :busy="busy"
-      :return-focus-to="deleteReturnFocus"
-      @close="closeDeleteDialog"
-      @confirm="
-        deleteTarget && handleModerate(deleteTarget.comment.id, 'delete', deleteTarget.nextFocusId)
-      "
+      @close="deleteTarget = null"
+      @confirm="deleteTarget && handleModerate(deleteTarget, 'delete')"
     />
   </section>
 </template>

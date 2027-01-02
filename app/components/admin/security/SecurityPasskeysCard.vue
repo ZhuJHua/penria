@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import { KeyRound, RefreshCw, Trash2 } from "@lucide/vue";
+import { KeyRound, Trash2 } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  type ControlHandle,
+  Dialog,
+  type DialogFeedback,
+  Field,
+  Heading,
+  Icon,
+  Input,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref } from "vue";
 import type { AdminPasskeyItem } from "#shared/contracts";
 import { t } from "#shared/i18n/admin";
-import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  type DialogFeedback,
-  FeedbackNote,
-  Field,
-  Icon,
-} from "~/components/ui";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { authClient } from "~/utils/auth-client";
-import { formatLocalDateTime, isPasskeyCancelledError } from "../format";
+import { formatLocalDateTime } from "~/utils/format";
+import { isPasskeyCancelledError } from "../format";
 import type { OverviewState } from "./types";
 
 const props = defineProps<{
@@ -34,7 +38,7 @@ const passkeyNotice = ref<DialogFeedback | null>(null);
 const removePasskeyTarget = ref<AdminPasskeyItem | null>(null);
 const removeFeedback = ref<DialogFeedback | null>(null);
 const removingPasskey = ref(false);
-const passkeyNameRef = ref<HTMLInputElement | null>(null);
+const passkeyNameRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 
 const overview = computed(() => props.overviewState.data);
 
@@ -129,39 +133,24 @@ async function handleRemovePasskey() {
 
 <template>
   <div class="py-3.5 border-b border-hairline">
-    <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+    <Heading :level="3" size="xs" class="mb-1.5">
       {{ t(locale, "securityPasskeysTitle") }}
-    </h3>
-    <p
-      v-if="props.overviewState.status === 'loading' && !overview"
-      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-    >
+    </Heading>
+    <p v-if="props.overviewState.status === 'loading' && !overview" class="type-meta">
       {{ t(locale, "loading") }}
     </p>
-    <div
+    <LoadError
       v-else-if="props.overviewState.status === 'error' && !overview"
-      class="grid gap-4 content-start"
-    >
-      <FeedbackNote tone="error">{{ t(locale, "securityPasskeyLoadFailed") }}</FeedbackNote>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="props.reloadOverview()">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-    </div>
+      :message="t(locale, 'securityPasskeyLoadFailed')"
+      @retry="props.reloadOverview()"
+    />
     <template v-else>
-      <div v-if="props.overviewState.status === 'error'" class="mb-2 grid gap-3 content-start">
-        <FeedbackNote tone="error">
-          {{ props.overviewState.message || t(locale, "securityPasskeyLoadFailed") }}
-        </FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="props.reloadOverview()">
-            <Icon :icon="RefreshCw" :size="14" />
-            <span>{{ t(locale, "retry") }}</span>
-          </Button>
-        </div>
-      </div>
+      <LoadError
+        v-if="props.overviewState.status === 'error'"
+        class="mb-2"
+        :message="props.overviewState.message || t(locale, 'securityPasskeyLoadFailed')"
+        @retry="props.reloadOverview()"
+      />
       <div class="divide-y divide-hairline">
         <template v-if="overview && overview.passkeys.length > 0">
           <div
@@ -171,7 +160,7 @@ async function handleRemovePasskey() {
           >
             <div class="min-w-0 [overflow-wrap:anywhere]">
               <div>{{ pk.name || t(locale, "securityPasskeyDefaultName") }}</div>
-              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <div class="type-meta">
                 {{ pk.deviceType }}{{
                   pk.backedUp ? ` · ${t(locale, "adminPasskeySynced")}` : ""
                 }}{{ pk.createdAt ? ` · ${formatLocalDateTime(pk.createdAt, locale)}` : "" }}
@@ -183,7 +172,7 @@ async function handleRemovePasskey() {
             </Button>
           </div>
         </template>
-        <p v-else class="py-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <p v-else class="py-2 type-meta">
           {{ t(locale, "securityPasskeysEmpty") }}
         </p>
         <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
@@ -201,22 +190,20 @@ async function handleRemovePasskey() {
     id="dialog-add-passkey"
     :open="addPasskeyOpen"
     :dismissible="!passkeyBusy"
-    initial-focus-selector="#passkey-name"
     :title="t(locale, 'securityAddPasskey')"
     :feedback="passkeyNotice"
     @close="!passkeyBusy && (addPasskeyOpen = false)"
   >
     <form class="grid gap-4 content-start" novalidate @submit.prevent="handleAddPasskey">
-      <Field :label="t(locale, 'securityPasskeyDeviceName')" html-for="passkey-name">
-        <input
-          id="passkey-name"
+      <Field :label="t(locale, 'securityPasskeyDeviceName')">
+        <Input
           ref="passkeyNameRef"
           v-model="passkeyName"
           type="text"
           maxlength="64"
           :disabled="passkeyBusy"
           @input="passkeyNotice && (passkeyNotice = null)"
-        >
+        />
       </Field>
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <Button type="submit" variant="primary" :disabled="passkeyBusy">

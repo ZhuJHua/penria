@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import AuthShell from "~/components/admin/AuthShell.vue";
-import { ToastViewport } from "~/components/ui";
 import { useSiteHead } from "~/composables/useSiteHead";
 import { useSystemThemeSync } from "~/composables/useSystemThemeSync";
 import { SITE_MINIMAL_ONCE_KEY, useSiteStore } from "~/stores/site";
@@ -21,5 +20,4 @@ await callOnce(SITE_MINIMAL_ONCE_KEY, () => siteStore.fetchSite(false));
   <AuthShell :variant="variant">
     <slot />
   </AuthShell>
-  <ToastViewport />
 </template>

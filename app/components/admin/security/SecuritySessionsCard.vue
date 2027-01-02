@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
-import { storeToRefs } from "pinia";
-import { computed, ref } from "vue";
-import { t } from "#shared/i18n/admin";
 import {
   Button,
   ConfirmDialog,
   type DialogFeedback,
   FeedbackNote,
-  Icon,
-  SemanticStamp,
-} from "~/components/ui";
+  Heading,
+  Stamp,
+} from "@penria/ui";
+import { storeToRefs } from "pinia";
+import { computed, ref } from "vue";
+import { t } from "#shared/i18n/admin";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { formatLocalDateTime, summarizeUserAgent } from "../format";
+import { formatLocalDateTime } from "~/utils/format";
+import { summarizeUserAgent } from "../format";
 import type { SessionsState } from "./types";
 
 const props = defineProps<{
@@ -72,27 +73,23 @@ async function handleRevokeOtherSessions() {
 
 <template>
   <div class="py-3.5 border-b border-hairline">
-    <h3 class="font-sans font-ui-semibold text-[17px]/[1.4] mb-1.5 text-ink">
+    <Heading :level="3" size="xs" class="mb-1.5">
       {{ t(locale, "securitySessionsTitle") }}
-    </h3>
+    </Heading>
     <p
       v-if="props.state.status === 'loading' && props.state.sessions.length === 0"
-      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
+      class="type-meta"
     >
       {{ t(locale, "loading") }}
     </p>
     <FeedbackNote v-else-if="props.state.status === 'fresh_required'" tone="info">
       {{ t(locale, "securityFreshSessionRequired") }}
     </FeedbackNote>
-    <div v-else-if="props.state.status === 'error'" class="grid gap-4 content-start">
-      <FeedbackNote tone="error">{{ props.state.message }}</FeedbackNote>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="props.reloadSessions()">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-    </div>
+    <LoadError
+      v-else-if="props.state.status === 'error'"
+      :message="props.state.message"
+      @retry="props.reloadSessions()"
+    />
     <div v-else class="divide-y divide-hairline">
       <div
         v-for="item in props.state.sessions"
@@ -101,19 +98,19 @@ async function handleRevokeOtherSessions() {
       >
         <div class="min-w-0 [overflow-wrap:anywhere]">
           <div>{{ summarizeUserAgent(item.userAgent, locale) }}</div>
-          <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <div class="type-meta">
             {{ formatLocalDateTime(item.createdAt, locale) }}
           </div>
         </div>
-        <SemanticStamp v-if="item.current" tone="success">
+        <Stamp v-if="item.current" tone="success">
           {{ t(locale, "securityCurrentDevice") }}
-        </SemanticStamp>
-        <span v-else class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        </Stamp>
+        <span v-else class="type-meta">
           {{ t(locale, "securityOtherDevice") }}
         </span>
       </div>
       <div class="flex justify-between flex-wrap items-center gap-x-4 gap-y-1.5 py-2">
-        <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+        <span class="type-meta">
           {{ otherSessionCount === 0 ? t(locale, "securityNoOtherSessions") : "" }}
         </span>
         <Button v-if="otherSessionCount > 0" tone="error" @click="openRevokeSessions">

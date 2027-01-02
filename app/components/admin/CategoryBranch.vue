@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { ChevronDown, ChevronRight, FolderPlus, Pencil, Trash2 } from "@lucide/vue";
+import { ActionMenu, Button, Icon, IconButton } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t, tf } from "#shared/i18n/admin";
-import { ActionMenu, Button, Icon } from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 
 const props = withDefaults(
   defineProps<{
     nodes: readonly CategoryTreeNode[];
     collapsedIds: ReadonlySet<string>;
-    flatCategoryIds: readonly string[];
     busy: boolean;
     isRoot?: boolean;
   }>(),
@@ -23,15 +22,10 @@ const emit = defineEmits<{
   toggle: [id: string];
   edit: [node: CategoryTreeNode];
   addSub: [parentId: string];
-  delete: [payload: { cat: CategoryTreeNode; nextFocusId: string | null }];
+  delete: [node: CategoryTreeNode];
 }>();
 
 const { locale } = storeToRefs(useSiteStore());
-
-function nextFocusFor(id: string) {
-  const flatIdx = props.flatCategoryIds.indexOf(id);
-  return props.flatCategoryIds[flatIdx + 1] ?? props.flatCategoryIds[flatIdx - 1] ?? null;
-}
 
 function branchCountText(node: CategoryTreeNode) {
   const total = node.totalPostCount ?? node.postCount ?? 0;
@@ -51,17 +45,16 @@ function branchCountText(node: CategoryTreeNode) {
         : 'list-none m-0 p-0 ms-[5px] ps-[9px] md:ms-2.5 md:ps-3.5 border-s border-hairline'
     "
   >
-    <li v-for="node in props.nodes" :key="node.id" :data-category-row="node.id">
+    <li v-for="node in props.nodes" :key="node.id" :data-row-id="node.id">
       <div
-        class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-start border-b border-hairline py-3 transition-colors duration-180 ease-out"
+        class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-start border-b border-hairline py-3 transition-colors duration-theme ease-out"
       >
         <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
           <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <Button
+            <IconButton
               v-if="node.children.length > 0"
-              variant="icon"
               :aria-expanded="!props.collapsedIds.has(node.id)"
-              :aria-label="
+              :label="
                 t(
                   locale,
                   props.collapsedIds.has(node.id) ? 'adminExpandCategory' : 'adminCollapseCategory',
@@ -73,20 +66,17 @@ function branchCountText(node: CategoryTreeNode) {
                 :icon="props.collapsedIds.has(node.id) ? ChevronRight : ChevronDown"
                 :size="15"
               />
-            </Button>
+            </IconButton>
             <span class="font-ui-semibold text-ink wrap-anywhere">{{ node.name }}</span>
           </div>
           <div
-            class="inline-flex flex-wrap items-center gap-1.5 tabular-nums text-metadata text-[13px]"
+            class="inline-flex flex-wrap items-center gap-1.5 tabular-nums text-metadata text-meta"
           >
             <span class="font-mono">/{{ node.slug }}</span>
             <span aria-hidden="true">·</span>
             <span>{{ branchCountText(node) }}</span>
           </div>
-          <span
-            v-if="node.description"
-            class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere"
-          >
+          <span v-if="node.description" class="type-meta wrap-anywhere">
             {{ node.description }}
           </span>
         </div>
@@ -113,21 +103,19 @@ function branchCountText(node: CategoryTreeNode) {
                 label: t(locale, 'delete'),
                 icon: Trash2,
                 tone: 'error',
-                onSelect: () => emit('delete', { cat: node, nextFocusId: nextFocusFor(node.id) }),
+                onSelect: () => emit('delete', node),
               },
             ]"
           />
-          <Button
+          <IconButton
             v-else
-            variant="icon"
+            :label="t(locale, 'delete')"
             tone="error"
             :disabled="props.busy"
-            :aria-label="t(locale, 'delete')"
-            :title="t(locale, 'delete')"
-            @click="emit('delete', { cat: node, nextFocusId: nextFocusFor(node.id) })"
+            @click="emit('delete', node)"
           >
             <Icon :icon="Trash2" :size="15" />
-          </Button>
+          </IconButton>
         </div>
       </div>
 
@@ -135,7 +123,6 @@ function branchCountText(node: CategoryTreeNode) {
         v-if="node.children.length > 0 && !props.collapsedIds.has(node.id)"
         :nodes="node.children"
         :collapsed-ids="props.collapsedIds"
-        :flat-category-ids="props.flatCategoryIds"
         :busy="props.busy"
         @toggle="emit('toggle', $event)"
         @edit="emit('edit', $event)"

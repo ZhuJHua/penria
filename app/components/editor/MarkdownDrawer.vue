@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { Copy, Download, FileUp } from "@lucide/vue";
+import {
+  Button,
+  Dialog,
+  Field,
+  FilePicker,
+  Icon,
+  SegmentedControl,
+  type SegmentedOption,
+  Textarea,
+} from "@penria/ui";
 import { computed, ref, watch } from "vue";
 import { docToMarkdown, markdownToPenriaDoc } from "#shared/editor/markdown";
 import { countDocWords, normalizePenriaDoc } from "#shared/editor/tiptap";
-import { type Locale, t } from "#shared/i18n/admin";
+import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
-import { Button, Dialog, Field, SegmentedControl, type SegmentedOption } from "~/components/ui";
 import { copyToClipboard } from "~/utils/format";
-import { EDITOR_UI } from "./editor-helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -31,18 +39,15 @@ const mode = ref<"export" | "import">("export");
 const dialect = ref<"penria" | "portable">("penria");
 const importText = ref("");
 const copied = ref(false);
-const fileInputRef = ref<HTMLInputElement | null>(null);
-
-const isZh = computed(() => props.locale === "zh-CN");
 
 const modeOptions = computed<SegmentedOption<"export" | "import">[]>(() => [
-  { value: "export", label: isZh.value ? "导出 Markdown" : "Export" },
-  { value: "import", label: isZh.value ? "导入 Markdown" : "Import" },
+  { value: "export", label: t(props.locale, "markdownExport") },
+  { value: "import", label: t(props.locale, "markdownImport") },
 ]);
 
 const dialectOptions = computed<SegmentedOption<"penria" | "portable">[]>(() => [
   { value: "penria", label: "Penria" },
-  { value: "portable", label: isZh.value ? "标准 Markdown" : "Standard" },
+  { value: "portable", label: t(props.locale, "markdownDialectPortable") },
 ]);
 
 watch(
@@ -96,10 +101,7 @@ function handleDownload() {
   URL.revokeObjectURL(url);
 }
 
-async function handleReadFile(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
+async function handleReadFile(file: File | undefined) {
   if (!file) return;
   importText.value = await file.text();
 }
@@ -114,112 +116,79 @@ function handleApplyImport() {
 </script>
 
 <template>
-  <Dialog
-    :open="open"
-    :title="isZh ? 'Markdown 导入 / 导出' : 'Markdown Import / Export'"
-    variant="drawer"
-    @close="emit('close')"
-  >
+  <Dialog :open="open" :title="t(locale, 'markdownTitle')" variant="drawer" @close="emit('close')">
     <div class="grid gap-4 content-start">
-      <SegmentedControl
-        v-model="mode"
-        group-id="markdown-drawer-mode"
-        :label="isZh ? '操作模式' : 'Mode'"
-        :options="modeOptions"
-      />
+      <SegmentedControl v-model="mode" :label="t(locale, 'markdownMode')" :options="modeOptions" />
 
       <template v-if="mode === 'export'">
-        <Field :label="isZh ? '导出方言' : 'Dialect'">
-          <SegmentedControl
-            v-model="dialect"
-            group-id="markdown-drawer-dialect"
-            :label="isZh ? '导出方言' : 'Dialect'"
-            :options="dialectOptions"
-          />
+        <Field group :label="t(locale, 'markdownDialect')">
+          <SegmentedControl v-model="dialect" :options="dialectOptions" />
           <template #hint>
             {{
-              dialect === "penria"
-                ? isZh
-                  ? "保留音频、视频、折叠块、标签页与多栏指令语法。"
-                  : "Preserves Penria directives (::audio, ::video, :::details, ::::tabs, ::::columns)."
-                : isZh
-                  ? "输出最大兼容性的通用 Markdown 语法。"
-                  : "Outputs standard portable Markdown syntax."
+              t(
+                locale,
+                dialect === "penria" ? "markdownDialectPenriaHint" : "markdownDialectPortableHint",
+              )
             }}
           </template>
         </Field>
 
-        <Field label="Markdown" html-for="md-export-output">
-          <textarea
-            id="md-export-output"
-            class="font-mono text-[13px] leading-[1.55] [tab-size:2]"
-            rows="14"
+        <Field label="Markdown">
+          <Textarea
+            monospace
             readonly
-            :value="exportedMarkdown"
+            :rows="14"
+            class="text-meta leading-[1.55] [tab-size:2]"
+            :model-value="exportedMarkdown"
           />
         </Field>
 
         <div class="flex flex-wrap items-center gap-2">
           <Button variant="primary" @click="void handleCopy()">
-            <Copy :size="14" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="Copy" :size="14" />
             {{ copied ? t(locale, "copied") : t(locale, "copy") }}
           </Button>
           <Button @click="handleDownload">
-            <Download :size="14" class="shrink-0" aria-hidden="true" />
-            {{ isZh ? "下载 .md" : "Download .md" }}
+            <Icon :icon="Download" :size="14" />
+            {{ t(locale, "markdownDownload") }}
           </Button>
         </div>
       </template>
 
       <template v-else>
         <div class="flex flex-wrap items-center gap-2">
-          <Button :disabled="disabled" @click="fileInputRef?.click()">
-            <FileUp :size="14" class="shrink-0" aria-hidden="true" />
-            {{ isZh ? "选择 .md 文件" : "Choose .md file" }}
-          </Button>
-          <input
+          <FilePicker
             id="markdown-drawer-file"
-            ref="fileInputRef"
-            name="markdownFile"
-            type="file"
             accept=".md,.markdown,text/markdown,text/plain"
-            hidden
-            @change="void handleReadFile($event)"
-          >
+            :disabled="disabled"
+            @select="void handleReadFile($event[0])"
+            :icon="FileUp"
+            :label="t(locale, 'markdownChooseFile')"
+          />
         </div>
 
-        <Field
-          :label="
-            isZh
-              ? '粘贴 Markdown 内容（支持 Penria 指令）'
-              : 'Paste Markdown (supports Penria directives)'
-          "
-          html-for="md-import-input"
-        >
-          <textarea
-            id="md-import-input"
+        <Field :label="t(locale, 'markdownPaste')">
+          <Textarea
             v-model="importText"
-            class="font-mono text-[13px] leading-[1.55] [tab-size:2]"
-            rows="14"
+            monospace
+            :rows="14"
+            class="text-meta leading-[1.55] [tab-size:2]"
             :disabled="disabled"
-            :placeholder="isZh ? '# 标题\n\n正文内容…' : '# Heading\n\nWrite or paste Markdown…'"
+            :placeholder="t(locale, 'markdownPlaceholder')"
           />
         </Field>
 
-        <p v-if="parsedImportPreview" :class="EDITOR_UI.meta">
+        <p v-if="parsedImportPreview" class="type-meta">
           {{
-            isZh
-              ? `已解析 ${parsedImportPreview.blocks} 个内容块 · ${parsedImportPreview.words} 字`
-              : `Parsed ${parsedImportPreview.blocks} blocks · ${parsedImportPreview.words} words`
+            tf(locale, "markdownParsed", {
+              blocks: parsedImportPreview.blocks,
+              words: parsedImportPreview.words,
+            })
           }}
         </p>
 
-        <p :class="EDITOR_UI.meta">
-          {{
-            isZh
-              ? "应用导入将替换当前正文内容。"
-              : "Applying import replaces the current body content."
-          }}
+        <p class="type-meta">
+          {{ t(locale, "markdownReplaceHint") }}
         </p>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -228,7 +197,7 @@ function handleApplyImport() {
             :disabled="disabled || !parsedImportPreview"
             @click="handleApplyImport"
           >
-            {{ isZh ? "导入到编辑器" : "Apply to editor" }}
+            {{ t(locale, "markdownApply") }}
           </Button>
           <Button @click="emit('close')">
             {{ t(locale, "cancel") }}

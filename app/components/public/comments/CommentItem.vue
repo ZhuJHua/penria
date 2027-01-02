@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { CornerDownRight, Info } from "@lucide/vue";
+import { CornerDownRight } from "@lucide/vue";
+import { Button, Icon, Stamp } from "@penria/ui";
 import type { PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
 import { formatIsoDate } from "#shared/i18n/format";
@@ -35,30 +36,22 @@ const emit = defineEmits<{
         </a>
         <template v-else>{{ props.comment.authorName }}</template>
       </span>
-      <span v-if="props.comment.isAuthor" class="text-[11px] tracking-[0.08em] text-metadata">
+      <span v-if="props.comment.isAuthor" class="text-micro tracking-[0.08em] text-metadata">
         {{ props.messages.letterAuthorBadge }}
       </span>
       <span
         v-if="props.comment.replyToAuthorName"
-        class="inline-flex min-w-0 items-center gap-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [overflow-wrap:anywhere]"
+        class="inline-flex min-w-0 items-center gap-1 type-meta [overflow-wrap:anywhere]"
       >
-        <CornerDownRight :size="13" class="size-[13px] shrink-0" aria-hidden="true" />
+        <Icon :icon="CornerDownRight" :size="13" />
         {{ props.comment.replyToAuthorName }}
       </span>
-      <time
-        class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-        :datetime="props.comment.createdAt"
-      >
+      <time class="type-meta" :datetime="props.comment.createdAt">
         {{ formatIsoDate(props.comment.createdAt) }}
       </time>
-      <span
-        v-if="props.comment.status === 'pending'"
-        class="inline-flex w-fit max-w-full items-center gap-[5px] border border-feedback-line bg-feedback-bg px-1.5 py-[1px] font-sans font-ui-semibold text-[12px] leading-[1.55] text-feedback-text [overflow-wrap:anywhere]"
-        data-tone="info"
-      >
-        <Info :size="14" class="size-3.5 shrink-0" aria-hidden="true" />
+      <Stamp v-if="props.comment.status === 'pending'" tone="info">
         {{ props.messages.letterPendingSelf }}
-      </span>
+      </Stamp>
     </div>
 
     <div
@@ -67,14 +60,9 @@ const emit = defineEmits<{
     />
 
     <div v-if="props.allowReply && props.comment.status === 'approved'" class="mt-1.5">
-      <button
-        type="button"
-        class="inline-flex min-h-10 items-center justify-center gap-1.5 border-0 bg-transparent p-0 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary transition-colors duration-160 ease-ink hover:text-ink hover:underline md:min-h-[34px] [@media(pointer:coarse)]:min-h-11"
-        :disabled="props.disabled"
-        @click="emit('reply', props.comment)"
-      >
+      <Button variant="quiet" :disabled="props.disabled" @click="emit('reply', props.comment)">
         {{ props.messages.letterReply }}
-      </button>
+      </Button>
     </div>
   </article>
 </template>

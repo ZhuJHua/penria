@@ -1,0 +1,69 @@
+@keyframes ink-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ink-backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ink-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+@keyframes ink-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+@keyframes ink-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes ink-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes ink-overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--overlay-shift-y, -4px)) translateX(var(--overlay-shift-x, 0px))
+      scale(0.985);
+  }
+}
+
+@keyframes ink-overlay-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--overlay-shift-y, -2px)) translateX(var(--overlay-shift-x, 0px))
+      scale(0.985);
+  }
+}
+
+@keyframes ink-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes ink-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

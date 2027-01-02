@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight } from "@lucide/vue";
+import { IconButton } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { CategoryTreeNode } from "#shared/contracts";
 import { t } from "#shared/i18n";
@@ -62,7 +63,7 @@ async function toggleExpanded(id: string) {
   <!-- Nested margins center the guide line under the parent chevron and start child rows at the parent label. -->
   <ul
     :class="[
-      'm-0 list-none font-sans font-ui-regular text-[14px] leading-[1.55]',
+      'm-0 list-none font-sans font-ui-regular text-control leading-[1.55]',
       depth > 0
         ? compact
           ? 'mb-1 ml-[7.5px] border-l border-hairline pl-[17.5px]'
@@ -77,44 +78,41 @@ async function toggleExpanded(id: string) {
         <div
           :class="[
             'group/row flex items-center gap-1',
-            compact ? 'min-h-9 md:min-h-7' : 'min-h-11 md:min-h-[38px]',
+            compact ? 'min-h-button md:min-h-7' : 'min-h-touch md:min-h-[38px]',
           ]"
         >
-          <button
-            type="button"
-            :aria-expanded="isExpanded(entry.node.id)"
-            :aria-controls="`${treeId}-${entry.node.id}`"
-            :aria-label="
+          <IconButton
+            :label="
               t(locale, isExpanded(entry.node.id) ? 'adminCollapseCategory' : 'adminExpandCategory')
             "
-            :class="[
-              'inline-flex shrink-0 items-center justify-center rounded-md border-0 bg-transparent text-secondary transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink',
-              compact ? '-ml-1.5 size-7' : '-ml-2 size-10 md:-ml-1.5 md:size-8',
-            ]"
+            :size="compact ? 'sm' : 'default'"
+            :aria-expanded="isExpanded(entry.node.id)"
+            :aria-controls="`${treeId}-${entry.node.id}`"
+            :class="compact ? '-ml-1.5' : '-ml-2 shrink-0 md:-ml-1.5'"
             @click="toggleExpanded(entry.node.id)"
           >
             <ChevronRight
               :size="14"
               :class="[
-                'size-3.5 shrink-0 transition-transform duration-160 ease-ink',
+                'size-3.5 shrink-0 transition-transform duration-fast ease-ink',
                 isExpanded(entry.node.id) && 'rotate-90',
               ]"
               aria-hidden="true"
             />
-          </button>
+          </IconButton>
           <NuxtLink
             :to="entry.href"
             :aria-current="normalizedPath === entry.href ? 'page' : undefined"
             :class="[
-              'group/link flex min-w-0 flex-1 items-center no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink',
+              'group/link flex min-w-0 flex-1 items-center no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink',
               compact
                 ? [
-                    'min-h-9 gap-3 py-1 md:min-h-7 md:py-[3px]',
+                    'min-h-button gap-3 py-1 md:min-h-7 md:py-[3px]',
                     depth > 0
-                      ? 'font-ui-regular text-[13px] text-secondary'
+                      ? 'font-ui-regular text-meta text-secondary'
                       : 'font-ui-medium text-ink',
                   ]
-                : 'min-h-11 gap-2 py-2 font-ui-medium md:min-h-[38px] md:py-1.5',
+                : 'min-h-touch gap-2 py-2 font-ui-medium md:min-h-[38px] md:py-1.5',
             ]"
             @click="emit('navigate')"
           >
@@ -125,13 +123,13 @@ async function toggleExpanded(id: string) {
             </span>
             <span
               :class="[
-                'ml-auto flex-none tabular-nums transition-colors duration-160 ease-ink',
+                'ml-auto flex-none tabular-nums transition-colors duration-fast ease-ink',
                 compact
                   ? [
-                      depth > 0 ? 'text-[11.5px]' : 'text-[12px]',
+                      depth > 0 ? 'text-micro' : 'text-caption',
                       'leading-[1.45] text-metadata group-hover/row:text-ink',
                     ]
-                  : 'text-[13px] leading-[1.65] text-metadata',
+                  : 'text-meta leading-[1.65] text-metadata',
               ]"
             >
               {{ entry.node.totalPostCount }}
@@ -152,15 +150,13 @@ async function toggleExpanded(id: string) {
         v-else
         :aria-current="normalizedPath === entry.href ? 'page' : undefined"
         :class="[
-          'group/row flex items-center no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink',
+          'group/row flex items-center no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink',
           compact
             ? [
-                'min-h-9 gap-3 py-1 md:min-h-7 md:py-[3px]',
-                depth > 0
-                  ? 'font-ui-regular text-[13px] text-secondary'
-                  : 'font-ui-regular text-ink',
+                'min-h-button gap-3 py-1 md:min-h-7 md:py-[3px]',
+                depth > 0 ? 'font-ui-regular text-meta text-secondary' : 'font-ui-regular text-ink',
               ]
-            : 'min-h-11 gap-2 py-2 font-ui-medium md:min-h-[38px] md:py-1.5',
+            : 'min-h-touch gap-2 py-2 font-ui-medium md:min-h-[38px] md:py-1.5',
           indentLeaves && (compact ? 'pl-[26px]' : 'pl-9 md:pl-[30px]'),
         ]"
         :to="entry.href"
@@ -173,13 +169,13 @@ async function toggleExpanded(id: string) {
         </span>
         <span
           :class="[
-            'ml-auto flex-none tabular-nums transition-colors duration-160 ease-ink',
+            'ml-auto flex-none tabular-nums transition-colors duration-fast ease-ink',
             compact
               ? [
-                  depth > 0 ? 'text-[11.5px]' : 'text-[12px]',
+                  depth > 0 ? 'text-micro' : 'text-caption',
                   'leading-[1.45] text-metadata group-hover/row:text-ink',
                 ]
-              : 'text-[13px] leading-[1.65] text-metadata',
+              : 'text-meta leading-[1.65] text-metadata',
           ]"
         >
           {{ entry.node.totalPostCount }}

@@ -8,10 +8,25 @@ import {
   MessageSquare,
   Pin,
   Plus,
-  RefreshCw,
   Trash2,
   Undo2,
 } from "@lucide/vue";
+import {
+  ActionMenu,
+  type ActionMenuEntry,
+  Button,
+  ConfirmDialog,
+  type DialogFeedback,
+  type FeedbackTone,
+  Field,
+  Heading,
+  Icon,
+  SearchInput,
+  SegmentedControl,
+  Select,
+  type SelectOption,
+  Stamp,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type {
@@ -21,23 +36,13 @@ import type {
   CategoryTreeNode,
 } from "#shared/contracts";
 import { formatIsoDate, t, tf } from "#shared/i18n/admin";
-import {
-  ActionMenu,
-  type ActionMenuEntry,
-  Button,
-  ConfirmDialog,
-  type DialogFeedback,
-  FeedbackNote,
-  Field,
-  FilterTabs,
-  Icon,
-  LinkButton,
-  SemanticStamp,
-} from "~/components/ui";
+import LoadError from "~/components/admin/LoadError.vue";
+import LinkButton from "~/components/app/LinkButton.vue";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
-import { type FeedbackTone, useToastStore } from "~/stores/toast";
+import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { collectCategoryBranchIds, flattenCategoryTree } from "./format";
+import { collectCategoryBranchIds, flattenCategoryTree } from "~/utils/format";
 import SessionNotice from "./SessionNotice.vue";
 
 const visibilityLabels = {
@@ -87,20 +92,19 @@ const categories = ref<CategorySummary[]>([]);
 const categoryTree = ref<CategoryTreeNode[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus("a", "#admin-new-article-link");
 const confirmState = ref<{
   kind: "withdraw" | "cancel_schedule" | "delete";
   post: AdminPostSummary;
-  nextFocusId: string | null;
 } | null>(null);
 const confirmFeedback = ref<DialogFeedback | null>(null);
-const confirmReturnFocus = ref<HTMLElement | null>(null);
 
 let reqSeq = 0;
 let mounted = true;
 let searchTimer: number | null = null;
 
 watch(urlQuery, (next) => {
-  if (searchInput.value !== next) {
+  if (searchInput.value.trim() !== next) {
     searchInput.value = next;
   }
 });
@@ -120,7 +124,7 @@ watch(searchInput, (next) => {
     window.clearTimeout(searchTimer);
     searchTimer = null;
   }
-  if (next === urlQuery.value) return;
+  if (next.trim() === urlQuery.value) return;
   searchTimer = window.setTimeout(() => {
     searchTimer = null;
     updateSearch({ q: next });
@@ -172,6 +176,9 @@ watch([statusFilter, urlQuery], () => {
 });
 
 const categoryOptions = computed(() => flattenCategoryTree(categoryTree.value));
+const categorySelectOptions = computed<SelectOption[]>(() =>
+  categoryOptions.value.map((cat) => ({ value: cat.id, label: cat.label })),
+);
 
 const filteredPosts = computed(() => {
   const list = data.value?.posts ?? [];
@@ -201,34 +208,21 @@ async function handleTogglePin(post: AdminPostSummary) {
   }
 }
 
-function openConfirm(
-  kind: "withdraw" | "cancel_schedule" | "delete",
-  post: AdminPostSummary,
-  nextFocusId: string | null,
-) {
+function openConfirm(kind: "withdraw" | "cancel_schedule" | "delete", post: AdminPostSummary) {
   confirmFeedback.value = null;
-  confirmReturnFocus.value = null;
-  confirmState.value = { kind, post, nextFocusId };
+  confirmState.value = { kind, post };
 }
 
 function closeConfirm() {
   if (busy.value) return;
   confirmFeedback.value = null;
-  confirmReturnFocus.value = null;
   confirmState.value = null;
-}
-
-function resolveNextFocusTarget(nextId: string | null): HTMLElement | null {
-  if (nextId) {
-    const link = document.querySelector<HTMLElement>(`[data-post-row="${nextId}"] a`);
-    if (link) return link;
-  }
-  return document.getElementById("admin-new-article-link");
 }
 
 async function handleConfirmAction() {
   if (!confirmState.value) return;
-  const { kind, post, nextFocusId } = confirmState.value;
+  const { kind, post } = confirmState.value;
+  const restoreFocus = captureRowFocus(post.id);
   busy.value = true;
   confirmFeedback.value = null;
   try {
@@ -242,16 +236,13 @@ async function handleConfirmAction() {
       await adminApi.deletePost(post.id);
       toast(t(locale.value, "saved"), "success");
     }
-    confirmReturnFocus.value = kind === "delete" ? resolveNextFocusTarget(nextFocusId) : null;
-    confirmState.value = null;
     await loadPosts();
+    confirmState.value = null;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
-      confirmReturnFocus.value = null;
       confirmState.value = null;
       loadState.value = "unauthorized";
     } else if (error instanceof AdminApiError && error.status === 409) {
-      confirmReturnFocus.value = null;
       confirmState.value = null;
       toast(t(locale.value, "adminArticleChanged"), "error");
       await loadPosts();
@@ -261,9 +252,11 @@ async function handleConfirmAction() {
         message: error instanceof AdminApiError ? error.message : t(locale.value, "errorGeneric"),
       };
     }
+    return;
   } finally {
     busy.value = false;
   }
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 const counts = computed(
@@ -342,10 +335,7 @@ function postMetaLine(post: AdminPostSummary) {
     .join(" · ");
 }
 
-function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[] {
-  const nextSurvivingId =
-    filteredPosts.value[index + 1]?.id ?? filteredPosts.value[index - 1]?.id ?? null;
-
+function buildMenuItems(post: AdminPostSummary): ActionMenuEntry[] {
   return [
     {
       id: "pin",
@@ -361,7 +351,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
             label: t(locale.value, "adminArticleCancelSchedule"),
             icon: CalendarX2,
             disabled: busy.value,
-            onSelect: () => openConfirm("cancel_schedule", post, nextSurvivingId),
+            onSelect: () => openConfirm("cancel_schedule", post),
           },
         ]
       : post.effectiveStatus === "published"
@@ -371,7 +361,7 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
               label: t(locale.value, "editorActionWithdraw"),
               icon: Undo2,
               disabled: busy.value,
-              onSelect: () => openConfirm("withdraw", post, nextSurvivingId),
+              onSelect: () => openConfirm("withdraw", post),
             },
           ]
         : []),
@@ -382,21 +372,18 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       icon: Trash2,
       tone: "error",
       disabled: busy.value,
-      onSelect: () => openConfirm("delete", post, nextSurvivingId),
+      onSelect: () => openConfirm("delete", post),
     },
   ];
 }
 </script>
 
 <template>
-  <section aria-labelledby="admin-articles-heading">
+  <section ref="listRef" aria-labelledby="admin-articles-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-articles-heading"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-articles-heading">
         {{ t(locale, "adminArticlesTitle") }}
-      </h1>
+      </Heading>
       <LinkButton id="admin-new-article-link" variant="primary" href="/admin/posts/new">
         <Icon :icon="Plus" :size="15" />
         {{ t(locale, "adminNewArticle") }}
@@ -409,46 +396,29 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       <div
         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,212px)_minmax(0,200px)] items-start gap-3 sm:gap-x-4 sm:gap-y-3.5 lg:gap-4 pb-3 lg:pb-4 border-b border-hairline [&>:first-child]:sm:col-span-2 [&>:first-child]:lg:col-span-1"
       >
-        <FilterTabs
-          group-id="article-status"
+        <SegmentedControl
+          variant="underline"
           :label="t(locale, 'adminStatusFilterLabel')"
-          :bordered="false"
           :model-value="statusFilter"
           :options="statusOptions"
           @update:model-value="(next) => updateSearch({ status: next })"
         />
 
-        <Field
-          v-model="searchInput"
-          type="search"
-          :label="t(locale, 'searchArticles')"
-          html-for="admin-query"
-          :placeholder="t(locale, 'adminSearchPlaceholder')"
-        />
+        <Field :label="t(locale, 'searchArticles')">
+          <SearchInput v-model="searchInput" :placeholder="t(locale, 'adminSearchPlaceholder')" />
+        </Field>
 
-        <Field :label="t(locale, 'adminFilterCategory')" html-for="admin-category">
-          <select
-            id="admin-category"
-            :value="categoryFilter"
-            @change="updateSearch({ category: ($event.target as HTMLSelectElement).value })"
-          >
-            <option value="">{{ t(locale, "adminAllCategories") }}</option>
-            <option v-for="cat in categoryOptions" :key="cat.id" :value="cat.id">
-              {{ cat.label }}
-            </option>
-          </select>
+        <Field :label="t(locale, 'adminFilterCategory')">
+          <Select
+            :model-value="categoryFilter || null"
+            :options="categorySelectOptions"
+            :empty-label="t(locale, 'adminAllCategories')"
+            @update:model-value="(val) => updateSearch({ category: val ?? '' })"
+          />
         </Field>
       </div>
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadPosts">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadPosts" />
 
       <ul v-else class="list-none m-0 p-0" aria-live="polite">
         <li v-if="loadState === 'loading' && !data" class="text-metadata py-4">
@@ -475,23 +445,21 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
         </li>
         <template v-else>
           <li
-            v-for="(post, index) in filteredPosts"
+            v-for="post in filteredPosts"
             :key="post.id"
-            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
-            :data-post-row="post.id"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
+            :data-row-id="post.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
               <NuxtLink
-                class="block font-serif font-reading-semibold text-[20px]/[1.5] text-ink no-underline hover:underline wrap-anywhere"
+                class="block font-serif font-reading-semibold text-heading-sm/[1.5] text-ink no-underline hover:underline wrap-anywhere"
                 :to="`/admin/posts/${encodeURIComponent(post.id)}`"
               >
                 {{ post.title.trim() || t(locale, "untitled") }}
               </NuxtLink>
-              <div
-                class="flex flex-wrap items-center gap-2 min-w-0 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-              >
+              <div class="flex flex-wrap items-center gap-2 min-w-0 type-meta">
                 <span>{{ postMetaLine(post) }}</span>
-                <SemanticStamp
+                <Stamp
                   v-if="
                     post.visibility !== 'public' ||
                     post.effectiveStatus === 'scheduled' ||
@@ -503,23 +471,21 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
                       ? `${t(locale, "scheduledProtection")} `
                       : ""
                   }}{{ t(locale, visibilityLabels[post.visibility]) }}
-                </SemanticStamp>
-                <SemanticStamp v-if="post.passwordProtected">
+                </Stamp>
+                <Stamp v-if="post.passwordProtected">
                   <Icon :icon="Lock" :size="13" />
                   {{ t(locale, "protectedPost") }}
-                </SemanticStamp>
-                <SemanticStamp v-if="post.hasProtectionChanges">
+                </Stamp>
+                <Stamp v-if="post.hasProtectionChanges">
                   {{ t(locale, "draftProtection") }} ·
                   {{ t(locale, visibilityLabels[post.draftVisibility]) }}
                   <template v-if="post.draftPasswordProtected">
                     <Icon :icon="Lock" :size="13" />
                     {{ t(locale, "protectedPost") }}
                   </template>
-                </SemanticStamp>
+                </Stamp>
               </div>
-              <div
-                class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-              >
+              <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 type-meta">
                 <span class="inline-flex items-center gap-[5px] whitespace-nowrap">
                   <Icon :icon="BookOpen" :size="13" />
                   {{ tf(locale, "viewsCount", { count: post.viewCount }) }}
@@ -536,28 +502,27 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
             </div>
 
             <div
-              class="grid gap-[3px] content-start min-w-0 text-[13px]/[1.65] font-sans font-ui-medium text-metadata tabular-nums"
+              class="grid gap-[3px] content-start min-w-0 text-meta/[1.65] font-sans font-ui-medium text-metadata tabular-nums"
             >
               <div
                 class="inline-flex flex-wrap md:flex-nowrap items-center justify-start md:justify-end gap-1.5"
               >
-                <SemanticStamp :tone="postStatusMeta(post).tone">
+                <Stamp :tone="postStatusMeta(post).tone">
                   {{ postStatusMeta(post).label }}
-                </SemanticStamp>
-                <a
+                </Stamp>
+                <LinkButton
                   v-if="post.liveSlug"
-                  class="inline-flex items-center justify-center gap-1.5 min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:text-ink hover:underline transition-colors duration-160 ease-ink"
+                  variant="quiet"
                   :href="`/posts/${encodeURIComponent(post.liveSlug)}`"
                   target="_blank"
-                  rel="noopener noreferrer"
                 >
                   <Icon :icon="ExternalLink" :size="13" />
                   {{ t(locale, "adminArticleViewLive") }}
-                </a>
+                </LinkButton>
                 <ActionMenu
                   :label="t(locale, 'moreActions')"
                   :disabled="busy"
-                  :items="buildMenuItems(post, index)"
+                  :items="buildMenuItems(post)"
                 />
               </div>
             </div>
@@ -589,7 +554,6 @@ function buildMenuItems(post: AdminPostSummary, index: number): ActionMenuEntry[
       :feedback="confirmFeedback"
       :destructive="confirmState?.kind === 'delete'"
       :busy="busy"
-      :return-focus-to="confirmReturnFocus"
       @close="closeConfirm"
       @confirm="handleConfirmAction"
     />

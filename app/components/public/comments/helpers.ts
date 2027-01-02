@@ -1,7 +1,6 @@
+import type { FeedbackTone } from "@penria/ui";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
-
-export type FeedbackTone = "info" | "success" | "warning" | "error";
 
 export interface CommentThreadData {
   root: PublicCommentItem;

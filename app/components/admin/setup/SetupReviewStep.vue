@@ -1,9 +1,20 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronRight } from "@lucide/vue";
+import { ArrowLeft } from "@lucide/vue";
+import {
+  Button,
+  type ControlHandle,
+  Disclosure,
+  FeedbackNote,
+  Field,
+  Heading,
+  Icon,
+  Input,
+  PasswordInput,
+  Surface,
+} from "@penria/ui";
 import { ref } from "vue";
 import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { OpenSetupState } from "#shared/schema";
-import { Button, FeedbackNote, Field, getFieldDescribedBy, Icon } from "~/components/ui";
 import {
   formatMaskedServiceEndpoint,
   getEffectiveDriverLabel,
@@ -37,12 +48,7 @@ const emit = defineEmits<{
   submit: [];
 }>();
 
-const authSecretInputRef = ref<HTMLInputElement | null>(null);
-
-function onSecretToggle(event: Event) {
-  const target = event.currentTarget as HTMLDetailsElement;
-  secretDetailsOpen.value = target.open;
-}
+const authSecretInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 
 defineExpose({
   focusAuthSecret: () => authSecretInputRef.value?.focus(),
@@ -52,14 +58,10 @@ defineExpose({
 <template>
   <form class="grid gap-6 content-start min-w-0" novalidate @submit.prevent="emit('submit')">
     <div class="grid gap-1.5">
-      <h1
-        id="setup-stage-title"
-        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
-        tabindex="-1"
-      >
+      <Heading :level="1" size="lg" id="setup-stage-title" tabindex="-1">
         {{ t(props.locale, props.reuse ? "setupStepReconnect" : "setupStepLaunch") }}
-      </h1>
-      <p v-if="props.reuse" class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      </Heading>
+      <p v-if="props.reuse" class="type-meta">
         {{ t(props.locale, "setupReviewReuseNotice") }}
       </p>
     </div>
@@ -78,73 +80,50 @@ defineExpose({
         "
         :error="props.baseUrlError"
       >
-        <input
-          id="setup-review-base"
-          :value="props.site.baseUrl"
+        <Input
+          :model-value="props.site.baseUrl"
           type="url"
           placeholder="https://blog.example.com"
           autocomplete="off"
           :required="!props.initialState.lockedByEnv.baseUrl"
           :disabled="props.initialState.lockedByEnv.baseUrl"
-          :aria-invalid="props.baseUrlError ? 'true' : undefined"
-          :aria-describedby="
-            getFieldDescribedBy('setup-review-base', {
-              hint: true,
-              error: Boolean(props.baseUrlError),
-            })
+          @update:model-value="
+            (val) => {
+              emit('updateBaseUrl', val);
+              if (props.baseUrlError) emit('clearBaseUrlError');
+            }
           "
-          @input="
-            emit('updateBaseUrl', ($event.target as HTMLInputElement).value);
-            if (props.baseUrlError) emit('clearBaseUrlError');
-          "
-        >
+        />
       </Field>
 
       <div class="grid gap-4 content-start">
-        <p
-          v-if="props.initialState.lockedByEnv.authSecret"
-          class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-        >
+        <p v-if="props.initialState.lockedByEnv.authSecret" class="type-meta">
           <strong>AUTH_SECRET</strong> · {{ t(props.locale, "setupSecretSourceEnv") }}
         </p>
 
-        <div
-          v-else-if="props.requiresManualSecret"
-          class="bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-4 content-start"
-        >
+        <Surface v-else-if="props.requiresManualSecret">
           <FeedbackNote tone="warning">
             {{ t(props.locale, "setupReviewTwoFactorNotice") }}
           </FeedbackNote>
           <Field
             label="AUTH_SECRET"
-            html-for="setup-auth-secret"
-            password-toggle
             required
             :hint="t(props.locale, 'setupSecretSourceManualRequired')"
             :error="props.authSecretError"
           >
-            <input
+            <PasswordInput
               ref="authSecretInputRef"
-              id="setup-auth-secret"
               v-model="authSecret"
-              type="password"
               autocomplete="off"
               :spellcheck="false"
               required
-              :aria-invalid="props.authSecretError ? 'true' : undefined"
-              :aria-describedby="
-                getFieldDescribedBy('setup-auth-secret', {
-                  hint: true,
-                  error: Boolean(props.authSecretError),
-                })
-              "
               @input="props.authSecretError && emit('clearAuthSecretError')"
-            >
+            />
           </Field>
-        </div>
+        </Surface>
 
         <template v-else>
-          <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+          <p class="type-meta">
             <strong>AUTH_SECRET</strong> ·
             {{
               t(
@@ -155,53 +134,35 @@ defineExpose({
               )
             }}
           </p>
-          <details class="group/secret" :open="secretDetailsOpen" @toggle="onSecretToggle">
-            <summary
-              class="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[34px] w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] transition-colors duration-160 ease-ink"
-            >
-              <Icon
-                :icon="ChevronRight"
-                :size="14"
-                class="transition-transform duration-160 ease-ink group-open/secret:rotate-90"
-              />
-              {{ t(props.locale, "setupReviewAuthSecretToggle") }}
-            </summary>
+          <Disclosure
+            v-model:open="secretDetailsOpen"
+            :label="t(props.locale, 'setupReviewAuthSecretToggle')"
+          >
             <div class="grid pt-2">
               <Field
                 label="AUTH_SECRET"
-                html-for="setup-auth-secret"
-                password-toggle
                 :hint="t(props.locale, 'setupReviewAuthSecretHint')"
                 :error="props.authSecretError"
               >
-                <input
+                <PasswordInput
                   ref="authSecretInputRef"
-                  id="setup-auth-secret"
                   v-model="authSecret"
-                  type="password"
                   autocomplete="off"
                   :spellcheck="false"
-                  :aria-invalid="props.authSecretError ? 'true' : undefined"
-                  :aria-describedby="
-                    getFieldDescribedBy('setup-auth-secret', {
-                      hint: true,
-                      error: Boolean(props.authSecretError),
-                    })
-                  "
                   @input="props.authSecretError && emit('clearAuthSecretError')"
-                >
+                />
               </Field>
             </div>
-          </details>
+          </Disclosure>
         </template>
       </div>
 
-      <div class="grid gap-3 p-3.5 sm:px-5 sm:py-4 bg-inset border border-hairline rounded-[2px]">
+      <Surface class="gap-3 p-3.5 sm:px-5 sm:py-4">
         <dl class="m-0 p-0 divide-y divide-hairline">
           <div
             class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
           >
-            <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+            <dt class="type-meta">
               {{ t(props.locale, "setupReviewDeployment") }}
             </dt>
             <dd class="m-0 wrap-anywhere">
@@ -212,12 +173,12 @@ defineExpose({
             v-if="props.reuse && props.services.database.existingSite"
             class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
           >
-            <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+            <dt class="type-meta">
               {{ t(props.locale, "setupReviewSite") }}
             </dt>
             <dd class="m-0 wrap-anywhere">
               <strong>{{ props.services.database.existingSite.title || "Penria" }}</strong>
-              <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <div class="type-meta">
                 {{
                   tf(props.locale, "setupReviewExistingStats", {
                     posts: props.services.database.existingSite.postCount,
@@ -231,18 +192,15 @@ defineExpose({
             <div
               class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
             >
-              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <dt class="type-meta">
                 {{ t(props.locale, "setupReviewSite") }}
               </dt>
               <dd class="m-0 wrap-anywhere">
                 <strong>{{ props.site.name.trim() || "Penria" }}</strong>
-                <div
-                  v-if="props.site.tagline.trim()"
-                  class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-                >
+                <div v-if="props.site.tagline.trim()" class="type-meta">
                   {{ props.site.tagline.trim() }}
                 </div>
-                <div class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+                <div class="type-meta">
                   {{ t(props.locale, props.site.defaultLocale === "en" ? "localeEn" : "localeZh") }}
                 </div>
               </dd>
@@ -250,7 +208,7 @@ defineExpose({
             <div
               class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
             >
-              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <dt class="type-meta">
                 {{ t(props.locale, "setupReviewAdmin") }}
               </dt>
               <dd class="m-0 wrap-anywhere">
@@ -260,24 +218,14 @@ defineExpose({
           </template>
         </dl>
 
-        <details class="group/svc">
-          <summary
-            class="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-0 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-secondary hover:text-ink font-sans font-ui-medium text-[13px]/[1.5] transition-colors duration-160 ease-ink"
-          >
-            <Icon
-              :icon="ChevronRight"
-              :size="14"
-              class="transition-transform duration-160 ease-ink group-open/svc:rotate-90"
-            />
-            <span>{{ t(props.locale, "setupServiceSummaryToggle") }}</span>
-          </summary>
+        <Disclosure :label="t(props.locale, 'setupServiceSummaryToggle')">
           <dl class="m-0 p-0 mt-2 divide-y divide-hairline">
             <div
               v-for="key in SERVICE_KEYS"
               :key="key"
               class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
             >
-              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <dt class="type-meta">
                 {{ serviceTitle(props.locale, key) }}
               </dt>
               <dd class="m-0 wrap-anywhere">
@@ -299,14 +247,14 @@ defineExpose({
             <div
               class="grid grid-cols-1 sm:grid-cols-[140px_minmax(0,1fr)] items-start gap-0.5 sm:gap-x-3.5 sm:gap-y-1.5 py-2 first:pt-0 last:pb-0"
             >
-              <dt class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <dt class="type-meta">
                 {{ t(props.locale, "setupReviewLocalMedia") }}
               </dt>
               <dd class="m-0 wrap-anywhere">/data/uploads</dd>
             </div>
           </dl>
-        </details>
-      </div>
+        </Disclosure>
+      </Surface>
     </div>
 
     <FeedbackNote v-if="props.launchError" tone="error">{{ props.launchError }}</FeedbackNote>

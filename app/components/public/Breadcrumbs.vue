@@ -10,11 +10,11 @@ defineProps<{
 
 <template>
   <nav
-    class="mb-3 flex flex-wrap gap-x-2 gap-y-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
+    class="mb-3 flex flex-wrap gap-x-2 gap-y-1 type-meta"
     :aria-label="t(locale, 'breadcrumbLabel')"
   >
     <NuxtLink
-      class="no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+      class="no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink hover:no-underline"
       to="/"
     >
       {{ t(locale, "navArticles") }}
@@ -22,7 +22,7 @@ defineProps<{
     <template v-for="item in items" :key="item.id">
       <span aria-hidden="true">/</span>
       <NuxtLink
-        class="no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+        class="no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink hover:no-underline"
         :to="`/categories/${encodeURIComponent(item.slug)}`"
       >
         {{ item.name }}

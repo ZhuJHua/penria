@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { ArrowLeft, KeyRound } from "@lucide/vue";
+import {
+  Button,
+  type ControlHandle,
+  FeedbackNote,
+  Field,
+  FieldError,
+  Heading,
+  Icon,
+  Input,
+  PasswordInput,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch } from "vue";
 import { t, tf } from "#shared/i18n/admin";
 import { isNetworkError, isPasskeyCancelledError } from "~/components/admin/format";
-import {
-  Button,
-  FeedbackNote,
-  Field,
-  FieldError,
-  getFieldDescribedBy,
-  Icon,
-} from "~/components/ui";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { isSafeAdminRedirect } from "~/utils/admin-api";
@@ -32,9 +35,9 @@ const passwordError = ref<string | null>(null);
 const passkeyFeedback = ref<{ tone: "info" | "error"; message: string } | null>(null);
 const totpError = ref<string | null>(null);
 
-const emailInputRef = ref<HTMLInputElement | null>(null);
-const passwordInputRef = ref<HTMLInputElement | null>(null);
-const proofInputRef = ref<HTMLInputElement | null>(null);
+const emailInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
+const passwordInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
+const proofInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 const pendingFocus = ref<"password" | "proof" | null>(null);
 
 watch([twoFactorStep, useRecovery, busy], async ([isTwoFactor, , isBusy]) => {
@@ -196,15 +199,13 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
 
 <template>
   <div class="mb-5">
-    <h1
-      class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-    >
+    <Heading :level="1">
       {{ t(locale, twoFactorStep ? "authTwoFactorTitle" : "authSignIn") }}
-    </h1>
+    </Heading>
   </div>
 
   <template v-if="twoFactorStep">
-    <p class="mb-4 text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+    <p class="mb-4 type-meta">
       {{ tf(locale, "authTwoFactorForEmail", { email: trimmedEmail }) }}
     </p>
     <form
@@ -214,13 +215,11 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
     >
       <Field
         :label="t(locale, useRecovery ? 'authRecoveryCode' : 'authTotpCode')"
-        html-for="login-proof"
         :hint="t(locale, useRecovery ? 'authRecoveryHint' : 'authTotpHint')"
         :error="totpError"
       >
-        <input
+        <Input
           ref="proofInputRef"
-          id="login-proof"
           v-model="proofCode"
           type="text"
           :inputmode="useRecovery ? 'text' : 'numeric'"
@@ -229,12 +228,8 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
           :maxlength="useRecovery ? 24 : 6"
           required
           :disabled="busy"
-          :aria-invalid="totpError ? 'true' : undefined"
-          :aria-describedby="
-            getFieldDescribedBy('login-proof', { hint: true, error: Boolean(totpError) })
-          "
           @input="totpError && (totpError = null)"
-        >
+        />
       </Field>
 
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -280,37 +275,34 @@ const passwordErrorId = computed(() => (passwordError.value ? "login-password-er
     novalidate
     @submit.prevent="handlePasswordSubmit"
   >
-    <Field :label="t(locale, 'authEmail')" html-for="login-email">
-      <input
+    <Field :label="t(locale, 'authEmail')">
+      <Input
         ref="emailInputRef"
-        id="login-email"
         v-model="email"
         name="email"
         type="email"
         autocomplete="username"
         required
         :disabled="busy || passkeyBusy"
-        :aria-invalid="passwordError ? 'true' : undefined"
+        :invalid="Boolean(passwordError)"
         :aria-describedby="passwordErrorId"
         @input="passwordError && (passwordError = null)"
-      >
+      />
     </Field>
 
-    <Field :label="t(locale, 'authPassword')" html-for="login-password" password-toggle>
-      <input
+    <Field :label="t(locale, 'authPassword')" html-for="login-password">
+      <PasswordInput
         ref="passwordInputRef"
-        id="login-password"
         v-model="password"
         name="password"
-        type="password"
         autocomplete="current-password"
         maxlength="128"
         required
         :disabled="busy || passkeyBusy"
-        :aria-invalid="passwordError ? 'true' : undefined"
+        :invalid="Boolean(passwordError)"
         :aria-describedby="passwordErrorId"
         @input="passwordError && (passwordError = null)"
-      >
+      />
     </Field>
 
     <FieldError :id="passwordErrorId" :message="passwordError" />

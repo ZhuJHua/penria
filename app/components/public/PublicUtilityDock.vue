@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Languages, LayoutDashboard, Monitor, Moon, Rss, Search, Sun } from "@lucide/vue";
+import { Icon, IconButton } from "@penria/ui";
+import { NuxtLink } from "#components";
 import { type Locale, t, tf } from "#shared/i18n";
 import type { ThemePreference } from "#shared/lib/theme";
 import { useThemeCycle } from "~/composables/useThemeCycle";
@@ -57,76 +59,58 @@ const containerClass = computed(() =>
     : "-ml-1.5 flex items-center gap-1",
 );
 
-const iconBtnClass = computed(() =>
-  isTouch.value
-    ? "inline-flex size-11 items-center justify-center rounded-lg text-metadata no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink active:bg-inset"
-    : "inline-flex size-8 items-center justify-center rounded-md text-metadata no-underline transition-colors duration-160 ease-ink hover:bg-inset hover:text-ink",
-);
+const buttonSize = computed(() => (isTouch.value ? "touch" : "default"));
 </script>
 
 <template>
   <div :class="containerClass">
-    <button
+    <IconButton
       v-if="showSearch"
-      type="button"
-      :class="iconBtnClass"
-      :title="`${t(locale, 'searchArticles')} (⌘K / Ctrl K)`"
-      :aria-label="t(locale, 'searchArticles')"
+      :label="t(locale, 'searchArticles')"
+      shortcut="⌘K"
+      :size="buttonSize"
+      tone="muted"
       @click="emit('openSearch')"
     >
-      <Search :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </button>
-    <button
-      type="button"
-      :class="iconBtnClass"
-      :title="themeAriaLabel"
-      :aria-label="themeAriaLabel"
-      @click="cycleTheme"
-    >
-      <Sun
-        v-if="theme === 'light'"
-        :size="iconSize"
-        :stroke-width="iconStroke"
-        aria-hidden="true"
-      />
-      <Moon
-        v-else-if="theme === 'dark'"
-        :size="iconSize"
-        :stroke-width="iconStroke"
-        aria-hidden="true"
-      />
-      <Monitor v-else :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </button>
-    <button
-      type="button"
-      :class="iconBtnClass"
-      :title="nextLangAriaLabel"
-      :aria-label="nextLangAriaLabel"
+      <Icon :icon="Search" :size="iconSize" :stroke-width="iconStroke" />
+    </IconButton>
+    <IconButton :label="themeAriaLabel" :size="buttonSize" tone="muted" @click="cycleTheme">
+      <Icon v-if="theme === 'light'" :icon="Sun" :size="iconSize" :stroke-width="iconStroke" />
+      <Icon v-else-if="theme === 'dark'" :icon="Moon" :size="iconSize" :stroke-width="iconStroke" />
+      <Icon v-else :icon="Monitor" :size="iconSize" :stroke-width="iconStroke" />
+    </IconButton>
+    <IconButton
+      :label="nextLangAriaLabel"
+      :size="buttonSize"
+      tone="muted"
       @click="emit('toggleLocale')"
     >
-      <Languages :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </button>
-    <NuxtLink
+      <Icon :icon="Languages" :size="iconSize" :stroke-width="iconStroke" />
+    </IconButton>
+    <IconButton
       v-if="showRss"
+      :as="NuxtLink"
       to="/rss"
+      :label="t(locale, 'navRss')"
       :aria-current="normalizedPath === '/rss' ? 'page' : undefined"
-      :class="[iconBtnClass, 'aria-[current=page]:bg-inset aria-[current=page]:text-ink']"
-      :title="t(locale, 'navRss')"
-      :aria-label="t(locale, 'navRss')"
+      :size="buttonSize"
+      tone="muted"
+      class="aria-[current=page]:bg-inset aria-[current=page]:text-ink"
       @click="emit('navigate')"
     >
-      <Rss :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </NuxtLink>
-    <NuxtLink
+      <Icon :icon="Rss" :size="iconSize" :stroke-width="iconStroke" />
+    </IconButton>
+    <IconButton
       v-if="showAdmin"
+      :as="NuxtLink"
       to="/admin"
       external
-      :class="iconBtnClass"
-      :title="t(locale, 'navAdmin')"
-      :aria-label="t(locale, 'navAdmin')"
+      :label="t(locale, 'navAdmin')"
+      :size="buttonSize"
+      tone="muted"
       @click="emit('navigate')"
     >
-      <LayoutDashboard :size="iconSize" :stroke-width="iconStroke" aria-hidden="true" />
-    </NuxtLink>
+      <Icon :icon="LayoutDashboard" :size="iconSize" :stroke-width="iconStroke" />
+    </IconButton>
   </div>
 </template>

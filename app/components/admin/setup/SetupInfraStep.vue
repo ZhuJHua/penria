@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { ArrowLeft } from "@lucide/vue";
-import { computed } from "vue";
-import { type Locale, t, tf } from "#shared/i18n/admin";
-import type { OpenSetupState, SslMode } from "#shared/schema";
 import {
   Button,
   FeedbackNote,
   Field,
   FieldError,
+  Heading,
   Icon,
+  Input,
+  PasswordInput,
   SegmentedControl,
-  ServiceStamp,
-} from "~/components/ui";
+  Select,
+  type SelectOption,
+  Stamp,
+} from "@penria/ui";
+import { computed } from "vue";
+import { type Locale, t, tf } from "#shared/i18n/admin";
+import type { OpenSetupState, SslMode } from "#shared/schema";
 import {
   DEFAULT_MEILISEARCH_INDEX,
   DEFAULT_POSTGRES_PORT,
@@ -65,6 +70,11 @@ const dbMethodOptions = computed(() => [
   { value: "fields" as const, label: t(props.locale, "setupDbMethodFields") },
 ]);
 
+const sslModeOptions: readonly SelectOption<SslMode>[] = SSL_MODES.map((m) => ({
+  value: m,
+  label: m,
+}));
+
 function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesFormState[K]>) {
   emit("updateService", { key, patch } as ServiceUpdatePayload);
 }
@@ -73,14 +83,10 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
 <template>
   <form class="grid gap-6 content-start min-w-0" novalidate @submit.prevent="emit('submit')">
     <div class="grid gap-1.5">
-      <h1
-        id="setup-stage-title"
-        class="font-serif font-reading-semibold text-[27px]/[1.35] md:text-[32px]/[1.3] tracking-[-0.015em] text-ink wrap-anywhere focus:outline-none"
-        tabindex="-1"
-      >
+      <Heading :level="1" size="lg" id="setup-stage-title" tabindex="-1">
         {{ t(props.locale, "setupStepConnect") }}
-      </h1>
-      <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+      </Heading>
+      <p class="type-meta">
         {{ t(props.locale, "setupInfraDesc") }}
       </p>
     </div>
@@ -89,25 +95,27 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
       <div
         v-for="key in SERVICE_KEYS"
         :key="key"
-        class="border border-hairline rounded-[2px] px-3 py-3.5 md:px-4 min-w-0 grid gap-3 transition-colors duration-180 ease-out"
+        class="border border-hairline rounded-control px-3 py-3.5 md:px-4 min-w-0 grid gap-3 transition-colors duration-theme ease-out"
       >
         <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div class="flex-1 min-w-0 grid gap-0.5 content-start [&>*]:wrap-anywhere">
             <strong>{{ serviceTitle(props.locale, key) }}</strong>
-            <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere">
+            <span class="type-meta wrap-anywhere">
               {{
                 getEffectiveDriverLabel(props.locale, props.initialState, props.services, key, true)
               }}
             </span>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <ServiceStamp
+            <Stamp
+              density="compact"
+              nowrap
               :tone="
                 getServiceStampInfo(props.locale, props.initialState, props.services, key).tone
               "
             >
               {{ getServiceStampInfo(props.locale, props.initialState, props.services, key).label }}
-            </ServiceStamp>
+            </Stamp>
             <Button
               v-if="!props.initialState.lockedByEnv[key]"
               variant="quiet"
@@ -136,7 +144,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
           v-if="props.initialState.lockedByEnv[key]"
           class="flex flex-wrap items-center gap-2 min-w-0"
         >
-          <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums wrap-anywhere">
+          <span class="type-meta wrap-anywhere">
             {{ t(props.locale, "setupEnvManagedNotice") }}
           </span>
           <Button
@@ -161,7 +169,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
           "
         >
           <SegmentedControl
-            :group-id="`setup-driver-${key}`"
             :label="serviceTitle(props.locale, key)"
             :model-value="props.services[key].driver"
             :options="driverOptions(key)"
@@ -176,7 +183,6 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
             class="grid gap-3"
           >
             <SegmentedControl
-              group-id="setup-db-method"
               :label="t(props.locale, 'setupDbMethodLabel')"
               :model-value="props.services.database.method"
               :options="dbMethodOptions"
@@ -189,101 +195,68 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               html-for="setup-db-url"
               required
             >
-              <input
-                id="setup-db-url"
+              <Input
                 type="url"
                 autocomplete="off"
                 :spellcheck="false"
                 placeholder="postgresql://user:pass@host:5432/penria"
-                :value="props.services.database.url"
-                @input="
-                  updateService('database', { url: ($event.target as HTMLInputElement).value })
-                "
-              >
+                :model-value="props.services.database.url"
+                @update:model-value="(val) => updateService('database', { url: val })"
+              />
             </Field>
 
-            <div
-              v-else
-              class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-            >
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
               <Field :label="t(props.locale, 'setupFieldHost')" html-for="setup-db-host" required>
-                <input
-                  id="setup-db-host"
+                <Input
                   autocomplete="off"
                   placeholder="127.0.0.1"
-                  :value="props.services.database.host"
-                  @input="
-                    updateService('database', { host: ($event.target as HTMLInputElement).value })
-                  "
-                >
+                  :model-value="props.services.database.host"
+                  @update:model-value="(val) => updateService('database', { host: val })"
+                />
               </Field>
               <Field :label="t(props.locale, 'setupFieldPort')" html-for="setup-db-port">
-                <input
-                  id="setup-db-port"
+                <Input
                   inputmode="numeric"
                   :placeholder="DEFAULT_POSTGRES_PORT"
-                  :value="props.services.database.port"
-                  @input="
-                    updateService('database', { port: ($event.target as HTMLInputElement).value })
-                  "
-                >
+                  :model-value="props.services.database.port"
+                  @update:model-value="(val) => updateService('database', { port: val })"
+                />
               </Field>
               <Field
                 :label="t(props.locale, 'setupFieldDatabase')"
                 html-for="setup-db-name"
                 required
               >
-                <input
-                  id="setup-db-name"
+                <Input
                   autocomplete="off"
-                  :value="props.services.database.database"
-                  @input="
-                    updateService('database', {
-                      database: ($event.target as HTMLInputElement).value,
-                    })
-                  "
-                >
+                  :model-value="props.services.database.database"
+                  @update:model-value="(val) => updateService('database', { database: val })"
+                />
               </Field>
               <Field :label="t(props.locale, 'setupFieldUser')" html-for="setup-db-user" required>
-                <input
-                  id="setup-db-user"
+                <Input
                   autocomplete="off"
-                  :value="props.services.database.user"
-                  @input="
-                    updateService('database', { user: ($event.target as HTMLInputElement).value })
-                  "
-                >
+                  :model-value="props.services.database.user"
+                  @update:model-value="(val) => updateService('database', { user: val })"
+                />
               </Field>
               <Field
                 :label="t(props.locale, 'setupFieldPassword')"
                 html-for="setup-db-password"
-                password-toggle
                 required
               >
-                <input
-                  id="setup-db-password"
-                  type="password"
+                <PasswordInput
                   autocomplete="off"
-                  :value="props.services.database.password"
-                  @input="
-                    updateService('database', {
-                      password: ($event.target as HTMLInputElement).value,
-                    })
-                  "
-                >
+                  :model-value="props.services.database.password"
+                  @update:model-value="(val) => updateService('database', { password: val })"
+                />
               </Field>
-              <Field :label="t(props.locale, 'setupFieldSslMode')" html-for="setup-db-ssl">
-                <select
-                  id="setup-db-ssl"
-                  :value="props.services.database.ssl"
-                  @change="
-                    updateService('database', {
-                      ssl: ($event.target as HTMLSelectElement).value as SslMode,
-                    })
-                  "
-                >
-                  <option v-for="m in SSL_MODES" :key="m" :value="m">{{ m }}</option>
-                </select>
+              <Field :label="t(props.locale, 'setupFieldSslMode')">
+                <Select
+                  :model-value="props.services.database.ssl"
+                  :options="sslModeOptions"
+                  @update:model-value="updateService('database', { ssl: $event })"
+                />
               </Field>
             </div>
           </div>
@@ -292,7 +265,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
             v-if="
               key === 'search' && isServiceExternal(props.initialState, props.services, 'search')
             "
-            class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
+            class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"
           >
             <Field
               :label="t(props.locale, 'setupFieldMeiliUrl')"
@@ -300,41 +273,29 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
               required
               span-all
             >
-              <input
-                id="setup-search-url"
+              <Input
                 type="url"
                 autocomplete="off"
                 :spellcheck="false"
                 placeholder="http://127.0.0.1:7700"
-                :value="props.services.search.url"
-                @input="updateService('search', { url: ($event.target as HTMLInputElement).value })"
-              >
+                :model-value="props.services.search.url"
+                @update:model-value="(val) => updateService('search', { url: val })"
+              />
             </Field>
-            <Field
-              :label="t(props.locale, 'setupFieldMeiliKey')"
-              html-for="setup-search-key"
-              password-toggle
-            >
-              <input
-                id="setup-search-key"
-                type="password"
+            <Field :label="t(props.locale, 'setupFieldMeiliKey')">
+              <PasswordInput
                 autocomplete="off"
-                :value="props.services.search.apiKey"
-                @input="
-                  updateService('search', { apiKey: ($event.target as HTMLInputElement).value })
-                "
-              >
+                :model-value="props.services.search.apiKey"
+                @update:model-value="(val) => updateService('search', { apiKey: val })"
+              />
             </Field>
-            <Field :label="t(props.locale, 'setupFieldMeiliIndex')" html-for="setup-search-index">
-              <input
-                id="setup-search-index"
+            <Field :label="t(props.locale, 'setupFieldMeiliIndex')">
+              <Input
                 autocomplete="off"
                 :placeholder="DEFAULT_MEILISEARCH_INDEX"
-                :value="props.services.search.indexName"
-                @input="
-                  updateService('search', { indexName: ($event.target as HTMLInputElement).value })
-                "
-              >
+                :model-value="props.services.search.indexName"
+                @update:model-value="(val) => updateService('search', { indexName: val })"
+              />
             </Field>
           </div>
 
@@ -359,7 +320,7 @@ function updateService<K extends ServiceKey>(key: K, patch: Partial<ServicesForm
       </div>
     </div>
 
-    <p class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+    <p class="type-meta">
       {{ tf(props.locale, "setupMediaLocalHint", { path: "/data/uploads" }) }}
     </p>
     <FieldError :message="props.infraError" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Icon, prefersReducedMotion } from "@penria/ui";
 import "~/assets/css/prose.css";
 import { ChevronDown } from "@lucide/vue";
 import { type Locale, t } from "#shared/i18n";
@@ -7,7 +8,6 @@ import PublicColumns from "~/components/public/PublicColumns.vue";
 import TocContents from "~/components/public/TocContents.vue";
 import { cancelCopyFeedback, copyText } from "~/utils/copy";
 import { enhanceDiagrams } from "~/utils/diagrams";
-import { prefersReducedMotion } from "~/utils/format";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
 import { flashJumpMark } from "~/utils/motion";
 import { afterPageTransition, isPageTransitionActive } from "~/utils/page-transition";
@@ -343,7 +343,7 @@ onBeforeUnmount(() => {
       :style="{ '--reading-progress': String(readingProgress) }"
     >
       <span
-        class="block h-full origin-left bg-ink [transform:scaleX(var(--reading-progress,0))] transition-[background-color] duration-160 ease-ink"
+        class="block h-full origin-left bg-ink [transform:scaleX(var(--reading-progress,0))] transition-[background-color] duration-fast ease-ink"
       />
     </div>
     <PublicColumns :has-toc="hasToc">
@@ -352,24 +352,24 @@ onBeforeUnmount(() => {
         <details
           v-if="hasToc"
           ref="mobileTocRef"
-          class="toc-inline group sticky top-(--header-height) z-(--z-sticky) mb-6 block border-y border-hairline bg-paper font-sans font-ui-regular text-[14px] leading-[1.55] transition-shadow duration-160 ease-ink open:shadow-[0_12px_24px_-12px_rgb(25_25_23/20%)] dark:open:shadow-[0_14px_28px_-10px_rgb(0_0_0/65%)] lg:hidden"
+          class="toc-inline group sticky top-(--header-height) z-(--z-sticky) mb-6 block border-y border-hairline bg-paper font-sans font-ui-regular text-control leading-[1.55] transition-shadow duration-fast ease-ink open:shadow-[0_12px_24px_-12px_rgb(25_25_23/20%)] dark:open:shadow-[0_14px_28px_-10px_rgb(0_0_0/65%)] lg:hidden"
           @toggle="onMobileTocToggle"
         >
           <summary
             ref="mobileTocSummaryRef"
-            class="flex min-h-10 list-none items-center gap-2 font-ui-medium md:min-h-11 [&::-webkit-details-marker]:hidden"
+            class="flex min-h-10 list-none items-center gap-2 font-ui-medium md:min-h-touch [&::-webkit-details-marker]:hidden"
           >
             <span class="shrink-0">{{ tocTitle }}</span>
             <span
               v-if="activeHeadingText"
-              class="min-w-0 truncate font-ui-regular text-[13px] text-metadata group-open:hidden"
+              class="min-w-0 truncate font-ui-regular text-meta text-metadata group-open:hidden"
             >
               · {{ activeHeadingText }}
             </span>
-            <ChevronDown
+            <Icon
+              :icon="ChevronDown"
               :size="16"
-              class="ml-auto size-4 shrink-0 transition-transform duration-160 ease-ink group-open:rotate-180"
-              aria-hidden="true"
+              class="ml-auto transition-transform duration-fast ease-ink group-open:rotate-180"
             />
           </summary>
           <TocContents :items="toc" :locale="locale" :active-id="activeHeadingId" inline />

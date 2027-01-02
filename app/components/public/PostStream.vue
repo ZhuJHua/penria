@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Lock } from "@lucide/vue";
+import { Icon } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicPostSummary } from "#shared/contracts";
 import { detectTextLang, formatIsoDate, type Locale, t } from "#shared/i18n";
@@ -42,11 +43,11 @@ watch(
     <article
       v-for="post in posts"
       :key="post.id"
-      class="py-6 transition-[border-color] duration-180 ease-out first:pt-0 md:py-7 md:first:pt-0"
+      class="py-6 transition-[border-color] duration-theme ease-out first:pt-0 md:py-7 md:first:pt-0"
     >
       <p
         v-if="showPins && !post.passwordProtected && post.pinned"
-        class="mb-2 inline-flex items-center text-[12px] leading-normal tracking-[0.08em] text-metadata"
+        class="mb-2 inline-flex items-center text-caption leading-normal tracking-[0.08em] text-metadata"
       >
         <MotifPinIcon v-if="effectiveMotif" :motif="effectiveMotif" class="mr-1.5" />
         {{ t(locale, "pinnedNote") }}
@@ -54,14 +55,14 @@ watch(
       <h2
         :lang="detectTextLang(post.title, locale)"
         :class="[
-          'w-fit font-serif font-reading-semibold text-[22px] leading-[1.4] [overflow-wrap:anywhere]',
+          'w-fit font-serif font-reading-semibold text-heading-sm leading-[1.4] [overflow-wrap:anywhere]',
           detectTextLang(post.title, locale) === 'en'
-            ? 'tracking-normal md:text-[26px] md:tracking-[-0.015em] [text-wrap:pretty]'
-            : 'tracking-normal md:text-[25px]',
+            ? 'tracking-normal md:text-heading-md md:tracking-[-0.015em] [text-wrap:pretty]'
+            : 'tracking-normal md:text-heading-md',
         ]"
       >
         <NuxtLink
-          class="block transition-opacity duration-120 active:opacity-65"
+          class="block transition-opacity duration-fast active:opacity-65"
           :to="`/posts/${encodeURIComponent(post.slug)}`"
         >
           <span
@@ -70,7 +71,7 @@ watch(
             :aria-label="t(locale, 'protectedPost')"
             role="img"
           >
-            <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
+            <Icon :icon="Lock" :size="16" />
           </span>
           <span class="ink-link">{{ post.title || t(locale, "untitled") }}</span>
         </NuxtLink>
@@ -79,7 +80,7 @@ watch(
         v-if="!post.passwordProtected && post.excerpt"
         :lang="detectTextLang(post.excerpt, locale)"
         :class="[
-          'mt-2.5 mb-4 font-serif font-reading-regular text-[16px] text-secondary [overflow-wrap:anywhere]',
+          'mt-2.5 mb-4 font-serif font-reading-regular text-body text-secondary [overflow-wrap:anywhere]',
           detectTextLang(post.excerpt, locale) === 'en' ? 'leading-[1.6]' : 'leading-[1.75]',
         ]"
       >
@@ -87,7 +88,7 @@ watch(
       </p>
       <time
         v-if="post.passwordProtected"
-        class="mt-3 block font-sans font-ui-regular text-[12.5px] leading-[1.65] text-metadata tabular-nums md:text-[13px]"
+        class="mt-3 block type-meta"
         :datetime="post.publishedAt ?? undefined"
       >
         {{ post.publishedAt ? formatIsoDate(post.publishedAt) : "" }}

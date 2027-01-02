@@ -1,26 +1,22 @@
 <script setup lang="ts">
+import { InkGroup } from "@penria/ui";
 import { type Locale, t } from "#shared/i18n";
 import type { TocItem } from "#shared/schema";
-import { useInkIndicator } from "~/composables/useInkIndicator";
 
-const props = defineProps<{
+defineProps<{
   items: readonly TocItem[];
   locale: Locale;
   activeId?: string;
   inline?: boolean;
 }>();
-
-const groupRef = ref<HTMLElement | null>(null);
-useInkIndicator(groupRef, () => props.activeId, "rail");
 </script>
 
 <template>
-  <div
-    ref="groupRef"
-    data-ink-group
-    data-ink-scrollable
+  <InkGroup
+    mode="rail"
+    scrollable
     :class="[
-      'toc-links relative isolate pl-3',
+      'toc-links pl-3',
       inline ? 'max-h-[min(45dvh,285px)] overflow-y-auto overscroll-contain pt-1 pb-3' : 'my-2',
     ]"
   >
@@ -35,14 +31,14 @@ useInkIndicator(groupRef, () => props.activeId, "rail");
           :aria-current="activeId === item.id ? 'location' : undefined"
           :class="[
             inline
-              ? 'flex items-center py-[5px] [@media(pointer:coarse)]:min-h-11'
-              : 'inline-flex items-center [@media(pointer:coarse)]:min-h-11',
-            'text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink hover:no-underline aria-[current]:font-ui-medium aria-[current]:text-ink',
+              ? 'flex items-center py-[5px] pointer-coarse:min-h-touch'
+              : 'inline-flex items-center pointer-coarse:min-h-touch',
+            'text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink hover:no-underline aria-[current]:font-ui-medium aria-[current]:text-ink',
           ]"
         >
           {{ item.text || t(locale, "tocUntitledSection") }}
         </a>
       </li>
     </ol>
-  </div>
+  </InkGroup>
 </template>

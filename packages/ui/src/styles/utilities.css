@@ -1,0 +1,89 @@
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Underline that draws in from the left on hover and withdraws to the right. */
+@utility ink-link {
+  text-decoration: none;
+  background: linear-gradient(currentcolor, currentcolor) 100% 100% / 0 1px no-repeat;
+  transition: background-size 280ms var(--ease-ink);
+
+  @media (hover: hover) {
+    :is(a:hover, a:hover *)& {
+      background-position: 0 100%;
+      background-size: 100% 1px;
+    }
+  }
+}
+
+@utility font-reading-light {
+  font-weight: var(--reading-weight-light);
+}
+@utility font-reading-regular {
+  font-weight: var(--reading-weight-regular);
+}
+@utility font-reading-semibold {
+  font-weight: var(--reading-weight-semibold);
+}
+@utility font-reading-bold {
+  font-weight: var(--reading-weight-bold);
+}
+
+@utility font-ui-regular {
+  font-weight: var(--interface-weight-regular);
+}
+@utility font-ui-medium {
+  font-weight: var(--interface-weight-medium);
+}
+@utility font-ui-semibold {
+  font-weight: var(--interface-weight-semibold);
+}
+
+/* Dates, counts, hints, and other secondary lines. */
+@utility type-meta {
+  @apply font-sans font-ui-regular text-meta/[1.65] text-metadata tabular-nums;
+}
+
+/* Feedback tones, shared by [data-tone] components and host content that cannot carry the attribute. */
+@utility tone-info {
+  --feedback-bg: var(--blue3);
+  --feedback-line: var(--blue6);
+  --feedback-text: color-mix(in srgb, var(--blue11) var(--feedback-radix-11-mix), var(--blue12));
+  --feedback-accent: var(--blue9);
+}
+@utility tone-success {
+  --feedback-bg: var(--jade3);
+  --feedback-line: var(--jade6);
+  --feedback-text: color-mix(in srgb, var(--jade11) var(--feedback-radix-11-mix), var(--jade12));
+  --feedback-accent: var(--jade9);
+}
+@utility tone-warning {
+  --feedback-bg: var(--amber3);
+  --feedback-line: var(--amber6);
+  --feedback-text: color-mix(in srgb, var(--amber11) var(--feedback-radix-11-mix), var(--amber12));
+  --feedback-accent: var(--amber9);
+}
+@utility tone-error {
+  --feedback-bg: var(--red3);
+  --feedback-line: var(--red6);
+  --feedback-text: var(--red11);
+  --feedback-accent: var(--red9);
+}
+
+@layer components {
+  [data-tone="info"] {
+    @apply tone-info;
+  }
+  [data-tone="success"] {
+    @apply tone-success;
+  }
+  [data-tone="warning"] {
+    @apply tone-warning;
+  }
+  [data-tone="error"] {
+    @apply tone-error;
+  }
+}

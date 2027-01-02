@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { RefreshCw } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  Heading,
+  InkGroup,
+  prefersReducedMotion,
+  Tooltip,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { type MessageKey, t } from "#shared/i18n/admin";
 import type { CustomFontsSettings, SiteSettings } from "#shared/schema";
-import { Button, FeedbackNote, Icon } from "~/components/ui";
-import { useInkIndicator } from "~/composables/useInkIndicator";
+import LoadError from "~/components/admin/LoadError.vue";
+import { useLeaveConfirm } from "~/composables/useLeaveConfirm";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { prefersReducedMotion } from "./format";
 import SessionNotice from "./SessionNotice.vue";
 import SettingsCommentsSection from "./SettingsCommentsSection.vue";
 import SettingsFontsSection from "./SettingsFontsSection.vue";
@@ -31,7 +37,6 @@ const VALID_SECTION_IDS = new Set<string>(SETTINGS_SECTIONS.map((s) => s.id));
 
 const siteStore = useSiteStore();
 const { locale } = storeToRefs(siteStore);
-const { setSiteFonts, setCodeTheme, setSiteMotif } = siteStore;
 const settings = ref<SiteSettings | null>(null);
 const locked = ref(false);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
@@ -47,15 +52,9 @@ const dirtyMap = ref<Record<SectionId, boolean>>({
   "account-security": false,
 });
 
-const navRef = ref<HTMLElement | null>(null);
+const navRef = ref<InstanceType<typeof InkGroup> | null>(null);
 let initialHashApplied = false;
 let cleanupScrollObserver: (() => void) | null = null;
-
-useInkIndicator(
-  navRef,
-  () => (settings.value ? `${activeSection.value}:${locale.value}` : null),
-  "underline",
-);
 
 async function loadSettings() {
   loadState.value = "loading";
@@ -81,10 +80,7 @@ onMounted(() => {
 });
 
 watch(settings, (next) => {
-  if (!next) return;
-  setSiteFonts(next.fonts);
-  setCodeTheme(next.codeTheme);
-  setSiteMotif(next.motif);
+  if (next) siteStore.setSite(next);
 });
 
 watch(settings, async (next) => {
@@ -114,7 +110,7 @@ watch(settings, async (next) => {
     (el): el is HTMLElement => el !== null,
   );
   const firstEl = elements[0];
-  const nav = navRef.value;
+  const nav = navRef.value?.element;
   if (!firstEl || !nav) return;
 
   const root = document.documentElement;
@@ -162,11 +158,13 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = "";
 }
 
-onBeforeRouteLeave(
-  () =>
-    !Object.values(dirtyMap.value).some(Boolean) ||
-    window.confirm(t(locale.value, "editorUnsavedLeave")),
-);
+const {
+  confirmOpen: leaveConfirmOpen,
+  confirmLeave,
+  cancelLeave,
+} = useLeaveConfirm({
+  isDirty: () => Object.values(dirtyMap.value).some(Boolean),
+});
 
 onMounted(() => {
   window.addEventListener("beforeunload", onBeforeUnload);
@@ -220,7 +218,7 @@ function setSectionDirty(id: SectionId, dirty: boolean) {
 
 function jumpToSection(id: SectionId) {
   activeSection.value = id;
-  window.history.replaceState(null, "", `#${id}`);
+  window.history.replaceState(window.history.state, "", `#${id}`);
   const target = document.getElementById(id);
   if (target) {
     target.scrollIntoView({
@@ -235,32 +233,22 @@ function jumpToSection(id: SectionId) {
 <template>
   <section aria-labelledby="admin-settings-title">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="admin-settings-title"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="admin-settings-title">
         {{ t(locale, "adminSettingsTitle") }}
-      </h1>
+      </Heading>
     </div>
 
     <SessionNotice v-if="loadState === 'unauthorized' && !settings" />
 
-    <p
-      v-else-if="loadState === 'loading' && !settings"
-      class="text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-    >
+    <p v-else-if="loadState === 'loading' && !settings" class="type-meta">
       {{ t(locale, "loading") }}
     </p>
 
-    <div v-else-if="loadState === 'error' && !settings" class="grid gap-4 content-start">
-      <FeedbackNote tone="error">{{ error || t(locale, "loadFailed") }}</FeedbackNote>
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <Button @click="loadSettings">
-          <Icon :icon="RefreshCw" :size="14" />
-          <span>{{ t(locale, "retry") }}</span>
-        </Button>
-      </div>
-    </div>
+    <LoadError
+      v-else-if="loadState === 'error' && !settings"
+      :message="error"
+      @retry="loadSettings"
+    />
 
     <template v-else-if="settings">
       <div v-if="sessionExpired" class="mb-5">
@@ -270,33 +258,38 @@ function jumpToSection(id: SectionId) {
       <div
         class="grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)] gap-3 lg:gap-x-10 lg:gap-y-5 items-start [&>*]:min-w-0"
       >
-        <nav
+        <InkGroup
           ref="navRef"
-          class="group/snav sticky isolate z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-180 ease-out"
-          data-ink-group="settings"
-          data-ink-scrollable=""
+          as="nav"
+          scrollable
+          class="sticky z-(--z-sticky) top-(--header-height) lg:top-[calc(var(--header-height)+16px)] flex flex-row flex-nowrap lg:flex-col items-center lg:items-start gap-x-4 lg:gap-x-0 overflow-x-auto overflow-y-hidden lg:overflow-visible no-scrollbar bg-paper lg:bg-transparent -ml-[max(var(--gutter),env(safe-area-inset-left))] -mr-[max(var(--gutter),env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] pr-[max(var(--gutter),env(safe-area-inset-right))] lg:mx-0 lg:px-0 pb-0.5 lg:pb-0 lg:pl-3 border-b lg:border-b-0 lg:border-l border-hairline transition-colors duration-theme ease-out"
           :aria-label="t(locale, 'adminSettingsGroups')"
         >
-          <a
+          <Tooltip
             v-for="section in SETTINGS_SECTIONS"
             :key="section.id"
-            :href="`#${section.id}`"
-            class="flex-none whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] lg:min-h-[34px] p-0 border-0 bg-transparent text-secondary text-[14px]/[1.5] font-sans font-ui-medium tracking-[0.02em] no-underline hover:no-underline hover:text-ink transition-colors duration-160 ease-ink aria-[current]:text-ink aria-[current]:font-ui-semibold aria-[current]:shadow-[inset_0_-1px_var(--ink)] group-data-[ink-ready]/snav:aria-[current]:shadow-none"
-            :data-ink-item="section.id"
-            :aria-current="activeSection === section.id ? 'location' : undefined"
-            @click.prevent="jumpToSection(section.id)"
+            :content="t(locale, 'unsavedChanges')"
+            :disabled="!dirtyMap[section.id]"
           >
-            <span>{{ t(locale, section.labelKey) }}</span>
-            <template v-if="dirtyMap[section.id]">
-              <span
-                class="inline-block size-1.5 rounded-full bg-ink shrink-0"
-                aria-hidden="true"
-                :title="t(locale, 'unsavedChanges')"
-              />
-              <span class="sr-only">{{ t(locale, "unsavedChanges") }}</span>
-            </template>
-          </a>
-        </nav>
+            <Button
+              as="a"
+              variant="nav"
+              :href="`#${section.id}`"
+              class="flex-none min-h-10 lg:min-h-quiet"
+              :aria-current="activeSection === section.id ? 'location' : undefined"
+              @click.prevent="jumpToSection(section.id)"
+            >
+              <span>{{ t(locale, section.labelKey) }}</span>
+              <template v-if="dirtyMap[section.id]">
+                <span
+                  class="inline-block size-1.5 rounded-full bg-ink shrink-0"
+                  aria-hidden="true"
+                />
+                <span class="sr-only">{{ t(locale, "unsavedChanges") }}</span>
+              </template>
+            </Button>
+          </Tooltip>
+        </InkGroup>
 
         <div>
           <SettingsProfileSection
@@ -328,5 +321,14 @@ function jumpToSection(id: SectionId) {
         </div>
       </div>
     </template>
+
+    <ConfirmDialog
+      :open="leaveConfirmOpen"
+      :title="t(locale, 'discardChanges')"
+      :message="t(locale, 'editorUnsavedLeave')"
+      destructive
+      @close="cancelLeave"
+      @confirm="confirmLeave"
+    />
   </section>
 </template>

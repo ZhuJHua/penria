@@ -1,7 +1,25 @@
 <script setup lang="ts">
-import { Pencil, Plus, RefreshCw, Trash2 } from "@lucide/vue";
+import { Pencil, Plus, Trash2 } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  type ControlHandle,
+  Dialog,
+  type DialogFeedback,
+  Field,
+  FieldError,
+  FieldLine,
+  Heading,
+  Icon,
+  IconButton,
+  Input,
+  SegmentedControl,
+  Select,
+  type SelectOption,
+  Textarea,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import type {
   CategorySummary,
   CategoryTreeNode,
@@ -10,25 +28,18 @@ import type {
   TagWithCount,
 } from "#shared/contracts";
 import { t, tf } from "#shared/i18n/admin";
-import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  type DialogFeedback,
-  FeedbackNote,
-  Field,
-  FieldError,
-  FieldLine,
-  FilterTabs,
-  getFieldDescribedBy,
-  Icon,
-} from "~/components/ui";
+import LoadError from "~/components/admin/LoadError.vue";
+import { useRowFocus } from "~/composables/useRowFocus";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
+import {
+  collectCategoryBranchIds,
+  flattenCategoryTree,
+  getCategorySubtreeHeight,
+} from "~/utils/format";
 import { isValidTaxonomySlug } from "~/utils/validation";
 import CategoryBranch from "./CategoryBranch.vue";
-import { collectCategoryBranchIds, flattenCategoryTree, getCategorySubtreeHeight } from "./format";
 import SessionNotice from "./SessionNotice.vue";
 
 type TaxonomyTab = "categories" | "tags";
@@ -42,53 +53,32 @@ const categoryTree = ref<CategoryTreeNode[]>([]);
 const tags = ref<TagWithCount[]>([]);
 const loadState = ref<"loading" | "ready" | "error" | "unauthorized">("loading");
 const busy = ref(false);
+const { listRef, captureRowFocus } = useRowFocus(
+  "button",
+  "#taxonomy-new-category-btn, #new-tag-name",
+);
 const collapsedIds = ref<Set<string>>(new Set());
 
 const catDialogOpen = ref(false);
 const editingCat = ref<CategorySummary | null>(null);
 const catName = ref("");
 const catSlug = ref("");
-const catParentId = ref("");
+const catParentId = ref<string | null>(null);
 const catDesc = ref("");
 const catError = ref<string | null>(null);
-const deleteCatTarget = ref<{
-  cat: CategorySummary;
-  nextFocusId: string | null;
-} | null>(null);
-const deleteCatFeedback = ref<DialogFeedback | null>(null);
-
 const newTagName = ref("");
 const newTagError = ref<string | null>(null);
 const editingTag = ref<TagSummary | null>(null);
 const tagEditName = ref("");
 const tagEditSlug = ref("");
 const tagEditError = ref<string | null>(null);
-const deleteTagTarget = ref<{
-  tag: TagSummary;
-  nextFocusId: string | null;
-} | null>(null);
-const deleteTagFeedback = ref<DialogFeedback | null>(null);
 
-const newTagInputRef = ref<HTMLInputElement | null>(null);
+/** What the open confirmation deletes, in the current tab. */
+const deleteTarget = ref<{ id: string; name: string } | null>(null);
+const deleteFeedback = ref<DialogFeedback | null>(null);
+
+const newTagInputRef = ref<ControlHandle<HTMLInputElement> | null>(null);
 let mounted = true;
-
-function focusPostDelete(kind: "category" | "tag", nextFocusId: string | null) {
-  if (kind === "category") {
-    const target =
-      (nextFocusId
-        ? document.querySelector<HTMLElement>(
-            `[data-category-row="${nextFocusId}"] button:not(:disabled)`,
-          )
-        : null) ?? document.getElementById("taxonomy-new-category-btn");
-    target?.focus({ preventScroll: true });
-    return;
-  }
-  const target =
-    (nextFocusId
-      ? document.querySelector<HTMLElement>(`[data-tag-row="${nextFocusId}"] button:not(:disabled)`)
-      : null) ?? newTagInputRef.value;
-  target?.focus({ preventScroll: true });
-}
 
 async function loadTaxonomy() {
   if (loadState.value !== "ready") loadState.value = "loading";
@@ -129,8 +119,8 @@ const validParentChoices = computed(() => {
   return all.filter((opt) => !excluded.has(opt.id) && opt.depth + 1 + subtreeHeight <= 2);
 });
 
-const flatCategoryIds = computed(() =>
-  flattenCategoryTree(categoryTree.value).map((item) => item.id),
+const parentSelectOptions = computed<SelectOption[]>(() =>
+  validParentChoices.value.map((choice) => ({ value: choice.id, label: choice.pathLabel })),
 );
 
 const tabOptions = computed(() => [
@@ -150,11 +140,14 @@ const tabOptions = computed(() => [
   },
 ]);
 
-function openCategoryDialog(category: CategorySummary | null, presetParentId = "") {
+function openCategoryDialog(
+  category: CategorySummary | null,
+  presetParentId: string | null = null,
+) {
   editingCat.value = category;
   catName.value = category?.name ?? "";
   catSlug.value = category?.slug ?? "";
-  catParentId.value = category ? (category.parentId ?? "") : presetParentId;
+  catParentId.value = category ? category.parentId : presetParentId;
   catDesc.value = category?.description ?? "";
   catError.value = null;
   catDialogOpen.value = true;
@@ -195,14 +188,14 @@ async function handleSaveCategory() {
       await adminApi.updateCategory(editingCat.value.id, {
         name: cleanName,
         ...(cleanSlug && cleanSlug !== editingCat.value.slug ? { slug: cleanSlug } : {}),
-        parentId: catParentId.value || null,
+        parentId: catParentId.value,
         description: catDesc.value.trim(),
       });
     } else {
       await adminApi.createCategory({
         name: cleanName,
         ...(cleanSlug ? { slug: cleanSlug } : {}),
-        parentId: catParentId.value || null,
+        parentId: catParentId.value,
         description: catDesc.value.trim(),
       });
     }
@@ -231,46 +224,37 @@ async function handleSaveCategory() {
   }
 }
 
-function openDeleteCategory(payload: { cat: CategorySummary; nextFocusId: string | null }) {
-  deleteCatFeedback.value = null;
-  deleteCatTarget.value = payload;
+function openDelete({ id, name }: CategorySummary | TagSummary) {
+  deleteFeedback.value = null;
+  deleteTarget.value = { id, name };
 }
 
-function closeDeleteCategory() {
-  if (busy.value) return;
-  deleteCatFeedback.value = null;
-  deleteCatTarget.value = null;
-}
-
-async function handleConfirmDeleteCategory() {
-  if (!deleteCatTarget.value) return;
-  const { cat, nextFocusId } = deleteCatTarget.value;
+async function handleConfirmDelete() {
+  if (!deleteTarget.value) return;
+  const { id } = deleteTarget.value;
+  const restoreFocus = captureRowFocus(id);
   busy.value = true;
-  deleteCatFeedback.value = null;
-  let deleted = false;
+  deleteFeedback.value = null;
   try {
-    await adminApi.deleteCategory(cat.id);
-    deleteCatTarget.value = null;
+    await (tab.value === "categories" ? adminApi.deleteCategory(id) : adminApi.deleteTag(id));
     toast(t(locale.value, "saved"), "success");
     await loadTaxonomy();
-    deleted = true;
+    deleteTarget.value = null;
   } catch (error) {
     if (error instanceof AdminApiError && error.status === 401) {
-      deleteCatTarget.value = null;
+      deleteTarget.value = null;
       loadState.value = "unauthorized";
     } else {
-      deleteCatFeedback.value = {
+      deleteFeedback.value = {
         tone: "error",
         message: error instanceof AdminApiError ? error.message : t(locale.value, "errorGeneric"),
       };
     }
+    return;
   } finally {
     busy.value = false;
   }
-  if (deleted && mounted && loadState.value === "ready") {
-    await nextTick();
-    focusPostDelete("category", nextFocusId);
-  }
+  if (loadState.value === "ready") await restoreFocus();
 }
 
 async function handleCreateTag() {
@@ -351,62 +335,14 @@ async function handleSaveTag() {
     busy.value = false;
   }
 }
-
-function openDeleteTag(tag: TagSummary, idx: number) {
-  deleteTagFeedback.value = null;
-  deleteTagTarget.value = {
-    tag,
-    nextFocusId: tags.value[idx + 1]?.id ?? tags.value[idx - 1]?.id ?? null,
-  };
-}
-
-function closeDeleteTag() {
-  if (busy.value) return;
-  deleteTagFeedback.value = null;
-  deleteTagTarget.value = null;
-}
-
-async function handleConfirmDeleteTag() {
-  if (!deleteTagTarget.value) return;
-  const { tag, nextFocusId } = deleteTagTarget.value;
-  busy.value = true;
-  deleteTagFeedback.value = null;
-  let deleted = false;
-  try {
-    await adminApi.deleteTag(tag.id);
-    deleteTagTarget.value = null;
-    toast(t(locale.value, "saved"), "success");
-    await loadTaxonomy();
-    deleted = true;
-  } catch (error) {
-    if (error instanceof AdminApiError && error.status === 401) {
-      deleteTagTarget.value = null;
-      loadState.value = "unauthorized";
-    } else {
-      deleteTagFeedback.value = {
-        tone: "error",
-        message: error instanceof AdminApiError ? error.message : t(locale.value, "errorGeneric"),
-      };
-    }
-  } finally {
-    busy.value = false;
-  }
-  if (deleted && mounted && loadState.value === "ready") {
-    await nextTick();
-    focusPostDelete("tag", nextFocusId);
-  }
-}
 </script>
 
 <template>
-  <section aria-labelledby="taxonomy-heading">
+  <section ref="listRef" aria-labelledby="taxonomy-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 mb-6">
-      <h1
-        id="taxonomy-heading"
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1" id="taxonomy-heading">
         {{ t(locale, "adminTaxonomyTitle") }}
-      </h1>
+      </Heading>
       <Button
         v-if="tab === 'categories' && loadState !== 'unauthorized'"
         id="taxonomy-new-category-btn"
@@ -421,22 +357,15 @@ async function handleConfirmDeleteTag() {
     <SessionNotice v-if="loadState === 'unauthorized'" />
 
     <template v-else>
-      <FilterTabs
-        group-id="taxonomy-kind"
+      <SegmentedControl
+        variant="underline"
+        divided
         :label="t(locale, 'adminTaxonomyTitle')"
         v-model="tab"
         :options="tabOptions"
       />
 
-      <div v-if="loadState === 'error'" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="loadTaxonomy">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadState === 'error'" class="py-5" @retry="loadTaxonomy" />
 
       <p v-else-if="loadState === 'loading'" class="text-metadata py-5">
         {{ t(locale, "loading") }}
@@ -447,13 +376,12 @@ async function handleConfirmDeleteTag() {
           v-if="categoryTree.length > 0"
           :nodes="categoryTree"
           :collapsed-ids="collapsedIds"
-          :flat-category-ids="flatCategoryIds"
           :busy="busy"
           is-root
           @toggle="toggleBranch"
           @edit="openCategoryDialog($event)"
           @add-sub="handleAddSubcategory"
-          @delete="openDeleteCategory"
+          @delete="openDelete"
         />
         <p v-else class="text-metadata py-5">{{ t(locale, "adminCategoryEmpty") }}</p>
       </template>
@@ -462,19 +390,14 @@ async function handleConfirmDeleteTag() {
         <form class="py-3.5 max-w-[560px]" novalidate @submit.prevent="handleCreateTag">
           <Field :label="t(locale, 'adminNewTag')" html-for="new-tag-name" :error="newTagError">
             <FieldLine>
-              <input
-                id="new-tag-name"
+              <Input
                 ref="newTagInputRef"
                 v-model="newTagName"
                 maxlength="64"
                 required
-                :aria-invalid="newTagError ? 'true' : undefined"
-                :aria-describedby="
-                  getFieldDescribedBy('new-tag-name', { error: Boolean(newTagError) })
-                "
                 @input="newTagError && (newTagError = null)"
-              >
-              <Button class="min-h-[42px]" type="submit" :disabled="busy || !newTagName.trim()">
+              />
+              <Button class="min-h-control" type="submit" :disabled="busy || !newTagName.trim()">
                 <Icon :icon="Plus" :size="15" />
                 {{ t(locale, "add") }}
               </Button>
@@ -487,15 +410,15 @@ async function handleConfirmDeleteTag() {
             {{ t(locale, "adminTagEmpty") }}
           </li>
           <li
-            v-for="(tag, idx) in tags"
+            v-for="tag in tags"
             v-else
             :key="tag.id"
-            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-180 ease-out"
-            :data-tag-row="tag.id"
+            class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:gap-x-6 md:gap-y-2 items-baseline border-b border-hairline py-3.5 transition-colors duration-theme ease-out"
+            :data-row-id="tag.id"
           >
             <div class="grid gap-[3px] content-start min-w-0 wrap-anywhere">
               <span class="font-ui-semibold text-ink">{{ tag.name }}</span>
-              <span class="text-[13px]/[1.65] font-sans text-metadata tabular-nums">
+              <span class="type-meta">
                 <span class="font-mono">/{{ tag.slug }}</span> ·
                 {{ tf(locale, "articleCount", { count: tag.postCount ?? 0 }) }}
               </span>
@@ -505,16 +428,14 @@ async function handleConfirmDeleteTag() {
                 <Icon :icon="Pencil" :size="14" />
                 {{ t(locale, "edit") }}
               </Button>
-              <Button
-                variant="icon"
+              <IconButton
+                :label="t(locale, 'delete')"
                 tone="error"
                 :disabled="busy"
-                :aria-label="t(locale, 'delete')"
-                :title="t(locale, 'delete')"
-                @click="openDeleteTag(tag, idx)"
+                @click="openDelete(tag)"
               >
                 <Icon :icon="Trash2" :size="15" />
-              </Button>
+              </IconButton>
             </div>
           </li>
         </ul>
@@ -525,61 +446,55 @@ async function handleConfirmDeleteTag() {
       :open="catDialogOpen"
       :dismissible="!busy"
       :title="t(locale, editingCat ? 'adminEditCategory' : 'adminNewCategory')"
-      initial-focus-selector="#cat-name"
       @close="!busy && (catDialogOpen = false)"
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveCategory">
-        <div
-          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-        >
-          <Field :label="t(locale, 'adminCategoryName')" html-for="cat-name" required>
-            <input
-              id="cat-name"
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <Field :label="t(locale, 'adminCategoryName')" required>
+            <Input
               v-model="catName"
               maxlength="64"
               required
               :disabled="busy"
               @input="catError && (catError = null)"
-            >
+            />
           </Field>
 
-          <Field :label="t(locale, 'adminCategorySlug')" html-for="cat-slug">
-            <input
-              id="cat-slug"
-              class="font-mono"
+          <Field :label="t(locale, 'adminCategorySlug')">
+            <Input
+              monospace
               maxlength="120"
               :spellcheck="false"
               :disabled="busy"
-              :value="catSlug"
-              @input="
-                catSlug = ($event.target as HTMLInputElement).value.toLowerCase();
-                catError && (catError = null);
+              :model-value="catSlug"
+              @update:model-value="
+                (val) => {
+                  catSlug = val.toLowerCase();
+                  catError && (catError = null);
+                }
               "
-            >
+            />
           </Field>
 
           <Field
             :label="t(locale, 'adminCategoryParent')"
-            html-for="cat-parent"
             :hint="t(locale, 'adminCategoryMaxDepthHint')"
             span-all
           >
-            <select
-              id="cat-parent"
-              v-model="catParentId"
+            <Select
+              :model-value="catParentId"
+              :options="parentSelectOptions"
+              :empty-label="t(locale, 'adminCategoryTopLevel')"
               :disabled="busy"
-              :aria-describedby="getFieldDescribedBy('cat-parent', { hint: true })"
-              @change="catError && (catError = null)"
-            >
-              <option value="">{{ t(locale, "adminCategoryTopLevel") }}</option>
-              <option v-for="choice in validParentChoices" :key="choice.id" :value="choice.id">
-                {{ choice.pathLabel }}
-              </option>
-            </select>
+              @update:model-value="
+                catParentId = $event;
+                catError = null;
+              "
+            />
           </Field>
 
-          <Field :label="t(locale, 'adminCategoryDescription')" html-for="cat-desc" span-all>
-            <textarea id="cat-desc" v-model="catDesc" rows="3" maxlength="300" :disabled="busy" />
+          <Field :label="t(locale, 'adminCategoryDescription')" span-all>
+            <Textarea v-model="catDesc" :rows="3" maxlength="300" :disabled="busy" />
           </Field>
         </div>
 
@@ -600,36 +515,33 @@ async function handleConfirmDeleteTag() {
       :open="editingTag !== null"
       :dismissible="!busy"
       :title="t(locale, 'adminEditTag')"
-      initial-focus-selector="#tag-edit-name"
       @close="!busy && (editingTag = null)"
     >
       <form class="grid gap-4 content-start" novalidate @submit.prevent="handleSaveTag">
-        <div
-          class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start [&>*]:min-w-0 [&>*]:content-start"
-        >
-          <Field :label="t(locale, 'adminCategoryName')" html-for="tag-edit-name" required>
-            <input
-              id="tag-edit-name"
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+          <Field :label="t(locale, 'adminCategoryName')" required>
+            <Input
               v-model="tagEditName"
               maxlength="64"
               required
               :disabled="busy"
               @input="tagEditError && (tagEditError = null)"
-            >
+            />
           </Field>
-          <Field :label="t(locale, 'adminCategorySlug')" html-for="tag-edit-slug">
-            <input
-              id="tag-edit-slug"
-              class="font-mono"
+          <Field :label="t(locale, 'adminCategorySlug')">
+            <Input
+              monospace
               maxlength="120"
               :spellcheck="false"
               :disabled="busy"
-              :value="tagEditSlug"
-              @input="
-                tagEditSlug = ($event.target as HTMLInputElement).value.toLowerCase();
-                tagEditError && (tagEditError = null);
+              :model-value="tagEditSlug"
+              @update:model-value="
+                (val) => {
+                  tagEditSlug = val.toLowerCase();
+                  tagEditError && (tagEditError = null);
+                }
               "
-            >
+            />
           </Field>
         </div>
         <FieldError :message="tagEditError" />
@@ -645,25 +557,18 @@ async function handleConfirmDeleteTag() {
     </Dialog>
 
     <ConfirmDialog
-      :open="deleteCatTarget !== null"
-      :title="t(locale, 'adminDeleteCategory')"
-      :message="tf(locale, 'adminDeleteCategoryConfirm', { name: deleteCatTarget?.cat.name ?? '' })"
-      :feedback="deleteCatFeedback"
+      :open="deleteTarget !== null"
+      :title="t(locale, tab === 'categories' ? 'adminDeleteCategory' : 'adminDeleteTag')"
+      :message="
+        tf(locale, tab === 'categories' ? 'adminDeleteCategoryConfirm' : 'adminDeleteTagConfirm', {
+          name: deleteTarget?.name ?? '',
+        })
+      "
+      :feedback="deleteFeedback"
       destructive
       :busy="busy"
-      @close="closeDeleteCategory"
-      @confirm="handleConfirmDeleteCategory"
-    />
-
-    <ConfirmDialog
-      :open="deleteTagTarget !== null"
-      :title="t(locale, 'adminDeleteTag')"
-      :message="tf(locale, 'adminDeleteTagConfirm', { name: deleteTagTarget?.tag.name ?? '' })"
-      :feedback="deleteTagFeedback"
-      destructive
-      :busy="busy"
-      @close="closeDeleteTag"
-      @confirm="handleConfirmDeleteTag"
+      @close="deleteTarget = null"
+      @confirm="handleConfirmDelete"
     />
   </section>
 </template>

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
 import { Lock, X } from "@lucide/vue";
+import { Heading, Icon } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicMomentsResponse } from "#shared/contracts";
 import { formatIsoDate, t } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
-import PagerLabel from "~/components/ui/PagerLabel.vue";
+import PagerNav from "~/components/public/PagerNav.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 import { enhanceMediaLightbox } from "~/utils/media-lightbox";
@@ -85,27 +86,20 @@ usePublicHead(() => ({
     v-else
     ref="streamRef"
     :aria-busy="pending || undefined"
-    :class="['min-w-0 transition-opacity duration-160 ease-ink', pending && 'opacity-60']"
+    :class="['min-w-0 transition-opacity duration-fast ease-ink', pending && 'opacity-60']"
   >
     <header class="mb-8">
-      <h1
-        :class="[
-          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
-          locale === 'en'
-            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
-            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-        ]"
-      >
+      <Heading :level="1">
         {{ title }}
-      </h1>
+      </Heading>
       <nav
         v-if="activeTag || tags.length > 0"
-        class="mt-3 flex flex-wrap gap-x-3.5 gap-y-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [overflow-wrap:anywhere]"
+        class="mt-3 flex flex-wrap gap-x-3.5 gap-y-1 type-meta [overflow-wrap:anywhere]"
         :aria-label="t(locale, 'editorMetaTags')"
       >
         <NuxtLink
           v-if="activeTag"
-          class="inline-flex flex-wrap items-center gap-1.5 py-1 no-underline transition-colors duration-160 ease-ink hover:text-ink"
+          class="inline-flex flex-wrap items-center gap-1.5 py-1 no-underline transition-colors duration-fast ease-ink hover:text-ink"
           to="/moments"
           :aria-label="t(locale, 'clearTag')"
         >
@@ -116,7 +110,7 @@ usePublicHead(() => ({
           <NuxtLink
             v-for="name in tags"
             :key="name"
-            class="py-1 no-underline transition-colors duration-160 ease-ink hover:text-ink"
+            class="py-1 no-underline transition-colors duration-fast ease-ink hover:text-ink"
             :to="buildHref(1, name)"
           >
             #{{ name }}
@@ -132,13 +126,11 @@ usePublicHead(() => ({
       :key="note.id"
       class="moment relative border-l border-hairline pb-[clamp(26px,5vw,42px)] pl-[22px] before:absolute before:top-[7px] before:left-[-3.5px] before:size-1.5 before:rounded-full before:bg-sand-9 before:content-[''] last-of-type:border-transparent"
     >
-      <header
-        class="flex flex-wrap items-center gap-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-      >
+      <header class="flex flex-wrap items-center gap-2 type-meta">
         <time :datetime="note.createdAt">{{ formatIsoDate(note.createdAt) }}</time>
         <span
           v-if="note.pinned"
-          class="inline-flex items-center text-[12px] leading-normal tracking-[0.08em] text-metadata"
+          class="inline-flex items-center text-caption leading-normal tracking-[0.08em] text-metadata"
         >
           {{ t(locale, "pinnedNote") }}
         </span>
@@ -146,19 +138,19 @@ usePublicHead(() => ({
           v-if="note.visibility === 'private'"
           class="inline-flex flex-wrap items-center gap-1.5"
         >
-          <Lock :size="14" class="size-3.5 shrink-0" aria-hidden="true" />
+          <Icon :icon="Lock" :size="14" />
           {{ t(locale, "visibilityPrivate") }}
         </span>
       </header>
       <div class="penria-prose" v-html="note.contentHtml" />
       <footer
         v-if="note.tags.length > 0"
-        class="mt-3 flex flex-wrap gap-x-3.5 gap-y-1 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [overflow-wrap:anywhere]"
+        class="mt-3 flex flex-wrap gap-x-3.5 gap-y-1 type-meta [overflow-wrap:anywhere]"
       >
         <NuxtLink
           v-for="name in note.tags"
           :key="name"
-          class="py-1 no-underline transition-colors duration-160 ease-ink hover:text-ink"
+          class="py-1 no-underline transition-colors duration-fast ease-ink hover:text-ink"
           :to="buildHref(1, name)"
         >
           #{{ name }}
@@ -166,34 +158,13 @@ usePublicHead(() => ({
       </footer>
     </article>
 
-    <nav
+    <PagerNav
       v-if="current > 1 || hasNext"
-      class="mt-6 flex items-center justify-between gap-4 border-t border-hairline pt-4"
-      :aria-label="title"
-    >
-      <span>
-        <NuxtLink
-          v-if="current > 1"
-          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
-          rel="prev"
-          :to="buildHref(current - 1, activeTag)"
-        >
-          <PagerLabel direction="prev">{{ t(locale, "paginationPrev") }}</PagerLabel>
-        </NuxtLink>
-      </span>
-      <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
-        {{ current }}
-      </span>
-      <span>
-        <NuxtLink
-          v-if="hasNext"
-          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
-          rel="next"
-          :to="buildHref(current + 1, activeTag)"
-        >
-          <PagerLabel direction="next">{{ t(locale, "paginationNext") }}</PagerLabel>
-        </NuxtLink>
-      </span>
-    </nav>
+      :locale="locale"
+      :label="title"
+      :status="current"
+      :prev="current > 1 ? buildHref(current - 1, activeTag) : undefined"
+      :next="hasNext ? buildHref(current + 1, activeTag) : undefined"
+    />
   </div>
 </template>

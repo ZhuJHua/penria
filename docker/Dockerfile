@@ -2,6 +2,7 @@ FROM node:24.15-alpine3.23 AS builder
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.31.0 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/ui/package.json ./packages/ui/
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild sharp
 COPY . .
 RUN pnpm exec nuxt prepare && pnpm build

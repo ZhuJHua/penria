@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import "~/assets/css/prose.css";
-import { Lock, Pin, RefreshCw } from "@lucide/vue";
+import { Lock, Pin } from "@lucide/vue";
+import {
+  Button,
+  ConfirmDialog,
+  FeedbackNote,
+  Heading,
+  Icon,
+  PagerLabel,
+  Surface,
+  Tooltip,
+} from "@penria/ui";
 import { storeToRefs } from "pinia";
 import { onMounted, ref, watch } from "vue";
 import { formatIsoDate, t } from "#shared/i18n/admin";
 import type { Moment } from "#shared/schema";
-import { Button, ConfirmDialog, FeedbackNote, Icon, PagerLabel } from "~/components/ui";
+import LoadError from "~/components/admin/LoadError.vue";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
 import MomentComposer from "./MomentComposer.vue";
@@ -100,11 +110,9 @@ async function confirmDeleteMoment() {
 <template>
   <section>
     <header class="mb-8">
-      <h1
-        class="font-serif font-reading-semibold text-[clamp(26px,5vw+7px,36px)] leading-[1.3] md:leading-[1.25] tracking-normal [html[lang='en']_&]:tracking-[-0.02em] wrap-anywhere text-ink"
-      >
+      <Heading :level="1">
         {{ t(locale, "navMoments") }}
-      </h1>
+      </Heading>
     </header>
 
     <SessionNotice v-if="unauthorized" />
@@ -117,10 +125,7 @@ async function confirmDeleteMoment() {
         <FeedbackNote tone="error">{{ t(locale, "errorGeneric") }}</FeedbackNote>
       </div>
 
-      <div
-        v-if="conflict"
-        class="mb-4 bg-inset border border-hairline rounded-[2px] px-4 py-3.5 grid gap-3 content-start"
-      >
+      <Surface v-if="conflict" class="mb-4 gap-3">
         <FeedbackNote tone="warning">{{ t(locale, "momentConflict") }}</FeedbackNote>
         <div class="flex flex-wrap items-center gap-2 min-w-0">
           <Button
@@ -133,31 +138,15 @@ async function confirmDeleteMoment() {
             {{ t(locale, "reloadMoments") }}
           </Button>
         </div>
-      </div>
+      </Surface>
 
       <div :hidden="Boolean(editing)">
         <MomentComposer :key="composerKey" :busy="busy" :commit="commit" />
       </div>
 
-      <div v-if="loadFailed && !items.length" class="grid gap-4 content-start py-5">
-        <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <Button @click="fetchMoments">
-            <Icon :icon="RefreshCw" :size="14" />
-            {{ t(locale, "retry") }}
-          </Button>
-        </div>
-      </div>
+      <LoadError v-if="loadFailed && !items.length" class="py-5" @retry="fetchMoments" />
       <template v-else>
-        <div v-if="loadFailed" class="mb-4 grid gap-3 content-start">
-          <FeedbackNote tone="error">{{ t(locale, "loadFailed") }}</FeedbackNote>
-          <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <Button @click="fetchMoments">
-              <Icon :icon="RefreshCw" :size="14" />
-              {{ t(locale, "retry") }}
-            </Button>
-          </div>
-        </div>
+        <LoadError v-if="loadFailed" class="mb-4" @retry="fetchMoments" />
         <p v-if="loading && !items.length" class="text-metadata py-5">{{ t(locale, "loading") }}</p>
         <p v-else-if="!items.length" class="text-metadata py-5">{{ t(locale, "momentsEmpty") }}</p>
 
@@ -165,7 +154,7 @@ async function confirmDeleteMoment() {
           <li
             v-for="item in items"
             :key="item.id"
-            class="py-6 border-t border-hairline wrap-anywhere transition-colors duration-180 ease-out"
+            class="py-6 border-t border-hairline wrap-anywhere transition-colors duration-theme ease-out"
           >
             <MomentComposer
               v-if="editing?.id === item.id"
@@ -175,35 +164,33 @@ async function confirmDeleteMoment() {
               :cancel="() => (editing = null)"
             />
             <template v-else>
-              <div
-                class="flex flex-wrap items-center gap-2 min-w-0 mb-2 text-[13px]/[1.65] font-sans text-metadata tabular-nums"
-              >
+              <div class="flex flex-wrap items-center gap-2 min-w-0 mb-2 type-meta">
                 <time :datetime="item.createdAt">{{ formatIsoDate(item.createdAt) }}</time>
-                <span
-                  v-if="item.pinned"
-                  role="img"
-                  class="inline-flex items-center"
-                  :title="t(locale, 'pinned')"
-                  :aria-label="t(locale, 'pinned')"
-                >
-                  <Icon :icon="Pin" :size="14" />
-                </span>
-                <span
-                  v-if="item.visibility === 'private'"
-                  role="img"
-                  class="inline-flex items-center"
-                  :title="t(locale, 'private')"
-                  :aria-label="t(locale, 'private')"
-                >
-                  <Icon :icon="Lock" :size="14" />
-                </span>
+                <Tooltip v-if="item.pinned" :content="t(locale, 'pinned')">
+                  <span
+                    role="img"
+                    class="inline-flex items-center"
+                    :aria-label="t(locale, 'pinned')"
+                  >
+                    <Icon :icon="Pin" :size="14" />
+                  </span>
+                </Tooltip>
+                <Tooltip v-if="item.visibility === 'private'" :content="t(locale, 'private')">
+                  <span
+                    role="img"
+                    class="inline-flex items-center"
+                    :aria-label="t(locale, 'private')"
+                  >
+                    <Icon :icon="Lock" :size="14" />
+                  </span>
+                </Tooltip>
                 <span>{{ item.tags.map((tag) => `#${tag}`).join(" ") }}</span>
               </div>
               <!-- eslint-disable-next-line vue/no-v-html -->
               <div class="penria-prose" v-html="item.contentHtml" />
               <fieldset
                 class="border-0 m-0 p-0 min-w-0 mt-3 flex flex-wrap items-center gap-3"
-                :disabled="busy || Boolean(editing)"
+                :disabled="busy || loading || Boolean(editing)"
               >
                 <Button variant="quiet" @click="editing = item">
                   {{ t(locale, "edit") }}

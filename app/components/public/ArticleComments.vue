@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Heading } from "@penria/ui";
 import { computed, nextTick, ref, watch } from "vue";
 import type { CommentPolicySummary, PublicCommentItem } from "#shared/contracts";
 import type { EngagementMessages } from "#shared/i18n";
@@ -76,15 +77,12 @@ async function handleSubmitted({
 <template>
   <section
     id="letters"
-    class="mt-9 font-sans text-[15px] leading-[1.65] [scroll-margin-top:calc(var(--header-height)+16px)] md:mt-12 md:text-[16px]"
+    class="mt-9 font-sans text-interface leading-[1.65] [scroll-margin-top:calc(var(--header-height)+16px)] md:mt-12 md:text-body"
     aria-labelledby="letters-heading"
   >
-    <h2
-      id="letters-heading"
-      class="mb-5 font-serif font-reading-semibold text-[26px] leading-[1.4] [overflow-wrap:anywhere]"
-    >
+    <Heading :level="2" id="letters-heading" class="mb-5">
       {{ props.messages.lettersTitle }}
-    </h2>
+    </Heading>
 
     <div v-if="threads.length > 0" class="grid gap-5 sm:gap-6">
       <CommentThread
@@ -99,10 +97,7 @@ async function handleSubmitted({
     </div>
     <p v-else class="py-5 text-metadata">{{ props.messages.lettersEmpty }}</p>
 
-    <p
-      v-if="!props.allowComments"
-      class="mt-5 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-    >
+    <p v-if="!props.allowComments" class="mt-5 type-meta">
       {{ props.messages.lettersClosed }}
     </p>
     <CommentForm

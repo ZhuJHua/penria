@@ -1,0 +1,40 @@
+/* Sliding ink indicator track. */
+@layer utilities {
+  /* The marker replaces the underline a link draws for itself. */
+  [data-ink-group][data-ink-ready] > [aria-current] {
+    box-shadow: none;
+  }
+}
+
+@layer components {
+  .ink-track {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: clip;
+    pointer-events: none;
+  }
+
+  /* Scrollable nav bars clip via their own scrollport so the sliding marker stays visible past clientWidth. */
+  [data-ink-scrollable] > .ink-track {
+    inset: 0 auto 0 0;
+    min-inline-size: 100%;
+    overflow: visible;
+  }
+
+  .ink-marker {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: block;
+    inline-size: 1px;
+    block-size: 1px;
+    transform-origin: 0 0;
+    pointer-events: none;
+    background: var(--ink);
+    transition: background-color var(--transition-duration-theme) ease-out;
+  }
+
+  [data-ink-pill] > .ink-track > .ink-marker {
+    background: var(--inset);
+  }
+}

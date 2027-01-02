@@ -16,6 +16,8 @@
     background: transparent;
     color: var(--ink);
     overflow: hidden;
+    /* An open modal Dialog underneath turns pointer events off on body. */
+    pointer-events: auto;
   }
 
   dialog.media-lightbox:not([open]) {
@@ -90,9 +92,9 @@
     font: var(--interface-weight-medium) 14px / 1 var(--sans);
     cursor: pointer;
     transition:
-      background-color var(--ink-fast) var(--ink-ease),
-      color var(--ink-fast) var(--ink-ease),
-      border-color var(--ink-fast) var(--ink-ease);
+      background-color var(--transition-duration-fast) var(--ease-ink),
+      color var(--transition-duration-fast) var(--ease-ink),
+      border-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .media-lightbox-zoom {

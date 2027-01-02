@@ -23,7 +23,7 @@
 @layer components {
   /* The toggle event fires after the first open frame, too late to animate from script. */
   .toc-inline[open] > .toc-links {
-    animation: ink-unfold 200ms var(--ink-ease);
+    animation: ink-unfold 200ms var(--ease-ink);
   }
 
   .ink-roll {

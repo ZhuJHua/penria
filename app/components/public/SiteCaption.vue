@@ -21,7 +21,7 @@ const quoteLang = computed(() =>
     <blockquote
       :lang="quoteLang"
       :class="[
-        'font-serif font-reading-light text-[16px] leading-[1.6] text-secondary md:text-[18px] md:leading-[1.65]',
+        'font-serif font-reading-light text-body leading-[1.6] text-secondary md:text-heading-sm md:leading-[1.65]',
         quoteLang === 'en' && 'italic',
       ]"
     >

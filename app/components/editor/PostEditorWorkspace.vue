@@ -1,34 +1,33 @@
 <script setup lang="ts">
 import "~/assets/css/editor.css";
 
+import { type ControlHandle, Textarea } from "@penria/ui";
 import type { Editor } from "@tiptap/core";
 import { storeToRefs } from "pinia";
-import { computed, defineAsyncComponent, nextTick, ref, shallowRef, toRaw, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, toRaw } from "vue";
 import type {
   AdminPostDetail,
   CategorySummary,
   CategoryTreeNode,
   TagSummary,
 } from "#shared/contracts";
-import { docToMarkdown } from "#shared/editor/markdown";
 import { normalizePenriaDoc } from "#shared/editor/tiptap";
 import { t, tf } from "#shared/i18n/admin";
 import type { TiptapDoc } from "#shared/schema";
 import SessionNotice from "~/components/admin/SessionNotice.vue";
 import { useSiteStore } from "~/stores/site";
 import { useToastStore } from "~/stores/toast";
-import { copyToClipboard } from "~/utils/format";
 import { isValidSlug } from "~/utils/validation";
 import EditorMenus, { type EditorMenusHandle } from "./EditorMenus.vue";
 import EditorToolbar from "./EditorToolbar.vue";
-import { buildRichNodeLabels, EDITOR_UI } from "./editor-helpers";
+import { EDITOR_UI } from "./editor-helpers";
 import MarkdownDrawer from "./MarkdownDrawer.vue";
 import MediaPickerModal from "./MediaPickerModal.vue";
 import PostPreviewModal from "./PostPreviewModal.vue";
 import type { RevisionDiffSnapshot } from "./PostRevisionDiff.vue";
 import PostSettingsDialog from "./PostSettingsDialog.vue";
+import ConflictBanner from "./workspace/ConflictBanner.vue";
 import PostConfirmDialogs, { type PostConfirmKind } from "./workspace/PostConfirmDialogs.vue";
-import PostConflictBanner from "./workspace/PostConflictBanner.vue";
 import PostEditorTopBar from "./workspace/PostEditorTopBar.vue";
 import PostPublishDialog from "./workspace/PostPublishDialog.vue";
 import { useEditorMedia } from "./workspace/useEditorMedia";
@@ -58,7 +57,6 @@ const { locale } = storeToRefs(useSiteStore());
 const { toast } = useToastStore();
 
 const editor = shallowRef<Editor | null>(null);
-const selectionTick = ref(0);
 
 const settingsOpen = ref(false);
 const previewOpen = ref(props.initialPreview);
@@ -66,13 +64,9 @@ const historyOpen = ref(false);
 const historyMounted = ref(false);
 const markdownOpen = ref(false);
 const publishOpen = ref(false);
-const scheduleError = ref<string | null>(null);
 const activeConfirm = ref<PostConfirmKind | null>(null);
-let leaveTarget = "/admin";
 
-const titleRef = ref<HTMLTextAreaElement | null>(null);
-const settingsRef = ref<InstanceType<typeof PostSettingsDialog> | null>(null);
-const publishDialogRef = ref<InstanceType<typeof PostPublishDialog> | null>(null);
+const titleRef = ref<ControlHandle<HTMLTextAreaElement> | null>(null);
 const menusRef = ref<EditorMenusHandle | null>(null);
 
 const draft = usePostDraft({
@@ -140,9 +134,6 @@ const {
   onOpenSettings: () => {
     settingsOpen.value = true;
   },
-  onFocusSlug: () => {
-    requestAnimationFrame(() => settingsRef.value?.focusSlug());
-  },
   onClosePublish: () => {
     publishOpen.value = false;
   },
@@ -152,12 +143,6 @@ const {
   onCloseWithdraw: closeConfirm,
   onCloseDiscard: closeConfirm,
   onCloseDelete: closeConfirm,
-  onScheduleError: (message) => {
-    scheduleError.value = message;
-  },
-  onFocusScheduleInput: () => {
-    publishDialogRef.value?.focusScheduleInput();
-  },
 });
 
 const {
@@ -182,20 +167,6 @@ const {
   },
 });
 
-const richNodeLabels = computed(() => buildRichNodeLabels(locale.value));
-
-const menusDisabled = computed(
-  () =>
-    reloading.value ||
-    settingsOpen.value ||
-    previewOpen.value ||
-    historyOpen.value ||
-    markdownOpen.value ||
-    mediaPickerOpen.value ||
-    publishOpen.value ||
-    activeConfirm.value !== null,
-);
-
 const currentDiffSnapshot = computed<RevisionDiffSnapshot>(() => ({
   title: manuscript.value.title,
   excerpt: manuscript.value.excerpt,
@@ -215,39 +186,14 @@ function openHistoryModal() {
   historyOpen.value = true;
 }
 
-function resizeTitle() {
-  const el = titleRef.value;
-  if (!el) return;
-  el.style.height = "auto";
-  el.style.height = `${el.scrollHeight}px`;
-}
-
-watch(
-  () => manuscript.value.title,
-  () => {
-    void nextTick(resizeTitle);
-  },
-);
-
-useWorkspaceLifecycle({
-  locale,
-  getCurrentPostId: () => postMeta.value?.id,
+const leaveConfirm = useWorkspaceLifecycle({
+  getCurrentId: () => postMeta.value?.id,
   shouldBlockNavigation: draft.shouldBlockNavigation,
+  allowLeave: draft.markAllowLeave,
   hasPendingSaveTimer: draft.hasPendingSaveTimer,
   onSaveShortcut: () => void performSave(),
-  onResize: () => {
-    resizeTitle();
-    menusRef.value?.scheduleUpdate();
-  },
-  onScroll: () => {
-    menusRef.value?.scheduleUpdate();
-  },
-  onLinkIntercept: (href) => {
-    leaveTarget = href;
-    activeConfirm.value = "leave";
-  },
-  onUnmount: draft.cancelPendingSave,
 });
+onBeforeUnmount(draft.cancelPendingSave);
 
 function openPublishDialog() {
   if (draft.isActionInFlight() || conflict.value) return;
@@ -260,10 +206,8 @@ function openPublishDialog() {
   if (trimmedSlug && !isValidSlug(trimmedSlug)) {
     settingsOpen.value = true;
     slugError.value = t(locale.value, "editorMetaSlugHint");
-    requestAnimationFrame(() => settingsRef.value?.focusSlug());
     return;
   }
-  scheduleError.value = null;
   publishOpen.value = true;
 }
 
@@ -279,21 +223,9 @@ function handleMarkdownImport(doc: TiptapDoc) {
   toast(t(locale.value, "editorImported"), "success");
 }
 
-async function handleCopyLocalDraft() {
-  const bodyMd = docToMarkdown(manuscript.value.contentJson, { dialect: "penria" });
-  const heading = manuscript.value.title.trim();
-  const combined = heading ? `# ${heading}\n\n${bodyMd}`.trim() : bodyMd.trim();
-  const ok = await copyToClipboard(combined);
-  toast(
-    ok ? t(locale.value, "editorConflictCopied") : t(locale.value, "copyFailed"),
-    ok ? "success" : "warning",
-  );
-}
-
 function handleConfirmLeave() {
-  draft.markAllowLeave();
-  activeConfirm.value = null;
-  window.location.assign(leaveTarget);
+  draft.cancelPendingSave();
+  leaveConfirm.confirmLeave();
 }
 </script>
 
@@ -334,7 +266,6 @@ function handleConfirmLeave() {
       :editor="editor"
       :locale="locale"
       :disabled="reloading"
-      :selection-tick="selectionTick"
       @open-link="menusRef?.openLinkDialog()"
       @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
@@ -344,29 +275,31 @@ function handleConfirmLeave() {
         <SessionNotice new-tab />
       </div>
 
-      <PostConflictBanner
+      <ConflictBanner
         v-if="conflict"
         :locale="locale"
+        :title="manuscript.title"
+        :content-json="manuscript.contentJson"
         :review-protection="reviewProtection"
         :action-busy="actionBusy"
         @reload-latest="activeConfirm = 'reload'"
-        @copy-local="void handleCopyLocalDraft()"
         @resolve="reviewProtection ? (settingsOpen = true) : (activeConfirm = 'replace')"
       />
 
       <label class="sr-only" for="editor-title">
         {{ t(locale, "editorTitlePlaceholder") }}
       </label>
-      <textarea
+      <Textarea
         id="editor-title"
         ref="titleRef"
+        autosize
         :class="EDITOR_UI.titleInput"
-        rows="1"
+        :rows="1"
         maxlength="200"
         :disabled="reloading"
         :placeholder="t(locale, 'editorTitlePlaceholder')"
-        :value="manuscript.title"
-        @input="patchManuscript({ title: ($event.target as HTMLTextAreaElement).value })"
+        :model-value="manuscript.title"
+        @update:model-value="patchManuscript({ title: $event })"
         @keydown.enter="
           if (!$event.isComposing) {
             $event.preventDefault();
@@ -375,7 +308,7 @@ function handleConfirmLeave() {
         "
       />
 
-      <p :class="[EDITOR_UI.meta, 'mb-3 min-h-[1.65em]']">
+      <p class="type-meta mb-3 min-h-[1.65em]">
         <template v-if="stats.wordCount > 0">
           {{
             `${stats.wordCount} · ${tf(locale, "readingMinutes", { minutes: stats.readingTimeMinutes })}`
@@ -390,24 +323,14 @@ function handleConfirmLeave() {
             :content="manuscript.contentJson"
             :editable="!reloading"
             :placeholder="t(locale, 'editorBodyPlaceholder')"
-            :aria-label="t(locale, 'editorPageTitle')"
-            :code-block-label="t(locale, 'editorToolCodeBlock')"
-            :code-language-label="t(locale, 'editorCodeLanguage')"
-            :plain-text-label="t(locale, 'editorCodePlainText')"
-            :rich-node-labels="richNodeLabels"
-            :on-key-down="(event) => menusRef?.handleEditorKeyDown(event) ?? false"
+            :label="t(locale, 'editorPageTitle')"
             :on-pick-media-asset="(kind, onSelect) => openMediaPicker(kind, { onSelect })"
             @ready="(ed) => (editor = ed)"
             @change="(doc) => patchManuscript({ contentJson: doc })"
-            @selection-change="
-              selectionTick += 1;
-              menusRef?.scheduleUpdate();
-            "
-            @focus-change="menusRef?.scheduleUpdate()"
             @media-files="(files, instance, pos) => void uploadAndInsertMedia(files, instance, pos)"
           />
           <template #fallback>
-            <p :class="EDITOR_UI.meta">{{ t(locale, "loading") }}</p>
+            <p class="type-meta">{{ t(locale, "loading") }}</p>
           </template>
         </ClientOnly>
       </div>
@@ -417,11 +340,7 @@ function handleConfirmLeave() {
       ref="menusRef"
       :editor="editor"
       :locale="locale"
-      :disabled="menusDisabled"
-      :selection-tick="selectionTick"
-      @pick-inline-image="(pos) => openMediaPicker('image', { position: pos })"
-      @pick-inline-audio="(pos) => openMediaPicker('audio', { position: pos })"
-      @pick-inline-video="(pos) => openMediaPicker('video', { position: pos })"
+      @pick-media="(kind, pos) => openMediaPicker(kind, { position: pos })"
     />
 
     <MediaPickerModal
@@ -445,7 +364,6 @@ function handleConfirmLeave() {
     />
 
     <PostSettingsDialog
-      ref="settingsRef"
       :open="settingsOpen"
       :locale="locale"
       :disabled="actionBusy"
@@ -466,7 +384,6 @@ function handleConfirmLeave() {
     />
 
     <PostPublishDialog
-      ref="publishDialogRef"
       :open="publishOpen"
       :locale="locale"
       :title="manuscript.title"
@@ -476,10 +393,8 @@ function handleConfirmLeave() {
       :is-published="isPublished"
       :is-scheduled="isScheduled"
       :busy="actionBusy"
-      :schedule-error="scheduleError"
+      :publish="handlePublish"
       @close="publishOpen = false"
-      @clear-schedule-error="scheduleError = null"
-      @submit="(mode, publishAtLocal) => void handlePublish(mode, publishAtLocal)"
     />
 
     <PostPreviewModal
@@ -511,12 +426,14 @@ function handleConfirmLeave() {
 
     <PostConfirmDialogs
       :active="activeConfirm"
+      :leave-open="leaveConfirm.confirmOpen.value"
       :locale="locale"
       :title="manuscript.title"
       :is-published="isPublished"
       :is-scheduled="isScheduled"
       :busy="actionBusy"
       @close="closeConfirm"
+      @close-leave="leaveConfirm.cancelLeave()"
       @confirm-replace="
         closeConfirm();
         void performSave({ force: true });

@@ -28,7 +28,7 @@ const svgData = computed(() => {
 <template>
   <div
     v-if="svgData"
-    class="grid place-items-center size-[168px] border border-hairline bg-white p-2 text-metadata text-center text-[13px]/[1.3]"
+    class="grid place-items-center size-[168px] border border-hairline bg-white p-2 text-metadata text-center text-meta/[1.3]"
   >
     <svg
       role="img"

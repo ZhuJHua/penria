@@ -189,7 +189,7 @@ describe("useSiteStore & useSiteHead", () => {
       },
     ]);
 
-    store.setCodeTheme("catppuccin");
+    store.setSite({ ...store.site, codeTheme: "catppuccin" });
     expect(head.mock.calls[0]![0]().htmlAttrs["data-code-theme"]).toBe("catppuccin");
 
     useSiteHead({ mode: "admin" });
@@ -382,19 +382,18 @@ describe("useSiteStore & useSiteHead", () => {
     store.refreshReferenceTime();
     expect(store.effectiveMotif).toBeNull();
 
-    // Custom greeting overrides default and setSiteMotif resets dismissed state
+    // Custom greeting overrides default and setSite resets dismissed state
     store.motifGreetingDismissed = true;
-    store.setSiteMotif({
-      ...store.site.motif,
-      expiresAt: "",
-      greeting: "夏日清和",
+    store.setSite({
+      ...store.site,
+      motif: { ...store.site.motif, expiresAt: "", greeting: "夏日清和" },
     });
     expect(store.motifGreeting).toBe("夏日清和");
     expect(store.motifGreetingDismissed).toBe(false);
 
-    store.setSiteMotif({
-      ...store.site.motif,
-      mode: "off",
+    store.setSite({
+      ...store.site,
+      motif: { ...store.site.motif, mode: "off" },
     });
     expect(store.effectiveMotif).toBeNull();
     expect(store.motifGreeting).toBe("");
@@ -404,60 +403,17 @@ describe("useSiteStore & useSiteHead", () => {
 });
 
 describe("useToastStore", () => {
-  it("manages toast lifecycle, auto-dismiss/exit timers, scope cleanup, and multi-instance isolation", () => {
-    vi.useFakeTimers();
-    const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout");
-    vi.stubGlobal("window", {
-      setTimeout: globalThis.setTimeout.bind(globalThis),
-      clearTimeout: globalThis.clearTimeout.bind(globalThis),
-    });
+  it("opens each toast under a new id and keeps stores isolated", () => {
+    const toastA = useToastStore(createPinia());
+    const toastB = useToastStore(createPinia());
 
-    const piniaA = createPinia();
-    const piniaB = createPinia();
-    const toastA = useToastStore(piniaA);
-    const toastB = useToastStore(piniaB);
-
-    expect(toastA.toastItem).toBeNull();
     toastA.toast("Saved", "success");
-    expect(toastA.toastItem).toEqual({ id: 1, message: "Saved", tone: "success", leaving: false });
-    expect(toastB.toastItem).toBeNull();
-
-    // Auto-dismiss triggers leaving at 3200ms and removes at +160ms.
-    vi.advanceTimersByTime(3199);
-    expect(toastA.toastItem?.leaving).toBe(false);
-    vi.advanceTimersByTime(1);
-    expect(toastA.toastItem).toEqual({ id: 1, message: "Saved", tone: "success", leaving: true });
-    vi.advanceTimersByTime(160);
-    expect(toastA.toastItem).toBeNull();
-
-    // Error toast uses 6000ms duration; independent instance B keeps its own sequence & timers.
+    expect(toastA.toastOpen).toBe(true);
+    expect(toastA.toastItem).toEqual({ id: 1, message: "Saved", tone: "success" });
     toastA.toast("Failed", "error");
-    toastB.toast("Info B", "info");
-    expect(toastA.toastItem).toEqual({ id: 2, message: "Failed", tone: "error", leaving: false });
-    expect(toastB.toastItem).toEqual({ id: 1, message: "Info B", tone: "info", leaving: false });
-
-    vi.advanceTimersByTime(3200);
-    expect(toastA.toastItem?.leaving).toBe(false);
-    expect(toastB.toastItem?.leaving).toBe(true);
-    vi.advanceTimersByTime(160);
+    expect(toastA.toastItem).toEqual({ id: 2, message: "Failed", tone: "error" });
     expect(toastB.toastItem).toBeNull();
-    expect(toastA.toastItem?.leaving).toBe(false);
-
-    // Disposing the store scope clears pending timers cleanly.
-    clearTimeoutSpy.mockClear();
-    toastA.$dispose();
-    expect(clearTimeoutSpy).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(10_000);
-    expect(toastA.toastItem?.leaving).toBe(false);
-  });
-
-  it("clears toast immediately on dismissToast when window is unavailable (SSR/Node)", () => {
-    setActivePinia(createPinia());
-    const store = useToastStore();
-    store.toast("Done", "info");
-    expect(store.toastItem).toMatchObject({ message: "Done", tone: "info", leaving: false });
-    store.dismissToast();
-    expect(store.toastItem).toBeNull();
+    expect(toastB.toastOpen).toBe(false);
   });
 });
 

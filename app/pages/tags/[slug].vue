@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Heading } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicTagDetailResponse } from "#shared/contracts";
 import PostStream from "~/components/public/PostStream.vue";
@@ -49,16 +50,9 @@ usePublicHead(() => ({ title: title.value }));
 <template>
   <div v-if="data" class="min-w-0">
     <header class="mb-8">
-      <h1
-        :class="[
-          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
-          locale === 'en'
-            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
-            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-        ]"
-      >
+      <Heading :level="1">
         {{ title }}
-      </h1>
+      </Heading>
     </header>
     <PostStream :posts="data.posts" :locale="locale" />
   </div>

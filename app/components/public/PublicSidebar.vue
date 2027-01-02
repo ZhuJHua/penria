@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Archive, ArrowUpRight, BookOpen, Sparkles } from "@lucide/vue";
+import { ArrowUpRight } from "@lucide/vue";
+import { Button, Heading, Icon, IconButton, Tooltip } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import {
   formatIsoDate,
@@ -11,10 +12,12 @@ import {
 } from "#shared/i18n";
 import type { PublicNavigation, PublicSidebarSummary, PublicSiteSummary } from "#shared/lib/site";
 import type { ThemePreference } from "#shared/lib/theme";
+import LinkButton from "~/components/app/LinkButton.vue";
 import CategoryTree from "~/components/public/CategoryTree.vue";
 import MotifSeal from "~/components/public/motif/MotifSeal.vue";
 import PublicUtilityDock from "~/components/public/PublicUtilityDock.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
+import { usePublicNavigation } from "~/composables/usePublicNavigation";
 import { useSiteStore } from "~/stores/site";
 
 const COMPACT_TAG_LIMIT = 8;
@@ -72,58 +75,13 @@ watch(showToc, async (visible) => {
     scroller.scrollTop += activeRect.bottom - (scrollerRect.bottom - pad);
   }
 });
-const normalizedPath = computed(() => route.path.replace(/\/$/, "") || "/");
-
-const primaryItems = computed(() => [
-  {
-    href: "/",
-    label: t(props.locale, "navArticles"),
-    icon: BookOpen,
-    count: props.sidebar.stats.totalPosts > 0 ? String(props.sidebar.stats.totalPosts) : "",
-    active:
-      normalizedPath.value === "/" ||
-      normalizedPath.value.startsWith("/posts/") ||
-      normalizedPath.value.startsWith("/categories/") ||
-      normalizedPath.value.startsWith("/tags/"),
-    exact: normalizedPath.value === "/",
-  },
-  ...(props.navigation.moments
-    ? [
-        {
-          href: "/moments",
-          label: t(props.locale, "navMoments"),
-          icon: Sparkles,
-          count: "",
-          active: normalizedPath.value === "/moments",
-          exact: normalizedPath.value === "/moments",
-        },
-      ]
-    : []),
-  {
-    href: "/archives",
-    label: t(props.locale, "navArchive"),
-    icon: Archive,
-    count: "",
-    active: normalizedPath.value === "/archives",
-    exact: normalizedPath.value === "/archives",
-  },
-]);
-
-const hasCategories = computed(() =>
-  props.sidebar.categoryTree.some((node) => node.totalPostCount > 0),
-);
-
-const nonEmptyTags = computed(() =>
-  props.sidebar.tags
-    .filter((tag) => tag.postCount > 0)
-    .sort((a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name, props.locale)),
-);
+const { primaryItems, hasCategories, tags, currentPage } = usePublicNavigation(props);
 
 const visibleTags = computed(() =>
-  tagsExpanded.value ? nonEmptyTags.value : nonEmptyTags.value.slice(0, COMPACT_TAG_LIMIT),
+  tagsExpanded.value ? tags.value : tags.value.slice(0, COMPACT_TAG_LIMIT),
 );
 
-const hasMoreTags = computed(() => nonEmptyTags.value.length > COMPACT_TAG_LIMIT);
+const hasMoreTags = computed(() => tags.value.length > COMPACT_TAG_LIMIT);
 
 const runningDays = computed(() =>
   props.site.startedAt
@@ -153,7 +111,7 @@ const colophonLine = computed(() => {
 });
 
 const modeBtnClass =
-  "relative -mb-px border-b-[1.5px] pb-2 font-sans text-[12.5px] leading-none transition-colors duration-160 ease-ink";
+  "-mb-px min-h-0 border-b-[1.5px] border-transparent pb-2 text-meta leading-none font-ui-regular text-metadata aria-[pressed=true]:border-ink aria-[pressed=true]:font-ui-semibold aria-[pressed=true]:text-ink";
 </script>
 
 <template>
@@ -169,7 +127,7 @@ const modeBtnClass =
         <div class="flex min-w-0 items-center gap-1.5">
           <NuxtLink
             to="/"
-            class="block min-w-0 font-serif font-reading-semibold text-[24px] leading-none tracking-tight text-ink no-underline [overflow-wrap:anywhere] transition-opacity duration-160 ease-ink hover:opacity-80 hover:no-underline"
+            class="block min-w-0 font-serif font-reading-semibold text-heading-md leading-none tracking-tight text-ink no-underline [overflow-wrap:anywhere] transition-opacity duration-fast ease-ink hover:opacity-80 hover:no-underline"
           >
             {{ site.title }}
           </NuxtLink>
@@ -182,56 +140,36 @@ const modeBtnClass =
         </div>
         <div
           v-if="effectiveMotif && !showToc && motifGreeting && !motifGreetingDismissed"
-          class="mt-2.5 flex items-baseline justify-between gap-2 border-l-[1.5px] border-(--motif-primary,var(--hairline)) py-0.5 pl-2.5 font-serif text-[12.5px] leading-relaxed text-secondary"
+          class="mt-2.5 flex items-baseline justify-between gap-2 border-l-[1.5px] border-(--motif-primary,var(--hairline)) py-0.5 pl-2.5 font-serif text-meta leading-relaxed text-secondary"
         >
           <span class="min-w-0 [overflow-wrap:anywhere]">{{ motifGreeting }}</span>
-          <button
-            type="button"
-            class="shrink-0 cursor-pointer px-1 text-xs leading-none text-metadata opacity-55 transition-opacity duration-160 hover:opacity-100"
-            :aria-label="t(locale, 'motifDismissGreeting')"
-            :title="t(locale, 'motifDismissGreeting')"
+          <IconButton
+            :label="t(locale, 'motifDismissGreeting')"
+            size="xs"
+            tone="muted"
+            class="text-caption leading-none opacity-55 hover:opacity-100"
             @click="motifGreetingDismissed = true"
           >
-            ×
-          </button>
+            <span aria-hidden="true">×</span>
+          </IconButton>
         </div>
         <SiteCaption :site="site" :locale="locale" class="mt-2.5" />
       </header>
 
       <div v-if="hasToc" class="flex shrink-0 items-center gap-5 border-b border-hairline">
-        <button
-          type="button"
-          :aria-pressed="showToc"
-          :class="[
-            modeBtnClass,
-            showToc
-              ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata hover:text-ink',
-          ]"
-          @click="mode = 'toc'"
-        >
+        <Button variant="nav" :aria-pressed="showToc" :class="modeBtnClass" @click="mode = 'toc'">
           {{ t(locale, "tocTitle") }}
-        </button>
-        <button
-          type="button"
-          :aria-pressed="!showToc"
-          :class="[
-            modeBtnClass,
-            !showToc
-              ? 'border-ink font-ui-semibold text-ink'
-              : 'border-transparent font-ui-regular text-metadata hover:text-ink',
-          ]"
-          @click="mode = 'nav'"
-        >
+        </Button>
+        <Button variant="nav" :aria-pressed="!showToc" :class="modeBtnClass" @click="mode = 'nav'">
           {{ t(locale, "siteNavigation") }}
-        </button>
+        </Button>
       </div>
 
       <nav
         v-if="showToc"
         ref="tocNavRef"
         data-sidebar-toc-scroll
-        class="-ml-1.5 min-h-[160px] flex-1 overflow-y-auto overscroll-contain pr-1 pl-1.5 font-sans font-ui-regular text-[13.5px] leading-[1.55]"
+        class="-ml-1.5 min-h-[160px] flex-1 overflow-y-auto overscroll-contain pr-1 pl-1.5 font-sans font-ui-regular text-control leading-[1.55]"
         :aria-label="t(locale, 'tocTitle')"
       >
         <slot name="toc" />
@@ -239,17 +177,13 @@ const modeBtnClass =
 
       <template v-else>
         <nav class="-mx-2.5 grid gap-1" :aria-label="t(locale, 'siteNavigation')">
-          <NuxtLink
+          <LinkButton
             v-for="item in primaryItems"
             :key="item.href"
-            :to="item.href"
-            :aria-current="item.exact ? 'page' : undefined"
-            :class="[
-              'flex min-h-[38px] items-center justify-between rounded-lg px-2.5 py-2 font-sans text-[13.5px] leading-[1.4] no-underline transition-colors duration-160 ease-ink hover:no-underline',
-              item.active
-                ? 'bg-inset font-ui-semibold text-ink'
-                : 'font-ui-regular text-secondary hover:text-ink',
-            ]"
+            variant="menu"
+            :href="item.href"
+            :aria-current="item.current"
+            class="min-h-[38px] justify-between text-control"
           >
             <span class="inline-flex min-w-0 items-center gap-2.5">
               <component
@@ -260,50 +194,44 @@ const modeBtnClass =
               />
               <span class="truncate">{{ item.label }}</span>
             </span>
-            <span v-if="item.count" class="text-[11.5px] text-metadata tabular-nums">
+            <span v-if="item.count" class="text-micro text-metadata tabular-nums">
               {{ item.count }}
             </span>
-          </NuxtLink>
+          </LinkButton>
         </nav>
 
         <section v-if="hasCategories">
-          <h2
-            class="mb-2 font-sans font-ui-medium text-[11.5px] leading-[1.4] tracking-[0.04em] text-metadata"
-          >
+          <Heading :level="2" size="label" class="mb-2">
             {{ t(locale, "navCategories") }}
-          </h2>
+          </Heading>
           <CategoryTree :nodes="sidebar.categoryTree" hide-empty compact />
         </section>
 
         <section v-if="visibleTags.length > 0">
           <div class="mb-2 flex items-baseline justify-between gap-3">
-            <h2
-              class="font-sans font-ui-medium text-[11.5px] leading-[1.4] tracking-[0.04em] text-metadata"
-            >
+            <Heading :level="2" size="label">
               {{ t(locale, "popularTagsHeading") }}
-            </h2>
-            <button
+            </Heading>
+            <Button
               v-if="hasMoreTags"
-              type="button"
-              class="flex-none border-0 bg-transparent p-0 font-sans font-ui-regular text-[11.5px] leading-[1.4] text-metadata transition-colors duration-160 ease-ink hover:text-ink"
+              variant="nav"
+              class="min-h-0 flex-none font-ui-regular text-micro leading-[1.4] text-metadata"
               @click="tagsExpanded = !tagsExpanded"
             >
               {{
                 tagsExpanded
                   ? t(locale, "collapseTags")
-                  : tf(locale, "allTagsLink", { count: nonEmptyTags.length })
+                  : tf(locale, "allTagsLink", { count: tags.length })
               }}
-            </button>
+            </Button>
           </div>
           <div class="flex flex-wrap gap-x-3 gap-y-1">
             <NuxtLink
               v-for="tag in visibleTags"
               :key="tag.id"
-              :aria-current="
-                normalizedPath === `/tags/${encodeURIComponent(tag.slug)}` ? 'page' : undefined
-              "
-              class="font-sans font-ui-regular text-[12.5px] leading-[1.75] text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-160 ease-ink hover:text-ink aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4"
-              :to="`/tags/${encodeURIComponent(tag.slug)}`"
+              :aria-current="currentPage(tag.href)"
+              class="font-sans font-ui-regular text-meta leading-[1.75] text-secondary no-underline [overflow-wrap:anywhere] transition-colors duration-fast ease-ink hover:text-ink aria-[current=page]:font-ui-semibold aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:underline-offset-4"
+              :to="tag.href"
             >
               #{{ tag.name }}
             </NuxtLink>
@@ -314,7 +242,7 @@ const modeBtnClass =
       <section class="grid shrink-0 gap-3.5 border-t border-hairline pt-4">
         <template v-if="!showToc">
           <div
-            class="font-sans font-ui-regular text-[12px] leading-[1.6] text-metadata tabular-nums"
+            class="font-sans font-ui-regular text-caption leading-[1.6] text-metadata tabular-nums"
           >
             <div>
               {{
@@ -324,32 +252,33 @@ const modeBtnClass =
                 })
               }}
             </div>
-            <div
+            <Tooltip
               v-if="colophonLine"
-              class="mt-0.5 text-[11.5px] text-metadata"
-              :title="
+              :content="
                 sidebar.stats.latestActivityAt
                   ? formatIsoDate(sidebar.stats.latestActivityAt)
                   : undefined
               "
             >
-              {{ colophonLine }}
-            </div>
+              <div class="mt-0.5 w-fit text-micro text-metadata">
+                {{ colophonLine }}
+              </div>
+            </Tooltip>
           </div>
 
           <nav
             v-if="navigation.pages.length > 0"
-            class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-sans text-[12.5px] leading-[1.6]"
+            class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-sans text-meta leading-[1.6]"
             :aria-label="t(locale, 'navPages')"
           >
             <template v-for="(pg, index) in navigation.pages" :key="pg.slug">
               <span v-if="index > 0" class="text-sand-9" aria-hidden="true">·</span>
               <NuxtLink
                 :to="`/${pg.slug}`"
-                :aria-current="normalizedPath === `/${pg.slug}` ? 'page' : undefined"
+                :aria-current="currentPage(`/${pg.slug}`)"
                 :class="[
-                  'no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline',
-                  normalizedPath === `/${pg.slug}`
+                  'no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline',
+                  currentPage(`/${pg.slug}`)
                     ? 'font-ui-semibold text-ink'
                     : 'font-ui-regular text-secondary',
                 ]"
@@ -368,10 +297,10 @@ const modeBtnClass =
         />
 
         <div
-          class="grid gap-1 pt-0.5 font-sans font-ui-regular text-[11.5px] leading-[1.55] text-metadata tabular-nums"
+          class="grid gap-1 pt-0.5 font-sans font-ui-regular text-micro leading-[1.55] text-metadata tabular-nums"
         >
           <a
-            class="inline-flex w-fit items-center gap-1 whitespace-nowrap text-metadata no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline"
+            class="inline-flex w-fit items-center gap-1 whitespace-nowrap text-metadata no-underline transition-colors duration-fast ease-ink hover:text-ink hover:no-underline"
             href="https://github.com/ZhuJHua/penria"
             target="_blank"
             rel="noopener noreferrer"
@@ -379,11 +308,11 @@ const modeBtnClass =
           >
             <span>Powered by</span>
             <span class="font-ui-semibold text-ink">Penria</span>
-            <ArrowUpRight :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
+            <Icon :icon="ArrowUpRight" :size="12" :stroke-width="1.75" />
           </a>
           <div
             v-if="site.footerHtml"
-            class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 [&_a]:whitespace-nowrap [&_a]:text-inherit [&_a]:no-underline [&_a]:transition-colors [&_a]:duration-160 [&_a]:ease-ink [&_a:hover]:text-ink [&_a:hover]:underline [&_img]:inline-block [&_img]:max-h-3.5 [&_img]:w-auto [&_img]:align-[-2px]"
+            class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 [&_a]:whitespace-nowrap [&_a]:text-inherit [&_a]:no-underline [&_a]:transition-colors [&_a]:duration-fast [&_a]:ease-ink [&_a:hover]:text-ink [&_a:hover]:underline [&_img]:inline-block [&_img]:max-h-3.5 [&_img]:w-auto [&_img]:align-[-2px]"
             v-html="site.footerHtml"
           />
         </div>

@@ -348,7 +348,7 @@ describe("static architecture boundaries", () => {
       join(ROOT, "app/layouts/public.vue"),
       ...(existsSync(middlewareDir) ? walkSourceFiles(middlewareDir) : []),
       ...walkSourceFiles(join(ROOT, "app/components/public")),
-      ...walkSourceFiles(join(ROOT, "app/components/ui")),
+      ...walkSourceFiles(join(ROOT, "app/components/app")),
       ...walkSourceFiles(join(ROOT, "app/composables")),
       ...walkSourceFiles(join(ROOT, "app/stores")),
       ...walkSourceFiles(join(ROOT, "app/utils")),
@@ -448,8 +448,8 @@ describe("static architecture boundaries", () => {
     expect(matches).toEqual(["a.js", "b.js", "c.js", "d.js"]);
   });
 
-  it("enforces semantic --z-* elevation tokens in Vue templates instead of ad-hoc numeric z-index utilities", () => {
-    const tokensCss = readFileSync(join(ROOT, "app/assets/css/tokens.css"), "utf8");
+  it("enforces semantic --z-* elevation tokens in Vue components instead of ad-hoc numeric z-index utilities", () => {
+    const tokensCss = readFileSync(join(ROOT, "packages/ui/src/styles/tokens.css"), "utf8");
     const tokenValues = new Map<string, number>();
     for (const match of tokensCss.matchAll(/(--z-[a-z-]+)\s*:\s*(-?\d+)\s*;/g)) {
       tokenValues.set(match[1]!, Number(match[2]));
@@ -459,12 +459,15 @@ describe("static architecture boundaries", () => {
       "--z-ambient",
       "--z-sticky",
       "--z-header",
+      "--z-dialog",
       "--z-popover",
       "--z-toast",
       "--z-skip",
     ] as const;
     for (const name of orderedLayers) {
-      expect(tokenValues.has(name), `missing ${name} in app/assets/css/tokens.css`).toBe(true);
+      expect(tokenValues.has(name), `missing ${name} in packages/ui/src/styles/tokens.css`).toBe(
+        true,
+      );
     }
     for (let i = 1; i < orderedLayers.length; i += 1) {
       const prev = orderedLayers[i - 1]!;
@@ -472,7 +475,9 @@ describe("static architecture boundaries", () => {
       expect(tokenValues.get(prev)!).toBeLessThan(tokenValues.get(curr)!);
     }
 
-    const vueFiles = walkSourceFiles(join(ROOT, "app")).filter((file) => file.endsWith(".vue"));
+    const vueFiles = [join(ROOT, "app"), join(ROOT, "packages/ui/src")]
+      .flatMap(walkSourceFiles)
+      .filter((file) => file.endsWith(".vue"));
     const rawNumericZRe =
       /(?:^|[\s"'`])(?:[a-z0-9-[\]]+:)*-?z-(?:\d+|\[\s*-?\d+\s*\])(?=$|[\s"'`])/g;
     const tokenZRe = /z-\((--[a-z0-9-]+)\)/g;
@@ -480,14 +485,21 @@ describe("static architecture boundaries", () => {
 
     for (const file of vueFiles) {
       const rel = toPosix(relative(ROOT, file));
-      const template = parseSfc(readFileSync(file, "utf8")).descriptor.template?.content ?? "";
-      for (const match of template.matchAll(rawNumericZRe)) {
-        violations.push(`${rel}: raw numeric z-index class "${match[0].trim()}"`);
-      }
-      for (const match of template.matchAll(tokenZRe)) {
-        const token = match[1]!;
-        if (!tokenValues.has(token)) {
-          violations.push(`${rel}: undefined elevation token "${token}"`);
+      const descriptor = parseSfc(readFileSync(file, "utf8")).descriptor;
+      const blocks = [
+        descriptor.template?.content ?? "",
+        descriptor.script?.content ?? "",
+        descriptor.scriptSetup?.content ?? "",
+      ];
+      for (const content of blocks) {
+        for (const match of content.matchAll(rawNumericZRe)) {
+          violations.push(`${rel}: raw numeric z-index class "${match[0].trim()}"`);
+        }
+        for (const match of content.matchAll(tokenZRe)) {
+          const token = match[1]!;
+          if (!tokenValues.has(token)) {
+            violations.push(`${rel}: undefined elevation token "${token}"`);
+          }
         }
       }
     }
@@ -513,16 +525,40 @@ interface PrecomputedManifest {
 }
 
 const NUXT_CLIENT_DIR = join(ROOT, ".output/public/_nuxt");
+const NUXT_SERVER_DIR = join(ROOT, ".output/server");
 const HAS_BUILT_CLIENT = existsSync(NUXT_CLIENT_DIR);
 const CLIENT_MANIFEST_PATH = join(ROOT, ".output/server/_chunks/precomputed.mjs");
 const STATIC_CHUNK_IMPORT_RE = /(?:\bfrom|\bimport)\s*["']\.\/([^"']+\.js)["']/g;
+const DESIGN_GALLERY_LEAK_RE = /DesignGalleryPage|\/__design\b/;
 const FORBIDDEN_PUBLIC_BUNDLE_MARKERS: readonly { name: string; pattern: RegExp }[] = [
   { name: "@tiptap / tiptap", pattern: /tiptap/i },
   { name: "ProseMirror", pattern: /prosemirror/i },
   { name: "shiki", pattern: /@shikijs|\bshiki\b/i },
   { name: "zod", pattern: /\bZodError\b|_zod\b/ },
   { name: "admin messages", pattern: /\beditorTabsAdd\b/ },
+  {
+    name: "@internationalized/date / CalendarDate",
+    pattern:
+      /@internationalized\/date|\bCalendarDate\b|Invalid ISO 8601|\bDateFieldRoot\b|\bCalendarRoot\b/,
+  },
+  { name: "Reka Select", pattern: /\bSelectViewport\b|\bSelectRoot\b/ },
+  { name: "Reka NumberField", pattern: /\bNumberFieldRoot\b|\bNumberFieldInput\b/ },
 ];
+
+function walkBuiltFiles(dir: string, extensions: ReadonlySet<string>): string[] {
+  if (!existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "node_modules") continue;
+      results.push(...walkBuiltFiles(full, extensions));
+    } else if (entry.isFile() && extensions.has(extname(entry.name))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
 
 function collectTransitiveStaticChunks(initialFiles: Set<string>, clientDir: string): Set<string> {
   const visited = new Set<string>();
@@ -602,6 +638,24 @@ describe.skipIf(!HAS_BUILT_CLIENT)(
         /@shikijs|\bshiki\b/i.test(readFileSync(join(NUXT_CLIENT_DIR, file), "utf8")),
       );
       expect(shikiLeaks).toEqual([]);
+    });
+
+    it("excludes dev-only DesignGalleryPage and /__design from production client chunks, server chunks, and manifest", () => {
+      expect(existsSync(CLIENT_MANIFEST_PATH)).toBe(true);
+      const manifestRaw = readFileSync(CLIENT_MANIFEST_PATH, "utf8");
+      expect(DESIGN_GALLERY_LEAK_RE.test(manifestRaw)).toBe(false);
+
+      const builtFiles = [
+        ...walkBuiltFiles(NUXT_CLIENT_DIR, new Set([".js", ".mjs", ".css"])),
+        ...walkBuiltFiles(NUXT_SERVER_DIR, new Set([".js", ".mjs"])),
+      ];
+      expect(builtFiles.length).toBeGreaterThan(0);
+
+      const leaks = builtFiles
+        .filter((file) => DESIGN_GALLERY_LEAK_RE.test(readFileSync(file, "utf8")))
+        .map((file) => toPosix(relative(ROOT, file)));
+
+      expect(leaks).toEqual([]);
     });
   },
 );

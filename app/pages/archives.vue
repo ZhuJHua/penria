@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Lock } from "@lucide/vue";
+import { Heading, Icon } from "@penria/ui";
 import { storeToRefs } from "pinia";
 import type { PublicArchivesResponse } from "#shared/contracts";
 import { formatArchiveMonth, formatMonthDay, t } from "#shared/i18n";
@@ -41,34 +42,29 @@ usePublicHead(() => ({ title: title.value }));
   <ListingError v-if="error" :locale="locale" @retry="refresh()" />
   <div v-else class="min-w-0">
     <header class="mb-8">
-      <h1
-        :class="[
-          'font-serif font-reading-semibold leading-[1.3] [overflow-wrap:anywhere] md:leading-[1.25]',
-          locale === 'en'
-            ? 'text-[clamp(27px,5vw+8px,37px)] tracking-[-0.02em]'
-            : 'text-[clamp(26px,5vw+7px,36px)] tracking-normal',
-        ]"
-      >
+      <Heading :level="1">
         {{ title }}
-      </h1>
+      </Heading>
     </header>
     <p v-if="yearGroups.length === 0" class="py-5 text-metadata">{{ t(locale, "archiveEmpty") }}</p>
     <div v-else class="space-y-10">
       <section v-for="[ year, months ] in yearGroups" :key="year">
-        <h2
-          class="border-b border-hairline pb-[9px] font-serif font-reading-semibold text-[30px] leading-[1.35] transition-[border-color] duration-180 ease-out"
+        <Heading
+          :level="2"
+          size="lg"
+          class="text-heading-lg border-b border-hairline pb-[9px] transition-[border-color] duration-theme ease-out"
         >
           {{ year }}
-        </h2>
+        </Heading>
         <section
           v-for="(group, index) in months"
           :key="group.month"
           :class="[
-            'grid grid-cols-1 gap-1.5 py-5 transition-[border-color] duration-180 ease-out md:grid-cols-[94px_minmax(0,1fr)] md:gap-x-4 md:gap-y-0',
+            'grid grid-cols-1 gap-1.5 py-5 transition-[border-color] duration-theme ease-out md:grid-cols-[94px_minmax(0,1fr)] md:gap-x-4 md:gap-y-0',
             index > 0 && 'border-t border-hairline',
           ]"
         >
-          <h3 class="font-sans font-ui-medium text-[16px] leading-[1.6]">
+          <h3 class="font-sans font-ui-medium text-body leading-[1.6]">
             {{ formatArchiveMonth(year, group.month.slice(5), locale) }}
           </h3>
           <ul class="m-0 grid list-none gap-3 p-0">
@@ -78,7 +74,7 @@ usePublicHead(() => ({ title: title.value }));
               class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2"
             >
               <NuxtLink
-                class="w-fit font-serif font-reading-semibold text-[19px] leading-[1.45] [overflow-wrap:anywhere] transition-opacity duration-120 active:opacity-65"
+                class="w-fit font-serif font-reading-semibold text-heading-sm leading-[1.45] [overflow-wrap:anywhere] transition-opacity duration-fast active:opacity-65"
                 :to="`/posts/${encodeURIComponent(post.slug)}`"
               >
                 <span
@@ -87,14 +83,11 @@ usePublicHead(() => ({ title: title.value }));
                   :aria-label="t(locale, 'protectedPost')"
                   role="img"
                 >
-                  <Lock :size="16" class="size-4 shrink-0" aria-hidden="true" />
+                  <Icon :icon="Lock" :size="16" />
                 </span>
                 <span class="ink-link">{{ post.title || t(locale, "untitled") }}</span>
               </NuxtLink>
-              <time
-                class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums"
-                :datetime="post.publishedAt"
-              >
+              <time class="type-meta" :datetime="post.publishedAt">
                 {{ formatMonthDay(post.publishedAt) }}
               </time>
             </li>

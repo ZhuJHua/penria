@@ -1,27 +1,25 @@
-import { onBeforeUnmount, onMounted, type Ref } from "vue";
-import { type Locale, t } from "#shared/i18n/admin";
+import { onBeforeUnmount, onMounted } from "vue";
+import { type LeaveConfirmControls, useLeaveConfirm } from "~/composables/useLeaveConfirm";
 
 export interface UseWorkspaceLifecycleOptions {
-  locale: Ref<Locale>;
-  getCurrentPostId: () => string | undefined;
+  getCurrentId: () => string | undefined;
   shouldBlockNavigation: () => boolean;
-  hasPendingSaveTimer: () => boolean;
+  /** Clears unsaved state so a confirmed full page load is not blocked again. */
+  allowLeave: () => void;
   onSaveShortcut: () => void;
-  onResize: () => void;
-  onScroll?: () => void;
-  onLinkIntercept: (href: string) => void;
-  onUnmount: () => void;
+  /** Autosave waiting for its delay. It runs when the tab is hidden. */
+  hasPendingSaveTimer?: () => boolean;
 }
 
-export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
-  const canLeave = () =>
-    !options.shouldBlockNavigation() ||
-    window.confirm(t(options.locale.value, "editorUnsavedLeave"));
+export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions): LeaveConfirmControls {
+  const leaveConfirm = useLeaveConfirm({ isDirty: options.shouldBlockNavigation });
 
-  onBeforeRouteLeave(canLeave);
-  onBeforeRouteUpdate(
-    (to, from) =>
-      to.params.id === from.params.id || to.params.id === options.getCurrentPostId() || canLeave(),
+  onBeforeRouteUpdate((to, from) =>
+    to.params.id === from.params.id ||
+    to.params.id === options.getCurrentId() ||
+    !options.shouldBlockNavigation()
+      ? true
+      : leaveConfirm.requestConfirm(),
   );
 
   function onGlobalKeyDown(event: KeyboardEvent) {
@@ -32,7 +30,7 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
   }
 
   function onVisibilityChange() {
-    if (document.hidden && options.hasPendingSaveTimer()) {
+    if (document.hidden && options.hasPendingSaveTimer?.()) {
       options.onSaveShortcut();
     }
   }
@@ -66,14 +64,14 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
     }
     event.preventDefault();
     event.stopPropagation();
-    options.onLinkIntercept(link.href);
+    void leaveConfirm.requestConfirm().then((allowed) => {
+      if (!allowed) return;
+      options.allowLeave();
+      window.location.assign(link.href);
+    });
   }
 
   onMounted(() => {
-    options.onResize();
-    document.fonts?.ready.then(options.onResize);
-    window.addEventListener("resize", options.onResize);
-    if (options.onScroll) window.addEventListener("scroll", options.onScroll, { passive: true });
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onDocumentClick, { capture: true });
     document.addEventListener("keydown", onGlobalKeyDown);
@@ -81,12 +79,11 @@ export function useWorkspaceLifecycle(options: UseWorkspaceLifecycleOptions) {
   });
 
   onBeforeUnmount(() => {
-    window.removeEventListener("resize", options.onResize);
-    if (options.onScroll) window.removeEventListener("scroll", options.onScroll);
     window.removeEventListener("beforeunload", onBeforeUnload);
     document.removeEventListener("click", onDocumentClick, { capture: true });
     document.removeEventListener("keydown", onGlobalKeyDown);
     document.removeEventListener("visibilitychange", onVisibilityChange);
-    options.onUnmount();
   });
+
+  return leaveConfirm;
 }

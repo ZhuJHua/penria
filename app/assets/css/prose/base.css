@@ -1,3 +1,6 @@
+/* Lock Tailwind v4 layer order before opening @layer components so prose/editor sheets never invert @layer base above @layer components. */
+@layer theme, base, components, utilities;
+
 @layer components {
   .prose-column,
   .penria-prose {
@@ -111,8 +114,8 @@
     text-decoration: none;
     opacity: 0;
     transition:
-      opacity var(--ink-fast) var(--ink-ease),
-      color var(--ink-fast) var(--ink-ease);
+      opacity var(--transition-duration-fast) var(--ease-ink),
+      color var(--transition-duration-fast) var(--ease-ink);
   }
 
   .penria-prose .heading-anchor:is(:hover, :focus-visible) {
@@ -145,12 +148,18 @@
     text-decoration-color: var(--hairline);
     text-underline-offset: 4px;
     text-decoration-thickness: 1px;
-    transition: text-decoration-color var(--ink-fast) var(--ink-ease);
+    transition: text-decoration-color var(--transition-duration-fast) var(--ease-ink);
   }
 
   @media (hover: hover) {
     .penria-prose a:not(.heading-anchor):hover {
       text-decoration-color: var(--ink);
+    }
+
+    .penria-prose
+      :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+      > input[type="checkbox"]:not(:disabled, :checked):hover {
+      border-color: var(--secondary);
     }
   }
 
@@ -192,26 +201,94 @@
     padding-inline-start: 0;
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] {
+  .penria-prose ul[data-type="taskList"] > li {
     display: flex;
     align-items: flex-start;
     gap: 10px;
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > input[type="checkbox"] {
-    margin-block-start: 0.45em;
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    position: relative;
+    display: inline-grid;
+    place-content: center;
+    margin: 0.45em 0 0;
     inline-size: 1em;
     block-size: 1em;
     flex: none;
-    accent-color: var(--ink);
+    border: 1px solid var(--control-edge);
+    border-radius: 2px;
+    background-color: var(--paper);
+    cursor: pointer;
+    transition:
+      background-color var(--transition-duration-fast) var(--ease-ink),
+      border-color var(--transition-duration-fast) var(--ease-ink);
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > div {
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"]::after {
+    content: "";
+    inline-size: 0.32em;
+    block-size: 0.56em;
+    border-right: 1.75px solid var(--paper);
+    border-bottom: 1.75px solid var(--paper);
+    transform: translateY(-0.08em) rotate(45deg);
+    opacity: 0;
+    transition: opacity var(--transition-duration-fast) var(--ease-ink);
+  }
+
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"]:focus-visible {
+    outline-color: var(--ink);
+  }
+
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"]:checked {
+    background-color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"]:checked::after {
+    opacity: 1;
+  }
+
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"]:disabled {
+    cursor: default;
+    opacity: 0.72;
+  }
+
+  .penria-prose
+    :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+    > input[type="checkbox"]:disabled:not(:checked) {
+    background-color: var(--inset);
+  }
+
+  @media (pointer: coarse) {
+    .penria-prose
+      :is(ul[data-type="taskList"] > li, ul[data-type="taskList"] > li > label)
+      > input[type="checkbox"]:not(:disabled)::before {
+      content: "";
+      position: absolute;
+      inset: -7px -9px;
+    }
+  }
+
+  .penria-prose ul[data-type="taskList"] > li > div {
     flex: 1 1 0;
     min-inline-size: 0;
   }
 
-  .penria-prose ul[data-type="taskList"] > li[data-type="taskItem"] > div > p {
+  .penria-prose ul[data-type="taskList"] > li > div > p {
     margin: 0;
   }
 

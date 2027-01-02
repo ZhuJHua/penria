@@ -13,17 +13,17 @@ import {
   Trash2,
   Undo2,
 } from "@lucide/vue";
-import { computed } from "vue";
-import { type Locale, t } from "#shared/i18n/admin";
 import {
   ActionMenu,
   type ActionMenuEntry,
   Button,
-  LinkButton,
-  SemanticStamp,
-} from "~/components/ui";
-import type { FeedbackTone } from "~/stores/toast";
-import { EDITOR_UI } from "../editor-helpers";
+  type FeedbackTone,
+  Icon,
+  Stamp,
+} from "@penria/ui";
+import { computed } from "vue";
+import { type Locale, t } from "#shared/i18n/admin";
+import LinkButton from "~/components/app/LinkButton.vue";
 import type { SavePhase } from "./usePostDraft";
 
 const props = defineProps<{
@@ -65,7 +65,6 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
       icon: ExternalLink,
       href: `/posts/${encodeURIComponent(props.liveSlug)}`,
       target: "_blank",
-      rel: "noopener noreferrer",
     });
   }
   if (props.isScheduled) {
@@ -115,15 +114,15 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mb-2">
     <div class="flex flex-wrap items-center gap-2">
       <LinkButton variant="quiet" href="/admin">
-        <ArrowLeft :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="ArrowLeft" :size="15" />
         {{ t(locale, "navArticles") }}
       </LinkButton>
-      <SemanticStamp :tone="statusTone" :show-icon="false">
+      <Stamp :tone="statusTone" :show-icon="false">
         {{ statusText }}
-      </SemanticStamp>
+      </Stamp>
       <span
         v-if="saveLabel"
-        :class="[EDITOR_UI.meta, 'inline-flex items-center gap-1.5 data-[tone]:text-feedback-text']"
+        class="type-meta inline-flex items-center gap-1.5 data-[tone]:text-feedback-text"
         :data-tone="saveTone"
         role="status"
       >
@@ -133,54 +132,46 @@ const moreMenuItems = computed<ActionMenuEntry[]>(() => {
 
     <div class="flex flex-wrap items-center gap-1.5">
       <Button
-        :class="EDITOR_UI.actionButton"
         :disabled="
           (!dirty && savePhase !== 'error') || actionBusy || conflict || savePhase === 'saving'
         "
         @click="emit('save')"
       >
-        <Save :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="Save" :size="15" />
         {{ t(locale, "saveDraft") }}
       </Button>
 
-      <Button :class="EDITOR_UI.actionButton" @click="emit('openSettings')">
-        <SlidersHorizontal :size="15" class="shrink-0" aria-hidden="true" />
+      <Button @click="emit('openSettings')">
+        <Icon :icon="SlidersHorizontal" :size="15" />
         {{ t(locale, "editorActionSettings") }}
       </Button>
 
       <Button
-        :class="EDITOR_UI.actionButton"
         :aria-label="locale === 'zh-CN' ? 'Markdown 导入 / 导出' : 'Markdown'"
         @click="emit('openMarkdown')"
       >
-        <FileCode2 :size="15" class="shrink-0" aria-hidden="true" />
+        <Icon :icon="FileCode2" :size="15" />
         Markdown
       </Button>
 
-      <Button :class="EDITOR_UI.actionButton" @click="emit('openPreview')">
-        <Eye :size="15" class="shrink-0" aria-hidden="true" />
+      <Button @click="emit('openPreview')">
+        <Icon :icon="Eye" :size="15" />
         {{ t(locale, "editorActionPreview") }}
       </Button>
 
-      <Button v-if="hasPost" :class="EDITOR_UI.actionButton" @click="emit('openHistory')">
-        <History :size="15" class="shrink-0" aria-hidden="true" />
+      <Button v-if="hasPost" @click="emit('openHistory')">
+        <Icon :icon="History" :size="15" />
         {{ t(locale, "editorActionHistory") }}
       </Button>
 
-      <Button
-        variant="primary"
-        :class="EDITOR_UI.actionButton"
-        :disabled="conflict || actionBusy"
-        @click="emit('openPublish')"
-      >
-        <Send :size="15" class="shrink-0" aria-hidden="true" />
+      <Button variant="primary" :disabled="conflict || actionBusy" @click="emit('openPublish')">
+        <Icon :icon="Send" :size="15" />
         {{ publishLabel }}
       </Button>
 
       <ActionMenu
         :label="t(locale, 'moreActions')"
         trigger-variant="button"
-        :trigger-class="EDITOR_UI.actionButton"
         :disabled="actionBusy"
         :items="moreMenuItems"
       />

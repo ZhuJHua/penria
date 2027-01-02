@@ -3,9 +3,9 @@ import { storeToRefs } from "pinia";
 import type { PublicHomeResponse } from "#shared/contracts";
 import { t, tf } from "#shared/i18n";
 import ListingError from "~/components/public/ListingError.vue";
+import PagerNav from "~/components/public/PagerNav.vue";
 import PostStream from "~/components/public/PostStream.vue";
 import SiteCaption from "~/components/public/SiteCaption.vue";
-import PagerLabel from "~/components/ui/PagerLabel.vue";
 import { useSiteStore } from "~/stores/site";
 import { checkListingError } from "~/utils/listing";
 import { homeRequest, parseHomePage } from "~/utils/public-request";
@@ -54,45 +54,21 @@ usePublicHead(() => ({
   <section
     v-else
     :aria-busy="pending || undefined"
-    :class="['min-w-0 transition-opacity duration-160 ease-ink', pending && 'opacity-60']"
+    :class="['min-w-0 transition-opacity duration-fast ease-ink', pending && 'opacity-60']"
   >
     <h1 class="sr-only">{{ tf(locale, "homeHeading", { site: site.title }) }}</h1>
     <SiteCaption :site="site" :locale="locale" class="mb-5 lg:hidden" />
-    <p
-      v-if="site.description.trim()"
-      class="mb-6 pb-2 font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums [overflow-wrap:anywhere]"
-    >
+    <p v-if="site.description.trim()" class="mb-6 pb-2 type-meta [overflow-wrap:anywhere]">
       {{ site.description }}
     </p>
     <PostStream :posts="posts" :locale="locale" :show-pins="current === 1" />
-    <nav
+    <PagerNav
       v-if="totalPages > 1"
-      class="mt-6 flex items-center justify-between gap-4 border-t border-hairline pt-4"
-      :aria-label="t(locale, 'navArticles')"
-    >
-      <span>
-        <NuxtLink
-          v-if="current > 1"
-          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
-          rel="prev"
-          :to="current === 2 ? '/' : `/?page=${current - 1}`"
-        >
-          <PagerLabel direction="prev">{{ t(locale, "paginationPrev") }}</PagerLabel>
-        </NuxtLink>
-      </span>
-      <span class="font-sans font-ui-regular text-[13px] leading-[1.65] text-metadata tabular-nums">
-        {{ tf(locale, "paginationPage", { page: current, total: totalPages }) }}
-      </span>
-      <span>
-        <NuxtLink
-          v-if="current < totalPages"
-          class="inline-flex min-h-11 items-center justify-center gap-1.5 font-sans font-ui-medium text-[14px] leading-normal tracking-[0.02em] text-secondary no-underline transition-colors duration-160 ease-ink hover:text-ink hover:no-underline md:min-h-[34px]"
-          rel="next"
-          :to="`/?page=${current + 1}`"
-        >
-          <PagerLabel direction="next">{{ t(locale, "paginationNext") }}</PagerLabel>
-        </NuxtLink>
-      </span>
-    </nav>
+      :locale="locale"
+      :label="t(locale, 'navArticles')"
+      :status="tf(locale, 'paginationPage', { page: current, total: totalPages })"
+      :prev="current > 1 ? (current === 2 ? '/' : `/?page=${current - 1}`) : undefined"
+      :next="current < totalPages ? `/?page=${current + 1}` : undefined"
+    />
   </section>
 </template>

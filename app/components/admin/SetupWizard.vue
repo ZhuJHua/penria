@@ -5,7 +5,7 @@ import { type Locale, t, tf } from "#shared/i18n/admin";
 import type { OpenSetupState, SetupCompleteResponse } from "#shared/schema";
 import { useSiteStore } from "~/stores/site";
 import { AdminApiError, adminApi } from "~/utils/admin-api";
-import { isValidSchemeUrl } from "./format";
+import { isValidSchemeUrl } from "~/utils/format";
 import SetupInfraStep from "./setup/SetupInfraStep.vue";
 import SetupReviewStep from "./setup/SetupReviewStep.vue";
 import SetupSiteAdminStep from "./setup/SetupSiteAdminStep.vue";
@@ -311,17 +311,17 @@ async function handleLaunchSubmit() {
     <li
       v-for="item in progressSteps"
       :key="item.num"
-      class="group/step pt-1.5 pb-0.5 border-t border-hairline min-w-0 wrap-anywhere transition-[border-color] duration-180 ease-out data-[completed]:border-secondary aria-[current]:border-secondary aria-[current]:border-t-2 aria-[current]:pt-[5px]"
+      class="group/step pt-1.5 pb-0.5 border-t border-hairline min-w-0 wrap-anywhere transition-[border-color] duration-theme ease-out data-[completed]:border-secondary aria-[current]:border-secondary aria-[current]:border-t-2 aria-[current]:pt-[5px]"
       :aria-current="launchPhase !== 'ready' && step === item.num ? 'step' : undefined"
       :data-completed="
         (launchPhase === 'ready' || step > item.num) && !item.skipped ? '' : undefined
       "
     >
-      <span class="block text-metadata font-sans font-ui-regular text-[11px]/[1.4] tabular-nums">
+      <span class="block text-metadata font-sans font-ui-regular text-micro/[1.4] tabular-nums">
         {{ item.code }}{{ item.skipped ? ` · ${t(locale, "setupStepSkipped")}` : "" }}
       </span>
       <span
-        class="block font-sans font-ui-medium text-[13px]/[1.45] text-metadata group-aria-[current]/step:text-ink group-aria-[current]/step:font-ui-semibold"
+        class="block font-sans font-ui-medium text-meta/[1.45] text-metadata group-aria-[current]/step:text-ink group-aria-[current]/step:font-ui-semibold"
       >
         {{ item.label }}
       </span>
